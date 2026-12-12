@@ -1,0 +1,260 @@
+// emulator.cli.main: the `quasar` command (docs/ARCHITECTURE.md §8).
+//
+//     quasar [--config FILE] [--log-level LEVEL] [-v...] [-q] COMMAND
+//
+// Commands that are designed but not yet written (inspect, run, list,
+// sdk) say so and exit with status 6; nothing pretends to work.
+@mode(controlled) module emulator.cli.main;
+import std.env;
+import std.io;
+import std.process;
+import emulator.core.config;
+import emulator.core.error;
+import emulator.core.log;
+import emulator.core.text;
+import emulator.core.version;
+import emulator.system.host;
+import emulator.cli.doctor;
+import emulator.buildinfo;
+
+struct Options {
+    optional<str<'static>> config;
+    optional<str<'static>> level;
+    u8 verbose;
+    bool quiet;
+    usize command; // index of the command in argv; 0 when there is none
+}
+
+void usage() {
+    io.println("usage: quasar [options] <command>");
+    io.println("");
+    io.println("Commands:");
+    io.println("  info       version, build, host and the status of each subsystem");
+    io.println("  doctor     check that this host provides what Quasar needs");
+    io.println("  config     show the effective configuration and where each value came from");
+    io.println("  version    print the version");
+    io.println("  help       print this text");
+    io.println("");
+    io.println("Planned, not implemented yet (they exit with status 6):");
+    io.println("  inspect    Mach-O inspection (Phase 2)");
+    io.println("  run        run a Mach-O program or .app bundle (Phase 4)");
+    io.println("  list       list installed applications (Phase 4)");
+    io.println("  sdk        SDK information (Phase 7)");
+    io.println("");
+    io.println("Options:");
+    io.println("  --config FILE       read FILE instead of the default configuration file");
+    io.println("  --log-level LEVEL   error, warn, info, debug or trace");
+    io.println("  -v, -vv, -q         more output (info, debug) / errors only");
+    io.println("  -h, --help          print this text");
+    io.println("  --version           print the version");
+}
+
+// "-v", "-vv", ...
+bool all_v(str a) {
+    if (a.len < 2 || a[0] != '-') return false;
+    for (usize k = 1; k < a.len; k++) {
+        if (a[k] != 'v') return false;
+    }
+    return true;
+}
+
+result<Options, error.Error> parse_options() {
+    Options o = Options{.config = none, .level = none, .verbose = 0, .quiet = false, .command = 0};
+    usize n = env.args_len();
+    usize i = 1;
+    while (i < n) {
+        str<'static> a = env.arg(i).unwrap();
+        if (a.len == 0 || a[0] != '-') {
+            o.command = i;
+            return ok(o);
+        }
+        if (text.equals(a, "--config") || text.equals(a, "--log-level")) {
+            if (i + 1 >= n) return err(error.make(error.Kind.Usage, "{} needs a value", a));
+            str<'static> v = env.arg(i + 1).unwrap();
+            if (text.equals(a, "--config")) { o.config = some(v); } else { o.level = some(v); }
+            i = i + 2;
+            continue;
+        }
+        if (text.starts_with(a, "--config=")) {
+            o.config = some(a.sub(9, a.len));
+        } else if (text.starts_with(a, "--log-level=")) {
+            o.level = some(a.sub(12, a.len));
+        } else if (all_v(a)) {
+            for (usize k = 1; k < a.len; k++) {
+                if (o.verbose < 4) o.verbose++;
+            }
+        } else if (text.equals(a, "-q")) {
+            o.quiet = true;
+        } else if (text.equals(a, "-h") || text.equals(a, "--help")) {
+            o.command = i; // handled as `help`
+            return ok(o);
+        } else if (text.equals(a, "--version")) {
+            o.command = i;
+            return ok(o);
+        } else {
+            return err(error.make(error.Kind.Usage, "unknown option '{}'", a));
+        }
+        i++;
+    }
+    return ok(o);
+}
+
+optional<str> nonempty(optional<str<'static>> v) {
+    if (v is some(s)) {
+        if (s.len > 0) return some(s);
+    }
+    return none;
+}
+
+// Defaults, then the configuration file, then QUASAR_LOG, then options.
+// (c is an out parameter rather than a result payload: LANGUAGE_DECISIONS.md §1.1.)
+result<void, error.Error> load(const Options& o, config.Config& c) {
+    *c = config.defaults(nonempty(host.env("XDG_DATA_HOME")), nonempty(host.env("HOME")));
+    if (o->config is some(p)) {
+        if (p.len == 0) return err(error.make(error.Kind.Usage, "--config needs a file name"));
+        if (config.load_file(c, p, true) is err(e)) return err(e);
+    } else if (nonempty(host.env("QUASAR_CONFIG")) is some(p)) {
+        if (config.load_file(c, p, true) is err(e)) return err(e);
+    } else {
+        text.Fixed f = text.Fixed.empty();
+        if (config.default_file(nonempty(host.env("XDG_CONFIG_HOME")), nonempty(host.env("HOME")), &mut f)) {
+            if (config.load_file(c, f.as_str(), false) is err(e)) return err(e);
+        }
+    }
+    if (nonempty(host.env("QUASAR_LOG")) is some(v)) {
+        if (config.set_level(c, v, config.Source.Environment) is err(e)) return err(e);
+    }
+    if (o->level is some(v)) {
+        if (config.set_level(c, v, config.Source.CommandLine) is err(e)) return err(e);
+    }
+    if (o->quiet) {
+        c->log_level = log.Level.Error;
+        c->log_level_from = config.Source.CommandLine;
+    } else if (o->verbose > 0) {
+        u8 r = log.rank(c->log_level) + o->verbose;
+        c->log_level = log.from_rank(r > 4 ? 4 : r);
+        c->log_level_from = config.Source.CommandLine;
+    }
+    return ok();
+}
+
+void print_version() {
+    io.println("quasar {} (development phase {} of 8)", version.label(), version.PHASE);
+}
+
+void cmd_info(const config.Config& c) {
+    print_version();
+    io.println("Built with {}", buildinfo.novac_version());
+    io.println("");
+    io.println("Host");
+    bool x86 = false;
+    if (host.uname_info() is ok(u)) {
+        io.println("  system:   {} {}", u.sysname(), u.release());
+        io.println("  machine:  {}", u.machine());
+        x86 = text.equals(u.machine(), "x86_64");
+    } else {
+        io.println("  system:   unknown (uname failed)");
+    }
+    io.println("  glibc:    {}", host.glibc_version());
+    io.println("");
+    io.println("Guest support");
+    io.println("  x86_64 Mach-O:  native execution {}; Mach-O loading is not implemented yet",
+               x86 ? "is possible on this host" : "is not possible on this host");
+    io.println("  arm64 Mach-O:   not supported");
+    io.println("  applications:   none can run yet");
+    io.println("");
+    io.println("Subsystems");
+    io.println("  core       implemented: configuration, logging, errors");
+    io.println("  system     implemented: host probes (see `quasar doctor`)");
+    io.println("  cli        implemented: help, version, info, doctor, config");
+    io.println("  macho      planned (Phase 2)");
+    io.println("  cpu        planned (Phase 3)");
+    io.println("  memory     planned (Phase 3)");
+    io.println("  loader     planned (Phase 4)");
+    io.println("  runtime    planned (Phase 5)");
+    io.println("  libraries  planned (Phase 6)");
+    io.println("  cocoa      planned (Phase 6)");
+    io.println("  graphics   planned (Phase 6)");
+    io.println("  sdk        planned (Phase 7)");
+    io.println("");
+    io.println("Configuration");
+    io.println("  file:     {}", c->file.is_empty() ? "none" : c->file.as_str());
+    io.println("  prefix:   {}", c->prefix.is_empty() ? "not set" : c->prefix.as_str());
+}
+
+void cmd_config(const config.Config& c) {
+    io.println("# file: {}", c->file.is_empty() ? "none" : c->file.as_str());
+    io.println("log.level = {}    # {}", log.name(c->log_level), config.source_name(c->log_level_from));
+    if (c->prefix.is_empty()) {
+        io.println("# prefix is not set (no absolute HOME or XDG_DATA_HOME)");
+    } else {
+        io.println("prefix = {}    # {}", c->prefix.as_str(), config.source_name(c->prefix_from));
+    }
+    io.println("guest.arch = {}    # {}", config.arch_name(c->guest_arch), config.source_name(c->guest_arch_from));
+}
+
+i32 fail(error.Error e) {
+    log.error("{}", e);
+    return e.exit_status();
+}
+
+i32 run() {
+    Options o = Options{.config = none, .level = none, .verbose = 0, .quiet = false, .command = 0};
+    auto parsed = parse_options();
+    if (parsed is ok(v)) { o = v; }
+    if (parsed is err(e)) {
+        log.error("{}", e);
+        log.error("run 'quasar help' for usage");
+        return e.exit_status();
+    }
+    if (o.command == 0) {
+        usage();
+        return error.exit_status_of(error.Kind.Usage);
+    }
+    str<'static> cmd = env.arg(o.command).unwrap();
+    usize extra = env.args_len() - o.command - 1;
+    if (text.equals(cmd, "help") || text.equals(cmd, "-h") || text.equals(cmd, "--help")) {
+        usage();
+        return 0;
+    }
+    if (text.equals(cmd, "version") || text.equals(cmd, "--version")) {
+        if (extra > 0) return fail(error.make(error.Kind.Usage, "'version' takes no arguments"));
+        print_version();
+        return 0;
+    }
+    bool known = text.equals(cmd, "info") || text.equals(cmd, "doctor") || text.equals(cmd, "config");
+    str<'static> phase = "";
+    if (text.equals(cmd, "inspect")) phase = "Phase 2";
+    if (text.equals(cmd, "run") || text.equals(cmd, "list")) phase = "Phase 4";
+    if (text.equals(cmd, "sdk")) phase = "Phase 7";
+    if (!known && phase.len == 0) {
+        return fail(error.make(error.Kind.Usage, "unknown command '{}'; run 'quasar help'", cmd));
+    }
+
+    config.Config c = config.defaults(none, none);
+    if (load(&o, &mut c) is err(e)) return fail(e);
+    log.set_level(c.log_level);
+    log.debug("log level {} ({})", log.name(c.log_level), config.source_name(c.log_level_from));
+    log.debug("configuration file: {}", c.file.is_empty() ? "none" : c.file.as_str());
+
+    if (phase.len > 0) {
+        return fail(error.make(error.Kind.NotImplemented, "'{}' is not implemented yet (planned for {})", cmd, phase));
+    }
+    if (extra > 0) return fail(error.make(error.Kind.Usage, "'{}' takes no arguments", cmd));
+    if (text.equals(cmd, "info")) {
+        cmd_info(&c);
+        return 0;
+    }
+    if (text.equals(cmd, "config")) {
+        cmd_config(&c);
+        return 0;
+    }
+    doctor.Tally t = doctor.run(&c);
+    io.println("");
+    io.println("{} passed, {} warnings, {} failed", t.ok, t.warn, t.fail);
+    return t.fail > 0 ? error.exit_status_of(error.Kind.Check) : 0;
+}
+
+int main(void) {
+    return run();
+}

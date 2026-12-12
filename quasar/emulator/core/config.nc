@@ -1,0 +1,177 @@
+// emulator.core.config: the emulator's configuration (docs/ARCHITECTURE.md
+// §7). A file holds `key = value` lines; blank lines and lines whose first
+// non-blank byte is '#' are ignored. Unknown keys, malformed lines,
+// duplicates and invalid values are errors naming the file and line.
+@mode(controlled) module emulator.core.config;
+import alloc.string.{String};
+import std.heap.{Heap};
+import std.fs;
+import emulator.core.text;
+import emulator.core.error;
+import emulator.core.log;
+
+// Where a value came from, lowest priority first.
+public enum Source : u8 { Default, File, Environment, CommandLine }
+
+public str<'static> source_name(Source s) {
+    switch (s) {
+        case Source.Default: return "default";
+        case Source.File: return "file";
+        case Source.Environment: return "environment";
+        case Source.CommandLine: return "command line";
+    }
+}
+
+public enum GuestArch : u8 { X86_64 }
+
+public str<'static> arch_name(GuestArch a) {
+    switch (a) {
+        case GuestArch.X86_64: return "x86_64";
+    }
+}
+
+public struct Config {
+    public log.Level log_level;
+    public Source log_level_from;
+    public text.Fixed prefix;   // empty when no default could be derived
+    public Source prefix_from;
+    public GuestArch guest_arch;
+    public Source guest_arch_from;
+    public text.Fixed file;     // the file that was read, or empty
+}
+
+// The defaults: log level warn, guest x86_64, and the prefix
+// <xdg_data>/quasar, else <home>/.local/share/quasar (each only when it is
+// an absolute path), else empty.
+public Config defaults(optional<str> xdg_data, optional<str> home) {
+    Config c = Config{
+        .log_level = log.Level.Warn, .log_level_from = Source.Default,
+        .prefix = text.Fixed.empty(), .prefix_from = Source.Default,
+        .guest_arch = GuestArch.X86_64, .guest_arch_from = Source.Default,
+        .file = text.Fixed.empty(),
+    };
+    bool done = false;
+    if (xdg_data is some(d)) {
+        if (text.starts_with(d, "/")) {
+            done = c.prefix.push(d) && c.prefix.push("/quasar");
+            if (!done) c.prefix.clear();
+        }
+    }
+    if (!done) {
+        if (home is some(h)) {
+            if (text.starts_with(h, "/")) {
+                if (!(c.prefix.push(h) && c.prefix.push("/.local/share/quasar"))) c.prefix.clear();
+            }
+        }
+    }
+    return c;
+}
+
+// The level named value, or a Config error for file:line.
+result<log.Level, error.Error> level_value(str value, str file, usize line) {
+    if (log.parse(value) is some(l)) return ok(l);
+    return err(error.make(error.Kind.Config, "{}:{}: log.level '{}' is not one of error, warn, info, debug, trace", file, line, value));
+}
+
+// Applies the `key = value` lines of src (named file in errors) to c.
+public result<void, error.Error> apply_text(Config& c, str src, str file) {
+    usize pos = 0;
+    usize line = 0;
+    bool seen_level = false;
+    bool seen_prefix = false;
+    bool seen_arch = false;
+    while (pos < src.len) {
+        line++;
+        str rest = src.sub(pos, src.len);
+        usize end = rest.len;
+        if (text.find(rest, '\n') is some(nl)) end = nl;
+        str raw = rest.sub(0, end);
+        pos = pos + end + 1;
+        str l = text.trim(raw);
+        if (l.len == 0 || l[0] == '#') continue;
+        usize eq = 0;
+        if (text.find(l, '=') is some(i)) { eq = i; } else {
+            return err(error.make(error.Kind.Config, "{}:{}: expected 'key = value'", file, line));
+        }
+        str key = text.trim(l.sub(0, eq));
+        str value = text.trim(l.sub(eq + 1, l.len));
+        if (key.len == 0) return err(error.make(error.Kind.Config, "{}:{}: missing key before '='", file, line));
+        if (value.len == 0) return err(error.make(error.Kind.Config, "{}:{}: '{}' has no value", file, line, key));
+        if (text.equals(key, "log.level")) {
+            if (seen_level) return err(error.make(error.Kind.Config, "{}:{}: duplicate key 'log.level'", file, line));
+            seen_level = true;
+            c->log_level = try level_value(value, file, line);
+            c->log_level_from = Source.File;
+        } else if (text.equals(key, "prefix")) {
+            if (seen_prefix) return err(error.make(error.Kind.Config, "{}:{}: duplicate key 'prefix'", file, line));
+            seen_prefix = true;
+            if (!text.starts_with(value, "/")) {
+                return err(error.make(error.Kind.Config, "{}:{}: prefix must be an absolute path", file, line));
+            }
+            if (!c->prefix.set(value)) {
+                return err(error.make(error.Kind.Config, "{}:{}: prefix is longer than {} bytes", file, line, text.FIXED_MAX));
+            }
+            c->prefix_from = Source.File;
+        } else if (text.equals(key, "guest.arch")) {
+            if (seen_arch) return err(error.make(error.Kind.Config, "{}:{}: duplicate key 'guest.arch'", file, line));
+            seen_arch = true;
+            if (!text.equals(value, "x86_64")) {
+                return err(error.make(error.Kind.Config, "{}:{}: guest.arch '{}' is not supported (only x86_64)", file, line, value));
+            }
+            c->guest_arch = GuestArch.X86_64;
+            c->guest_arch_from = Source.File;
+        } else {
+            return err(error.make(error.Kind.Config, "{}:{}: unknown key '{}'", file, line, key));
+        }
+    }
+    return ok();
+}
+
+// Reads and applies the file at path. A missing file is an error when
+// required, else leaves c unchanged and returns false.
+public result<bool, error.Error> load_file(Config& c, str path, bool required) {
+    result<String<Heap>, fs.Error> whole = fs.read_to_string(path);
+    auto r = whole.as_ref();
+    if (r is err(e)) {
+        if (e->is_not_found() && !required) return ok(false);
+        error.Error fail = error.os(e->code, "cannot read configuration file {}", path);
+        fail.kind = error.Kind.Config;
+        return err(fail);
+    }
+    if (r is ok(s)) {
+        if (apply_text(c, s->as_str(), path) is err(bad)) return err(bad);
+        if (!c->file.set(path)) {
+            return err(error.make(error.Kind.Config, "configuration file path is longer than {} bytes", text.FIXED_MAX));
+        }
+    }
+    return ok(true);
+}
+
+// The default configuration file into out: <xdg_config>/quasar/quasar.conf,
+// else <home>/.config/quasar/quasar.conf; false without either. (An out
+// parameter rather than optional<text.Fixed>: see LANGUAGE_DECISIONS.md
+// §1.1 on large optionals.)
+public bool default_file(optional<str> xdg_config, optional<str> home, text.Fixed& out) {
+    out->clear();
+    if (xdg_config is some(d)) {
+        if (text.starts_with(d, "/") && out->push(d) && out->push("/quasar/quasar.conf")) return true;
+        out->clear();
+    }
+    if (home is some(h)) {
+        if (text.starts_with(h, "/") && out->push(h) && out->push("/.config/quasar/quasar.conf")) return true;
+        out->clear();
+    }
+    return false;
+}
+
+// QUASAR_LOG or --log-level: value overrides the level.
+public result<void, error.Error> set_level(Config& c, str value, Source from) {
+    if (log.parse(value) is some(l)) {
+        c->log_level = l;
+        c->log_level_from = from;
+        return ok();
+    }
+    str what = from == Source.Environment ? "QUASAR_LOG" : "--log-level";
+    error.Kind k = from == Source.Environment ? error.Kind.Config : error.Kind.Usage;
+    return err(error.make(k, "{} '{}' is not one of error, warn, info, debug, trace", what, value));
+}

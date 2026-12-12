@@ -1,0 +1,2 @@
+# Build outputs (see Makefile); build/ itself holds only scripts.
+/build/out/

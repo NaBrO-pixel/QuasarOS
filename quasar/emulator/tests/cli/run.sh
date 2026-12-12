@@ -1,0 +1,106 @@
+#!/bin/sh
+# CLI tests: run.sh QUASAR FIXTURES. Each case runs the real binary in a
+# clean environment (HOME in a temporary directory, no XDG_* or QUASAR_*
+# variables) and checks the exit status and text on stdout or stderr.
+set -u
+Q=$1
+F=$2
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+pass=0
+fail=0
+
+# expect NAME STATUS STREAM PATTERN -- ARGS...: STREAM is out or err;
+# PATTERN is a fixed string that must appear ("" skips the text check).
+expect() {
+    name=$1 want=$2 stream=$3 pattern=$4
+    shift 5
+    env -i PATH="$PATH" HOME="$T/home" ${EXTRA_ENV:-} "$Q" "$@" >"$T/out" 2>"$T/err"
+    got=$?
+    ok=1
+    [ "$got" -eq "$want" ] || ok=0
+    if [ -n "$pattern" ] && ! grep -qF -- "$pattern" "$T/$stream"; then ok=0; fi
+    if [ $ok -eq 1 ]; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1))
+        echo "FAIL: $name (status $got, want $want; want '$pattern' on std$stream)"
+        sed 's/^/  out: /' "$T/out" | head -5
+        sed 's/^/  err: /' "$T/err" | head -5
+    fi
+}
+
+mkdir -p "$T/home"
+
+# Help and version need no configuration.
+expect "no command"        2 out "usage: quasar" --
+expect "help"              0 out "usage: quasar" -- help
+expect "--help"            0 out "Commands:" -- --help
+expect "-h"                0 out "Commands:" -- -h
+expect "version"           0 out "quasar 0.1.0-dev (development phase 1 of 8)" -- version
+expect "--version"         0 out "quasar 0.1.0-dev" -- --version
+expect "version extra"     2 err "'version' takes no arguments" -- version x
+
+# info reports real host data and the build compiler.
+expect "info"              0 out "Built with ncc" -- info
+expect "info host"         0 out "glibc:" -- info
+expect "info honest"       0 out "applications:   none can run yet" -- info
+expect "info prefix"       0 out "prefix:   $T/home/.local/share/quasar" -- info
+
+# config: defaults, file, environment and options, with their sources.
+expect "config default"    0 out "log.level = warn    # default" -- config
+expect "config file"       0 out "log.level = info    # file" -- --config "$F/valid.conf" config
+expect "config prefix"     0 out "prefix = /opt/quasar-test    # file" -- --config "$F/valid.conf" config
+expect "config =form"      0 out "# file: $F/valid.conf" -- --config="$F/valid.conf" config
+expect "--log-level"       0 out "log.level = trace    # command line" -- --config "$F/valid.conf" --log-level trace config
+expect "-v"                0 out "log.level = info    # command line" -- -v config
+expect "-vv"               0 out "log.level = debug    # command line" -- -vv config
+expect "-q"                0 out "log.level = error    # command line" -- -q config
+expect "debug log"         0 err "quasar: debug: configuration file: none" -- --log-level debug config
+EXTRA_ENV="QUASAR_LOG=debug" expect "QUASAR_LOG" 0 out "log.level = debug    # environment" -- config
+EXTRA_ENV="QUASAR_CONFIG=$F/valid.conf" expect "QUASAR_CONFIG" 0 out "# file: $F/valid.conf" -- config
+mkdir -p "$T/home/.config/quasar"
+cp "$F/valid.conf" "$T/home/.config/quasar/quasar.conf"
+expect "default file"      0 out "# file: $T/home/.config/quasar/quasar.conf" -- config
+rm "$T/home/.config/quasar/quasar.conf"
+EXTRA_ENV="XDG_DATA_HOME=/xdg" expect "XDG_DATA_HOME" 0 out "prefix = /xdg/quasar    # default" -- config
+
+# Rejected configuration: exit 3 with file and line.
+expect "unknown key"       3 err "unknown_key.conf:2: unknown key 'bogus.key'" -- --config "$F/unknown_key.conf" config
+expect "duplicate"         3 err "duplicate.conf:2: duplicate key 'prefix'" -- --config "$F/duplicate.conf" config
+expect "bad level"         3 err "bad_level.conf:1: log.level 'loud'" -- --config "$F/bad_level.conf" info
+expect "malformed"         3 err "malformed.conf:1: expected 'key = value'" -- --config "$F/malformed.conf" doctor
+expect "arm64"             3 err "guest.arch 'arm64' is not supported" -- --config "$F/arm64.conf" config
+expect "missing --config"  3 err "cannot read configuration file $T/nope.conf: No such file or directory" -- --config "$T/nope.conf" config
+EXTRA_ENV="QUASAR_CONFIG=$T/nope.conf" expect "missing QUASAR_CONFIG" 3 err "cannot read configuration file" -- config
+EXTRA_ENV="QUASAR_LOG=loud" expect "bad QUASAR_LOG" 3 err "QUASAR_LOG 'loud'" -- config
+
+# Usage errors: exit 2.
+expect "unknown command"   2 err "unknown command 'frobnicate'" -- frobnicate
+expect "unknown option"    2 err "unknown option '--bogus'" -- --bogus info
+expect "--config no value" 2 err "--config needs a value" -- --config
+expect "bad --log-level"   2 err "--log-level 'x' is not one of" -- --log-level x config
+expect "config extra"      2 err "'config' takes no arguments" -- config extra
+
+# Planned commands say so: exit 6.
+expect "inspect"           6 err "'inspect' is not implemented yet (planned for Phase 2)" -- inspect /bin/true
+expect "run"               6 err "'run' is not implemented yet (planned for Phase 4)" -- run Foo.app
+expect "list"              6 err "'list' is not implemented yet (planned for Phase 4)" -- list
+expect "sdk"               6 err "'sdk' is not implemented yet (planned for Phase 7)" -- sdk info
+
+# doctor runs every probe; on an x86_64 Linux host the core checks pass.
+# Its exit status depends on the host, so only the report is checked.
+env -i PATH="$PATH" HOME="$T/home" "$Q" doctor >"$T/out" 2>"$T/err"
+st=$?
+if grep -q '^\[ ok \] host system: Linux' "$T/out" && grep -qE '^[0-9]+ passed, [0-9]+ warnings, [0-9]+ failed$' "$T/out" \
+   && { [ $st -eq 0 ] || [ $st -eq 1 ]; } \
+   && { ! grep -q '^\[FAIL\]' "$T/out" || [ $st -eq 1 ]; }; then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1))
+    echo "FAIL: doctor report (status $st)"
+    cat "$T/out" "$T/err"
+fi
+
+echo "cli tests: $pass passed, $fail failed"
+[ $fail -eq 0 ]

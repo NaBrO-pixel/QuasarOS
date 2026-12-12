@@ -31,6 +31,28 @@ not only by reading documentation.
 | Closures | Open (F-900) | Documented |
 | Reproducible builds | Planned (F-801). Phase 1 tests repeatability of the Quasar build directly (`make repro-check`). | `make repro-check` |
 
+### 1.1 NovaC limitation found in Phase 1: large optional/result values
+
+- **What happens:** NovaC lowers `optional<T>` and `result<T, E>` returned
+  by value to first-class LLVM aggregates, for example `{ %struct.Fixed, i1 }`.
+  For a 4 KiB payload (`optional<text.Fixed>`), LLVM's SROA split the
+  value into 4096 scalars:
+  - `core/config.nc` grew to 2.5 MB of optimised IR;
+  - `llc -O1` did not finish within 60 s;
+  - a `-O2` build of `cli/main.nc` did not finish within 100 s.
+
+  At `-O0` the same code compiled in 8 s.
+- **Workaround in Quasar:** functions that produce a large value take an
+  out parameter (`text.Fixed&`, `config.Config&`) and return a `bool` or
+  `result<void, Error>`. The payloads of Quasar's optionals and results stay
+  small (`error.Error` is 224 bytes and causes no problem). The whole Phase 1
+  build then takes about 2 s at `-O2`.
+- **Fix belongs in NovaC:** lower large optional/result payloads through
+  memory (an `sret` return) instead of LLVM aggregate values.
+- **To reassess** when NovaC changes that lowering. The workaround can then
+  be removed by returning the values directly, if the build time stays
+  small.
+
 ## 2. Licensing issue to resolve (owner decision)
 
 - NovaC is under the **PolyForm Noncommercial 1.0.0** licence (`LICENSE` in the

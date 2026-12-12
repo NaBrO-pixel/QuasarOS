@@ -183,15 +183,16 @@ for diagnostics and `dladdr`.
 - The logger writes `quasar: <level>: <message>` to stderr. The levels are
   error, warn, info, debug and trace.
 - The level comes from, highest priority first:
-  - `--log-level` or `-v`/`-q`;
+  - `--log-level`, `-v`/`-vv` (one or two levels more) or `-q` (errors only);
   - `QUASAR_LOG`;
   - the configuration file;
   - the default `warn`.
 
 ## 7. Configuration (implemented, Phase 1)
 
-File format: UTF-8 lines of `key = value`, `#` comments, blank lines
-ignored. Any of these is an error reporting the file and line, with exit
+File format: UTF-8 lines of `key = value`. Blank lines and lines whose
+first non-blank character is `#` are ignored; `#` later in a line is part of
+the value. Any of these is an error reporting the file and line, with exit
 status 3:
 - an unknown key;
 - a malformed line;
