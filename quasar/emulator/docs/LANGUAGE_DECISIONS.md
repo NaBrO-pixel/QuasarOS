@@ -1,0 +1,134 @@
+# Language decisions
+
+Policy: NovaC first. C or C++ is used only when NovaC lacks a specific
+capability, and every such use is recorded here. Working fallbacks are
+migrated only when that brings a measurable benefit and the same tests pass.
+
+## 1. NovaC as inspected (Phase 0)
+
+The NovaC repository was inspected at `dev` commit `d1025d0` (`ncc 0.3.0-dev`,
+LLVM 18.1.3). The facts below were checked by building and running programs,
+not only by reading documentation.
+
+| Capability needed by Quasar | NovaC today | How it was verified |
+|---|---|---|
+| Hosted x86_64 Linux executable linked against glibc | Yes (`--target=x86_64-linux-gnu`, default) | Prototype and the Phase 1 build |
+| Calling glibc through the C ABI (`extern "C"`) | Yes, including variadic *calls* (`printf`) | `uname`, `mmap`, `munmap`, `dlopen`, `dlsym`, `prctl`, `getauxval`, `gnu_get_libc_version` called from NovaC |
+| Fixed-address mappings (`ptr_from_addr`, `addr`) | Yes (unsafe) | `mmap(0x100000000, MAP_FIXED_NOREPLACE)` probe |
+| C structs with fixed arrays (`struct utsname`) | Yes | `system/host.nc` |
+| Calling NovaC from C | Yes (`extern "C"` definitions; `--emit=c-header`) | `tests/interop/` |
+| Modules across directories | Yes (`--module-path`) | Every Quasar module |
+| Formatting, `String`, `Vec`, `Map`, files, argv | Yes (`core.fmt`, `alloc`, `std.fs`, `std.env`) | Phase 1 code and tests |
+| Threads, atomics, mutexes | Yes (`std.thread`, `std.sync`, atomics) | Not used by Phase 1 |
+| Inline/module assembly, `@naked` | Yes, but only in `@mode(kernel)` modules (E6002); works in hosted programs | NovaC `tests/run/naked_asm.nc` (hosted) |
+| Function pointers, including C-variadic types | Yes (F-312) | NovaC test suite |
+| **Defining** variadic functions, `va_list` | **No** (F-962, unsupported) | Documented in NovaC FEATURE_STATUS |
+| Mach-O output | **No** (F-955, unsupported) | Documented |
+| Exceptions/unwinding | **No** (F-953, unsupported) | Documented |
+| Bitfields, flexible array members, `long double` | **No** (F-962) | Documented |
+| C preprocessor / compiling C headers | **No** (F-950/F-951). The libclang binding generator is planned (F-803). | Documented |
+| Dynamic dispatch / interface objects | Planned (F-510/F-902). Function pointers serve meanwhile. | Documented |
+| Closures | Open (F-900) | Documented |
+| Reproducible builds | Planned (F-801). Phase 1 tests repeatability of the Quasar build directly (`make repro-check`). | `make repro-check` |
+
+## 2. Licensing issue to resolve (owner decision)
+
+- NovaC is under the **PolyForm Noncommercial 1.0.0** licence (`LICENSE` in the
+  NovaC repository). Its library (`lib/core`, `lib/alloc`, `lib/std`) is
+  compiled into every Quasar binary.
+- NovaC's own open question F-905 ("runtime/library licensing for compiled
+  programs") is unresolved.
+- Until it is resolved, Quasar binaries may carry noncommercial terms. That
+  would keep them out of Debian `main`, which requires DFSG-free software.
+- QuasarOS itself has no licence file yet.
+- Both decisions belong to the project owner. They are recorded here because
+  they decide which third-party code Quasar can reuse
+  (`COMPATIBILITY_PROJECT_RESEARCH.md` §11).
+
+## 3. Components and their languages
+
+| ID | Component | Language | Status |
+|---|---|---|---|
+| — | core (config, logging, errors, text, version) | NovaC | Implemented (Phase 1) |
+| — | system host probes | NovaC | Implemented (Phase 1) |
+| — | CLI | NovaC | Implemented (Phase 1) |
+| — | unit tests | NovaC | Implemented (Phase 1) |
+| LD-001 | C side of the interop test | C | Implemented (test only) |
+| LD-002 | Variadic libSystem entry points | C (planned) | Phase 5 |
+| LD-003 | Objective-C runtime | C/Objective-C or C++ (planned, undecided) | Phase 6 |
+| LD-004 | Unwinding for guest exceptions | C++ (planned, undecided) | Phase 6 |
+| LD-005 | Graphics bindings (Vulkan/OpenGL/Wayland) | Planned: NovaC over C ABI first | Phase 6 |
+
+### LD-001: C side of the NovaC/C interop test
+
+- **Component:** `tests/interop/interop_main.c`, a test program, not
+  shipped code.
+- **Language:** C (built with the host `cc`).
+- **Why not NovaC:** The test must show that *C code* can call NovaC
+  functions through a header that `ncc --emit=c-header` generated, and that
+  NovaC can call C back. Only a C translation unit can show that.
+- **Missing feature:** none; this is inherent to the test.
+- **Interop:**
+  - C calls `quasar_interop_*` functions, which are defined in NovaC with
+    `extern "C"`.
+  - NovaC calls the C callback through a function pointer.
+  - Ownership rule: C owns buffers it passes. NovaC never frees or keeps
+    them.
+  - Errors are returned as negative integers.
+- **Migration:** not applicable.
+
+### LD-002: Variadic libSystem entry points (planned)
+
+- **Component:** guest-visible `printf`, `fprintf`, `sprintf`, `snprintf`,
+  `open`, `openat`, `fcntl`, `ioctl`, `syslog` and their relatives, in
+  `libraries/`.
+- **Language:** C, as thin wrappers: each takes the variadic arguments and
+  calls the `v*` glibc function or a fixed-arity NovaC function.
+- **Why not NovaC:** NovaC can *call* variadic C functions but cannot
+  *define* one or use `va_list` (F-962).
+- **Interop:** each C wrapper forwards to a NovaC function with fixed
+  parameters (for example `quasar_open(path, flags, mode)`). Behaviour lives in
+  NovaC.
+- **Migration:** practical once NovaC supports defining C-variadic functions.
+
+### LD-003: Objective-C runtime (planned, undecided)
+
+- **Component:** the Objective-C runtime used by guest code.
+- **Why not NovaC:** It must parse Apple's Objective-C metadata and provide
+  `objc_msgSend` with exact register preservation. NovaC can write the
+  trampoline with `@naked` assembly in a kernel-mode module. However, the
+  existing open-source runtimes are C/C++/Objective-C:
+  - objc4: APSL-2.0;
+  - libobjc2: MIT.
+
+  Reimplementing one is a large separate project.
+- **Decision deferred to Phase 6.** The options are porting objc4,
+  extending libobjc2, or a NovaC runtime. Licences are in the research
+  report.
+
+### LD-004: Unwinding (planned, undecided)
+
+- **Component:** support for C++/Objective-C exceptions thrown inside guest
+  code.
+- **Why not NovaC:** NovaC has no unwinding (F-953). Guest unwinding uses
+  Mach-O `__unwind_info` and `__eh_frame`, and LLVM's libunwind (C++,
+  Apache-2.0 with LLVM exception) implements both.
+- **Decision deferred to Phase 6.**
+
+### LD-005: Graphics bindings (planned)
+
+- **Plan:** call Vulkan, EGL/OpenGL and Wayland client libraries from NovaC
+  through `extern "C"` declarations.
+- C is introduced only if a binding needs bitfields, unions with
+  non-trivial layout, or macros that cannot be expressed in NovaC.
+- No such need has been found yet.
+
+## 4. Build tools
+
+- **GNU make** drives the build.
+- **`ncc`** compiles every NovaC module.
+- **`cc`** is used only:
+  - as the link driver, which `ncc` invokes;
+  - to build the LD-001 test.
+
+  No C++ compiler is needed.

@@ -1,2 +1,15 @@
 # QuasarOS
-OS with Quasar emulator
+
+QuasarOS is a planned Debian-based Linux distribution. Quasar, its macOS
+application compatibility layer, is being built first, as an independent
+project.
+
+| Path | Contents | Status |
+|---|---|---|
+| [quasar/emulator/](quasar/emulator/) | The Quasar emulator, self-contained | In development (see its README) |
+
+The distribution, desktop and Debian packaging will be added only after the
+emulator passes its Phase 8 validation. Their directories (`boot/`, `debian/`,
+`desktop/`, ...) will be created when they first get content.
+
+Quasar cannot run macOS applications yet.
