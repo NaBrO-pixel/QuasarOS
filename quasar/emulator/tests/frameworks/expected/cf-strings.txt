@@ -1,0 +1,23 @@
+CFShow writes to stderr
+CFSTR: [constant] length 8
+CFSTR ptr: constant
+type: 1
+utf8: [héllo 😀] length 8
+char 1: 0x00e9, char 6: 0xd83d
+as ASCII: 0
+cstring ptr of non-ASCII is NULL: 1
+invalid UTF-8 gives NULL: 1
+latin1: [café] length 4
+equal to CFSTR: 1, same hash: 1, retain count 1
+compare: -1 -1 0
+find: 4/3 back 8 none -1/0
+prefix 1 suffix 1
+mutable: [> HELLO, WORLD] length 14
+substring: [HELLO] length 5
+int -42 double 2.750
+parts: 4
+joined: [a+b++c] length 6
+format: [obj|-7|cstr|3.14|ff|  pad|12  |☺|%|1234567890123|(null)] length 55
+append format: [n=10 0.5 1.000000e+10 4294967295 44 18446744073709551615] length 56
+stack arguments: [1 2 3 4 5 6 7 8 1.0 2.0 3.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0] length 56
+still there: [constant] length 8

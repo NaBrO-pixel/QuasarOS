@@ -85,6 +85,7 @@ extern "C" c_int quasar_NSGetExecutablePath(u8* buf, u32* size) {
     return 0;
 }
 extern "C" u64 quasar_getprogname() { unsafe { return PROGNAME; } }
+public u64 progname() { unsafe { return PROGNAME; } }
 extern "C" void quasar_setprogname(u64 name) { unsafe { PROGNAME = basename_of(name); } }
 public extern "C" c_int quasar_issetugid() {
     u64 secure = 0;

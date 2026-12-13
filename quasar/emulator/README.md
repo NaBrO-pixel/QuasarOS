@@ -46,13 +46,26 @@ the rest of QuasarOS.
       Quasar's address space;
     - `quasar deps` reports which provider resolves each import, and
       exits with status 5 when one is missing.
+  - Phase 6, initial framework compatibility (see
+    [docs/FRAMEWORKS.md](docs/FRAMEWORKS.md)):
+    - CoreFoundation: the object model, CFString (with format strings),
+      CFNumber, CFBoolean, CFNull, CFData, CFArray, CFDictionary;
+    - Foundation's C functions (`NSLog`, user and directory functions,
+      ranges, page sizes);
+    - CoreGraphics geometry, affine transforms and software bitmap
+      contexts;
+    - AppKit's `NSBeep`;
+    - C headers for exactly these functions in `include/`;
+    - the Objective-C runtime requirements investigated
+      ([docs/OBJC_RUNTIME.md](docs/OBJC_RUNTIME.md)).
 - **Not yet:**
-  - Only small command-line programs within the subset in `docs/LOADING.md`
-    and `docs/RUNTIME.md` run. Quasar cannot run macOS applications: there
-    are no frameworks or Objective-C runtime yet.
+  - Only small programs within the subsets in `docs/LOADING.md`,
+    `docs/RUNTIME.md` and `docs/FRAMEWORKS.md` run. Quasar cannot run
+    macOS applications: there is no Objective-C runtime, so no Foundation
+    or AppKit class, and no window system.
   - `quasar list` and `sdk` exit with status 6 and say which phase will
     implement them.
-- **Next:** Phase 6, framework compatibility.
+- **Next:** Phase 7, the SDK foundation.
 
 ## Building
 
@@ -72,7 +85,8 @@ The `make` targets:
 | Target | What it does |
 |---|---|
 | `make` | builds `build/out/quasar` |
-| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O fixture tests and the program tests |
+| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O fixture tests, the program tests and the framework tests |
+| `make framework-test` | builds C programs against `include/` with clang and ld64.lld and runs them under `quasar run` with Quasar's frameworks; prints SKIP if those tools are missing |
 | `make run-test` | builds small Mach-O programs with clang and ld64.lld and runs them under `quasar run`; prints SKIP if those tools are missing |
 | `make macho-test` | builds Mach-O fixtures with clang and ld64.lld and compares `quasar inspect` with llvm-objdump and llvm-nm; prints SKIP if those tools are missing |
 | `make repro-check` | builds twice in separate directories and compares the binaries |
@@ -133,11 +147,17 @@ Exit statuses:
 | `loader/` | application bundles; loading and linking Mach-O images; the libSystem subset; program start-up |
 | `memory/` | the guest address space: region map and mappings |
 | `cpu/` | native guest calls, fault capture, `%gs`, Darwin system-call trap |
+| `libraries/` | CoreFoundation (`cf/`), Foundation's C functions, variadic entry points, the framework table |
+| `graphics/` | CoreGraphics |
+| `cocoa/` | AppKit |
+| `include/` | C headers for the implemented framework APIs |
+| `runtime/` | the process runtime (RUNTIME.md) |
 | `cli/` | the `quasar` command |
 | `tests/unit/`, `tests/support/` | NovaC unit tests and their assertion helpers |
 | `tests/cli/` | CLI tests and configuration fixtures |
 | `tests/macho/` | Mach-O fixture tests (fixtures are built, not committed) |
 | `tests/run/` | program tests for `quasar run` (programs are built, not committed) |
+| `tests/frameworks/` | framework tests: C programs, expected output |
 | `tests/interop/` | NovaC/C interoperability test (C side: LANGUAGE_DECISIONS.md LD-001) |
 | `build/` | build outputs under `build/out/` (not committed) |
 | `docs/` | the documents below |
@@ -153,6 +173,8 @@ NovaC modules are named after their path from `quasar/`, for example
 | [docs/CPU_AND_MEMORY.md](docs/CPU_AND_MEMORY.md) | Execution and memory foundation, architecture coverage |
 | [docs/MACHO_INSPECTION.md](docs/MACHO_INSPECTION.md) | What `quasar inspect` reads, checks and does not support yet |
 | [docs/LOADING.md](docs/LOADING.md) | What `quasar run` loads and refuses, the libSystem subset, start-up, tests |
+| [docs/FRAMEWORKS.md](docs/FRAMEWORKS.md) | The CoreFoundation, Foundation, CoreGraphics and AppKit subsets |
+| [docs/OBJC_RUNTIME.md](docs/OBJC_RUNTIME.md) | Objective-C runtime requirements, options and recommendation |
 | [docs/LANGUAGE_DECISIONS.md](docs/LANGUAGE_DECISIONS.md) | NovaC capabilities as verified, and every non-NovaC component |
 | [docs/COMPATIBILITY_PROJECT_RESEARCH.md](docs/COMPATIBILITY_PROJECT_RESEARCH.md) | Darling, PureDarwin, Acidanthera, GNUstep, Cocotron, Apple open source, licences |
 | [docs/API_COMPATIBILITY_MATRIX.md](docs/API_COMPATIBILITY_MATRIX.md) | Every investigated API and its status |

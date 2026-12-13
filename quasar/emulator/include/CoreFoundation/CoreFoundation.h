@@ -1,0 +1,14 @@
+/* Quasar SDK: CoreFoundation, the subset Quasar implements
+ * (docs/FRAMEWORKS.md §2-4). */
+#ifndef QUASAR_COREFOUNDATION_H
+#define QUASAR_COREFOUNDATION_H
+
+#include <CoreFoundation/CFBase.h>
+#include <CoreFoundation/CFArray.h>
+#include <CoreFoundation/CFData.h>
+#include <CoreFoundation/CFDate.h>
+#include <CoreFoundation/CFDictionary.h>
+#include <CoreFoundation/CFNumber.h>
+#include <CoreFoundation/CFString.h>
+
+#endif

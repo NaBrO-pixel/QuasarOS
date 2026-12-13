@@ -10,7 +10,9 @@
 //   (pointer formats 2 and 6); every bind, lazy ones included, is bound at
 //   load time;
 // - dependencies: /usr/lib/libSystem.B.dylib, served by Quasar's own subset
-//   (loader.libsystem), and Mach-O dylibs found through @executable_path,
+//   (loader.libsystem); the CoreFoundation, Foundation, CoreGraphics and
+//   AppKit frameworks, served by Quasar's subsets (libraries.frameworks,
+//   docs/FRAMEWORKS.md); and Mach-O dylibs found through @executable_path,
 //   @loader_path or @rpath. Other system libraries and frameworks are not
 //   available; a weak dependency that is missing is skipped;
 // - no thread-local variables, Objective-C or Swift metadata, re-exports,
@@ -28,6 +30,7 @@ import emulator.memory.regions;
 import emulator.memory.space;
 import emulator.system.mapfile;
 import emulator.loader.libsystem;
+import emulator.libraries.frameworks;
 
 extern "C" {
     c_void* memcpy(c_void* dst, const c_void* src, usize n);
@@ -43,6 +46,11 @@ public constexpr usize PATH_MAX = 1024;
 // A dependency slot: an image index, or one of these.
 public constexpr i32 DEP_LIBSYSTEM = -1;
 public constexpr i32 DEP_MISSING = -2;   // a weak dependency that is not there
+// A framework Quasar provides: DEP_FRAMEWORK - its frameworks id.
+public constexpr i32 DEP_FRAMEWORK = -16;
+
+public bool is_framework_dep(i32 d) { return d <= DEP_FRAMEWORK; }
+public u32 framework_of(i32 d) { return u32(DEP_FRAMEWORK - d); }
 
 public struct Image {
     u64 data;              // the whole file, mapped until exit
@@ -174,9 +182,9 @@ result<bool, error.Error> locate(const Process& p, u32 li, str name, text.Fixed&
     bool relative = try expand(name, exe, m->path(), out);
     if (!relative) {
         // An install path on macOS (/usr/lib/..., /System/Library/...): only
-        // libSystem is provided, and the caller handled it.
+        // libSystem and the frameworks are provided, and the caller handled them.
         return err(error.make(error.Kind.Unsupported,
-            "{} depends on {}, which Quasar does not provide (only a subset of {} and dylibs found through @executable_path, @loader_path or @rpath)",
+            "{} depends on {}, which Quasar does not provide (it provides subsets of {} and of the CoreFoundation, Foundation, CoreGraphics and AppKit frameworks, and loads dylibs found through @executable_path, @loader_path or @rpath)",
             m->path(), name, libsystem.install_name()));
     }
     return ok(is_file(out->as_str()));
@@ -205,7 +213,7 @@ result<parse.Arch, error.Error> pick_x86_64(slice<const u8> f, str path) {
 result<void, error.Error> check_sections(slice<const u8> f, const parse.Image& im, const parse.Segment& g, str path) {
     str seg = bytes.name16(f, usize(g->name));
     if (text.starts_with(seg, "__OBJC")) {
-        return err(error.make(error.Kind.Unsupported, "{} contains Objective-C (segment {}), which needs the Objective-C runtime (Phase 5)", path, seg));
+        return err(error.make(error.Kind.Unsupported, "{} contains Objective-C (segment {}), which needs the Objective-C runtime (not implemented yet: docs/OBJC_RUNTIME.md)", path, seg));
     }
     for (u32 i = 0; i < g->nsects; i++) {
         parse.Section s = parse.section(f, im, g, i);
@@ -215,7 +223,7 @@ result<void, error.Error> check_sections(slice<const u8> f, const parse.Image& i
             return err(error.make(error.Kind.Unsupported, "{} uses thread-local variables (section {},{}), which are not supported yet", path, seg, name));
         }
         if (text.starts_with(name, "__objc_")) {
-            return err(error.make(error.Kind.Unsupported, "{} contains Objective-C metadata (section {},{}), which needs the Objective-C runtime (Phase 5)", path, seg, name));
+            return err(error.make(error.Kind.Unsupported, "{} contains Objective-C metadata (section {},{}), which needs the Objective-C runtime (not implemented yet: docs/OBJC_RUNTIME.md)", path, seg, name));
         }
         if (text.starts_with(name, "__swift")) {
             return err(error.make(error.Kind.Unsupported, "{} contains Swift metadata (section {},{}), which is not supported", path, seg, name));
@@ -414,6 +422,10 @@ result<void, error.Error> link_deps(Process& p, u32 idx) {
             p->images[idx].deps[k] = DEP_LIBSYSTEM;
             continue;
         }
+        if (frameworks.find(name) is some(fw)) {
+            p->images[idx].deps[k] = DEP_FRAMEWORK - i32(fw);
+            continue;
+        }
         text.Fixed located = text.Fixed.empty();
         auto found = locate(p, idx, name, &mut located);
         bool there = false;
@@ -462,6 +474,7 @@ public result<optional<u64>, error.Error> resolve(const Process& p, u32 idx, i64
         i32 d = m->deps[usize(ord - 1)];
         if (d == DEP_LIBSYSTEM) return ok(libsystem.resolve(name));
         if (d == DEP_MISSING) return ok(none);
+        if (is_framework_dep(d)) return ok(frameworks.resolve(framework_of(d), name));
         return exported(p, u32(d), name);
     }
     if (ord == 0) return exported(p, idx, name);
@@ -472,7 +485,8 @@ public result<optional<u64>, error.Error> resolve(const Process& p, u32 idx, i64
             auto a = try exported(p, i, name);
             if (a.is_some()) return ok(a);
         }
-        return ok(libsystem.resolve(name));
+        if (libsystem.resolve(name) is some(a)) return ok(some(a));
+        return ok(frameworks.any(name));
     }
     return err(error.invalid("{}: unknown special library ordinal {} for {}", m->path(), ord, name));
 }

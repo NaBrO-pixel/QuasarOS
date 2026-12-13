@@ -77,9 +77,11 @@ Dependencies are resolved in this order:
 2. Names starting with `@executable_path/`, `@loader_path/` or `@rpath/` are
    Mach-O dylibs on the host, next to the program. `@rpath` searches the
    loading image's `LC_RPATH` entries, then the executable's.
-3. Any other install name (`/usr/lib/libc++.1.dylib`,
-   `/System/Library/Frameworks/...`) is refused (status 5): Quasar does not
-   provide those libraries yet.
+3. The install names of CoreFoundation, Foundation, CoreGraphics and
+   AppKit are Quasar's own framework subsets (FRAMEWORKS.md §1). Foundation
+   re-exports CoreFoundation.
+4. Any other install name (`/usr/lib/libc++.1.dylib`, other frameworks) is
+   refused (status 5): Quasar does not provide those libraries yet.
 
 A missing dependency loaded with `LC_LOAD_WEAK_DYLIB` is skipped: its
 symbols resolve to 0, as on macOS. A missing ordinary dependency is an
@@ -105,7 +107,7 @@ images and 32 dependencies per image are supported.
 | Content | Why |
 |---|---|
 | thread-local variables (`S_THREAD_LOCAL_*` sections) | Darwin TLV descriptors need `_tlv_bootstrap` and per-thread storage (not done yet; RUNTIME.md §12) |
-| Objective-C metadata (`__objc_*` sections, `__OBJC` segment) | needs the Objective-C runtime (Phase 6) |
+| Objective-C metadata (`__objc_*` sections, `__OBJC` segment) | needs the Objective-C runtime (investigated in OBJC_RUNTIME.md, not implemented) |
 | Swift metadata (`__swift*` sections) | needs the Swift runtime; not scheduled |
 
 ### Start-up
@@ -178,6 +180,9 @@ These are the places where the direct mapping is not yet exact:
   (for example `strlen(NULL)`) is not attributed to the guest. The process
   ends with the default action of the signal (status 139 from a shell for
   SIGSEGV), without Quasar's message.
+- **`printf("%p", NULL)`:** glibc prints `(nil)`, macOS prints `0x0`.
+  The CoreFoundation and Foundation format functions print `0x0`
+  (FRAMEWORKS.md §4); the directly bound `printf` family does not.
 - **Stack-protector failures:** they end in glibc's `__stack_chk_fail`
   ("stack smashing detected", SIGABRT), not Darwin's message.
 

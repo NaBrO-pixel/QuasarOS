@@ -238,15 +238,18 @@ NovaC's own `core`/`std` library modules.
 |---|---|---|
 | `core/` | config, logging, errors, text helpers, version | Phase 1: implemented |
 | `system/` | host probes (uname, glibc version, mmap, prctl, auxv), read-only file mapping; later Darwin syscall translation | Phase 1: probes implemented. Phase 2: `mapfile.nc` |
-| `cli/` | `quasar` command | Phase 1: `help`, `version`, `info`, `doctor`, `config`. Phase 2: `inspect`. Phase 4: `run`. Phase 5: `deps`. `list`, `sdk` exit 6 with "not implemented". |
-| `tests/` | unit, CLI, interop, Mach-O fixture and program tests | Phase 1–5 |
+| `cli/` | `quasar` command | Phase 1: `help`, `version`, `info`, `doctor`, `config`. Phase 2: `inspect`. Phase 4: `run`. Phase 5: `deps`. Phase 6: `deps` lists framework imports. `list`, `sdk` exit 6 with "not implemented". |
+| `tests/` | unit, CLI, interop, Mach-O fixture, program and framework tests | Phase 1–6 |
 | `build/` | build scripts; outputs under `build/out/` (ignored) | Phase 1 |
 | `macho/` | Mach-O parser (`bytes`, `format`, `parse`), fixups and exports | Phase 2: implemented for inspection (see MACHO_INSPECTION.md). Phase 4: `fixups.nc`, `exports.nc` |
 | `cpu/` | guest calls, fault capture, `%gs`, Darwin syscall trap | Phase 3: implemented (`guest.nc`, `trap.nc`) |
 | `memory/` | guest address space bookkeeping and mappings | Phase 3: implemented (`regions.nc`, `space.nc`) |
 | `loader/` | bundles, mapping, binding, entry | Phase 2: `bundle.nc` (XML Info.plist). Phase 4: `image.nc`, `libsystem.nc`, `shims.nc`, `launch.nc` (see LOADING.md) |
 | `runtime/` | process runtime: errno, files, time, system information, signals, threads, raw system calls | Phase 5: implemented for command-line programs (see RUNTIME.md) |
-| `libraries/`, `cocoa/`, `graphics/` | framework compatibility | Phase 6 |
+| `libraries/` | CoreFoundation (`cf/`), Foundation's C functions, variadic trampolines, framework table | Phase 6: initial subsets (see FRAMEWORKS.md) |
+| `graphics/` | CoreGraphics geometry and software bitmap contexts | Phase 6: initial subset |
+| `cocoa/` | AppKit | Phase 6: `NSBeep` only; classes need the Objective-C runtime (OBJC_RUNTIME.md) |
+| `include/` | C headers for the implemented APIs | Phase 6 |
 | `devices/` | IOKit-facing device emulation | not scheduled |
 
 Directories without code are not created (project rule).

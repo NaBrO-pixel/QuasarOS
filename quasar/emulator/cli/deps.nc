@@ -3,8 +3,8 @@
 // Loads a program the way `run` would, without running it or applying its
 // fixups, and reports each image's dependencies and every symbol it
 // imports, with what provides it: Quasar's libSystem subset (and whether
-// Quasar implements the function or binds it to glibc), another loaded
-// image, or nothing. Exit status 0 when everything the program needs is
+// Quasar implements the function or binds it to glibc), one of Quasar's
+// framework subsets (docs/FRAMEWORKS.md), another loaded image, or nothing. Exit status 0 when everything the program needs is
 // there, 5 when something is missing; a program that cannot be loaded at
 // all fails as `run` would.
 @mode(controlled) module emulator.cli.deps;
@@ -15,6 +15,7 @@ import emulator.memory.space;
 import emulator.system.host;
 import emulator.loader.image;
 import emulator.loader.libsystem;
+import emulator.libraries.frameworks;
 
 struct Tally {
     const image.Process* p;
@@ -31,6 +32,10 @@ void print_found(const image.Process& p, u32 idx, const image.Import& im) {
         i32 d = m->deps[usize(ord - 1)];
         if (d >= 0) {
             io.println("    {}  {}", im->name, p->images[u32(d)].path());
+            return;
+        }
+        if (image.is_framework_dep(d)) {
+            io.println("    {}  {} (Quasar)", im->name, frameworks.name(image.framework_of(d)));
             return;
         }
         if (libsystem.provider(im->name) is some(v)) {
@@ -82,6 +87,8 @@ public result<i32, error.Error> run(str path) {
             str<'static> weak = image.dependency_weak(m, k) ? " (weak)" : "";
             if (d == image.DEP_LIBSYSTEM) {
                 io.println("  needs {}{}: Quasar's libSystem subset", name, weak);
+            } else if (image.is_framework_dep(d)) {
+                io.println("  needs {}{}: Quasar's {} subset", name, weak, frameworks.name(image.framework_of(d)));
             } else if (d == image.DEP_MISSING) {
                 io.println("  needs {}{}: not found (its symbols resolve to 0)", name, weak);
             } else {

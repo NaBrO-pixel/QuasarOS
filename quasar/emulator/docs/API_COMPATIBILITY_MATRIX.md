@@ -1,10 +1,12 @@
 # API compatibility matrix
 
-Phase 0 inventory, 2026-12-12; updated for Phase 5.
+Phase 0 inventory, 2026-12-12; updated for Phase 6.
 
 Quasar implements parts of the Darwin base (section 1) for command-line
 programs: loading (Phase 4) and an early runtime (Phase 5, RUNTIME.md).
-No framework in sections 2 and 3 is implemented. A row changes only when
+Phase 6 added the C-callable subsets of CoreFoundation, Foundation,
+CoreGraphics and AppKit listed in FRAMEWORKS.md. No Objective-C class is
+implemented. A row changes only when
 code and tests exist. The test files are then named in the Test coverage
 column.
 
@@ -54,9 +56,9 @@ column.
 
 | API/framework | Category | Interface status | Existing implementation | Declarations | Runtime | Developer SDK | Test coverage | Compatibility status | Legal notes |
 |---|---|---|---|---|---|---|---|---|---|
-| Objective-C runtime (Apple ABI v2 metadata, `objc_msgSend`) | A (runtime API) / B (metadata layout, documented only by objc4 source) | partial | objc4 (APSL); libobjc2 (MIT, different ABI) | none | none | none | none | planned (Phase 6, LD-003) | — |
-| CoreFoundation (CFString, CFArray, CFDictionary, CFRunLoop) | A | documented | Apple CF-Lite (APSL); darling-corefoundation (MPL-2.0 + per-file); swift-corelibs-foundation's CF (Apache-2.0) | none | none | none | none | planned (Phase 6) | Apache-2.0 copy preferred |
-| Foundation (NSString, collections, NSData, NSDate, NSURL, NSError) | A | documented | GNUstep base (LGPL-2.1); darling-foundation (LGPL-2.1); Cocotron (MIT); PureDarwin (MPL/BSD) | none | none | none | none | planned (Phase 6) | Binary compatibility needs Apple's class layouts |
+| Objective-C runtime (Apple ABI v2 metadata, `objc_msgSend`) | A (runtime API) / B (metadata layout, documented only by objc4 source) | partial | objc4 (APSL); libobjc2 (MIT, different ABI) | none | none | none | refusal tested (`tests/frameworks`: objc-class) | planned; requirements and recommendation in OBJC_RUNTIME.md (LD-003) | — |
+| CoreFoundation (CFString, CFArray, CFDictionary, CFRunLoop) | A | documented | Apple CF-Lite (APSL); darling-corefoundation (MPL-2.0 + per-file); swift-corelibs-foundation's CF (Apache-2.0) | `include/CoreFoundation/` | `libraries/cf/` (127 symbols: base, CFString with formats, CFNumber/Boolean/Null, CFData, CFArray, CFDictionary) | none | `tests/unit/test_frameworks.nc`; `tests/frameworks` (cf-strings, cf-collections, negative cases) | partial (FRAMEWORKS.md §2–4); no CFRunLoop, CFURL, CFDate objects, property lists | Written from Apple's documentation; no code copied |
+| Foundation (NSString, collections, NSData, NSDate, NSURL, NSError) | A | documented | GNUstep base (LGPL-2.1); darling-foundation (LGPL-2.1); Cocotron (MIT); PureDarwin (MPL/BSD) | `include/Foundation/` (C functions only) | `libraries/foundation.nc` (14 C functions: NSLog, paths, user names, ranges, page sizes); classes need the Objective-C runtime | none | `tests/frameworks` (foundation, foundation-only) | partial: C functions only (FRAMEWORKS.md §5) | Binary compatibility needs Apple's class layouts |
 | Security / CommonCrypto | A (API) | documented | Apple open-source Security, CommonCrypto (APSL) | none | none | none | none | planned (later) | — |
 | CFNetwork / NSURLSession | A | documented | Darling cfnetwork (licence not inspected) | none | none | none | none | planned (later) | — |
 | SystemConfiguration | A | documented | Apple configd (APSL) | none | none | none | none | planned (later) | — |
@@ -66,8 +68,8 @@ column.
 
 | API/framework | Category | Interface status | Existing implementation | Declarations | Runtime | Developer SDK | Test coverage | Compatibility status | Legal notes |
 |---|---|---|---|---|---|---|---|---|---|
-| AppKit (NSApplication, NSWindow, NSEvent, NSMenu, controls) | A | documented | Cocotron (MIT); GNUstep gui (LGPL-2.1); darling-appkit (GPL-3.0); PureDarwin (MPL/BSD claim) | none | none | none | none | planned (Phase 6) | No Apple artwork may be copied |
-| CoreGraphics (Quartz 2D) | A | documented | Cocotron (MIT); PureDarwin (project claim) | none | none | none | none | planned (Phase 6) | — |
+| AppKit (NSApplication, NSWindow, NSEvent, NSMenu, controls) | A | documented | Cocotron (MIT); GNUstep gui (LGPL-2.1); darling-appkit (GPL-3.0); PureDarwin (MPL/BSD claim) | `include/AppKit/` (`NSBeep`) | `cocoa/appkit.nc` (`NSBeep` only) | none | `tests/unit/test_frameworks.nc` | planned: classes need the Objective-C runtime and a window-system backend | No Apple artwork may be copied |
+| CoreGraphics (Quartz 2D) | A | documented | Cocotron (MIT); PureDarwin (project claim) | `include/CoreGraphics/` | `graphics/` (80 symbols: geometry, affine transforms, RGB/gray 8-bit bitmap contexts, rect and ellipse fills) | none | `tests/unit/test_frameworks.nc`; `tests/frameworks` (graphics) | partial (FRAMEWORKS.md §6); no paths, images, text, clipping | — |
 | CoreText | A | documented | PureDarwin (project claim) | none | none | none | none | planned | — |
 | QuartzCore / Core Animation | A | documented | PureDarwin (project claim) | none | none | none | none | planned | — |
 | OpenGL / CGL | A (deprecated) | documented | Mesa (MIT) as backend; CGL glue in Darling/PureDarwin | none | none | none | none | planned | — |

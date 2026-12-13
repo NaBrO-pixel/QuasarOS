@@ -1,0 +1,158 @@
+// emulator.libraries.frameworks: the macOS frameworks Quasar provides,
+// by install name, and the symbols each one exports
+// (docs/FRAMEWORKS.md §1).
+//
+// A dependency on one of these install names is served by Quasar's own
+// implementation instead of a Mach-O file, as libSystem is. Foundation
+// re-exports CoreFoundation, as on macOS, so a program linked only
+// against Foundation finds the CF functions through it.
+@mode(controlled) module emulator.libraries.frameworks;
+import emulator.cocoa.appkit;
+import emulator.graphics.bitmap;
+import emulator.graphics.geometry;
+import emulator.libraries.cf.array;
+import emulator.libraries.cf.base;
+import emulator.libraries.cf.data;
+import emulator.libraries.cf.dictionary;
+import emulator.libraries.cf.format;
+import emulator.libraries.cf.number;
+import emulator.libraries.cf.object;
+import emulator.libraries.cf.string;
+import emulator.libraries.foundation;
+import emulator.libraries.variadic;
+
+public constexpr u32 CORE_FOUNDATION = 0;
+public constexpr u32 FOUNDATION = 1;
+public constexpr u32 CORE_GRAPHICS = 2;
+public constexpr u32 APPKIT = 3;
+public constexpr u32 COUNT = 4;
+
+public str<'static> install_name(u32 id) {
+    if (id == CORE_FOUNDATION) return "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation";
+    if (id == FOUNDATION) return "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation";
+    if (id == CORE_GRAPHICS) return "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics";
+    return "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit";
+}
+
+public str<'static> name(u32 id) {
+    if (id == CORE_FOUNDATION) return "CoreFoundation";
+    if (id == FOUNDATION) return "Foundation";
+    if (id == CORE_GRAPHICS) return "CoreGraphics";
+    return "AppKit";
+}
+
+public optional<u32> find(str install) {
+    for (u32 i = 0; i < COUNT; i++) {
+        if (base.same(install_name(i), install)) return some(i);
+    }
+    return none;
+}
+
+static bool READY = false;
+
+// Registers the types and fills the data symbols (once, before a guest
+// runs: at load time, single-threaded).
+public void init() {
+    unsafe {
+        if (READY) return;
+        READY = true;
+    }
+    object.init();
+    string.init();
+    number.init();
+    data.init();
+    array.init();
+    dictionary.init();
+    geometry.init();
+    bitmap.init();
+}
+
+optional<u64> core_foundation(str n) {
+    if (object.lookup(n) is some(a)) return some(a);
+    if (string.lookup(n) is some(a)) return some(a);
+    if (number.lookup(n) is some(a)) return some(a);
+    if (data.lookup(n) is some(a)) return some(a);
+    if (array.lookup(n) is some(a)) return some(a);
+    if (dictionary.lookup(n) is some(a)) return some(a);
+    if (format.lookup(n) is some(a)) return some(a);
+    return variadic.core_foundation(n);
+}
+
+// The address of symbol n in framework id.
+public optional<u64> resolve(u32 id, str n) {
+    init();
+    if (id == CORE_FOUNDATION) return core_foundation(n);
+    if (id == FOUNDATION) {
+        if (foundation.lookup(n) is some(a)) return some(a);
+        if (variadic.foundation(n) is some(a)) return some(a);
+        return core_foundation(n);   // re-exported
+    }
+    if (id == CORE_GRAPHICS) {
+        if (geometry.lookup(n) is some(a)) return some(a);
+        return bitmap.lookup(n);
+    }
+    return appkit.lookup(n);
+}
+
+// Any framework's symbol n (flat namespace lookups).
+public optional<u64> any(str n) {
+    for (u32 i = 0; i < COUNT; i++) {
+        if (resolve(i, n) is some(a)) return some(a);
+    }
+    return none;
+}
+
+// The symbols each framework defines itself (Foundation's re-exported CF
+// symbols are CoreFoundation's), for `quasar deps`, the SDK's link stubs
+// and the tests.
+public u32 symbol_count(u32 id) {
+    if (id == CORE_FOUNDATION) {
+        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + format.COUNT + 2;
+    }
+    if (id == FOUNDATION) return foundation.COUNT + 1;
+    if (id == CORE_GRAPHICS) return geometry.COUNT + bitmap.COUNT;
+    return appkit.COUNT;
+}
+
+public str<'static> symbol(u32 id, u32 i) {
+    u32 k = i;
+    if (id == CORE_FOUNDATION) {
+        if (k < object.COUNT) return object.name(k);
+        k = k - object.COUNT;
+        if (k < string.COUNT) return string.name(k);
+        k = k - string.COUNT;
+        if (k < number.COUNT) return number.name(k);
+        k = k - number.COUNT;
+        if (k < data.COUNT) return data.name(k);
+        k = k - data.COUNT;
+        if (k < array.COUNT) return array.name(k);
+        k = k - array.COUNT;
+        if (k < dictionary.COUNT) return dictionary.name(k);
+        k = k - dictionary.COUNT;
+        if (k < format.COUNT) return format.name(k);
+        k = k - format.COUNT;
+        return k == 0 ? "_CFStringCreateWithFormat" : "_CFStringAppendFormat";
+    }
+    if (id == FOUNDATION) {
+        if (k < foundation.COUNT) return foundation.name(k);
+        return "_NSLog";
+    }
+    if (id == CORE_GRAPHICS) {
+        if (k < geometry.COUNT) return geometry.name(k);
+        return bitmap.name(k - geometry.COUNT);
+    }
+    return appkit.name(k);
+}
+
+// Whether symbol n of framework id is data (a variable) rather than a
+// function, for the SDK's link stubs.
+public bool is_data(str n) {
+    return base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
+           base.same(n, "_CGPointZero") || base.same(n, "_CGSizeZero") || base.same(n, "_CGRectNull") ||
+           base.same(n, "_CGRectInfinite") || base.same(n, "_CGAffineTransformIdentity");
+}
+
+bool starts(str s, str p) {
+    if (s.len < p.len) return false;
+    return base.same(s.sub(0, p.len), p);
+}

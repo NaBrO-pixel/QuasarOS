@@ -1,0 +1,6 @@
+~needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
+~needs /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit: Quasar's AppKit subset
+~___CFConstantStringClassReference  Foundation (Quasar)
+~_NSBeep  AppKit (Quasar)
+~_CFStringGetCString  Foundation (Quasar)
+~Result: everything needed is available

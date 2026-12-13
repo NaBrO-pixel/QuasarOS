@@ -1,0 +1,2 @@
+~contains Objective-C metadata
+~which needs the Objective-C runtime (not implemented yet: docs/OBJC_RUNTIME.md)

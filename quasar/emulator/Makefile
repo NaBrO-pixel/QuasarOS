@@ -6,7 +6,8 @@
 # read except the NovaC library and the system's glibc.
 #
 #   make                build $(OUT)/quasar
-#   make test           unit, interop, CLI, Mach-O fixture and program tests
+#   make test           unit, interop, CLI, Mach-O fixture, program and
+#                       framework tests
 #   make repro-check    build twice in separate directories and compare
 #   make clean
 
@@ -22,12 +23,14 @@ HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 ROOT := $(abspath $(HERE)/..)
 GEN := $(OUT)/gen
 NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
+# glibc's libm: CoreGraphics' rotations (sin, cos) and rounding.
+LIBS := -lm
 
-SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime -name '*.nc')
-UNIT_TESTS := text error_log config host macho regions memory cpu trap loader runtime
+SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime $(HERE)/libraries $(HERE)/graphics $(HERE)/cocoa -name '*.nc')
+UNIT_TESTS := text error_log config host macho regions memory cpu trap loader runtime frameworks
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: all test unit-test interop-test cli-test macho-test run-test repro-check clean check-ncc
+.PHONY: all test unit-test interop-test cli-test macho-test run-test framework-test repro-check clean check-ncc
 
 all: $(OUT)/quasar
 
@@ -42,10 +45,10 @@ $(GEN)/emulator/buildinfo.nc: check-ncc
 	 if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
 
 $(OUT)/quasar: $(SOURCES) $(GEN)/emulator/buildinfo.nc
-	$(NC) $(HERE)/cli/main.nc -o $@
+	$(NC) $(HERE)/cli/main.nc -o $@ $(LIBS)
 
 $(OUT)/test_%: $(HERE)/tests/unit/test_%.nc $(SOURCES) $(TEST_SUPPORT) $(GEN)/emulator/buildinfo.nc
-	$(NC) $< -o $@
+	$(NC) $< -o $@ $(LIBS)
 
 $(OUT)/interop.h: $(HERE)/tests/interop/interop.nc $(SOURCES) | check-ncc
 	@mkdir -p $(OUT)
@@ -55,7 +58,7 @@ $(OUT)/interop_c.o: $(HERE)/tests/interop/interop_c.c $(OUT)/interop.h
 	$(CC) $(CFLAGS) -I$(OUT) -c $< -o $@
 
 $(OUT)/test_interop: $(HERE)/tests/interop/interop.nc $(OUT)/interop_c.o
-	$(NC) $< $(OUT)/interop_c.o -o $@
+	$(NC) $< $(OUT)/interop_c.o -o $@ $(LIBS)
 
 unit-test: $(addprefix $(OUT)/test_,$(UNIT_TESTS))
 	@set -e; for t in $(UNIT_TESTS); do $(OUT)/test_$$t; done
@@ -76,7 +79,10 @@ macho-test: $(OUT)/quasar
 run-test: $(OUT)/quasar
 	sh $(HERE)/tests/run/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/run)
 
-test: unit-test interop-test cli-test macho-test run-test
+framework-test: $(OUT)/quasar
+	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
+
+test: unit-test interop-test cli-test macho-test run-test framework-test
 
 repro-check:
 	rm -rf $(OUT)/repro-a $(OUT)/repro-b

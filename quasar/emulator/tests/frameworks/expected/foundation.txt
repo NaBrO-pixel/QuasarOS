@@ -1,0 +1,16 @@
+~] hello from NSLog: object 42 1.5
+~] ends with a newline
+~home matches $HOME: 1
+~same object twice: 1
+~temporary: /
+~user name is set: 1
+~full name is set: 1
+~documents: 1 ~/Documents
+~application support: 3
+~  ~/Library/Application Support
+~  /Library/Application Support
+~  /System/Library/Application Support
+~caches expanded: 1
+~union 2/8 intersection 4/3 disjoint 0/0
+~page 4096 (2^12), up 8192, down 4096, memory > 0: 1
+~done

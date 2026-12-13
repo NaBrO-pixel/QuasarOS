@@ -1,8 +1,8 @@
 # Quasar SDK architecture
 
 Status: design only. **No SDK exists yet.** `quasar sdk` exits with status 6,
-"not implemented". SDK work starts in Phase 7, after the Phase 6 runtime
-implementations it would expose.
+"not implemented". SDK work starts in Phase 7. The C headers for the Phase 6
+frameworks are in `include/` (FRAMEWORKS.md §8).
 
 ## 1. Four separate deliverables
 

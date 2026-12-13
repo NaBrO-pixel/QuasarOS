@@ -1,0 +1,3 @@
+~_CFURLGetString  MISSING
+~CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
+~Result: cannot run: 1 symbol is missing

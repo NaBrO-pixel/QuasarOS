@@ -175,7 +175,8 @@ void cmd_info(const config.Config& c) {
     io.println("  x86_64 Mach-O:  native execution {}; command-line programs within the loading subset run",
                x86 ? "is possible on this host" : "is not possible on this host");
     io.println("  arm64 Mach-O:   not supported");
-    io.println("  applications:   none (no frameworks or Objective-C runtime yet)");
+    io.println("  frameworks:     C-function subsets of CoreFoundation, Foundation, CoreGraphics, AppKit");
+    io.println("  applications:   none (no Objective-C runtime yet: docs/OBJC_RUNTIME.md)");
     io.println("");
     io.println("Subsystems");
     io.println("  core       implemented: configuration, logging, errors");
@@ -187,9 +188,9 @@ void cmd_info(const config.Config& c) {
     io.println("  loader     implemented: Mach-O loading and linking, a libSystem subset (docs/LOADING.md)");
     io.println("  runtime    implemented: files, errno, time, system information, signals, threads,");
     io.println("             a subset of Darwin system calls (docs/RUNTIME.md)");
-    io.println("  libraries  planned (Phase 6)");
-    io.println("  cocoa      planned (Phase 6)");
-    io.println("  graphics   planned (Phase 6)");
+    io.println("  libraries  partial: CoreFoundation and Foundation C APIs (docs/FRAMEWORKS.md)");
+    io.println("  cocoa      partial: AppKit's NSBeep; classes need the Objective-C runtime");
+    io.println("  graphics   partial: CoreGraphics geometry and bitmap contexts");
     io.println("  sdk        planned (Phase 7)");
     io.println("");
     io.println("Configuration");

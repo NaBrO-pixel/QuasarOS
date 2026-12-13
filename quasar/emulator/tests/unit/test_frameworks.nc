@@ -1,0 +1,176 @@
+// Unit tests of the framework subsets (docs/FRAMEWORKS.md): the symbol
+// tables (every listed symbol resolves, in its own framework, with no
+// duplicates; Foundation re-exports CoreFoundation; unknown names do
+// not resolve), the data/function split used by the SDK's link stubs,
+// and the CoreFoundation internals: numbers and their lossy conversions,
+// string encodings and the encodings refused, comparison, search and
+// hashing, retain counts, and dictionaries.
+@mode(controlled) module test_frameworks;
+import emulator.libraries.frameworks;
+import emulator.libraries.cf.base;
+import emulator.libraries.cf.buf;
+import emulator.libraries.cf.number;
+import emulator.libraries.cf.string;
+import emulator.libraries.cf.dictionary;
+import emulator.tests.support.check;
+
+void test_tables() {
+    frameworks.init();
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 127, "CoreFoundation: 127 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 14, "Foundation: 14 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
+    u32 unresolved = 0;
+    u32 misnamed = 0;
+    u32 duplicates = 0;
+    for (u32 f = 0; f < frameworks.COUNT; f++) {
+        for (u32 i = 0; i < frameworks.symbol_count(f); i++) {
+            str n = frameworks.symbol(f, i);
+            if (n.len < 2 || !base.same(n.sub(0, 1), "_")) misnamed++;
+            if (frameworks.resolve(f, n).is_none()) unresolved++;
+            for (u32 j = 0; j < i; j++) {
+                if (base.same(frameworks.symbol(f, j), n)) duplicates++;
+            }
+        }
+    }
+    check.that(unresolved == 0, "tables: every listed symbol resolves in its framework");
+    check.that(misnamed == 0, "tables: every symbol has the leading underscore");
+    check.that(duplicates == 0, "tables: no symbol is listed twice");
+
+    // Foundation re-exports CoreFoundation; the others do not.
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_CFRelease").is_some(), "Foundation re-exports _CFRelease");
+    check.that(frameworks.resolve(frameworks.CORE_GRAPHICS, "_CFRelease").is_none(), "CoreGraphics does not");
+    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_NSLog").is_none(), "CoreFoundation has no _NSLog");
+    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_CFURLGetString").is_none(), "unimplemented: _CFURLGetString");
+    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "CFRelease").is_none(), "no match without the underscore");
+    check.that(frameworks.any("_CGRectUnion").is_some(), "flat lookup finds _CGRectUnion");
+    check.that(frameworks.any("_CGRectMake").is_none(), "_CGRectMake is a header inline, not a symbol");
+    check.that(frameworks.any("_NSApplicationMain").is_none(), "flat lookup: _NSApplicationMain is not there");
+
+    // Install names.
+    check.that(frameworks.find("/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation").is_some(),
+               "Foundation's install name is known");
+    check.that(frameworks.find("/System/Library/Frameworks/Foundation.framework/Foundation").is_none(),
+               "an unversioned path is not an install name");
+    check.that(frameworks.find("/System/Library/Frameworks/Metal.framework/Versions/A/Metal").is_none(), "Metal is not served");
+
+    // Data symbols.
+    check.that(frameworks.is_data("___CFConstantStringClassReference"), "data: the string class word");
+    check.that(frameworks.is_data("_kCFBooleanTrue"), "data: kCFBooleanTrue");
+    check.that(frameworks.is_data("_CGRectZero"), "data: CGRectZero");
+    check.that(!frameworks.is_data("_CFRelease"), "function: CFRelease");
+    check.that(!frameworks.is_data("_CGRectMake"), "function: CGRectMake");
+    u32 data = 0;
+    for (u32 i = 0; i < frameworks.symbol_count(frameworks.CORE_FOUNDATION); i++) {
+        if (frameworks.is_data(frameworks.symbol(frameworks.CORE_FOUNDATION, i))) data++;
+    }
+    check.that(data > 0 && data < 30, "data: a handful of CoreFoundation symbols are variables");
+}
+
+void test_numbers() {
+    u64 n = number.make_int(300);
+    check.that(base.type_of(n) == base.TYPE_NUMBER, "number: type");
+    check.that(base.retain_count(n) == 1, "number: created with one retain");
+    u64[1] out = {};
+    u64 p = u64(addr(&out[0]));
+    check.that(number.get_value(n, number.SINT32, p), "number: 300 fits SInt32");
+    check.that(base.load32(p) == 300, "number: ... as 300");
+    check.that(!number.get_value(n, number.SINT8, p), "number: 300 does not fit SInt8 (lossy)");
+    check.that(base.load8(p) == 44, "number: ... and is truncated to 44");
+    u64 d = number.make_double(2.5);
+    check.that(!number.get_value(d, number.SINT64, p), "number: 2.5 to SInt64 is lossy");
+    check.that(base.load64(p) == 2, "number: ... giving 2");
+    check.that(number.get_value(d, number.FLOAT64, p), "number: 2.5 as double");
+    u64 two = number.make_int(2);
+    u64 two_f = number.make_double(2.0);
+    check.that(number.compare(two, two_f) == 0, "number: 2 == 2.0");
+    check.that(number.compare(two, d) < 0, "number: 2 < 2.5");
+    check.that(number.compare(d, two) > 0, "number: 2.5 > 2");
+
+    buf.Buf b = buf.make();
+    number.double_text(0.1, &mut b);
+    check.str_eq(buf.view(&b), "0.1", "number: shortest text of 0.1");
+    b.len = 0;
+    number.double_text(1.0 / 3.0, &mut b);
+    check.str_eq(buf.view(&b), "0.3333333333333333", "number: 1/3 round-trips");
+    buf.release(&mut b);
+
+    check.that(base.type_of(number.true_obj()) == base.TYPE_BOOLEAN, "boolean: type");
+    check.that(base.type_of(number.null_obj()) == base.TYPE_NULL, "null: type");
+    check.that(!base.is_heap(number.true_obj()), "boolean: static (immortal)");
+    base.retain(n);
+    check.that(base.retain_count(n) == 2, "retain: count 2");
+    check.that(!base.release(n), "release: not freed at 2");
+    check.that(base.release(n), "release: freed at 1");
+    check.that(base.release(d) && base.release(two) && base.release(two_f), "release: the others are freed");
+}
+
+void test_strings() {
+    u64 s = string.from_str("héllo");
+    check.that(string.length(s) == 5, "string: 5 UTF-16 units");
+    check.that(string.at(s, 1) == u16(0xe9), "string: é decoded");
+    buf.Buf b = buf.make();
+    check.that(string.encode(s, string.ENC_LATIN1, &mut b), "string: é encodes to Latin-1");
+    check.that(b.len == 5, "string: ... in 5 bytes");
+    b.len = 0;
+    check.that(!string.encode(s, string.ENC_ASCII, &mut b), "string: é does not encode to ASCII");
+    b.len = 0;
+    check.that(string.encode(s, string.ENC_UTF8, &mut b), "string: UTF-8");
+    check.that(b.len == 6, "string: ... in 6 bytes");
+    buf.release(&mut b);
+
+    // Invalid UTF-8 (a lone continuation byte) is refused.
+    u8[2] bad = {0x80, 0x41};
+    check.that(string.from_bytes(u64(addr(&bad[0])), 2, string.ENC_UTF8) == 0, "string: invalid UTF-8 refused");
+    check.that(!string.supported(0x0c01), "string: an unsupported encoding is refused");
+    check.that(string.supported(string.ENC_UTF16LE), "string: UTF-16LE supported");
+
+    u64 a = string.from_str("Apple");
+    u64 a2 = string.from_str("apple");
+    check.that(string.compare_range(a, 0, 5, a2, 0) < 0, "compare: A < a");
+    check.that(string.compare_range(a, 0, 5, a2, string.COMPARE_CASE_INSENSITIVE) == 0, "compare: case-insensitive");
+    check.that(!string.equal(a, a2), "equal: case matters");
+    check.that(string.hash(a) == string.hash(string.from_str("Apple")), "hash: equal strings hash equally");
+    u64 pl = string.from_str("pl");
+    string.Range r = string.find(a, pl, 0, 5, 0);
+    check.that(r.loc == 2 && r.len == 2, "find: pl at 2");
+    string.Range r2 = string.find(a, string.from_str("xyz"), 0, 5, 0);
+    check.that(r2.loc == -1 && r2.len == 0, "find: not found is {-1, 0}");
+    string.Range r3 = string.find(a, pl, 0, 5, string.COMPARE_ANCHORED);
+    check.that(r3.loc == -1, "find: anchored does not match in the middle");
+
+    u64 m = string.empty_mutable();
+    check.that(string.is_mutable(m), "mutable: flag");
+    check.that(!string.is_mutable(a), "immutable: no flag");
+    string.append(m, a);
+    string.append(m, pl);
+    check.that(string.length(m) == 7, "append: 7 units");
+}
+
+void test_dictionary() {
+    u64 d = dictionary.quasar_CFDictionaryCreateMutable(0, 0, 0, 0);
+    check.that(base.type_of(d) == base.TYPE_DICTIONARY, "dictionary: type");
+    for (u64 i = 1; i <= 200; i++) dictionary.quasar_CFDictionarySetValue(d, i * 16, i);
+    check.that(dictionary.count(d) == 200, "dictionary: 200 entries");
+    check.that(dictionary.quasar_CFDictionaryGetValue(d, 16 * 77) == 77, "dictionary: lookup after growth");
+    check.that(dictionary.quasar_CFDictionaryGetValue(d, 8) == 0, "dictionary: absent key");
+    dictionary.quasar_CFDictionarySetValue(d, 16, 999);
+    check.that(dictionary.count(d) == 200, "dictionary: set replaces");
+    check.that(dictionary.quasar_CFDictionaryGetValue(d, 16) == 999, "dictionary: ... the value");
+    dictionary.quasar_CFDictionaryAddValue(d, 32, 5);
+    check.that(dictionary.quasar_CFDictionaryGetValue(d, 32) == 2, "dictionary: add keeps an existing value");
+    for (u64 i = 1; i <= 200; i += 2) dictionary.quasar_CFDictionaryRemoveValue(d, i * 16);
+    check.that(dictionary.count(d) == 100, "dictionary: 100 left after removals");
+    check.that(dictionary.find(d, 16 * 3) == -1, "dictionary: removed key gone");
+    check.that(dictionary.quasar_CFDictionaryGetValue(d, 16 * 4) == 4, "dictionary: kept key still there");
+    check.that(dictionary.key_at(d, 0) == 32, "dictionary: insertion order kept");
+    check.that(base.release(d), "dictionary: freed");
+}
+
+i32 main() {
+    test_tables();
+    test_numbers();
+    test_strings();
+    test_dictionary();
+    return check.finish("test_frameworks");
+}

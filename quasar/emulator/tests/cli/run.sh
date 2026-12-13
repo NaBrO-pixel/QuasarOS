@@ -37,14 +37,15 @@ expect "no command"        2 out "usage: quasar" --
 expect "help"              0 out "usage: quasar" -- help
 expect "--help"            0 out "Commands:" -- --help
 expect "-h"                0 out "Commands:" -- -h
-expect "version"           0 out "quasar 0.1.0-dev (development phase 5 of 8)" -- version
+expect "version"           0 out "quasar 0.1.0-dev (development phase 6 of 8)" -- version
 expect "--version"         0 out "quasar 0.1.0-dev" -- --version
 expect "version extra"     2 err "'version' takes no arguments" -- version x
 
 # info reports real host data and the build compiler.
 expect "info"              0 out "Built with ncc" -- info
 expect "info host"         0 out "glibc:" -- info
-expect "info honest"       0 out "applications:   none (no frameworks or Objective-C runtime yet)" -- info
+expect "info honest"       0 out "applications:   none (no Objective-C runtime yet: docs/OBJC_RUNTIME.md)" -- info
+expect "info frameworks"   0 out "frameworks:     C-function subsets of CoreFoundation, Foundation, CoreGraphics, AppKit" -- info
 expect "info loader"       0 out "loader     implemented: Mach-O loading and linking" -- info
 expect "info prefix"       0 out "prefix:   $T/home/.local/share/quasar" -- info
 
