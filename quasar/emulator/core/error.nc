@@ -15,6 +15,7 @@ public enum Kind : u8 {
     Io,             // an operating-system call failed: exit 4
     Unsupported,    // the input or host is not supported: exit 5
     NotImplemented, // the feature is planned but not written yet: exit 6
+    Invalid,        // an input file is malformed: exit 7
     Internal,       // a bug in Quasar: exit 70
 }
 
@@ -61,6 +62,7 @@ public i32 exit_status_of(Kind k) {
         case Kind.Io: return 4;
         case Kind.Unsupported: return 5;
         case Kind.NotImplemented: return 6;
+        case Kind.Invalid: return 7;
         case Kind.Internal: return 70;
     }
 }
@@ -76,6 +78,13 @@ Error from_buffer(Kind k, i32 code, const Buffer& b) {
     Buffer b = Buffer{.len = 0, .cut = false};
     fmt.write(&mut b, &args);
     return from_buffer(k, 0, &b);
+}
+
+// error.invalid("...") is error.make(Kind.Invalid, "...").
+@format public Error invalid(fmt.Args args) {
+    Buffer b = Buffer{.len = 0, .cut = false};
+    fmt.write(&mut b, &args);
+    return from_buffer(Kind.Invalid, 0, &b);
 }
 
 // An Io error carrying errno; Display appends the C library's text for it.

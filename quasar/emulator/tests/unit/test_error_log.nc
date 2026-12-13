@@ -15,6 +15,7 @@ int main(void) {
     check.that(error.exit_status_of(error.Kind.Io) == 4, "exit Io");
     check.that(error.exit_status_of(error.Kind.Unsupported) == 5, "exit Unsupported");
     check.that(error.exit_status_of(error.Kind.NotImplemented) == 6, "exit NotImplemented");
+    check.that(error.exit_status_of(error.Kind.Invalid) == 7, "exit Invalid");
     check.that(error.exit_status_of(error.Kind.Internal) == 70, "exit Internal");
 
     // Display appends the C library's text for errno 2 (ENOENT).

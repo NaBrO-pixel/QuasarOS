@@ -167,7 +167,8 @@ for diagnostics and `dladdr`.
 
 - Every fallible operation returns `result<T, core.error.Error>`.
 - An `Error` carries:
-  - a `Kind`: usage, config, io, unsupported, not-implemented, internal;
+  - a `Kind`: usage, config, io, unsupported, not-implemented, invalid
+    (malformed input, Phase 2), internal;
   - an optional errno;
   - a message of up to 200 bytes (longer messages are truncated, never
     overflow).
@@ -179,6 +180,7 @@ for diagnostics and `dladdr`.
   - 4 io;
   - 5 unsupported;
   - 6 not implemented;
+  - 7 invalid input;
   - 70 internal.
 - The logger writes `quasar: <level>: <message>` to stderr. The levels are
   error, warn, info, debug and trace.
@@ -223,13 +225,14 @@ NovaC's own `core`/`std` library modules.
 | Directory | Purpose | Status |
 |---|---|---|
 | `core/` | config, logging, errors, text helpers, version | Phase 1: implemented |
-| `system/` | host probes (uname, glibc version, mmap, prctl, auxv); later Darwin syscall translation | Phase 1: probes implemented |
-| `cli/` | `quasar` command | Phase 1: `help`, `version`, `info`, `doctor`, `config` implemented. `inspect`, `run`, `list`, `sdk` exit 6 with "not implemented". |
-| `tests/` | unit, CLI and interop tests | Phase 1 |
+| `system/` | host probes (uname, glibc version, mmap, prctl, auxv), read-only file mapping; later Darwin syscall translation | Phase 1: probes implemented. Phase 2: `mapfile.nc` |
+| `cli/` | `quasar` command | Phase 1: `help`, `version`, `info`, `doctor`, `config`. Phase 2: `inspect`. `run`, `list`, `sdk` exit 6 with "not implemented". |
+| `tests/` | unit, CLI, interop and Mach-O fixture tests | Phase 1–2 |
 | `build/` | build scripts; outputs under `build/out/` (ignored) | Phase 1 |
-| `macho/` | Mach-O parser | Phase 2 |
+| `macho/` | Mach-O parser (`bytes`, `format`, `parse`) | Phase 2: implemented for inspection (see MACHO_INSPECTION.md) |
 | `cpu/`, `memory/` | execution context, signals, address space | Phase 3 |
-| `loader/`, `runtime/` | mapping, binding, entry | Phase 4–5 |
+| `loader/` | bundles; later mapping, binding, entry | Phase 2: `bundle.nc` (XML Info.plist). Mapping and binding: Phase 4 |
+| `runtime/` | process runtime | Phase 5 |
 | `libraries/`, `cocoa/`, `graphics/` | framework compatibility | Phase 6 |
 | `devices/` | IOKit-facing device emulation | not scheduled |
 

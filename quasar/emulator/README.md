@@ -14,12 +14,19 @@ the rest of QuasarOS.
     - logging, error handling and configuration;
     - host probes for the planned execution strategy;
     - unit, CLI and NovaC/C interoperability tests.
+  - Phase 2, Mach-O inspection (`quasar inspect`, see
+    [docs/MACHO_INSPECTION.md](docs/MACHO_INSPECTION.md)):
+    - thin and universal (fat) files, 32- and 64-bit, either byte order;
+    - headers, every load command, segments and sections;
+    - dependencies, symbols and chained-fixup imports;
+    - `.app` bundles with an XML `Info.plist`;
+    - malformed files are rejected with exit status 7.
 - **Not yet:**
-  - Quasar cannot inspect, load or run any macOS program yet.
+  - Quasar cannot load or run any macOS program yet.
   - No macOS API is implemented (see `docs/API_COMPATIBILITY_MATRIX.md`).
-  - `quasar inspect`, `run`, `list` and `sdk` exit with status 6 and say
-    which phase will implement them.
-- **Next:** Phase 2, the Mach-O inspection utility (`quasar inspect`).
+  - `quasar run`, `list` and `sdk` exit with status 6 and say which phase
+    will implement them.
+- **Next:** Phase 3, the CPU and memory layer.
 
 ## Building
 
@@ -28,7 +35,7 @@ Requirements:
 - A C compiler (`cc`), used as the link driver and for the interop test.
 - glibc.
 - NovaC's `ncc` from the `dev` branch of https://github.com/NaBrO-pixel/NovaC
-  (commit `d1025d0` or later), built with `make` in that repository.
+  (commit `9ac848f` or later), built with `make` in that repository.
 
 ```bash
 make -C quasar/emulator NCC=/path/to/NovaC/build/release-cc/ncc
@@ -39,7 +46,8 @@ The `make` targets:
 | Target | What it does |
 |---|---|
 | `make` | builds `build/out/quasar` |
-| `make test` | unit tests (NovaC), the NovaC/C interop test and the CLI tests |
+| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests and the Mach-O fixture tests |
+| `make macho-test` | builds Mach-O fixtures with clang and ld64.lld and compares `quasar inspect` with llvm-objdump and llvm-nm; prints SKIP if those tools are missing |
 | `make repro-check` | builds twice in separate directories and compares the binaries |
 | `make clean` | removes `build/out/` |
 
@@ -49,6 +57,7 @@ The `make` targets:
 quasar info
 quasar doctor
 quasar config
+quasar inspect [--symbols] [--arch NAME] PATH
 quasar --config FILE --log-level debug info
 ```
 
@@ -65,6 +74,11 @@ quasar --config FILE --log-level debug info
   It exits with status 1 if a required check fails.
 - `quasar config`: the effective configuration, and where each value came
   from.
+- `quasar inspect PATH`: reports a Mach-O file or the executable of an
+  `.app` bundle: format, architectures, header, load commands,
+  dependencies, symbol counts, imports and what Quasar does not support.
+  `--symbols` lists every symbol; `--arch NAME` shows one slice of a
+  universal file. It reads the file only; nothing is loaded or run.
 
 Exit statuses:
 - 0 success;
@@ -74,6 +88,7 @@ Exit statuses:
 - 4 I/O;
 - 5 unsupported;
 - 6 not implemented;
+- 7 invalid input (a malformed Mach-O file or bundle);
 - 70 internal error.
 
 ## Layout
@@ -81,10 +96,13 @@ Exit statuses:
 | Path | Contents |
 |---|---|
 | `core/` | configuration, logging, errors, text helpers, version |
-| `system/` | host facts and probes over glibc |
+| `system/` | host facts and probes over glibc; read-only file mapping |
+| `macho/` | Mach-O format constants, bounds-checked byte access and the parser |
+| `loader/` | application bundles (finding the executable); loading comes in Phase 4 |
 | `cli/` | the `quasar` command |
 | `tests/unit/`, `tests/support/` | NovaC unit tests and their assertion helpers |
 | `tests/cli/` | CLI tests and configuration fixtures |
+| `tests/macho/` | Mach-O fixture tests (fixtures are built, not committed) |
 | `tests/interop/` | NovaC/C interoperability test (C side: LANGUAGE_DECISIONS.md LD-001) |
 | `build/` | build outputs under `build/out/` (not committed) |
 | `docs/` | the documents below |
@@ -97,6 +115,7 @@ NovaC modules are named after their path from `quasar/`, for example
 | Document | Contents |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Execution strategy (native x86_64), process model, memory layout, module status |
+| [docs/MACHO_INSPECTION.md](docs/MACHO_INSPECTION.md) | What `quasar inspect` reads, checks and does not support yet |
 | [docs/LANGUAGE_DECISIONS.md](docs/LANGUAGE_DECISIONS.md) | NovaC capabilities as verified, and every non-NovaC component |
 | [docs/COMPATIBILITY_PROJECT_RESEARCH.md](docs/COMPATIBILITY_PROJECT_RESEARCH.md) | Darling, PureDarwin, Acidanthera, GNUstep, Cocotron, Apple open source, licences |
 | [docs/API_COMPATIBILITY_MATRIX.md](docs/API_COMPATIBILITY_MATRIX.md) | Every investigated API and its status |

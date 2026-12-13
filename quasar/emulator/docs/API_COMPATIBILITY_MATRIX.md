@@ -29,7 +29,7 @@ are then named in the Test coverage column.
 
 | API/framework | Category | Interface status | Existing implementation | Declarations | Runtime | Developer SDK | Test coverage | Compatibility status | Legal notes |
 |---|---|---|---|---|---|---|---|---|---|
-| dyld loading semantics (`LC_*`, binding, rebasing, chained fixups) | A (format in `mach-o/loader.h`, `fixup-chains.h`) | documented | Apple dyld (APSL-2.0); Darling mldr/dyld (GPL-3.0/APSL) | none | none | none | none | planned (Phase 2 parse, Phase 4 load) | Reimplement from the format; read APSL headers for layouts only |
+| dyld loading semantics (`LC_*`, binding, rebasing, chained fixups) | A (format in `mach-o/loader.h`, `fixup-chains.h`) | documented | Apple dyld (APSL-2.0); Darling mldr/dyld (GPL-3.0/APSL) | none | none (`macho/` parser, inspection only) | none | unit tests on synthetic images; fixture tests against llvm-objdump/llvm-nm | partial: parsing and validation for `quasar inspect` (Phase 2); binding, rebasing and loading planned (Phase 4) | Reimplemented from the documented format; no Apple code used |
 | libc string/memory/math (`strlen`, `memcpy`, `sin`, ...) | A (POSIX/ISO C) | documented | glibc (LGPL-2.1+) | none | none | none | none | planned (Phase 5: bind directly; same ABI) | glibc is linked dynamically |
 | stdio (`FILE*`, `printf` family) | A | documented | glibc; Apple Libc (APSL) | none | none | none | none | planned (Phase 5: shims; `FILE` layout differs, macros like `__sF` reach into it) | Variadic entry points need C (LD-002) |
 | POSIX file and process APIs (`open`, `stat`, `readdir`, `fork`, `posix_spawn`) | A | documented | glibc | none | none | none | none | planned (Phase 5: `struct stat`/`dirent` layouts differ) | — |

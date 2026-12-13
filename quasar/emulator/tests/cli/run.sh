@@ -37,7 +37,7 @@ expect "no command"        2 out "usage: quasar" --
 expect "help"              0 out "usage: quasar" -- help
 expect "--help"            0 out "Commands:" -- --help
 expect "-h"                0 out "Commands:" -- -h
-expect "version"           0 out "quasar 0.1.0-dev (development phase 1 of 8)" -- version
+expect "version"           0 out "quasar 0.1.0-dev (development phase 2 of 8)" -- version
 expect "--version"         0 out "quasar 0.1.0-dev" -- --version
 expect "version extra"     2 err "'version' takes no arguments" -- version x
 
@@ -82,8 +82,17 @@ expect "--config no value" 2 err "--config needs a value" -- --config
 expect "bad --log-level"   2 err "--log-level 'x' is not one of" -- --log-level x config
 expect "config extra"      2 err "'config' takes no arguments" -- config extra
 
+# inspect: argument handling and non-Mach-O input. Real Mach-O files are
+# covered by tests/macho/run.sh.
+expect "inspect no path"   2 err "inspect needs a path: quasar inspect [--symbols] [--arch NAME] PATH" -- inspect
+expect "inspect two paths" 2 err "inspect takes one path" -- inspect a b
+expect "inspect --arch"    2 err "--arch needs a value" -- inspect /bin/true --arch
+expect "inspect option"    2 err "inspect: unknown option '--frob'" -- inspect --frob /bin/true
+expect "inspect ELF"       5 err "not a Mach-O file (it is an ELF file)" -- inspect /bin/true
+expect "inspect missing"   4 err "No such file or directory" -- inspect "$T/nope"
+expect "inspect text file" 5 err "not a Mach-O file" -- inspect "$F/valid.conf"
+
 # Planned commands say so: exit 6.
-expect "inspect"           6 err "'inspect' is not implemented yet (planned for Phase 2)" -- inspect /bin/true
 expect "run"               6 err "'run' is not implemented yet (planned for Phase 4)" -- run Foo.app
 expect "list"              6 err "'list' is not implemented yet (planned for Phase 4)" -- list
 expect "sdk"               6 err "'sdk' is not implemented yet (planned for Phase 7)" -- sdk info

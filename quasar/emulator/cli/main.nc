@@ -15,6 +15,7 @@ import emulator.core.text;
 import emulator.core.version;
 import emulator.system.host;
 import emulator.cli.doctor;
+import emulator.cli.inspect;
 import emulator.buildinfo;
 
 struct Options {
@@ -30,13 +31,15 @@ void usage() {
     io.println("");
     io.println("Commands:");
     io.println("  info       version, build, host and the status of each subsystem");
+    io.println("  inspect [--symbols] [--arch NAME] PATH");
+    io.println("             describe a Mach-O file or .app bundle: architectures, header,");
+    io.println("             load commands, segments, dependencies, symbols");
     io.println("  doctor     check that this host provides what Quasar needs");
     io.println("  config     show the effective configuration and where each value came from");
     io.println("  version    print the version");
     io.println("  help       print this text");
     io.println("");
     io.println("Planned, not implemented yet (they exit with status 6):");
-    io.println("  inspect    Mach-O inspection (Phase 2)");
     io.println("  run        run a Mach-O program or .app bundle (Phase 4)");
     io.println("  list       list installed applications (Phase 4)");
     io.println("  sdk        SDK information (Phase 7)");
@@ -158,16 +161,16 @@ void cmd_info(const config.Config& c) {
     io.println("  glibc:    {}", host.glibc_version());
     io.println("");
     io.println("Guest support");
-    io.println("  x86_64 Mach-O:  native execution {}; Mach-O loading is not implemented yet",
+    io.println("  x86_64 Mach-O:  native execution {}; inspection works, loading is not implemented yet",
                x86 ? "is possible on this host" : "is not possible on this host");
     io.println("  arm64 Mach-O:   not supported");
     io.println("  applications:   none can run yet");
     io.println("");
     io.println("Subsystems");
     io.println("  core       implemented: configuration, logging, errors");
+    io.println("  macho      implemented: inspection of Mach-O files (`quasar inspect`)");
     io.println("  system     implemented: host probes (see `quasar doctor`)");
-    io.println("  cli        implemented: help, version, info, doctor, config");
-    io.println("  macho      planned (Phase 2)");
+    io.println("  cli        implemented: help, version, info, doctor, config, inspect");
     io.println("  cpu        planned (Phase 3)");
     io.println("  memory     planned (Phase 3)");
     io.println("  loader     planned (Phase 4)");
@@ -191,6 +194,35 @@ void cmd_config(const config.Config& c) {
         io.println("prefix = {}    # {}", c->prefix.as_str(), config.source_name(c->prefix_from));
     }
     io.println("guest.arch = {}    # {}", config.arch_name(c->guest_arch), config.source_name(c->guest_arch_from));
+}
+
+// The arguments of `inspect`, from argv index first on.
+result<inspect.Options, error.Error> inspect_options(usize first) {
+    inspect.Options io2 = inspect.Options{.symbols = false, .arch = none, .path = ""};
+    bool have_path = false;
+    usize n = env.args_len();
+    usize i = first;
+    while (i < n) {
+        str<'static> a = env.arg(i).unwrap();
+        if (text.equals(a, "--symbols")) {
+            io2.symbols = true;
+        } else if (text.equals(a, "--arch")) {
+            if (i + 1 >= n) return err(error.make(error.Kind.Usage, "--arch needs a value"));
+            io2.arch = env.arg(i + 1);
+            i++;
+        } else if (text.starts_with(a, "--arch=")) {
+            io2.arch = some(a.sub(7, a.len));
+        } else if (a.len > 1 && a[0] == '-') {
+            return err(error.make(error.Kind.Usage, "inspect: unknown option '{}'", a));
+        } else {
+            if (have_path) return err(error.make(error.Kind.Usage, "inspect takes one path"));
+            io2.path = a;
+            have_path = true;
+        }
+        i++;
+    }
+    if (!have_path) return err(error.make(error.Kind.Usage, "inspect needs a path: quasar inspect [--symbols] [--arch NAME] PATH"));
+    return ok(io2);
 }
 
 i32 fail(error.Error e) {
@@ -222,9 +254,8 @@ i32 run() {
         print_version();
         return 0;
     }
-    bool known = text.equals(cmd, "info") || text.equals(cmd, "doctor") || text.equals(cmd, "config");
+    bool known = text.equals(cmd, "info") || text.equals(cmd, "doctor") || text.equals(cmd, "config") || text.equals(cmd, "inspect");
     str<'static> phase = "";
-    if (text.equals(cmd, "inspect")) phase = "Phase 2";
     if (text.equals(cmd, "run") || text.equals(cmd, "list")) phase = "Phase 4";
     if (text.equals(cmd, "sdk")) phase = "Phase 7";
     if (!known && phase.len == 0) {
@@ -239,6 +270,12 @@ i32 run() {
 
     if (phase.len > 0) {
         return fail(error.make(error.Kind.NotImplemented, "'{}' is not implemented yet (planned for {})", cmd, phase));
+    }
+    if (text.equals(cmd, "inspect")) {
+        auto io_opts = inspect_options(o.command + 1);
+        if (io_opts is err(e)) return fail(e);
+        inspect.Options io2 = io_opts.unwrap();
+        return inspect.run(&io2);
     }
     if (extra > 0) return fail(error.make(error.Kind.Usage, "'{}' takes no arguments", cmd));
     if (text.equals(cmd, "info")) {

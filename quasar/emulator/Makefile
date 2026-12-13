@@ -1,12 +1,12 @@
 # Quasar emulator build. Run from this directory or with `make -C quasar/emulator`.
 #
-# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit d1025d0 or later), and
+# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit 9ac848f or later), and
 # a C compiler `cc` (ncc's link driver, and the C side of tests/interop).
 # Everything is written under $(OUT); nothing outside this directory is
 # read except the NovaC library and the system's glibc.
 #
 #   make                build $(OUT)/quasar
-#   make test           unit, interop and CLI tests
+#   make test           unit, interop, CLI and Mach-O fixture tests
 #   make repro-check    build twice in separate directories and compare
 #   make clean
 
@@ -23,11 +23,11 @@ ROOT := $(abspath $(HERE)/..)
 GEN := $(OUT)/gen
 NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
 
-SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli -name '*.nc')
-UNIT_TESTS := text error_log config host
+SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader -name '*.nc')
+UNIT_TESTS := text error_log config host macho
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: all test unit-test interop-test cli-test repro-check clean check-ncc
+.PHONY: all test unit-test interop-test cli-test macho-test repro-check clean check-ncc
 
 all: $(OUT)/quasar
 
@@ -66,7 +66,12 @@ interop-test: $(OUT)/test_interop
 cli-test: $(OUT)/quasar
 	sh $(HERE)/tests/cli/run.sh $(abspath $(OUT)/quasar) $(HERE)/tests/cli/fixtures
 
-test: unit-test interop-test cli-test
+# Builds Mach-O fixtures with clang and ld64.lld when they are installed
+# (prints SKIP otherwise) and compares `quasar inspect` with llvm-objdump.
+macho-test: $(OUT)/quasar
+	sh $(HERE)/tests/macho/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/macho)
+
+test: unit-test interop-test cli-test macho-test
 
 repro-check:
 	rm -rf $(OUT)/repro-a $(OUT)/repro-b

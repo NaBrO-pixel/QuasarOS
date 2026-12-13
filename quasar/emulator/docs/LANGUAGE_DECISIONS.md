@@ -53,6 +53,19 @@ not only by reading documentation.
   be removed by returning the values directly, if the build time stays
   small.
 
+### 1.2 NovaC defect found and fixed in Phase 2: untyped `?:`
+
+- **What happened:** `b ? 64 : 32`, with both branches untyped integer
+  constants, used where no type was imposed (a format argument, an `auto`
+  initialiser, a comparison operand), stopped `ncc` with an internal error,
+  "untyped constant reached lowering".
+- **Fix:** made in NovaC itself, not worked around here: the coercion now
+  types both branches of an untyped conditional (NovaC decision D-091,
+  `dev` commit `9ac848f`, with run and diagnostic tests). The same commit
+  initialises the session's interface tables, which fixed three NovaC test
+  cases that crashed on some hosts.
+- **Consequence:** Quasar needs NovaC `9ac848f` or later.
+
 ## 2. Licensing issue to resolve (owner decision)
 
 - NovaC is under the **PolyForm Noncommercial 1.0.0** licence (`LICENSE` in the

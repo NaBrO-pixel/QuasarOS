@@ -1,0 +1,132 @@
+# Mach-O inspection (Phase 2)
+
+`quasar inspect` reads a Mach-O file, or the executable of an `.app`
+bundle, and reports what it contains. It maps the file read-only and never
+loads or runs anything.
+
+```bash
+quasar inspect PATH
+quasar inspect --symbols PATH       # also list every symbol
+quasar inspect --arch x86_64 PATH   # one slice of a universal file
+```
+
+## Sources
+
+The parser was written from the publicly documented Mach-O format: the
+structure layouts and constants in `mach-o/loader.h`, `mach-o/fat.h`,
+`mach-o/nlist.h` and `mach-o/fixup-chains.h`, as published in Apple's open
+source releases (APSL-2.0). Only layouts and constant values were taken
+from them; no code was copied. No Apple SDK, binary or proprietary document was used,
+and the test fixtures are built from C with LLVM's clang and ld64.lld.
+
+## Modules
+
+| Module | Contents |
+|---|---|
+| `system/mapfile.nc` | `kind_of` (missing, regular, directory, other) and a read-only `mmap` of a regular file, unmapped on drop |
+| `macho/bytes.nc` | bounds-checked reads: `fits`, `u16_at`/`u32_at`/`u64_at` in either byte order, `cstr`, `name16`, `printable` |
+| `macho/format.nc` | magic numbers, CPU types, file types, header flags, every `LC_*` command, platforms, `nlist` and chained-import constants, `Version` |
+| `macho/parse.nc` | the parser: containers, slices, headers, the load-command walk and decoders for the commands below |
+| `loader/bundle.nc` | `Contents/Info.plist` (XML) → `CFBundleExecutable` → `Contents/MacOS/<name>` |
+| `cli/inspect.nc` | the report |
+
+Every offset and length is checked against the file, the slice or the load
+command before it is read. Structures that are not checked again (sections
+of a validated segment, entries of a validated symbol table) are only read
+after their container was validated.
+
+## What is read
+
+- **Containers:** thin files and universal files (`fat_arch` and
+  `fat_arch_64`, at most 30 entries). Each slice must lie inside the file
+  and must not overlap the universal header. The slice's CPU type must match
+  its header.
+- **Headers:** 32- and 64-bit, little- and big-endian: CPU type and
+  subtype, file type, flags (by name), command count and size.
+- **Load commands:** every command is walked. `cmdsize` must be at least 8,
+  a multiple of 8 (64-bit) or 4 (32-bit), and inside `sizeofcmds`;
+  `sizeofcmds` must fit in the slice. Unknown commands are counted and
+  reported, not rejected.
+- **Decoded commands:**
+  - `LC_SEGMENT`, `LC_SEGMENT_64` and their sections (name, address,
+    size, offset, alignment, protections; file ranges are checked);
+  - the dylib commands (`LC_LOAD_DYLIB`, `LC_ID_DYLIB`,
+    `LC_LOAD_WEAK_DYLIB`, `LC_REEXPORT_DYLIB`, `LC_LAZY_LOAD_DYLIB`,
+    `LC_LOAD_UPWARD_DYLIB`): install name and versions;
+  - `LC_LOAD_DYLINKER`, `LC_ID_DYLINKER`, `LC_DYLD_ENVIRONMENT`, `LC_RPATH`;
+  - `LC_MAIN` and the `rip` of an x86_64 `LC_UNIXTHREAD`;
+  - `LC_UUID`, `LC_BUILD_VERSION`, `LC_VERSION_MIN_*`, `LC_SOURCE_VERSION`;
+  - `LC_SYMTAB` (with range checks), `LC_DYSYMTAB` counts;
+  - `LC_DYLD_INFO`/`LC_DYLD_INFO_ONLY` (sizes of the opcode streams);
+  - `LC_DYLD_CHAINED_FIXUPS` (header and imports, formats 1–3);
+  - `LC_ENCRYPTION_INFO`/`_64`;
+  - the linkedit data commands (`LC_CODE_SIGNATURE`,
+    `LC_FUNCTION_STARTS`, `LC_DATA_IN_CODE`, `LC_DYLD_EXPORTS_TRIE`, ...)
+    as an offset and size inside the slice.
+- **Symbols:** counts by kind; with `--symbols`, every non-debugging
+  symbol with its address, `nm`-style letter and, for undefined symbols
+  in two-level-namespace images, the library it comes from.
+- **Chained-fixup imports:** each name, library and weak flag.
+- **Bundles:** a directory with `Contents/Info.plist`; the executable named
+  by a plain `<string>` value of `CFBundleExecutable`. The name must be a
+  plain file name (no `/`, `.` or `..`).
+
+## Exit statuses
+
+| Status | When |
+|---|---|
+| 0 | every slice shown is well-formed |
+| 2 | usage error (no path, two paths, unknown option) |
+| 4 | the file cannot be read, or a bundle's executable is missing |
+| 5 | not a Mach-O file (ELF, PE, script, archive, Java class and others are named), a directory that is not a bundle, a binary `Info.plist`, `--arch` naming a slice the file lacks |
+| 7 | a malformed file: every structural problem is printed as `problem:` |
+
+## Not supported yet
+
+These are reported, not decoded. Each is needed by the loader, so each is
+planned for Phase 4.
+
+- **Exports trie** (`LC_DYLD_EXPORTS_TRIE`, export part of `LC_DYLD_INFO`):
+  only its size is shown.
+- **dyld bind and rebase opcodes** (`LC_DYLD_INFO`): only the stream sizes
+  are shown.
+- **Chained-fixup pointer chains** (the starts in each segment): not
+  walked. Only the import table is read.
+- **Compressed chained-fixup symbol names** (`symbols_format` 1, zlib):
+  reported as unsupported.
+- **Chained fixups in big-endian images:** reported as unsupported (none
+  are produced in practice).
+- **Binary property lists** (`bplist00`) and XML entities in
+  `Info.plist`: reported as unsupported.
+- **Code signatures:** the blob is located but not parsed or verified.
+- **Static archives (`.a`):** not Mach-O images; reported as "it is an ar
+  archive" (exit 5). Their members are not inspected.
+
+Inspection only reads files. Whether an image could run depends on the
+loader (Phase 4) and on the APIs it imports (see
+`API_COMPATIBILITY_MATRIX.md`), so the report always ends with "no image can
+be run yet".
+
+## Tests
+
+- `tests/unit/test_macho.nc` builds images byte by byte and checks:
+  - valid thin, universal, 32-bit big-endian and 64-bit little-endian
+    images;
+  - rejection of truncated headers, `cmdsize` below 8 or misaligned, too
+    many commands, `sizeofcmds` past the image, empty or truncated fat
+    tables, Java-like `0xcafebabe` files, slices past the file or over the
+    header, `lc_str` offsets outside their command, unterminated strings,
+    symbol and string tables past the image, unknown chained-import
+    formats and import tables past their data;
+  - XML `Info.plist` extraction and its errors.
+- `tests/macho/run.sh` (`make macho-test`) builds an x86_64 and an arm64
+  executable, a stand-in `libSystem.B.dylib`, a chained-fixups executable,
+  a universal file, an i386 object and three bundles. It compares
+  dependencies, headers, sections, symbols and the UUID with
+  `llvm-objdump` and `llvm-nm`, then damages copies of the files and
+  checks each is rejected. Without clang and ld64.lld it prints SKIP.
+- `tests/cli/run.sh` covers `inspect` usage errors and non-Mach-O input.
+
+ld64.lld cannot link i386, so no 32-bit *executable* fixture is built; the
+i386 object and the synthetic big-endian 32-bit image cover the 32-bit
+paths.
