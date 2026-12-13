@@ -257,9 +257,14 @@ parts that need the missing tool.
 ## 9. Not provided
 
 - Objective-C (OBJC_RUNTIME.md), and Swift.
-- C++ programs: there is no libc++ or C++ runtime. The headers compile
-  as C++ (tested), so C++ code that uses only C APIs and no C++ library
-  may work, but that is not tested.
+- C++ programs: there is no libc++ or C++ runtime. Linking with clang++
+  fails with "library not found for -lc++" (checked in Phase 8). The
+  headers compile as C++ (tested).
+- `__int128` division: clang calls `___udivti3` and `___divti3`, which
+  Quasar's libSystem does not provide, so linking fails. Multiplication
+  is inlined and works (COMPATIBILITY_REPORT.md).
+- Thread-local variables (`_Thread_local`, `__thread`): linking fails on
+  `_tlv_bootstrap`.
 - Frameworks and functions outside FRAMEWORKS.md.
 - arm64 Mach-O.
 - Debugging: `quasar run` does not read debug information.

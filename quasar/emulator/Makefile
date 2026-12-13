@@ -1,6 +1,6 @@
 # Quasar emulator build. Run from this directory or with `make -C quasar/emulator`.
 #
-# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit f3334f3 or later), and
+# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit 0af1f0a or later), and
 # a C compiler `cc` (ncc's link driver, and the C side of tests/interop).
 # Everything is written under $(OUT); nothing outside this directory is
 # read except the NovaC library and the system's glibc.
@@ -10,6 +10,9 @@
 #                       framework and SDK tests
 #   make sdk            assemble the SDK in build/out/sdk
 #   make repro-check    build twice in separate directories and compare
+#   make validate       Phase 8 validation (docs/VALIDATION.md): the tests
+#                       at -O2 and -O0, repro-check, the validation suite
+#                       and function coverage; summary in $(OUT)/validation.txt
 #   make clean
 
 NCC ?= ncc
@@ -31,7 +34,8 @@ SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(
 UNIT_TESTS := text error_log config host macho regions memory cpu trap loader runtime frameworks sdk
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: all test unit-test interop-test cli-test macho-test run-test framework-test sdk sdk-test repro-check clean check-ncc
+.PHONY: all test unit-test interop-test cli-test macho-test run-test framework-test sdk sdk-test repro-check clean check-ncc \
+	validate validate-suite coverage
 
 all: $(OUT)/quasar
 
@@ -106,6 +110,44 @@ repro-check:
 	$(MAKE) --no-print-directory OUT=$(OUT)/repro-b $(OUT)/repro-b/quasar
 	cmp $(OUT)/repro-a/quasar $(OUT)/repro-b/quasar
 	@echo "repro-check: the two builds are identical"
+
+# ---- validation (Phase 8, docs/VALIDATION.md) ------------------------------------------
+
+$(OUT)/mutate: $(HERE)/tests/validate/mutate.nc | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@
+
+# Differential, stability, robustness and memcheck sections over the
+# programs and fixtures that `make test` built.
+validate-suite: test $(OUT)/mutate
+	sh $(HERE)/tests/validate/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/validate) $(abspath $(OUT)) $(abspath $(OUT)/mutate)
+
+# The tests, then the suite's differential, stability and (small)
+# robustness sections, run with an instrumented build; every process
+# writes a profile.
+COV := $(OUT)/cov
+coverage:
+	rm -rf $(COV)
+	mkdir -p $(COV)/profiles
+	LLVM_PROFILE_FILE=$(abspath $(COV)/profiles)/%m.profraw $(MAKE) --no-print-directory OUT=$(COV) NCFLAGS="$(NCFLAGS) -fprofile-generate" test > $(COV)/test.log 2>&1 || { tail -30 $(COV)/test.log; exit 1; }
+	$(MAKE) --no-print-directory OUT=$(COV) NCFLAGS="$(NCFLAGS) -fprofile-generate" $(COV)/mutate > /dev/null
+	LLVM_PROFILE_FILE=$(abspath $(COV)/profiles)/%m.profraw VALIDATE_SECTIONS="differential stability robustness" VALIDATE_RUNS=2 VALIDATE_MUTANTS=5 \
+	  sh $(HERE)/tests/validate/run.sh $(abspath $(COV)/quasar) $(abspath $(COV)/sdk) $(abspath $(COV)/validate) $(abspath $(COV)) $(abspath $(COV)/mutate) > $(COV)/suite.log 2>&1 || { tail -30 $(COV)/suite.log; exit 1; }
+	sh $(HERE)/tests/validate/coverage.sh $(COV)/profiles
+
+# Everything, with each step's last lines collected in $(OUT)/validation.txt.
+validate:
+	@rm -f $(OUT)/validation.txt
+	@mkdir -p $(OUT)
+	@set -e; run() { name=$$1; shift; echo "== $$name"; "$$@" > $(OUT)/validate-$$name.log 2>&1 || { tail -40 $(OUT)/validate-$$name.log; echo "validate: $$name FAILED"; exit 1; }; \
+	   { echo "== $$name"; grep -E 'passed|failed|SKIP|identical|coverage|executed|statuses|^  +[0-9]+ |^(host|glibc|quasar|clang|valgrind):' $(OUT)/validate-$$name.log; } >> $(OUT)/validation.txt; }; \
+	 run tests-O2 $(MAKE) --no-print-directory test; \
+	 run tests-O0 $(MAKE) --no-print-directory OUT=$(OUT)/o0 NCFLAGS=-O0 test; \
+	 run repro $(MAKE) --no-print-directory repro-check; \
+	 run suite $(MAKE) --no-print-directory validate-suite; \
+	 run coverage $(MAKE) --no-print-directory coverage
+	@cat $(OUT)/validation.txt
+	@echo "validate: all steps passed"
 
 clean:
 	rm -rf $(OUT)

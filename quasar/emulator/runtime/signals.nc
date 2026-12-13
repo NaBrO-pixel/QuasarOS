@@ -91,8 +91,8 @@ extern "C" c_int quasar_sigaction(c_int sig, u64 act, u64 oact) {
                 convert.set(o, 12, 4, u64(FLAGS[usize(d)]));
             }
         } else if (l == 0) {
-            convert.set(o, 0, 16, 0);
-            convert.set(o, 8, 8, 0);
+            convert.set(o, 0, 8, 0);   // no handler (SIG_DFL)
+            convert.set(o, 8, 8, 0);   // mask and flags
         } else {
             unsafe { sigaction(c_int(l), null, &mut old[0]); }
             u64 h = convert.get(&old, 0, 8);

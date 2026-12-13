@@ -445,7 +445,8 @@ extern "C" c_int quasar_pthread_cond_destroy(u64 c) {
         e = rc(pthread_cond_destroy(h));
         if (e == 0) {
             free(ptr_from_addr::<c_void>(addr(h)));
-            convert.set(libc.bytes_at(c, 16), 0, 16, 0);
+            convert.set(libc.bytes_at(c, 16), 0, 8, 0);   // signature
+            convert.set(libc.bytes_at(c, 16), 8, 8, 0);   // host condition
         }
     }
     return c_int(e);

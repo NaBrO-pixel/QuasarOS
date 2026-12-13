@@ -66,13 +66,22 @@ the rest of QuasarOS.
     - `quasar sdk info | symbols | stubs`;
     - tests that every declaration is provided, that layouts match, and
       that the samples compile, link and run.
+  - Phase 8, emulator validation (see [docs/VALIDATION.md](docs/VALIDATION.md)
+    and [docs/COMPATIBILITY_REPORT.md](docs/COMPATIBILITY_REPORT.md)):
+    - `make validate`: the tests at -O2 and -O0, reproducible builds,
+      differential tests against native Linux runs, repeated-run
+      stability, Mach-O mutation testing, valgrind, function coverage;
+    - the compatibility report: what works, what does not, and what is
+      implemented but untested.
 - **Not yet:**
   - Only small programs within the subsets in `docs/LOADING.md`,
     `docs/RUNTIME.md` and `docs/FRAMEWORKS.md` run. Quasar cannot run
     macOS applications: there is no Objective-C runtime, so no Foundation
     or AppKit class, and no window system.
   - `quasar list` exits with status 6 (not implemented).
-- **Next:** Phase 8, emulator validation.
+- **Next:** the QuasarOS integration stage. It has not begun. Running
+  applications first needs the work listed in
+  [docs/COMPATIBILITY_REPORT.md](docs/COMPATIBILITY_REPORT.md) §6.
 
 ## Building
 
@@ -81,7 +90,7 @@ Requirements:
 - A C compiler (`cc`), used as the link driver and for the interop test.
 - glibc.
 - NovaC's `ncc` from the `dev` branch of https://github.com/NaBrO-pixel/NovaC
-  (commit `f3334f3` or later), built with `make` in that repository.
+  (commit `0af1f0a` or later), built with `make` in that repository.
 
 ```bash
 make -C quasar/emulator NCC=/path/to/NovaC/build/release-cc/ncc
@@ -94,6 +103,9 @@ The `make` targets:
 | `make` | builds `build/out/quasar` |
 | `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O fixture tests, the program tests, the framework tests and the SDK tests |
 | `make sdk` | assembles the SDK in `build/out/sdk` (docs/SDK.md) |
+| `make validate` | Phase 8 validation (docs/VALIDATION.md); summary in `build/out/validation.txt` |
+| `make validate-suite` | differential, stability, robustness and memcheck sections only (after `make test`) |
+| `make coverage` | function coverage of the tests with an instrumented build |
 | `make sdk-test` | builds C and NovaC programs with the SDK and runs them under `quasar run`; checks stubs, headers and bindings; prints SKIP if tools are missing |
 | `make framework-test` | builds C programs against `include/` with clang and ld64.lld and runs them under `quasar run` with Quasar's frameworks; prints SKIP if those tools are missing |
 | `make run-test` | builds small Mach-O programs with clang and ld64.lld and runs them under `quasar run`; prints SKIP if those tools are missing |
@@ -174,6 +186,7 @@ Exit statuses:
 | `tests/run/` | program tests for `quasar run` (programs are built, not committed) |
 | `tests/frameworks/` | framework tests: C programs, expected output |
 | `tests/sdk/` | SDK tests: programs, expected output |
+| `tests/validate/` | validation suite: differential programs, the Mach-O mutation tool, coverage summary |
 | `tests/interop/` | NovaC/C interoperability test (C side: LANGUAGE_DECISIONS.md LD-001) |
 | `build/` | build outputs under `build/out/` (not committed) |
 | `docs/` | the documents below |
@@ -194,5 +207,7 @@ NovaC modules are named after their path from `quasar/`, for example
 | [docs/LANGUAGE_DECISIONS.md](docs/LANGUAGE_DECISIONS.md) | NovaC capabilities as verified, and every non-NovaC component |
 | [docs/COMPATIBILITY_PROJECT_RESEARCH.md](docs/COMPATIBILITY_PROJECT_RESEARCH.md) | Darling, PureDarwin, Acidanthera, GNUstep, Cocotron, Apple open source, licences |
 | [docs/API_COMPATIBILITY_MATRIX.md](docs/API_COMPATIBILITY_MATRIX.md) | Every investigated API and its status |
+| [docs/VALIDATION.md](docs/VALIDATION.md) | How the emulator is validated (Phase 8) |
+| [docs/COMPATIBILITY_REPORT.md](docs/COMPATIBILITY_REPORT.md) | What works, what does not, and what is untested |
 | [docs/SDK.md](docs/SDK.md) | The SDK: layout, drivers, stubs, headers, bindings, tests |
 | [docs/SDK_ARCHITECTURE.md](docs/SDK_ARCHITECTURE.md) | The SDK's original design |

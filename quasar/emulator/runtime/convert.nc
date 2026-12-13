@@ -32,6 +32,7 @@ public constexpr usize UTSNAME_FIELD = 256;
 public constexpr usize UTSNAME_SIZE = 1280;
 public constexpr u32 STATX_BTIME = 0x800;
 
+// Little-endian integers of n bytes, n at most 8, at off in b.
 public u64 get(slice<const u8> b, usize off, usize n) {
     u64 v = 0;
     for (usize i = 0; i < n; i++) v = v | (u64(b[off + i]) << u64(8 * i));

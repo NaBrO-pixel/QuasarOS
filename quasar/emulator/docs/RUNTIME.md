@@ -289,7 +289,7 @@ thread, initializers and other threads.
 
 ## 11. Tests
 
-- `tests/unit/test_runtime.nc` (171 checks) covers:
+- `tests/unit/test_runtime.nc` (175 checks) covers:
   - every translation table, in both directions where there is one;
   - the values each table must refuse;
   - the structure conversions on synthetic buffers;
@@ -297,7 +297,13 @@ thread, initializers and other threads.
   - errno messages, including Darwin-only and unknown values;
   - register conversions;
   - the symbol table and providers;
-  - `memset_pattern4/8/16`, including a partial last copy.
+  - `memset_pattern4/8/16`, including a partial last copy;
+  - `pthread_cond_destroy` and the old action of a signal with no Linux
+    number (`SIGINFO`), which both panicked until Phase 8 found them
+    (COMPATIBILITY_REPORT.md §5).
+- `tests/validate/programs/threads.c` and `stdio.c` (VALIDATION.md §3)
+  compare condition variables, read-write locks, mutex kinds, keys and the
+  `FILE` functions with native Linux runs.
 - `tests/run/programs/*.c` are built and run by `tests/run/run.sh`, with
   `LC_DYLD_INFO` and with chained fixups:
 

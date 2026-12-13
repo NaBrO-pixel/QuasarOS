@@ -1,0 +1,242 @@
+#!/bin/sh
+# Validation suite (docs/VALIDATION.md): run.sh QUASAR SDK WORKDIR OUT MUTATE
+#
+#   QUASAR  the quasar binary
+#   SDK     the assembled SDK (make sdk)
+#   WORKDIR scratch directory, recreated
+#   OUT     the build directory holding the unit tests and the fixtures that
+#           `make test` built (macho/, run/, frameworks/, sdk-test/)
+#   MUTATE  the mutation tool (tests/validate/mutate.nc)
+#
+# Sections, each counted separately:
+#   differential  tests/validate/programs/*.c built natively for Linux and
+#                 as Mach-O (SDK, -O0 and -O2, both link modes); the output
+#                 and exit status under `quasar run` must equal the native run
+#   stability     the same programs and the threaded, framework and SDK
+#                 programs run many times; every run must give the first
+#                 run's output and status
+#   robustness    every Mach-O fixture mutated (mutate.nc); `quasar inspect`
+#                 and `quasar deps` must end with a defined status (0, 4, 5
+#                 or 7), never a crash, an internal error or a hang
+#   memcheck      valgrind on the unit tests that run under it and on
+#                 `quasar inspect` of fixtures and mutants
+#
+# VALIDATE_MUTANTS (default 30) and VALIDATE_RUNS (default 25) set the
+# sizes; VALIDATE_SECTIONS (default all four) selects sections. The summary is written to WORKDIR/summary.txt. Tools that are
+# missing are reported as SKIP, never as passes.
+set -u
+abs() { case $1 in /*) echo "$1" ;; *) echo "$(pwd)/$1" ;; esac; }
+Q=$(abs "$1")
+SDK=$(abs "$2")
+W=$(abs "$3")
+OUT=$(abs "$4")
+MUTATE=$(abs "$5")
+HERE=$(cd "$(dirname "$0")" && pwd)
+MUTANTS=${VALIDATE_MUTANTS:-30}
+RUNS=${VALIDATE_RUNS:-25}
+SECTIONS=${VALIDATE_SECTIONS:-differential stability robustness memcheck}
+want() { case " $SECTIONS " in *" $1 "*) return 0 ;; esac; return 1; }
+
+rm -rf "$W"
+mkdir -p "$W"
+cd "$W" || exit 1
+SUMMARY=$W/summary.txt
+: >"$SUMMARY"
+total_fail=0
+
+tool() {
+    for n in "$1-18" "$1"; do
+        if command -v "$n" >/dev/null 2>&1; then echo "$n"; return 0; fi
+    done
+    return 1
+}
+
+pass=0
+fail=0
+ok() { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); echo "FAIL: $*"; }
+section_end() {
+    echo "$1: $pass passed, $fail failed" | tee -a "$SUMMARY"
+    total_fail=$((total_fail + fail))
+    pass=0
+    fail=0
+}
+skip() { echo "$1: SKIP ($2)" | tee -a "$SUMMARY"; }
+
+# ---- environment ----------------------------------------------------------------------
+{
+    echo "host: $(uname -srm)"
+    echo "glibc: $(getconf GNU_LIBC_VERSION 2>/dev/null || echo unknown)"
+    echo "quasar: $("$Q" version 2>&1 | head -1)"
+    CL=$(tool clang) && echo "clang: $("$CL" --version | head -1)"
+    command -v valgrind >/dev/null 2>&1 && echo "valgrind: $(valgrind --version)"
+} | tee -a "$SUMMARY"
+
+# ---- differential ---------------------------------------------------------------------
+CLANG=$(tool clang)
+if ! want differential; then
+    :
+elif [ -z "$CLANG" ] || [ ! -x "$SDK/bin/quasar-cc" ] || [ "$(uname -m)" != x86_64 ]; then
+    skip differential "needs clang, the SDK and an x86_64 host"
+else
+    for src in "$HERE"/programs/*.c; do
+        p=$(basename "$src" .c)
+        if ! "$CLANG" -O2 -Wall -Wextra -Werror -o "$p-native" "$src" -lm 2>build.log; then
+            bad "$p: native build"; cat build.log; continue
+        fi
+        "./$p-native" >"$p-native.out" 2>&1
+        echo "status $?" >>"$p-native.out"
+        for opt in -O0 -O2; do
+            for link in default chained; do
+                b="$p$opt-$link"
+                flags=""
+                [ "$link" = chained ] && flags="-Wl,-fixup_chains"
+                if ! "$SDK/bin/quasar-cc" $opt -Wall -Wextra -Werror $flags -o "$b" "$src" 2>build.log; then
+                    bad "$b: Mach-O build"; cat build.log; continue
+                fi
+                "$Q" run "./$b" >"$b.out" 2>&1
+                echo "status $?" >>"$b.out"
+                if cmp -s "$p-native.out" "$b.out"; then ok; else bad "$b differs from native"; diff "$p-native.out" "$b.out" | head -10; fi
+            done
+        done
+    done
+    section_end differential
+fi
+
+# ---- stability ------------------------------------------------------------------------
+# repeat NAME COUNT CMD...: COUNT runs must all equal the first. NSLog's
+# date, time and process id are replaced by "<log>".
+norm() { sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:.]+ [^ []+\[[0-9]+:[0-9]+\] /<log> /' "$1" >"$1.n"; }
+repeat() {
+    name=$1 count=$2
+    shift 2
+    "$@" >"$W/first.out" 2>&1
+    echo "status $?" >>"$W/first.out"
+    norm "$W/first.out"
+    i=1
+    while [ "$i" -lt "$count" ]; do
+        "$@" >"$W/again.out" 2>&1
+        echo "status $?" >>"$W/again.out"
+        norm "$W/again.out"
+        if ! cmp -s "$W/first.out.n" "$W/again.out.n"; then
+            bad "$name: run $((i + 1)) of $count differs"
+            diff "$W/first.out.n" "$W/again.out.n" | head -6
+            return
+        fi
+        i=$((i + 1))
+    done
+    ok
+}
+stable=0
+if want stability; then
+for f in cpu-O2-default libc-O2-default stdio-O2-default threads-O2-default cpu-O0-chained libc-O0-chained stdio-O0-chained threads-O0-chained; do
+    [ -x "$f" ] && { repeat "$f" "$RUNS" "$Q" run "./$f"; stable=1; }
+done
+# Programs from make test, run from their own directories as there.
+for f in run/threads run/threads-chained run/signals run/files run/syscalls run/errors \
+    frameworks/cf-collections frameworks/cf-strings frameworks/foundation frameworks/graphics \
+    sdk-test/hello-O2 sdk-test/wordfreq-O2 sdk-test/draw-O2 sdk-test/hello-nc sdk-test/shapes-nc; do
+    [ -x "$OUT/$f" ] || continue
+    cd "$OUT/$(dirname "$f")" || continue
+    repeat "$f" "$RUNS" "$Q" run "./$(basename "$f")"
+    stable=1
+    cd "$W" || exit 1
+done
+fi
+if ! want stability; then
+    :
+elif [ "$stable" = 1 ]; then section_end stability; else skip stability "no programs were built (run make test first)"; fi
+
+# ---- robustness -----------------------------------------------------------------------
+# Mach-O fixtures: files starting with a Mach-O or universal magic number.
+is_macho() {
+    m=$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n')
+    case $m in cffaedfe | cefaedfe | feedfacf | feedface | cafebabe | bebafeca) return 0 ;; esac
+    return 1
+}
+: >fixtures.txt
+for d in macho run frameworks sdk-test; do
+    [ -d "$OUT/$d" ] || continue
+    for f in "$OUT/$d"/*; do
+        [ -f "$f" ] && is_macho "$f" && echo "$f" >>fixtures.txt
+    done
+done
+nfix=$(wc -l <fixtures.txt)
+if ! want robustness; then
+    :
+elif [ "$nfix" -eq 0 ] || [ ! -x "$MUTATE" ]; then
+    skip robustness "no Mach-O fixtures or no mutation tool"
+else
+    seed=1
+    statuses=$W/statuses.txt
+    : >"$statuses"
+    while read -r f; do
+        rm -rf mut
+        mkdir mut
+        if ! "$MUTATE" "$f" mut "$MUTANTS" "$seed" 2>err.txt; then bad "mutate $f"; cat err.txt; continue; fi
+        i=0
+        while [ "$i" -lt "$MUTANTS" ]; do
+            m=mut/m$i
+            for cmd in "inspect" "inspect --symbols" "deps"; do
+                timeout 20 "$Q" $cmd "$m" >/dev/null 2>err.txt
+                st=$?
+                echo "$cmd $st" >>"$statuses"
+                case $st in
+                    0 | 4 | 5 | 7) ok ;;
+                    *)
+                        bad "quasar $cmd on mutant $i of $f (seed $seed): status $st"
+                        head -3 err.txt
+                        mkdir -p "$W/crashers"
+                        cp "$m" "$W/crashers/$(basename "$f")-seed$seed-m$i"
+                        ;;
+                esac
+            done
+            i=$((i + 1))
+        done
+        seed=$((seed + 1))
+    done <fixtures.txt
+    echo "robustness: $nfix fixtures, $MUTANTS mutants each; statuses:" | tee -a "$SUMMARY"
+    sort "$statuses" | uniq -c | sed 's/^/  /' | tee -a "$SUMMARY"
+    section_end robustness
+fi
+
+# ---- memcheck -------------------------------------------------------------------------
+# test_memory, test_cpu and test_trap map guest memory at fixed addresses
+# (the commpage, guest stacks), which valgrind's address-space manager
+# refuses; `quasar run` and `quasar deps` do the same. They are not run here.
+if ! want memcheck; then
+    :
+elif ! command -v valgrind >/dev/null 2>&1; then
+    skip memcheck "valgrind is not installed"
+else
+    for t in text error_log config host macho regions loader runtime frameworks sdk; do
+        if [ -x "$OUT/test_$t" ]; then
+            if valgrind -q --error-exitcode=99 --leak-check=no "$OUT/test_$t" >/dev/null 2>vg.txt; then ok; else bad "valgrind test_$t"; head -20 vg.txt; fi
+        fi
+    done
+    n=0
+    while read -r f; do
+        if valgrind -q --error-exitcode=99 "$Q" inspect --symbols "$f" >/dev/null 2>vg.txt; then ok; else
+            st=$?
+            [ "$st" = 99 ] && { bad "valgrind inspect $f"; head -20 vg.txt; } || ok
+        fi
+        n=$((n + 1))
+    done <fixtures.txt
+    # Mutants of the first fixtures, where the parser's error paths run.
+    head -5 fixtures.txt >few.txt
+    seed=1000
+    while read -r f; do
+        rm -rf mut
+        mkdir mut
+        "$MUTATE" "$f" mut 10 "$seed" 2>/dev/null || continue
+        for m in mut/*; do
+            valgrind -q --error-exitcode=99 "$Q" inspect --symbols "$m" >/dev/null 2>vg.txt
+            if [ $? = 99 ]; then bad "valgrind inspect mutant $m of $f (seed $seed)"; head -20 vg.txt; else ok; fi
+        done
+        seed=$((seed + 1))
+    done <few.txt
+    section_end memcheck
+fi
+
+echo "validation: $total_fail failed" | tee -a "$SUMMARY"
+[ "$total_fail" -eq 0 ]

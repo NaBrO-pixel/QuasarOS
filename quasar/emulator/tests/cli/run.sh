@@ -2,11 +2,14 @@
 # CLI tests: run.sh QUASAR FIXTURES. Each case runs the real binary in a
 # clean environment (HOME in a temporary directory, no XDG_* or QUASAR_*
 # variables) and checks the exit status and text on stdout or stderr.
+# LLVM_PROFILE_FILE is kept, for coverage builds (make coverage).
 set -u
 Q=$1
 F=$2
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+PROF=""
+[ -n "${LLVM_PROFILE_FILE:-}" ] && PROF="LLVM_PROFILE_FILE=$LLVM_PROFILE_FILE"
 pass=0
 fail=0
 
@@ -15,7 +18,7 @@ fail=0
 expect() {
     name=$1 want=$2 stream=$3 pattern=$4
     shift 5
-    env -i PATH="$PATH" HOME="$T/home" ${EXTRA_ENV:-} "$Q" "$@" >"$T/out" 2>"$T/err"
+    env -i PATH="$PATH" HOME="$T/home" $PROF ${EXTRA_ENV:-} "$Q" "$@" >"$T/out" 2>"$T/err"
     got=$?
     ok=1
     [ "$got" -eq "$want" ] || ok=0
@@ -37,7 +40,7 @@ expect "no command"        2 out "usage: quasar" --
 expect "help"              0 out "usage: quasar" -- help
 expect "--help"            0 out "Commands:" -- --help
 expect "-h"                0 out "Commands:" -- -h
-expect "version"           0 out "quasar 0.1.0-dev (development phase 7 of 8)" -- version
+expect "version"           0 out "quasar 0.1.0-dev (development phase 8 of 8)" -- version
 expect "--version"         0 out "quasar 0.1.0-dev" -- --version
 expect "version extra"     2 err "'version' takes no arguments" -- version x
 
@@ -131,7 +134,7 @@ expect "list"              6 err "'list' is not implemented yet (planned for the
 
 # doctor runs every probe; on an x86_64 Linux host the core checks pass.
 # Its exit status depends on the host, so only the report is checked.
-env -i PATH="$PATH" HOME="$T/home" "$Q" doctor >"$T/out" 2>"$T/err"
+env -i PATH="$PATH" HOME="$T/home" $PROF "$Q" doctor >"$T/out" 2>"$T/err"
 st=$?
 if grep -q '^\[ ok \] host system: Linux' "$T/out" && grep -qE '^[0-9]+ passed, [0-9]+ warnings, [0-9]+ failed$' "$T/out" \
    && { [ $st -eq 0 ] || [ $st -eq 1 ]; } \

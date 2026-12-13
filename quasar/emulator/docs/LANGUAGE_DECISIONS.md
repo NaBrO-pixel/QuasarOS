@@ -86,6 +86,11 @@ not only by reading documentation.
   through a regular file then formatted an `std.fs.Error` as Quasar's own
   `Error` and panicked. The CLI test for that path found it. Type codes
   now include the declaring module.
+- **Drops of `is` bindings (fixed in NovaC, D-095, commit `0af1f0a`).**
+  `if (r is ok(t))` dropped `t` even where the pattern had not matched. The
+  drop ran on uninitialised storage and crashed at -O0 for `String`.
+  `while (x is some(t))` leaked every value but the last. Phase 8's
+  mutation tool found it while handling a failed `fs.read_to_string`.
 - **Gap: a function pointer's address as an integer.** `bitcast` refuses
   function pointers. The CPU tests read the pointer's bytes through its
   address. Phase 5 passes many host function addresses to guest code;
@@ -95,7 +100,7 @@ not only by reading documentation.
   initialised in its type's own module, and a `constexpr` function cannot
   yet build a struct (D-059). The process's region map therefore lives in
   `memory/regions.nc` (`regions.process()`).
-- **Consequence:** Quasar needs NovaC `f3334f3` or later.
+- **Consequence:** Quasar needs NovaC `0af1f0a` or later.
 
 ## 2. Licensing issue to resolve (owner decision)
 

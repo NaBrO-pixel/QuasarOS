@@ -239,7 +239,7 @@ NovaC's own `core`/`std` library modules.
 | `core/` | config, logging, errors, text helpers, version | Phase 1: implemented |
 | `system/` | host probes (uname, glibc version, mmap, prctl, auxv), read-only file mapping; later Darwin syscall translation | Phase 1: probes implemented. Phase 2: `mapfile.nc` |
 | `cli/` | `quasar` command | Phase 1: `help`, `version`, `info`, `doctor`, `config`. Phase 2: `inspect`. Phase 4: `run`. Phase 5: `deps`. Phase 6: `deps` lists framework imports. Phase 7: `sdk`. `list` exits 6 with "not implemented". |
-| `tests/` | unit, CLI, interop, Mach-O fixture, program, framework and SDK tests | Phase 1–7 |
+| `tests/` | unit, CLI, interop, Mach-O fixture, program, framework and SDK tests; the validation suite | Phase 1–8 |
 | `build/` | build scripts; outputs under `build/out/` (ignored) | Phase 1 |
 | `macho/` | Mach-O parser (`bytes`, `format`, `parse`), fixups and exports | Phase 2: implemented for inspection (see MACHO_INSPECTION.md). Phase 4: `fixups.nc`, `exports.nc` |
 | `cpu/` | guest calls, fault capture, `%gs`, Darwin syscall trap | Phase 3: implemented (`guest.nc`, `trap.nc`) |

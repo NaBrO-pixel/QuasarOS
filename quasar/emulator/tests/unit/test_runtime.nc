@@ -14,7 +14,33 @@ import emulator.runtime.signals;
 import emulator.runtime.strings;
 import emulator.runtime.symbols;
 import emulator.runtime.sysinfo;
+import emulator.runtime.threads;
 import emulator.tests.support.check;
+
+extern "C" {
+    c_int quasar_sigaction(c_int sig, u64 act, u64 oact);
+    c_int quasar_pthread_cond_init(u64 c, u64 attr);
+    c_int quasar_pthread_cond_destroy(u64 c);
+}
+
+// Found by the validation suite (docs/VALIDATION.md): both wrote 16 bytes
+// through convert.set, which handles 8, and panicked.
+void test_sixteen_byte_clears() {
+    u8[16] oact = {};
+    for (usize i = 0; i < 16; i++) oact[i] = 0xaa;
+    c_int r = 0;
+    unsafe { r = quasar_sigaction(29, 0, u64(addr(&oact[0]))); }   // SIGINFO: no Linux signal
+    bool zero = true;
+    for (usize i = 0; i < 16; i++) zero = zero && oact[i] == 0;
+    check.that(r == 0 && zero, "sigaction: old action of SIGINFO is SIG_DFL, all 16 bytes cleared");
+    u8[48] cond = {};
+    unsafe { r = quasar_pthread_cond_init(u64(addr(&cond[0])), 0); }
+    check.that(r == 0 && convert.get(&cond, 0, 8) != 0 && convert.get(&cond, 8, 8) != 0, "pthread_cond_init: signature and host condition set");
+    unsafe { r = quasar_pthread_cond_destroy(u64(addr(&cond[0]))); }
+    check.that(r == 0 && convert.get(&cond, 0, 8) == 0 && convert.get(&cond, 8, 8) == 0, "pthread_cond_destroy: signature and host condition cleared");
+    unsafe { r = quasar_pthread_cond_init(u64(addr(&cond[0])), 1); }
+    check.that(r == 22, "pthread_cond_init: attributes refused (EINVAL)");
+}
 
 void test_errno() {
     for (i32 e = 1; e <= 10; e++) check.that(darwin.errno_from_linux(e) == e, "errno: 1-10 are the same");
@@ -314,5 +340,6 @@ int main(void) {
     test_registers();
     test_symbols();
     test_memset_pattern();
+    test_sixteen_byte_clears();
     return check.finish("test_runtime");
 }
