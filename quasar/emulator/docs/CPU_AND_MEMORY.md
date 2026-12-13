@@ -1,10 +1,10 @@
 # CPU and memory foundation (Phase 3)
 
 Phase 3 implements the execution strategy chosen in `ARCHITECTURE.md` §2
-(native x86_64 execution) and the guest address space of §5. Nothing loads
-a Mach-O image yet (Phase 4), and no Darwin system call is translated yet
-(Phase 5). What exists is the layer both build on, and it is tested by
-running real x86_64 machine code.
+(native x86_64 execution) and the guest address space of §5. The Phase 4
+loader (`LOADING.md`) runs Mach-O programs on this layer; no Darwin system
+call is translated yet (Phase 5). The layer itself is tested by running
+real x86_64 machine code.
 
 ## Architecture coverage
 
@@ -144,8 +144,8 @@ Linux number is that large. The SIGSYS handler then:
    with the carry flag set.
 
 Linux-numbered system calls, from glibc or from the guest, are not
-affected. The filter cannot be removed, so `quasar` will install it only
-when it runs a guest (Phase 4). Without a dispatcher every call fails with
+affected. The filter cannot be removed, so `quasar` installs it only
+when it runs a guest (`quasar run`, Phase 4). Without a dispatcher every call fails with
 `ENOSYS` (78) and is counted (`trap.unhandled`, `trap.last_unhandled`).
 Translating calls is Phase 5.
 

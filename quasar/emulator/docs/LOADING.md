@@ -1,0 +1,253 @@
+# Loading and running Mach-O programs (Phase 4)
+
+`quasar run PATH [ARGS...]` loads an x86_64 Mach-O executable and the
+dylibs it depends on, links them, and runs the program natively on the
+host CPU (`ARCHITECTURE.md` §2). This document defines the **supported
+subset**: what is loaded, what is refused and why, and how it is tested.
+
+Quasar does **not** run general macOS applications. Only small
+command-line programs whose imports fall inside the libSystem subset below
+run. Every program the tests run is built from C in the tests themselves;
+no Apple binary, SDK or header is used.
+
+## Usage
+
+```bash
+quasar run ./program arg1 arg2
+quasar -vv run ./program        # debug log: images, addresses, fixup counts
+quasar run Foo.app              # the bundle's CFBundleExecutable
+```
+
+The exit status is the program's own:
+- `main`'s return value (low 8 bits), or the value passed to `exit`;
+- 128 + the signal number if the program faults in its own code (for
+  example 139 for SIGSEGV). Quasar prints the signal, the instruction
+  address, the image and its unslid address, the data address and the
+  stack pointer.
+
+If the program cannot be loaded, Quasar prints why and uses its own
+statuses:
+
+| Status | Meaning |
+|---|---|
+| 2 | no program given, or the path does not exist |
+| 4 | the file cannot be read |
+| 5 | outside the supported subset; the message names the feature, library or symbols |
+| 7 | the file is malformed (bad load commands, fixup streams, chains or exports trie) |
+
+## The supported subset
+
+### Images
+
+| Feature | Status |
+|---|---|
+| x86_64, 64-bit little-endian | supported; the x86_64 slice of a universal file is used |
+| arm64, i386, PowerPC | refused (status 5): "has no x86_64 code" |
+| `MH_EXECUTE` with `LC_MAIN` | supported |
+| `LC_UNIXTHREAD` entry (static and pre-10.8 programs) | refused (status 5) |
+| `MH_DYLIB` dependencies | supported |
+| `MH_BUNDLE`, `MH_OBJECT` and other file types | refused (status 5) |
+| PIE executables | loaded at their preferred address (0x100000000) when it is free, else anywhere |
+| non-PIE executables | loaded at their linked address, or refused if it is taken |
+| `__PAGEZERO` | the 4 GiB reservation made at start-up (`CPU_AND_MEMORY.md`) |
+| encrypted images (`cryptid != 0`) | refused (status 5) |
+| segments | page-aligned segments only; each gets its initial protection after linking |
+
+### Fixups
+
+| Encoding | Status |
+|---|---|
+| `LC_DYLD_INFO(_ONLY)` rebase opcodes | supported (pointer type only) |
+| `LC_DYLD_INFO(_ONLY)` bind, weak bind and lazy bind opcodes | supported; lazy binds are bound at load time, so `dyld_stub_binder` is never called |
+| `BIND_OPCODE_THREADED` (arm64e) | refused (status 5) |
+| `LC_DYLD_CHAINED_FIXUPS`, pointer formats 2 and 6 (`DYLD_CHAINED_PTR_64`, `_64_OFFSET`) | supported, with import formats 1–3 |
+| other chained pointer formats (arm64e, 32-bit) | refused (status 5) |
+| compressed import names (`symbols_format` 1) | refused (status 5) |
+
+Every fixup location must hold an 8-byte pointer inside its segment's file
+data; every count, offset, ordinal and chain is bounds-checked
+(`macho/fixups.nc`). A violation is reported as a malformed file.
+
+### Dependencies
+
+Dependencies are resolved in this order:
+
+1. `/usr/lib/libSystem.B.dylib` is Quasar's own libSystem subset (below).
+   Apple's library is never loaded and never needed.
+2. Names starting with `@executable_path/`, `@loader_path/` or `@rpath/` are
+   Mach-O dylibs on the host, next to the program. `@rpath` searches the
+   loading image's `LC_RPATH` entries, then the executable's.
+3. Any other install name (`/usr/lib/libc++.1.dylib`,
+   `/System/Library/Frameworks/...`) is refused (status 5): Quasar does not
+   provide those libraries yet.
+
+A missing dependency loaded with `LC_LOAD_WEAK_DYLIB` is skipped: its
+symbols resolve to 0, as on macOS. A missing ordinary dependency is an
+error. Each image is loaded once, including in dependency cycles. At most 16
+images and 32 dependencies per image are supported.
+
+### Symbols
+
+- Two-level namespace: a bind's library ordinal selects the dependency;
+  ordinals 0 (self), -1 (main executable), -2 (flat lookup) and -3 (weak
+  definition lookup) are supported.
+- Exports are read from the exports trie (`macho/exports.nc`). Regular and
+  absolute exports are supported. Re-exports (`LC_REEXPORT_DYLIB` and
+  re-exported trie entries), stub-and-resolver exports and thread-local
+  exports are refused (status 5).
+- A weak import that cannot be resolved is bound to 0.
+- Any other unresolved import stops the load. All of them are listed (up
+  to the message limit) with status 5, so the report shows everything the
+  program needs and Quasar lacks.
+
+### Refused content
+
+| Content | Why |
+|---|---|
+| thread-local variables (`S_THREAD_LOCAL_*` sections) | Darwin TLV descriptors need `_tlv_bootstrap` and per-thread storage (Phase 5) |
+| Objective-C metadata (`__objc_*` sections, `__OBJC` segment) | needs the Objective-C runtime (Phase 6) |
+| Swift metadata (`__swift*` sections) | needs the Swift runtime; not scheduled |
+
+### Start-up
+
+What Quasar sets up before `main`, following what dyld does for an
+`LC_MAIN` program:
+
+- **Stack:** `LC_MAIN`'s `stacksize`, or 8 MiB, with a guard page below.
+- **Arguments:** `main(argc, argv, envp, apple)`. `argv[0]` is the path
+  given to `quasar run`. `envp` is Quasar's environment. `apple[0]` is
+  `executable_path=<path>`. The strings are copied onto the guest stack.
+- **Thread data:** a two-page TSD block whose first slot points to itself,
+  as the `%gs` base. Slot contents beyond that are Phase 5.
+- **System calls:** raw Darwin system calls (numbers `0x1000000` and up)
+  are trapped (`cpu/trap.nc`). They fail with ENOSYS (78) and the carry
+  flag set, as Darwin reports errors. None is translated yet (Phase 5).
+- **Initializers:** every image's `S_MOD_INIT_FUNC_POINTERS` and
+  `S_INIT_FUNC_OFFSETS` functions run, dependencies first, each as
+  `f(argc, argv, envp, apple, NULL)`. Termination functions
+  (`S_MOD_TERM_FUNC_POINTERS`) are not called. `atexit` handlers are.
+- **Exit:** when `main` returns, Quasar exits with its value, flushing
+  stdio and running `atexit` handlers. A program that calls `exit` exits
+  through glibc directly.
+
+## The libSystem subset
+
+`loader/libsystem.nc` maps Darwin symbol names to glibc functions with the
+same x86_64 System V interface for the documented uses. The addresses come
+from `dlsym` in Quasar's own process, so guest code calls glibc directly,
+without a wrapper. A symbol is mapped only when the two interfaces agree.
+Anything not listed stays unresolved, and the load fails with its name.
+
+| Group | Darwin symbols |
+|---|---|
+| stdio | `_printf` `_fprintf` `_sprintf` `_snprintf` `_vprintf` `_vfprintf` `_vsnprintf` `_puts` `_putchar` `_fputs` `_fputc` `_fwrite` `_fflush` `_getchar` `_perror`; `___stdoutp` `___stderrp` `___stdinp` (glibc's `stdout`, `stderr`, `stdin`) |
+| strings and memory | `_strlen` `_strnlen` `_strcmp` `_strncmp` `_strcpy` `_strncpy` `_strcat` `_strchr` `_strrchr` `_strstr` `_strdup` `_memcpy` `_memmove` `_memset` `_memcmp` `_memchr` `_bzero` |
+| conversions | `_atoi` `_atol` `_strtol` `_strtoul` `_strtoll` `_strtoull` `_abs` `_labs` |
+| allocation | `_malloc` `_calloc` `_realloc` `_free` |
+| process | `_exit` `__exit` `_abort` `_atexit` (a shim calling `__cxa_atexit`, since glibc exports no `atexit`) `_getenv` `_qsort` `_getpid` `_getppid` |
+| file descriptors | `_write` `_read` `_close` |
+| errno | `___error` (glibc's `__errno_location`) |
+| stack protector | `___stack_chk_guard` (Quasar's canary, from `AT_RANDOM`, low byte 0) and `___stack_chk_fail` |
+| math | `_sqrt` `_floor` `_ceil` `_fabs` `_pow` `_sin` `_cos` |
+| dyld | `dyld_stub_binder` (bound to `abort`: lazy binding never happens) |
+
+### Known differences (Phase 5)
+
+These are the places where the direct mapping is not yet exact:
+
+- **errno values:** values up to 34 (`ERANGE`) are the same on Darwin and
+  Linux. Higher values differ (for example `EAGAIN` is 35 on Darwin and 11
+  on Linux), and the program sees Linux's.
+- **`FILE`:** `___stdoutp` and the others point to glibc `FILE` objects.
+  Code that only passes them to the functions above works. Code that reads
+  `FILE` fields directly, as Darwin's `getc`/`putc` macros do, would not.
+- **Faults inside glibc:** a fault in guest code is reported and gives
+  status 128 + signal. A fault inside a glibc function called by the guest
+  (for example `strlen(NULL)`) is not attributed to the guest. The process
+  ends with the default action of the signal (status 139 from a shell for
+  SIGSEGV), without Quasar's message.
+- **Stack-protector failures:** they end in glibc's `__stack_chk_fail`
+  ("stack smashing detected", SIGABRT), not Darwin's message.
+
+## Implementation
+
+| Module | Role |
+|---|---|
+| `macho/bytes.nc` | `Cursor`: bounds-checked ULEB128/SLEB128 and string reads |
+| `macho/fixups.nc` | segment table; rebase and bind opcode decoders; chained-fixup walker. Each fixup goes to a visitor and the decoders write nothing |
+| `macho/exports.nc` | exports trie lookup and export count (`inspect` shows the count) |
+| `loader/image.nc` | x86_64 slice selection, load-command scan and refusals, mapping and copying segments, dependency resolution, symbol resolution, applying fixups, final protections, initializer order |
+| `loader/libsystem.nc`, `loader/shims.nc` | the libSystem subset |
+| `loader/launch.nc` | guest stack and arguments, TSD and `%gs`, syscall trap, initializers, `main`, crash reports |
+| `cli/main.nc` | `quasar run` |
+
+File maps of loaded images stay mapped until the process exits.
+
+## Tests
+
+- `tests/unit/test_loader.nc` (81 checks) works on byte streams built in
+  the test:
+  - rebase opcodes: immediate and ULEB repeat counts, skips;
+  - bind opcodes: ordinals (including special ordinals), names, addends,
+    weak flags, the lazy stream's DONE separators;
+  - chained fixups in both x86_64 formats, high8 and addends;
+  - exports tries: regular exports, re-exports, absent names, prefixes;
+  - the libSystem subset;
+  - dependency order with a cycle;
+  - ordinal resolution.
+
+  The negative cases cover:
+  - unknown opcodes, truncated ULEB/SLEB values and unterminated names;
+  - segment indices out of range, and pointers past a segment's file data;
+  - a bind before any symbol name, threaded binds and non-pointer types;
+  - an unsupported chain format, an import index out of range, and a chain
+    or start leaving its segment;
+  - an oversized import table and multiple starts per page;
+  - trie children outside the trie, oversized terminals and looping tries;
+  - unknown special ordinals, and ordinals past the dependency list.
+- `tests/run/run.sh` (`make run-test`) builds programs from C with clang
+  and ld64.lld against a stand-in `libSystem.B.dylib`. The stand-in exists
+  only to satisfy the linker: its functions are empty and never run.
+  Each program is linked twice, once with `LC_DYLD_INFO` and once with
+  chained fixups, and run under `quasar run`. The output and status are
+  checked:
+  - `printf`/`puts` formatting;
+  - `argc`/`argv`, the environment, `getenv` and `apple[0]`;
+  - `malloc`, `snprintf`, `strcmp` and `memcpy`;
+  - `qsort` calling back into guest code;
+  - `errno` through `___error`;
+  - `fprintf` to `___stdoutp`/`___stderrp`;
+  - `atexit` handlers and the status from `exit(5)`;
+  - stack-protected code, and an overflow caught by the canary;
+  - an `@rpath` dylib with an initializer, exported code and data, and
+    initializer order;
+  - a weak dylib, both present and missing;
+  - a raw Darwin system call returning ENOSYS with the carry flag set;
+  - a crash reported with status 139;
+  - a non-PIE executable at its fixed address;
+  - a universal binary.
+
+  The negative cases check the status and message for:
+  - an arm64-only binary;
+  - thread-local variables;
+  - an unresolved symbol;
+  - an unavailable system library;
+  - a missing `@rpath` dylib;
+  - a dylib given as a program;
+  - a damaged chained-fixups header;
+  - a missing file, and no program given.
+
+  The script prints SKIP without clang, ld64.lld and llvm-lipo, or on a
+  non-x86_64 host.
+- `tests/macho/run.sh` checks `inspect`'s export count against llvm-nm.
+- `tests/cli/run.sh` covers `run`'s argument handling and non-Mach-O input.
+
+## Next (Phase 5)
+
+- Translate Darwin system calls, and map errno values.
+- TSD slot contents and `pthread`.
+- Thread-local variables.
+- Termination functions.
+- Darwin `FILE` compatibility where programs need it.
+- Dependency reporting: list everything a program imports before running
+  it.

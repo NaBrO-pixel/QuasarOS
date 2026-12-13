@@ -265,3 +265,57 @@ public Version version(u32 v) { return Version{v >> 16, (v >> 8) & 0xff, v & 0xf
 impl fmt.Display for Version {
     void fmt(const Self& self, fmt.Out& o) { fmt.put(o, "{}.{}.{}", self->major, self->minor, self->patch); }
 }
+
+// ---- Phase 4: sections, dyld opcodes, exports, chained pointers ------------------------
+// From the public mach-o/loader.h and mach-o/fixup-chains.h.
+
+public constexpr u32 SECTION_TYPE = 0xff;
+public constexpr u32 S_ZEROFILL = 0x1;
+public constexpr u32 S_NON_LAZY_SYMBOL_POINTERS = 0x6;
+public constexpr u32 S_LAZY_SYMBOL_POINTERS = 0x7;
+public constexpr u32 S_MOD_INIT_FUNC_POINTERS = 0x9;
+public constexpr u32 S_MOD_TERM_FUNC_POINTERS = 0xa;
+public constexpr u32 S_THREAD_LOCAL_REGULAR = 0x11;
+public constexpr u32 S_THREAD_LOCAL_ZEROFILL = 0x12;
+public constexpr u32 S_THREAD_LOCAL_VARIABLES = 0x13;
+public constexpr u32 S_INIT_FUNC_OFFSETS = 0x16;
+
+public constexpr u8 REBASE_TYPE_POINTER = 1;
+public constexpr u8 REBASE_OPCODE_DONE = 0x00;
+public constexpr u8 REBASE_OPCODE_SET_TYPE_IMM = 0x10;
+public constexpr u8 REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB = 0x20;
+public constexpr u8 REBASE_OPCODE_ADD_ADDR_ULEB = 0x30;
+public constexpr u8 REBASE_OPCODE_ADD_ADDR_IMM_SCALED = 0x40;
+public constexpr u8 REBASE_OPCODE_DO_REBASE_IMM_TIMES = 0x50;
+public constexpr u8 REBASE_OPCODE_DO_REBASE_ULEB_TIMES = 0x60;
+public constexpr u8 REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB = 0x70;
+public constexpr u8 REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB = 0x80;
+
+public constexpr u8 BIND_TYPE_POINTER = 1;
+public constexpr u8 BIND_SYMBOL_FLAGS_WEAK_IMPORT = 0x1;
+public constexpr u8 BIND_OPCODE_DONE = 0x00;
+public constexpr u8 BIND_OPCODE_SET_DYLIB_ORDINAL_IMM = 0x10;
+public constexpr u8 BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB = 0x20;
+public constexpr u8 BIND_OPCODE_SET_DYLIB_SPECIAL_IMM = 0x30;
+public constexpr u8 BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM = 0x40;
+public constexpr u8 BIND_OPCODE_SET_TYPE_IMM = 0x50;
+public constexpr u8 BIND_OPCODE_SET_ADDEND_SLEB = 0x60;
+public constexpr u8 BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB = 0x70;
+public constexpr u8 BIND_OPCODE_ADD_ADDR_ULEB = 0x80;
+public constexpr u8 BIND_OPCODE_DO_BIND = 0x90;
+public constexpr u8 BIND_OPCODE_DO_BIND_ADD_ADDR_ULEB = 0xa0;
+public constexpr u8 BIND_OPCODE_DO_BIND_ADD_ADDR_IMM_SCALED = 0xb0;
+public constexpr u8 BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB = 0xc0;
+public constexpr u8 BIND_OPCODE_THREADED = 0xd0;
+
+public constexpr u64 EXPORT_SYMBOL_FLAGS_KIND_MASK = 0x03;
+public constexpr u64 EXPORT_SYMBOL_FLAGS_KIND_REGULAR = 0x00;
+public constexpr u64 EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL = 0x01;
+public constexpr u64 EXPORT_SYMBOL_FLAGS_KIND_ABSOLUTE = 0x02;
+public constexpr u64 EXPORT_SYMBOL_FLAGS_WEAK_DEFINITION = 0x04;
+public constexpr u64 EXPORT_SYMBOL_FLAGS_REEXPORT = 0x08;
+public constexpr u64 EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER = 0x10;
+
+public constexpr u16 DYLD_CHAINED_PTR_64 = 2;
+public constexpr u16 DYLD_CHAINED_PTR_64_OFFSET = 6;
+public constexpr u16 DYLD_CHAINED_PTR_START_NONE = 0xffff;

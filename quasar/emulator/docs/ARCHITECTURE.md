@@ -90,8 +90,8 @@ Phase 5. Keep SUD as a documented alternative. `quasar doctor` reports the avail
 A guest x86_64 instruction the host CPU lacks (for example AVX-512 on a host
 without it) raises SIGILL. The CPU module's handler records the signal and
 the instruction's address and ends the guest call with a `Fault`
-(implemented in Phase 3); `space.lookup` names the region it came from, and
-Phase 4's `quasar run` will report the image and offset. The instruction is
+(implemented in Phase 3); `quasar run` reports the image and the unslid
+address of the instruction (Phase 4). The instruction is
 not emulated. The Phase 3 tests cover the handler and the context switch,
 not an x86 decoder.
 
@@ -148,9 +148,18 @@ Decision:
   lists) is parsed by objc4. libobjc2 uses its own ABI, and Darling replaced
   it with objc4 for this reason.
 
-Variadic libSystem functions (`printf`, `open`, `fcntl`, `ioctl`) cannot be
-defined in NovaC (F-962). They will be thin C entry points that forward to
-NovaC. See `LANGUAGE_DECISIONS.md` LD-002.
+Phase 4 implements B's first step:
+- a libSystem subset of functions whose Darwin and glibc interfaces agree,
+  bound straight to glibc;
+- one assembly shim (`atexit`).
+
+It is listed in `LOADING.md`.
+
+Variadic libSystem functions cannot be defined in NovaC (F-962):
+- Those that bind directly, such as the `printf` family, need nothing.
+- Those that must translate their arguments (`open`, `fcntl`, `ioctl`)
+  will be thin C entry points that forward to NovaC. See
+  `LANGUAGE_DECISIONS.md` LD-002.
 
 ## 5. Memory layout (implemented, Phase 3; see CPU_AND_MEMORY.md)
 
@@ -229,13 +238,13 @@ NovaC's own `core`/`std` library modules.
 |---|---|---|
 | `core/` | config, logging, errors, text helpers, version | Phase 1: implemented |
 | `system/` | host probes (uname, glibc version, mmap, prctl, auxv), read-only file mapping; later Darwin syscall translation | Phase 1: probes implemented. Phase 2: `mapfile.nc` |
-| `cli/` | `quasar` command | Phase 1: `help`, `version`, `info`, `doctor`, `config`. Phase 2: `inspect`. `run`, `list`, `sdk` exit 6 with "not implemented". |
-| `tests/` | unit, CLI, interop and Mach-O fixture tests | Phase 1–2 |
+| `cli/` | `quasar` command | Phase 1: `help`, `version`, `info`, `doctor`, `config`. Phase 2: `inspect`. Phase 4: `run`. `list`, `sdk` exit 6 with "not implemented". |
+| `tests/` | unit, CLI, interop, Mach-O fixture and program tests | Phase 1–4 |
 | `build/` | build scripts; outputs under `build/out/` (ignored) | Phase 1 |
-| `macho/` | Mach-O parser (`bytes`, `format`, `parse`) | Phase 2: implemented for inspection (see MACHO_INSPECTION.md) |
+| `macho/` | Mach-O parser (`bytes`, `format`, `parse`), fixups and exports | Phase 2: implemented for inspection (see MACHO_INSPECTION.md). Phase 4: `fixups.nc`, `exports.nc` |
 | `cpu/` | guest calls, fault capture, `%gs`, Darwin syscall trap | Phase 3: implemented (`guest.nc`, `trap.nc`) |
 | `memory/` | guest address space bookkeeping and mappings | Phase 3: implemented (`regions.nc`, `space.nc`) |
-| `loader/` | bundles; later mapping, binding, entry | Phase 2: `bundle.nc` (XML Info.plist). Mapping and binding: Phase 4 |
+| `loader/` | bundles, mapping, binding, entry | Phase 2: `bundle.nc` (XML Info.plist). Phase 4: `image.nc`, `libsystem.nc`, `shims.nc`, `launch.nc` (see LOADING.md) |
 | `runtime/` | process runtime | Phase 5 |
 | `libraries/`, `cocoa/`, `graphics/` | framework compatibility | Phase 6 |
 | `devices/` | IOKit-facing device emulation | not scheduled |

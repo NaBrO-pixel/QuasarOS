@@ -12,4 +12,6 @@ The distribution, desktop and Debian packaging will be added only after the
 emulator passes its Phase 8 validation. Their directories (`boot/`, `debian/`,
 `desktop/`, ...) will be created when they first get content.
 
-Quasar cannot run macOS applications yet.
+Quasar cannot run macOS applications yet. It runs small x86_64 command-line
+Mach-O programs within a documented subset
+([quasar/emulator/docs/LOADING.md](quasar/emulator/docs/LOADING.md)).

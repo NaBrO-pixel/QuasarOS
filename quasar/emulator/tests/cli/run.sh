@@ -37,14 +37,15 @@ expect "no command"        2 out "usage: quasar" --
 expect "help"              0 out "usage: quasar" -- help
 expect "--help"            0 out "Commands:" -- --help
 expect "-h"                0 out "Commands:" -- -h
-expect "version"           0 out "quasar 0.1.0-dev (development phase 3 of 8)" -- version
+expect "version"           0 out "quasar 0.1.0-dev (development phase 4 of 8)" -- version
 expect "--version"         0 out "quasar 0.1.0-dev" -- --version
 expect "version extra"     2 err "'version' takes no arguments" -- version x
 
 # info reports real host data and the build compiler.
 expect "info"              0 out "Built with ncc" -- info
 expect "info host"         0 out "glibc:" -- info
-expect "info honest"       0 out "applications:   none can run yet" -- info
+expect "info honest"       0 out "applications:   none (no frameworks or Objective-C runtime yet)" -- info
+expect "info loader"       0 out "loader     implemented: Mach-O loading and linking" -- info
 expect "info prefix"       0 out "prefix:   $T/home/.local/share/quasar" -- info
 
 # config: defaults, file, environment and options, with their sources.
@@ -92,9 +93,16 @@ expect "inspect ELF"       5 err "not a Mach-O file (it is an ELF file)" -- insp
 expect "inspect missing"   4 err "No such file or directory" -- inspect "$T/nope"
 expect "inspect text file" 5 err "not a Mach-O file" -- inspect "$F/valid.conf"
 
+# run: argument handling and non-Mach-O input. Real programs are covered by
+# tests/run/run.sh.
+expect "run no program"    2 err "run needs a program: quasar run PATH [ARGS...]" -- run
+expect "run missing"       2 err "no such file" -- run "$T/nope"
+expect "run ELF"           5 err "not a Mach-O file (it is an ELF file)" -- run /bin/true
+expect "run text file"     5 err "not a Mach-O file" -- run "$F/valid.conf"
+expect "run non-bundle"    5 err "is a directory without Contents/Info.plist" -- run "$T"
+
 # Planned commands say so: exit 6.
-expect "run"               6 err "'run' is not implemented yet (planned for Phase 4)" -- run Foo.app
-expect "list"              6 err "'list' is not implemented yet (planned for Phase 4)" -- list
+expect "list"              6 err "'list' is not implemented yet (planned for Phase 5)" -- list
 expect "sdk"               6 err "'sdk' is not implemented yet (planned for Phase 7)" -- sdk info
 
 # doctor runs every probe; on an x86_64 Linux host the core checks pass.

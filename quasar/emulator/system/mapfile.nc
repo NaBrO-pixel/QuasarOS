@@ -45,6 +45,21 @@ impl MappedFile {
             return slice_from_raw(p, self->len);
         }
     }
+    // Gives the map up for the rest of the process (the loader keeps the
+    // images it runs mapped until exit) and returns its bytes.
+    public slice<const u8, 'static> keep(Self& self) {
+        unsafe {
+            if (self->data == null) {
+                const u8* e = &EMPTY[0];
+                return slice_from_raw(e, 0);
+            }
+            const u8* p = self->data;
+            usize n = self->len;
+            self->data = null;
+            self->len = 0;
+            return slice_from_raw(p, n);
+        }
+    }
     void drop(Self& self) {
         if (self->data != null) {
             unsafe { munmap(ptr_cast::<c_void*>(self->data), self->len); }

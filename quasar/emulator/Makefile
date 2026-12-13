@@ -6,7 +6,7 @@
 # read except the NovaC library and the system's glibc.
 #
 #   make                build $(OUT)/quasar
-#   make test           unit, interop, CLI and Mach-O fixture tests
+#   make test           unit, interop, CLI, Mach-O fixture and program tests
 #   make repro-check    build twice in separate directories and compare
 #   make clean
 
@@ -24,10 +24,10 @@ GEN := $(OUT)/gen
 NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
 
 SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu -name '*.nc')
-UNIT_TESTS := text error_log config host macho regions memory cpu trap
+UNIT_TESTS := text error_log config host macho regions memory cpu trap loader
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: all test unit-test interop-test cli-test macho-test repro-check clean check-ncc
+.PHONY: all test unit-test interop-test cli-test macho-test run-test repro-check clean check-ncc
 
 all: $(OUT)/quasar
 
@@ -71,7 +71,12 @@ cli-test: $(OUT)/quasar
 macho-test: $(OUT)/quasar
 	sh $(HERE)/tests/macho/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/macho)
 
-test: unit-test interop-test cli-test macho-test
+# Builds small x86_64 Mach-O programs the same way and runs them under
+# `quasar run` (prints SKIP without the tools or on a non-x86_64 host).
+run-test: $(OUT)/quasar
+	sh $(HERE)/tests/run/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/run)
+
+test: unit-test interop-test cli-test macho-test run-test
 
 repro-check:
 	rm -rf $(OUT)/repro-a $(OUT)/repro-b

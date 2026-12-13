@@ -111,7 +111,7 @@ not only by reading documentation.
 | — | CLI | NovaC | Implemented (Phase 1) |
 | — | unit tests | NovaC | Implemented (Phase 1) |
 | LD-001 | C side of the interop test | C | Implemented (test only) |
-| LD-002 | Variadic libSystem entry points | C (planned) | Phase 5 |
+| LD-002 | Variadic libSystem entry points that translate arguments | C (planned) | Phase 5 (direct bindings need none; §1.4) |
 | LD-003 | Objective-C runtime | C/Objective-C or C++ (planned, undecided) | Phase 6 |
 | LD-004 | Unwinding for guest exceptions | C++ (planned, undecided) | Phase 6 |
 | LD-005 | Graphics bindings (Vulkan/OpenGL/Wayland) | Planned: NovaC over C ABI first | Phase 6 |
@@ -134,11 +134,35 @@ not only by reading documentation.
   - Errors are returned as negative integers.
 - **Migration:** not applicable.
 
+### 1.4 NovaC gaps met in Phase 4
+
+All of Phase 4 is NovaC (no C was added).
+
+- **Statics cannot hold `str` values.** A table of `str` pairs is not a
+  constant expression (E4082), and `switch` does not take `str` operands
+  (E4073). The libSystem symbol table (`loader/libsystem.nc`) is therefore
+  an `if` chain in a function. Proposed to NovaC: `str` in static
+  initialisers.
+- **Fields that cannot be zero-initialised.** A struct with a `slice`
+  field cannot be left out of a designated initialiser (E4081). The loader
+  keeps each file map as an address and a length and makes the slice when
+  it is used.
+- **Module assembly needs a kernel-mode module (E6002).** The one assembly
+  shim Phase 4 needs (`atexit`, which glibc exports only as
+  `__cxa_atexit`) is in its own small kernel-mode module,
+  `loader/shims.nc`, like the Phase 3 guest-call trampoline.
+- **Variadics need no C yet.** Guest code calls glibc's `printf` family
+  directly: the Darwin and glibc x86_64 variadic conventions are the same,
+  so no wrapper is needed. LD-002's C wrappers are needed only when a
+  variadic function must *translate* its arguments (Phase 5: `open`,
+  `fcntl`, `ioctl`).
+
 ### LD-002: Variadic libSystem entry points (planned)
 
-- **Component:** guest-visible `printf`, `fprintf`, `sprintf`, `snprintf`,
-  `open`, `openat`, `fcntl`, `ioctl`, `syslog` and their relatives, in
-  `libraries/`.
+- **Component:** guest-visible variadic functions whose arguments must be
+  translated: `open`, `openat`, `fcntl`, `ioctl` and their relatives, in
+  `libraries/`. The `printf` family binds directly to glibc since Phase 4
+  (§1.4). It needs a wrapper only if Darwin-specific formats are added.
 - **Language:** C, as thin wrappers: each takes the variadic arguments and
   calls the `v*` glibc function or a fixed-arity NovaC function.
 - **Why not NovaC:** NovaC can *call* variadic C functions but cannot

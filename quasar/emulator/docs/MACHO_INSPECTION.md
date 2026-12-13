@@ -81,17 +81,15 @@ after their container was validated.
 | 5 | not a Mach-O file (ELF, PE, script, archive, Java class and others are named), a directory that is not a bundle, a binary `Info.plist`, `--arch` naming a slice the file lacks |
 | 7 | a malformed file: every structural problem is printed as `problem:` |
 
-## Not supported yet
-
-These are reported, not decoded. Each is needed by the loader, so each is
-planned for Phase 4.
+## Not shown by inspection
 
 - **Exports trie** (`LC_DYLD_EXPORTS_TRIE`, export part of `LC_DYLD_INFO`):
-  only its size is shown.
-- **dyld bind and rebase opcodes** (`LC_DYLD_INFO`): only the stream sizes
-  are shown.
-- **Chained-fixup pointer chains** (the starts in each segment): not
-  walked. Only the import table is read.
+  decoded since Phase 4 (`macho/exports.nc`); inspection shows its size and
+  the number of exports, and a malformed trie is a problem (exit 7).
+- **dyld bind and rebase opcodes** (`LC_DYLD_INFO`) and **chained-fixup
+  pointer chains**: decoded since Phase 4 (`macho/fixups.nc`) for the
+  loader; inspection shows only the stream sizes and the import table.
+  Malformed streams are reported by `quasar run` (exit 7).
 - **Compressed chained-fixup symbol names** (`symbols_format` 1, zlib):
   reported as unsupported.
 - **Chained fixups in big-endian images:** reported as unsupported (none
@@ -102,10 +100,9 @@ planned for Phase 4.
 - **Static archives (`.a`):** not Mach-O images; reported as "it is an ar
   archive" (exit 5). Their members are not inspected.
 
-Inspection only reads files. Whether an image could run depends on the
-loader (Phase 4) and on the APIs it imports (see
-`API_COMPATIBILITY_MATRIX.md`), so the report always ends with "no image can
-be run yet".
+Inspection only reads files. Whether an executable can run depends on the
+loader's supported subset and on the symbols it imports (`LOADING.md`):
+`quasar run` checks both when it loads, and refuses with the reason.
 
 ## Tests
 

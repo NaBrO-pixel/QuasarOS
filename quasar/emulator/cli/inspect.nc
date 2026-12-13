@@ -9,6 +9,7 @@ import emulator.core.error;
 import emulator.core.log;
 import emulator.core.text;
 import emulator.macho.bytes;
+import emulator.macho.exports;
 import emulator.macho.format;
 import emulator.macho.parse;
 import emulator.system.mapfile;
@@ -122,7 +123,7 @@ u32 report_image(slice<const u8> f, const parse.Image& im, bool symbols) {
     bool has_entry = false;
     optional<parse.Symtab> st = none;
     optional<parse.Chained> chained = none;
-    u32 exports_trie = 0;
+    exports.Trie trie = exports.Trie{0, 0};
     for (u32 i = 0; i < im->ncmds; i++) {
         parse.Command c = parse.command(f, im, off, i);
         off = off + u64(c.size);
@@ -218,6 +219,7 @@ u32 report_image(slice<const u8> f, const parse.Image& im, bool symbols) {
             if (r is ok(d)) {
                 io.println("  rebase {} B, bind {} B, weak bind {} B, lazy bind {} B, export {} B",
                            d.rebase.size, d.bind.size, d.weak_bind.size, d.lazy_bind.size, d.export_info.size);
+                if (d.export_info.size > 0) trie = exports.Trie{im->base + u64(d.export_info.off), u64(d.export_info.size)};
             }
             if (r is err(e)) { problems++; io.println("  problem: {}", e); }
         } else if (c.cmd == format.LC_ENCRYPTION_INFO || c.cmd == format.LC_ENCRYPTION_INFO_64) {
@@ -234,7 +236,7 @@ u32 report_image(slice<const u8> f, const parse.Image& im, bool symbols) {
             auto r = parse.linkedit(f, im, &c);
             if (r is ok(d)) {
                 io.println("  data 0x{:x}, {} bytes", d.off, d.size);
-                if (c.cmd == format.LC_DYLD_EXPORTS_TRIE) exports_trie = d.size;
+                if (c.cmd == format.LC_DYLD_EXPORTS_TRIE) trie = exports.Trie{im->base + u64(d.off), u64(d.size)};
                 if (c.cmd == format.LC_DYLD_CHAINED_FIXUPS) {
                     auto h = parse.chained(f, im, d);
                     if (h is ok(ch)) {
@@ -333,13 +335,20 @@ u32 report_image(slice<const u8> f, const parse.Image& im, bool symbols) {
             io.println("    problem: {} imports have an invalid name or library ordinal", bad);
         }
     }
-    if (exports_trie > 0) io.println("  Exports trie: {} bytes (not decoded yet; the loader will need it in Phase 4)", exports_trie);
+    if (trie.size > 0) {
+        auto n = exports.count(f, trie);
+        if (n is ok(v)) io.println("  Exports trie: {} bytes, {} exports", trie.size, v);
+        if (n is err(e)) {
+            if (e.kind == error.Kind.Invalid) problems++;
+            io.println("  Exports trie: {} bytes; problem: {}", trie.size, e);
+        }
+    }
 
     // What Quasar can do with this image.
     io.println("  Quasar support");
     bool x86 = im->cputype == format.CPU_TYPE_X86_64;
     if (x86) {
-        io.println("    architecture:   x86_64, the planned native-execution target");
+        io.println("    architecture:   x86_64, executed natively");
     } else {
         io.println("    architecture:   {} is not supported for execution (only x86_64)", format.cpu_name(im->cputype, im->cpusubtype));
     }
@@ -351,7 +360,10 @@ u32 report_image(slice<const u8> f, const parse.Image& im, bool symbols) {
     }
     if (encrypted > 0) io.println("    encryption:     the image is encrypted (cryptid != 0) and cannot be run");
     if (unknown > 0) io.println("    unknown:        {} load commands this version does not know", unknown);
-    io.println("    loading:        not implemented yet (Phase 4); no image can run");
+    if (x86 && im->filetype == format.MH_EXECUTE) {
+        io.println("    loading:        `quasar run` loads executables within the subset in docs/LOADING.md;");
+        io.println("                    it checks dependencies and imports when it loads");
+    }
     return problems;
 }
 
@@ -445,6 +457,6 @@ public i32 run(const Options& o) {
         io.println("Result: {} problem(s) found; the file is malformed", problems);
         return error.exit_status_of(error.Kind.Invalid);
     }
-    io.println("Result: well-formed Mach-O; no image can be run yet (loading is Phase 4)");
+    io.println("Result: well-formed Mach-O");
     return 0;
 }

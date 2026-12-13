@@ -29,12 +29,20 @@ the rest of QuasarOS.
     - trapping of raw Darwin system calls (none translated yet);
     - the guest address space: `__PAGEZERO`, the commpage, regions,
       stacks with guard pages.
+  - Phase 4, initial executable loading (`quasar run`, see
+    [docs/LOADING.md](docs/LOADING.md)):
+    - x86_64 `LC_MAIN` executables and their `@rpath`/`@executable_path`
+      dylibs, mapped and linked (dyld-info opcodes and chained fixups);
+    - a documented libSystem subset bound to glibc;
+    - initializers, `main` with argv/envp/apple, exit status, crash reports;
+    - tested by running C programs built in the tests.
 - **Not yet:**
-  - Quasar cannot load or run any macOS program yet.
-  - No macOS API is implemented (see `docs/API_COMPATIBILITY_MATRIX.md`).
-  - `quasar run`, `list` and `sdk` exit with status 6 and say which phase
-    will implement them.
-- **Next:** Phase 4, loading Mach-O images (`quasar run`).
+  - Only small command-line programs within the subset in `docs/LOADING.md`
+    run. Quasar cannot run macOS applications: there are no frameworks,
+    Objective-C runtime or translated system calls yet.
+  - `quasar list` and `sdk` exit with status 6 and say which phase will
+    implement them.
+- **Next:** Phase 5, runtime and system compatibility.
 
 ## Building
 
@@ -54,7 +62,8 @@ The `make` targets:
 | Target | What it does |
 |---|---|
 | `make` | builds `build/out/quasar` |
-| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests and the Mach-O fixture tests |
+| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O fixture tests and the program tests |
+| `make run-test` | builds small Mach-O programs with clang and ld64.lld and runs them under `quasar run`; prints SKIP if those tools are missing |
 | `make macho-test` | builds Mach-O fixtures with clang and ld64.lld and compares `quasar inspect` with llvm-objdump and llvm-nm; prints SKIP if those tools are missing |
 | `make repro-check` | builds twice in separate directories and compares the binaries |
 | `make clean` | removes `build/out/` |
@@ -66,6 +75,7 @@ quasar info
 quasar doctor
 quasar config
 quasar inspect [--symbols] [--arch NAME] PATH
+quasar run PATH [ARGS...]
 quasar --config FILE --log-level debug info
 ```
 
@@ -87,6 +97,10 @@ quasar --config FILE --log-level debug info
   dependencies, symbol counts, imports and what Quasar does not support.
   `--symbols` lists every symbol; `--arch NAME` shows one slice of a
   universal file. It reads the file only; nothing is loaded or run.
+- `quasar run PATH [ARGS...]`: loads and runs an x86_64 Mach-O program
+  (or a bundle's executable) within the subset in `docs/LOADING.md`, with
+  the given arguments. The exit status is the program's (128 + signal if
+  it crashes). A program outside the subset is refused with the reason.
 
 Exit statuses:
 - 0 success;
@@ -106,13 +120,14 @@ Exit statuses:
 | `core/` | configuration, logging, errors, text helpers, version |
 | `system/` | host facts and probes over glibc; read-only file mapping |
 | `macho/` | Mach-O format constants, bounds-checked byte access and the parser |
-| `loader/` | application bundles (finding the executable); loading comes in Phase 4 |
+| `loader/` | application bundles; loading and linking Mach-O images; the libSystem subset; program start-up |
 | `memory/` | the guest address space: region map and mappings |
 | `cpu/` | native guest calls, fault capture, `%gs`, Darwin system-call trap |
 | `cli/` | the `quasar` command |
 | `tests/unit/`, `tests/support/` | NovaC unit tests and their assertion helpers |
 | `tests/cli/` | CLI tests and configuration fixtures |
 | `tests/macho/` | Mach-O fixture tests (fixtures are built, not committed) |
+| `tests/run/` | program tests for `quasar run` (programs are built, not committed) |
 | `tests/interop/` | NovaC/C interoperability test (C side: LANGUAGE_DECISIONS.md LD-001) |
 | `build/` | build outputs under `build/out/` (not committed) |
 | `docs/` | the documents below |
@@ -127,6 +142,7 @@ NovaC modules are named after their path from `quasar/`, for example
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Execution strategy (native x86_64), process model, memory layout, module status |
 | [docs/CPU_AND_MEMORY.md](docs/CPU_AND_MEMORY.md) | Execution and memory foundation, architecture coverage |
 | [docs/MACHO_INSPECTION.md](docs/MACHO_INSPECTION.md) | What `quasar inspect` reads, checks and does not support yet |
+| [docs/LOADING.md](docs/LOADING.md) | What `quasar run` loads and refuses, the libSystem subset, start-up, tests |
 | [docs/LANGUAGE_DECISIONS.md](docs/LANGUAGE_DECISIONS.md) | NovaC capabilities as verified, and every non-NovaC component |
 | [docs/COMPATIBILITY_PROJECT_RESEARCH.md](docs/COMPATIBILITY_PROJECT_RESEARCH.md) | Darling, PureDarwin, Acidanthera, GNUstep, Cocotron, Apple open source, licences |
 | [docs/API_COMPATIBILITY_MATRIX.md](docs/API_COMPATIBILITY_MATRIX.md) | Every investigated API and its status |

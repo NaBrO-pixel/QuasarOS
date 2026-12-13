@@ -2,8 +2,8 @@
 //
 //     quasar [--config FILE] [--log-level LEVEL] [-v...] [-q] COMMAND
 //
-// Commands that are designed but not yet written (inspect, run, list,
-// sdk) say so and exit with status 6; nothing pretends to work.
+// Commands that are designed but not yet written (list, sdk) say so and
+// exit with status 6; nothing pretends to work.
 @mode(controlled) module emulator.cli.main;
 import std.env;
 import std.io;
@@ -16,6 +16,11 @@ import emulator.core.version;
 import emulator.system.host;
 import emulator.cli.doctor;
 import emulator.cli.inspect;
+import emulator.loader.bundle;
+import emulator.loader.launch;
+import emulator.system.mapfile;
+import alloc.vec.{Vec};
+import std.heap.{Heap};
 import emulator.buildinfo;
 
 struct Options {
@@ -34,14 +39,16 @@ void usage() {
     io.println("  inspect [--symbols] [--arch NAME] PATH");
     io.println("             describe a Mach-O file or .app bundle: architectures, header,");
     io.println("             load commands, segments, dependencies, symbols");
+    io.println("  run PATH [ARGS...]");
+    io.println("             run a command-line x86_64 Mach-O program (or a bundle's executable);");
+    io.println("             only programs within the documented subset load (docs/LOADING.md)");
     io.println("  doctor     check that this host provides what Quasar needs");
     io.println("  config     show the effective configuration and where each value came from");
     io.println("  version    print the version");
     io.println("  help       print this text");
     io.println("");
     io.println("Planned, not implemented yet (they exit with status 6):");
-    io.println("  run        run a Mach-O program or .app bundle (Phase 4)");
-    io.println("  list       list installed applications (Phase 4)");
+    io.println("  list       list installed applications (Phase 5)");
     io.println("  sdk        SDK information (Phase 7)");
     io.println("");
     io.println("Options:");
@@ -161,19 +168,19 @@ void cmd_info(const config.Config& c) {
     io.println("  glibc:    {}", host.glibc_version());
     io.println("");
     io.println("Guest support");
-    io.println("  x86_64 Mach-O:  native execution {}; inspection works, loading is not implemented yet",
+    io.println("  x86_64 Mach-O:  native execution {}; command-line programs within the loading subset run",
                x86 ? "is possible on this host" : "is not possible on this host");
     io.println("  arm64 Mach-O:   not supported");
-    io.println("  applications:   none can run yet");
+    io.println("  applications:   none (no frameworks or Objective-C runtime yet)");
     io.println("");
     io.println("Subsystems");
     io.println("  core       implemented: configuration, logging, errors");
     io.println("  macho      implemented: inspection of Mach-O files (`quasar inspect`)");
     io.println("  system     implemented: host probes (see `quasar doctor`)");
-    io.println("  cli        implemented: help, version, info, doctor, config, inspect");
+    io.println("  cli        implemented: help, version, info, doctor, config, inspect, run");
     io.println("  cpu        implemented: native guest calls, fault capture, %gs, Darwin syscall trap (no calls translated)");
     io.println("  memory     implemented: guest address space (__PAGEZERO, commpage, regions, stacks)");
-    io.println("  loader     planned (Phase 4)");
+    io.println("  loader     implemented: Mach-O loading and linking, a libSystem subset (docs/LOADING.md)");
     io.println("  runtime    planned (Phase 5)");
     io.println("  libraries  planned (Phase 6)");
     io.println("  cocoa      planned (Phase 6)");
@@ -230,6 +237,29 @@ i32 fail(error.Error e) {
     return e.exit_status();
 }
 
+// `quasar run PATH [ARGS...]`, from argv index first on. Everything after
+// PATH is the program's, options included.
+i32 cmd_run(usize first) {
+    usize n = env.args_len();
+    if (first >= n) return fail(error.make(error.Kind.Usage, "run needs a program: quasar run PATH [ARGS...]"));
+    str<'static> path = env.arg(first).unwrap();
+    text.Fixed exe = text.Fixed.empty();
+    exe.set(path);
+    auto k = mapfile.kind_of(path);
+    if (k is err(e)) return fail(e);
+    if (k.unwrap() == mapfile.Kind.Missing) return fail(error.make(error.Kind.Usage, "{}: no such file", path));
+    if (k.unwrap() == mapfile.Kind.Directory) {
+        auto b = bundle.executable(path, &mut exe);
+        if (b is err(e)) return fail(e);
+        if (!b.unwrap()) return fail(error.make(error.Kind.Unsupported, "{} is a directory without Contents/Info.plist, not an application bundle", path));
+    }
+    Vec<str<'static>, Heap> args = Vec::<str<'static>, Heap>.with(Heap.new());
+    for (usize i = first + 1; i < n; i++) args.push(env.arg(i).unwrap());
+    auto r = launch.run(exe.as_str(), args.as_slice());
+    if (r is err(e)) return fail(e);
+    return r.unwrap();
+}
+
 i32 run() {
     Options o = Options{.config = none, .level = none, .verbose = 0, .quiet = false, .command = 0};
     auto parsed = parse_options();
@@ -254,9 +284,10 @@ i32 run() {
         print_version();
         return 0;
     }
-    bool known = text.equals(cmd, "info") || text.equals(cmd, "doctor") || text.equals(cmd, "config") || text.equals(cmd, "inspect");
+    bool known = text.equals(cmd, "info") || text.equals(cmd, "doctor") || text.equals(cmd, "config") || text.equals(cmd, "inspect")
+        || text.equals(cmd, "run");
     str<'static> phase = "";
-    if (text.equals(cmd, "run") || text.equals(cmd, "list")) phase = "Phase 4";
+    if (text.equals(cmd, "list")) phase = "Phase 5";
     if (text.equals(cmd, "sdk")) phase = "Phase 7";
     if (!known && phase.len == 0) {
         return fail(error.make(error.Kind.Usage, "unknown command '{}'; run 'quasar help'", cmd));
@@ -277,6 +308,7 @@ i32 run() {
         inspect.Options io2 = io_opts.unwrap();
         return inspect.run(&io2);
     }
+    if (text.equals(cmd, "run")) return cmd_run(o.command + 1);
     if (extra > 0) return fail(error.make(error.Kind.Usage, "'{}' takes no arguments", cmd));
     if (text.equals(cmd, "info")) {
         cmd_info(&c);

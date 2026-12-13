@@ -57,3 +57,64 @@ public bool printable(str s) {
     }
     return true;
 }
+
+// A position inside [pos, end) of a byte slice, for the variable-length
+// encodings of dyld's opcode streams and exports trie.
+public struct Cursor {
+    public u64 pos;
+    public u64 end;
+}
+
+impl Cursor {
+    public Self over(u64 start, u64 len) { return Self{start, start + len}; }
+    public bool done(const Self& self) { return self->pos >= self->end; }
+
+    public optional<u8> byte(Self& self, slice<const u8> b) {
+        if (self->pos >= self->end || self->pos >= u64(b.len)) return none;
+        u8 v = b[usize(self->pos)];
+        self->pos = self->pos + 1;
+        return some(v);
+    }
+
+    // An unsigned LEB128 value of at most 64 bits.
+    public optional<u64> uleb(Self& self, slice<const u8> b) {
+        u64 v = 0;
+        u32 shift = 0;
+        while (true) {
+            u8 x = 0;
+            if (self->byte(b) is some(c)) { x = c; } else { return none; }
+            u64 bits = u64(x & 0x7f);
+            if (shift >= 64 || (shift > 0 && (bits >> (64 - shift)) != 0)) return none;
+            v = v | (bits << u64(shift));
+            shift = shift + 7;
+            if ((x & 0x80) == 0) return some(v);
+        }
+        return none;
+    }
+
+    // A signed LEB128 value of at most 64 bits.
+    public optional<i64> sleb(Self& self, slice<const u8> b) {
+        u64 v = 0;
+        u32 shift = 0;
+        u8 x = 0;
+        while (true) {
+            if (self->byte(b) is some(c)) { x = c; } else { return none; }
+            if (shift >= 64) return none;
+            v = v | (u64(x & 0x7f) << u64(shift));
+            shift = shift + 7;
+            if ((x & 0x80) == 0) break;
+        }
+        if (shift < 64 && (x & 0x40) != 0) v = v | (~u64(0) << u64(shift));
+        return some(bitcast::<i64>(v));
+    }
+
+    // A NUL-terminated string inside the range; the cursor moves past it.
+    public optional<str<'a>> string<'a>(Self& self, slice<const u8, 'a> b) {
+        if (self->pos >= self->end) return none;
+        if (cstr(b, usize(self->pos), usize(self->end - self->pos)) is some(s)) {
+            self->pos = self->pos + u64(s.len) + 1;
+            return some(s);
+        }
+        return none;
+    }
+}

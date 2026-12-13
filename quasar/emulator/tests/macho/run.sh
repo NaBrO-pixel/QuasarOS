@@ -126,11 +126,18 @@ done
 want=$("$OBJDUMP" --macho --private-headers hello-x86_64 | awk '/cmd LC_UUID/ { u = 1 } u && $1 == "uuid" { print $2; exit }')
 if [ -n "$want" ] && "$Q" inspect hello-x86_64 | grep -qF "LC_UUID                         24 bytes  $want"; then ok; else bad "UUID differs from llvm-objdump ($want)"; fi
 
+# Exports: the trie's export count equals llvm-nm's defined external symbols
+# (dyld-info and chained-fixup images, executable and dylib).
+for f in hello-x86_64 hello-chained libSystem-x86_64.dylib; do
+    want=$("$NM" --defined-only --extern-only "$f" | wc -l | tr -d ' ')
+    if "$Q" inspect "$f" | grep -qE "Exports trie: [0-9]+ bytes, $want exports"; then ok; else bad "$f: export count differs from llvm-nm ($want)"; fi
+done
+
 # ---- reports ------------------------------------------------------------------
 
 expect "thin x86_64"         0 "Result: well-formed Mach-O" -- hello-x86_64
 expect "entry point"         0 "LC_MAIN" -- hello-x86_64
-expect "x86_64 is the target" 0 "x86_64, the planned native-execution target" -- hello-x86_64
+expect "x86_64 is the target" 0 "x86_64, executed natively" -- hello-x86_64
 expect "dylib id"            0 "LC_ID_DYLIB                     56 bytes  /usr/lib/libSystem.B.dylib (compatibility 1.0.0, current 1311.0.0)" -- libSystem-x86_64.dylib
 expect "dylib type"          0 "MH_DYLIB (dynamic library)" -- libSystem-x86_64.dylib
 expect "chained fixups"      0 "Imports (chained fixups): 1" -- hello-chained
