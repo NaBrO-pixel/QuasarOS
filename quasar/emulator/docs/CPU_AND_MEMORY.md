@@ -2,8 +2,8 @@
 
 Phase 3 implements the execution strategy chosen in `ARCHITECTURE.md` §2
 (native x86_64 execution) and the guest address space of §5. The Phase 4
-loader (`LOADING.md`) runs Mach-O programs on this layer; no Darwin system
-call is translated yet (Phase 5). The layer itself is tested by running
+loader (`LOADING.md`) runs Mach-O programs on this layer, and the Phase 5
+runtime (`RUNTIME.md`) translates a subset of Darwin system calls. The layer itself is tested by running
 real x86_64 machine code.
 
 ## Architecture coverage
@@ -43,7 +43,7 @@ Host requirements:
 | `0x7fffffe00000` – `+4 KiB` | `Commpage` | read | `space.init` |
 
 The commpage is reserved and zero-filled; its contents (the fields
-libSystem reads) are Phase 5. Mach `VM_PROT_*` and Linux `PROT_*` use the
+libSystem reads) are not set yet (RUNTIME.md §12). Mach `VM_PROT_*` and Linux `PROT_*` use the
 same bits, so protections pass through unchanged.
 
 ### `memory/regions.nc`
@@ -79,8 +79,9 @@ so the region map always matches the kernel.
 - `stack(size, name)` maps a stack with an inaccessible guard page below
   it. Its top is 16-byte aligned.
 - `lookup(addr)` takes no lock, so a signal handler can call it.
-- A mutex serialises changes, so guest threads (Phase 5) can map
-  concurrently.
+- A mutex serialises changes, so guest threads can map concurrently.
+  Mappings a guest makes (`mmap`, raw or through libSystem) go through
+  `space` too (RUNTIME.md §8).
 
 ## CPU (`cpu/`)
 
@@ -99,7 +100,8 @@ so the region map always matches the kernel.
    registers and the call returns `ok(rax)`.
 
 Guest code can call host functions through ordinary pointers; Quasar's
-libraries will be reached this way (Phase 5). A host function can call
+runtime shims are reached this way (RUNTIME.md §1). `guest.leave(value)`
+ends the innermost guest call as if the guest had returned (`pthread_exit`). A host function can call
 `guest.call` again on another stack. Each thread keeps its innermost
 active `Frame` in a `@thread_local` static.
 
@@ -120,14 +122,18 @@ active `Frame` in a `@thread_local` static.
 
 **`%gs`.** `set_gs_base` and `gs_base` use `arch_prctl`. Darwin x86_64
 code reaches its thread-specific data (TSD) through `%gs`; glibc uses
-`%fs` and never reads `%gs`. The slot layout is Phase 5.
+`%fs` and never reads `%gs`. Each guest thread gets a TSD block whose slot
+0 points to itself (RUNTIME.md §7); other slots are not set.
 
 **Limits.**
 - A guest that breaks the ABI by returning with a changed `r12` corrupts
   the host stack. A faulting guest cannot do this: the handler resets
   `r12`.
 - The x87 control word and MXCSR are not restored after a guest call.
-- Signals the guest itself handles (Darwin `sigaction`) are Phase 5.
+- Signals the guest handles itself go through the runtime's trampoline
+  (RUNTIME.md §6); the fault signals stay Quasar's.
+- The alternate signal stack is 1 MiB: it also runs the system-call
+  dispatcher.
 
 ### `cpu/trap.nc`: Darwin system calls
 
@@ -147,7 +153,8 @@ Linux-numbered system calls, from glibc or from the guest, are not
 affected. The filter cannot be removed, so `quasar` installs it only
 when it runs a guest (`quasar run`, Phase 4). Without a dispatcher every call fails with
 `ENOSYS` (78) and is counted (`trap.unhandled`, `trap.last_unhandled`).
-Translating calls is Phase 5.
+`quasar run` sets the runtime's dispatcher (`runtime/syscalls.nc`), which
+translates a subset and counts the rest the same way.
 
 ## Tests
 

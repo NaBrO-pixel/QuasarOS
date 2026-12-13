@@ -104,7 +104,7 @@ images and 32 dependencies per image are supported.
 
 | Content | Why |
 |---|---|
-| thread-local variables (`S_THREAD_LOCAL_*` sections) | Darwin TLV descriptors need `_tlv_bootstrap` and per-thread storage (Phase 5) |
+| thread-local variables (`S_THREAD_LOCAL_*` sections) | Darwin TLV descriptors need `_tlv_bootstrap` and per-thread storage (not done yet; RUNTIME.md §12) |
 | Objective-C metadata (`__objc_*` sections, `__OBJC` segment) | needs the Objective-C runtime (Phase 6) |
 | Swift metadata (`__swift*` sections) | needs the Swift runtime; not scheduled |
 
@@ -118,10 +118,12 @@ What Quasar sets up before `main`, following what dyld does for an
   given to `quasar run`. `envp` is Quasar's environment. `apple[0]` is
   `executable_path=<path>`. The strings are copied onto the guest stack.
 - **Thread data:** a two-page TSD block whose first slot points to itself,
-  as the `%gs` base. Slot contents beyond that are Phase 5.
-- **System calls:** raw Darwin system calls (numbers `0x1000000` and up)
-  are trapped (`cpu/trap.nc`). They fail with ENOSYS (78) and the carry
-  flag set, as Darwin reports errors. None is translated yet (Phase 5).
+  as the `%gs` base. Other threads get their own (RUNTIME.md §7).
+- **Runtime:** the process state behind `_NSGetArgv` and friends is
+  recorded, and raw Darwin system calls (numbers `0x1000000` and up,
+  trapped by `cpu/trap.nc`) go to the runtime's dispatcher. A subset is
+  translated (RUNTIME.md §8); the others fail with ENOSYS (78) and the
+  carry flag set, as Darwin reports errors.
 - **Initializers:** every image's `S_MOD_INIT_FUNC_POINTERS` and
   `S_INIT_FUNC_OFFSETS` functions run, dependencies first, each as
   `f(argc, argv, envp, apple, NULL)`. Termination functions
@@ -132,32 +134,42 @@ What Quasar sets up before `main`, following what dyld does for an
 
 ## The libSystem subset
 
-`loader/libsystem.nc` maps Darwin symbol names to glibc functions with the
-same x86_64 System V interface for the documented uses. The addresses come
+`loader/libsystem.nc` resolves libSystem names. Since Phase 5 it first
+asks the runtime (RUNTIME.md §1), which provides 143 functions whose Darwin
+interface differs from glibc's: files, directories, `stat`, `fcntl`,
+errno messages, clocks, `sysctl`, signals, pthreads and `mmap`. The
+remaining names below map directly to glibc functions with the same
+x86_64 System V interface for the documented uses. Their addresses come
 from `dlsym` in Quasar's own process, so guest code calls glibc directly,
 without a wrapper. A symbol is mapped only when the two interfaces agree.
-Anything not listed stays unresolved, and the load fails with its name.
+Anything not provided stays unresolved, and the load fails with its name;
+`quasar deps` lists everything a program imports and what provides it.
 
 | Group | Darwin symbols |
 |---|---|
-| stdio | `_printf` `_fprintf` `_sprintf` `_snprintf` `_vprintf` `_vfprintf` `_vsnprintf` `_puts` `_putchar` `_fputs` `_fputc` `_fwrite` `_fflush` `_getchar` `_perror`; `___stdoutp` `___stderrp` `___stdinp` (glibc's `stdout`, `stderr`, `stdin`) |
+| stdio | `_printf` `_fprintf` `_sprintf` `_snprintf` `_vprintf` `_vfprintf` `_vsnprintf` `_puts` `_putchar` `_getchar` `_sscanf`; `___stdoutp` `___stderrp` `___stdinp` (glibc's `stdout`, `stderr`, `stdin`). The other stdio functions are runtime shims |
 | strings and memory | `_strlen` `_strnlen` `_strcmp` `_strncmp` `_strcpy` `_strncpy` `_strcat` `_strchr` `_strrchr` `_strstr` `_strdup` `_memcpy` `_memmove` `_memset` `_memcmp` `_memchr` `_bzero` |
-| conversions | `_atoi` `_atol` `_strtol` `_strtoul` `_strtoll` `_strtoull` `_abs` `_labs` |
+| strings, more | `_strncat` |
+| conversions | `_atoi` `_atol` `_atof` `_strtol` `_strtoul` `_strtoll` `_strtoull` `_strtod` `_abs` `_labs` `_rand` `_srand` |
 | allocation | `_malloc` `_calloc` `_realloc` `_free` |
-| process | `_exit` `__exit` `_abort` `_atexit` (a shim calling `__cxa_atexit`, since glibc exports no `atexit`) `_getenv` `_qsort` `_getpid` `_getppid` |
-| file descriptors | `_write` `_read` `_close` |
+| process | `_exit` `__exit` `_abort` `_atexit` (a shim calling `__cxa_atexit`, since glibc exports no `atexit`) `_getenv` `_setenv` `_unsetenv` `_qsort` `_getpid` `_getppid` `_fork` `_getuid` `_geteuid` `_getgid` `_getegid` `_alarm` `_pause` `_sched_yield` |
+| time | `_time` `_gettimeofday` `_localtime` `_localtime_r` `_gmtime` `_gmtime_r` `_mktime` `_strftime` `_sleep` `_usleep` `_nanosleep` |
+| pthreads (same interface) | `_pthread_self` `_pthread_equal` `_pthread_attr_init` `_pthread_attr_destroy` `_pthread_attr_setstacksize` `_pthread_attr_getstacksize` `_pthread_getspecific` `_pthread_setspecific` |
 | errno | `___error` (glibc's `__errno_location`) |
 | stack protector | `___stack_chk_guard` (Quasar's canary, from `AT_RANDOM`, low byte 0) and `___stack_chk_fail` |
 | math | `_sqrt` `_floor` `_ceil` `_fabs` `_pow` `_sin` `_cos` |
 | dyld | `dyld_stub_binder` (bound to `abort`: lazy binding never happens) |
 
-### Known differences (Phase 5)
+### Known differences
 
 These are the places where the direct mapping is not yet exact:
 
-- **errno values:** values up to 34 (`ERANGE`) are the same on Darwin and
-  Linux. Higher values differ (for example `EAGAIN` is 35 on Darwin and 11
-  on Linux), and the program sees Linux's.
+- **errno values:** values 1–10 and 12–34 are the same on Darwin and
+  Linux; 11 is `EDEADLK` on Darwin and `EAGAIN` on Linux, and higher
+  values differ (`EAGAIN` is 35 on Darwin). The runtime shims set Darwin's
+  values (RUNTIME.md §2). The directly bound functions above leave
+  Linux's; the ones that normally set errno (allocation, number
+  conversions) use values that are the same on both.
 - **`FILE`:** `___stdoutp` and the others point to glibc `FILE` objects.
   Code that only passes them to the functions above works. Code that reads
   `FILE` fields directly, as Darwin's `getc`/`putc` macros do, would not.
@@ -177,9 +189,9 @@ These are the places where the direct mapping is not yet exact:
 | `macho/fixups.nc` | segment table; rebase and bind opcode decoders; chained-fixup walker. Each fixup goes to a visitor and the decoders write nothing |
 | `macho/exports.nc` | exports trie lookup and export count (`inspect` shows the count) |
 | `loader/image.nc` | x86_64 slice selection, load-command scan and refusals, mapping and copying segments, dependency resolution, symbol resolution, applying fixups, final protections, initializer order |
-| `loader/libsystem.nc`, `loader/shims.nc` | the libSystem subset |
-| `loader/launch.nc` | guest stack and arguments, TSD and `%gs`, syscall trap, initializers, `main`, crash reports |
-| `cli/main.nc` | `quasar run` |
+| `loader/libsystem.nc`, `loader/shims.nc` | the libSystem subset (with `runtime/`, RUNTIME.md) |
+| `loader/launch.nc` | guest stack and arguments, TSD and `%gs`, runtime state and syscall dispatcher, initializers, `main`, crash reports with the nearest symbol |
+| `cli/main.nc`, `cli/deps.nc` | `quasar run`, `quasar deps` |
 
 File maps of loaded images stay mapped until the process exits.
 
@@ -222,8 +234,8 @@ File maps of loaded images stay mapped until the process exits.
   - an `@rpath` dylib with an initializer, exported code and data, and
     initializer order;
   - a weak dylib, both present and missing;
-  - a raw Darwin system call returning ENOSYS with the carry flag set;
-  - a crash reported with status 139;
+  - a crash reported with status 139 and the nearest symbol;
+  - the runtime's programs (RUNTIME.md §11);
   - a non-PIE executable at its fixed address;
   - a universal binary.
 
@@ -242,12 +254,11 @@ File maps of loaded images stay mapped until the process exits.
 - `tests/macho/run.sh` checks `inspect`'s export count against llvm-nm.
 - `tests/cli/run.sh` covers `run`'s argument handling and non-Mach-O input.
 
-## Next (Phase 5)
+## Next
 
-- Translate Darwin system calls, and map errno values.
-- TSD slot contents and `pthread`.
+The runtime is described in RUNTIME.md, with what it does not do yet
+(§12). For loading itself:
+
 - Thread-local variables.
 - Termination functions.
-- Darwin `FILE` compatibility where programs need it.
-- Dependency reporting: list everything a program imports before running
-  it.
+- Re-exported libraries and resolver functions.

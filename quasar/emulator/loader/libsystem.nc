@@ -1,21 +1,25 @@
-// emulator.loader.libsystem: the libSystem symbols a Phase 4 guest may
-// import (docs/LOADING.md, ARCHITECTURE.md §4, strategy B).
+// emulator.loader.libsystem: the libSystem symbols a guest may import
+// (docs/LOADING.md, docs/RUNTIME.md, ARCHITECTURE.md §4, strategy B).
 //
-// Each entry maps a Darwin symbol to a glibc symbol whose x86_64 System V
-// interface is the same for the documented uses (C strings, memory,
-// integers, `FILE*` used only through these functions). The address is
-// found with dlsym in Quasar's own process, so guest code calls glibc
-// directly. Anything not listed stays unresolved and the load fails with
-// its name: Quasar never binds a symbol to a function with a different
-// interface.
+// A name is resolved, in order, to: Quasar's ___stack_chk_guard; an
+// assembly shim (loader.shims); a runtime shim (runtime.symbols), for the
+// functions whose Darwin interface differs from glibc's (flags, structure
+// layouts, errno values, signal numbers, pthread objects); or, from the
+// table below, a glibc function whose x86_64 System V interface is the
+// same for the documented uses. glibc addresses are found with dlsym in
+// Quasar's own process, so guest code calls glibc directly. Anything else
+// stays unresolved and the load fails with its name: Quasar never binds a
+// symbol to a function with a different interface.
 //
-// Known differences that remain (Phase 5): errno values above 34 differ
-// between Darwin and Linux; `FILE` is glibc's, so guest code that reads a
-// FILE's fields (Darwin macros such as getc's) would misbehave.
+// Known differences that remain: the directly bound functions leave
+// Linux errno values (they differ from Darwin's at 11 and above 34);
+// `FILE` is glibc's, so guest code that reads a FILE's fields (Darwin
+// macros such as getc's) would misbehave.
 @mode(controlled) module emulator.loader.libsystem;
 import core.ffi;
 import emulator.core.text;
 import emulator.loader.shims;
+import emulator.runtime.symbols;
 
 extern "C" {
     c_void* dlsym(c_void* handle, const c_char* name);
@@ -24,7 +28,7 @@ extern "C" {
 
 public str<'static> install_name() { return "/usr/lib/libSystem.B.dylib"; }
 
-constexpr u32 N = 67;
+constexpr u32 N = 94;
 
 // Darwin name (with its leading underscore) -> glibc name. An if-chain
 // because NovaC statics cannot hold str values yet and switch takes no str.
@@ -39,12 +43,7 @@ optional<str<'static>> host_name(str n) {
     if (text.equals(n, "_vsnprintf")) return some("vsnprintf");
     if (text.equals(n, "_puts")) return some("puts");
     if (text.equals(n, "_putchar")) return some("putchar");
-    if (text.equals(n, "_fputs")) return some("fputs");
-    if (text.equals(n, "_fputc")) return some("fputc");
-    if (text.equals(n, "_fwrite")) return some("fwrite");
-    if (text.equals(n, "_fflush")) return some("fflush");
     if (text.equals(n, "_getchar")) return some("getchar");
-    if (text.equals(n, "_perror")) return some("perror");
     if (text.equals(n, "___stdoutp")) return some("stdout");
     if (text.equals(n, "___stderrp")) return some("stderr");
     if (text.equals(n, "___stdinp")) return some("stdin");
@@ -88,10 +87,46 @@ optional<str<'static>> host_name(str n) {
     if (text.equals(n, "_qsort")) return some("qsort");
     if (text.equals(n, "_getpid")) return some("getpid");
     if (text.equals(n, "_getppid")) return some("getppid");
-    // file descriptors
-    if (text.equals(n, "_write")) return some("write");
-    if (text.equals(n, "_read")) return some("read");
-    if (text.equals(n, "_close")) return some("close");
+    // time (struct timespec, timeval and tm are laid out alike)
+    if (text.equals(n, "_time")) return some("time");
+    if (text.equals(n, "_gettimeofday")) return some("gettimeofday");
+    if (text.equals(n, "_localtime")) return some("localtime");
+    if (text.equals(n, "_localtime_r")) return some("localtime_r");
+    if (text.equals(n, "_gmtime")) return some("gmtime");
+    if (text.equals(n, "_gmtime_r")) return some("gmtime_r");
+    if (text.equals(n, "_mktime")) return some("mktime");
+    if (text.equals(n, "_strftime")) return some("strftime");
+    if (text.equals(n, "_sleep")) return some("sleep");
+    if (text.equals(n, "_usleep")) return some("usleep");
+    if (text.equals(n, "_nanosleep")) return some("nanosleep");
+    // processes and identity
+    if (text.equals(n, "_fork")) return some("fork");
+    if (text.equals(n, "_getuid")) return some("getuid");
+    if (text.equals(n, "_geteuid")) return some("geteuid");
+    if (text.equals(n, "_getgid")) return some("getgid");
+    if (text.equals(n, "_getegid")) return some("getegid");
+    if (text.equals(n, "_setenv")) return some("setenv");
+    if (text.equals(n, "_unsetenv")) return some("unsetenv");
+    if (text.equals(n, "_alarm")) return some("alarm");
+    if (text.equals(n, "_pause")) return some("pause");
+    if (text.equals(n, "_sched_yield")) return some("sched_yield");
+    // pthreads whose arguments and results are the same (pthread_t and keys
+    // are integers; a Darwin pthread_attr_t has room for glibc's)
+    if (text.equals(n, "_pthread_self")) return some("pthread_self");
+    if (text.equals(n, "_pthread_equal")) return some("pthread_equal");
+    if (text.equals(n, "_pthread_attr_init")) return some("pthread_attr_init");
+    if (text.equals(n, "_pthread_attr_destroy")) return some("pthread_attr_destroy");
+    if (text.equals(n, "_pthread_attr_setstacksize")) return some("pthread_attr_setstacksize");
+    if (text.equals(n, "_pthread_attr_getstacksize")) return some("pthread_attr_getstacksize");
+    if (text.equals(n, "_pthread_getspecific")) return some("pthread_getspecific");
+    if (text.equals(n, "_pthread_setspecific")) return some("pthread_setspecific");
+    // more strings and numbers
+    if (text.equals(n, "_strncat")) return some("strncat");
+    if (text.equals(n, "_strtod")) return some("strtod");
+    if (text.equals(n, "_atof")) return some("atof");
+    if (text.equals(n, "_rand")) return some("rand");
+    if (text.equals(n, "_srand")) return some("srand");
+    if (text.equals(n, "_sscanf")) return some("sscanf");
     // errno: Darwin's __error() and glibc's __errno_location() both return int*
     if (text.equals(n, "___error")) return some("__errno_location");
     // stack protector: the guard is Quasar's (below); the failure handler aborts
@@ -116,7 +151,8 @@ static u64 STACK_GUARD = 0;
 
 public bool is_libsystem(str name) { return text.equals(name, install_name()); }
 
-public u32 count() { return N + 2; }   // the table, ___stack_chk_guard and _atexit
+// The table, the runtime shims, ___stack_chk_guard and _atexit.
+public u32 count() { return N + symbols.COUNT + 2; }
 
 // The address of the Darwin symbol name in Quasar's libSystem subset.
 public optional<u64> resolve(str name) {
@@ -131,6 +167,7 @@ public optional<u64> resolve(str name) {
         }
     }
     if (shims.address(name) is some(a)) return some(a);
+    if (symbols.lookup(name) is some(a)) return some(a);
     if (host_name(name) is some(host)) {
         u8[64] buf = {};
         if (ffi.to_cstr(host, &mut buf) is some(c)) {
@@ -141,5 +178,16 @@ public optional<u64> resolve(str name) {
             }
         }
     }
+    return none;
+}
+
+// Who provides the Darwin symbol name in the libSystem subset: "Quasar"
+// (its own definitions), "Quasar runtime" (a shim that translates to glibc),
+// "glibc" (bound directly), or none.
+public optional<str<'static>> provider(str name) {
+    if (text.equals(name, "___stack_chk_guard") || shims.address(name).is_some()) return some("Quasar");
+    if (text.equals(name, "dyld_stub_binder")) return some("Quasar: never called, binding is done at load");
+    if (symbols.lookup(name).is_some()) return some("Quasar runtime");
+    if (host_name(name).is_some() && resolve(name).is_some()) return some("glibc");
     return none;
 }

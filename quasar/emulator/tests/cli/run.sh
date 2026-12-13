@@ -37,7 +37,7 @@ expect "no command"        2 out "usage: quasar" --
 expect "help"              0 out "usage: quasar" -- help
 expect "--help"            0 out "Commands:" -- --help
 expect "-h"                0 out "Commands:" -- -h
-expect "version"           0 out "quasar 0.1.0-dev (development phase 4 of 8)" -- version
+expect "version"           0 out "quasar 0.1.0-dev (development phase 5 of 8)" -- version
 expect "--version"         0 out "quasar 0.1.0-dev" -- --version
 expect "version extra"     2 err "'version' takes no arguments" -- version x
 
@@ -101,8 +101,15 @@ expect "run ELF"           5 err "not a Mach-O file (it is an ELF file)" -- run 
 expect "run text file"     5 err "not a Mach-O file" -- run "$F/valid.conf"
 expect "run non-bundle"    5 err "is a directory without Contents/Info.plist" -- run "$T"
 
+# deps: argument handling and non-Mach-O input (programs: tests/run/run.sh).
+expect "deps no program"   2 err "deps needs a program: quasar deps PATH" -- deps
+expect "deps two paths"    2 err "deps takes one path" -- deps /bin/true /bin/true
+expect "deps missing"      2 err "no such file" -- deps "$T/nope"
+expect "deps ELF"          5 err "not a Mach-O file (it is an ELF file)" -- deps /bin/true
+expect "deps non-bundle"   5 err "is a directory without Contents/Info.plist" -- deps "$T"
+
 # Planned commands say so: exit 6.
-expect "list"              6 err "'list' is not implemented yet (planned for Phase 5)" -- list
+expect "list"              6 err "'list' is not implemented yet (planned for the QuasarOS integration stage, after Phase 8)" -- list
 expect "sdk"               6 err "'sdk' is not implemented yet (planned for Phase 7)" -- sdk info
 
 # doctor runs every probe; on an x86_64 Linux host the core checks pass.

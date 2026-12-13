@@ -81,8 +81,8 @@ compared:
 | ptrace supervisor | A second process intercepts syscalls. | No in-process signal tricks. | Two context switches per syscall; complicates threads and debugging. |
 
 Decision: the seccomp range filter. The trap itself was implemented in
-Phase 3 (`cpu/trap.nc`, see `CPU_AND_MEMORY.md`); translating the calls is
-Phase 5. Keep SUD as a documented alternative. `quasar doctor` reports the availability of both
+Phase 3 (`cpu/trap.nc`, see `CPU_AND_MEMORY.md`); a first subset of calls
+is translated since Phase 5 (`runtime/syscalls.nc`, see `RUNTIME.md`). Keep SUD as a documented alternative. `quasar doctor` reports the availability of both
 (Phase 1).
 
 ### 2.4 Unsupported instructions
@@ -238,14 +238,14 @@ NovaC's own `core`/`std` library modules.
 |---|---|---|
 | `core/` | config, logging, errors, text helpers, version | Phase 1: implemented |
 | `system/` | host probes (uname, glibc version, mmap, prctl, auxv), read-only file mapping; later Darwin syscall translation | Phase 1: probes implemented. Phase 2: `mapfile.nc` |
-| `cli/` | `quasar` command | Phase 1: `help`, `version`, `info`, `doctor`, `config`. Phase 2: `inspect`. Phase 4: `run`. `list`, `sdk` exit 6 with "not implemented". |
-| `tests/` | unit, CLI, interop, Mach-O fixture and program tests | Phase 1–4 |
+| `cli/` | `quasar` command | Phase 1: `help`, `version`, `info`, `doctor`, `config`. Phase 2: `inspect`. Phase 4: `run`. Phase 5: `deps`. `list`, `sdk` exit 6 with "not implemented". |
+| `tests/` | unit, CLI, interop, Mach-O fixture and program tests | Phase 1–5 |
 | `build/` | build scripts; outputs under `build/out/` (ignored) | Phase 1 |
 | `macho/` | Mach-O parser (`bytes`, `format`, `parse`), fixups and exports | Phase 2: implemented for inspection (see MACHO_INSPECTION.md). Phase 4: `fixups.nc`, `exports.nc` |
 | `cpu/` | guest calls, fault capture, `%gs`, Darwin syscall trap | Phase 3: implemented (`guest.nc`, `trap.nc`) |
 | `memory/` | guest address space bookkeeping and mappings | Phase 3: implemented (`regions.nc`, `space.nc`) |
 | `loader/` | bundles, mapping, binding, entry | Phase 2: `bundle.nc` (XML Info.plist). Phase 4: `image.nc`, `libsystem.nc`, `shims.nc`, `launch.nc` (see LOADING.md) |
-| `runtime/` | process runtime | Phase 5 |
+| `runtime/` | process runtime: errno, files, time, system information, signals, threads, raw system calls | Phase 5: implemented for command-line programs (see RUNTIME.md) |
 | `libraries/`, `cocoa/`, `graphics/` | framework compatibility | Phase 6 |
 | `devices/` | IOKit-facing device emulation | not scheduled |
 

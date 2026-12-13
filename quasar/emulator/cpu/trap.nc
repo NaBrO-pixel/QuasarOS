@@ -82,7 +82,7 @@ static bool INSTALLED = false;
 
 // The dispatcher until one is set: every call fails with ENOSYS and is
 // counted as unhandled.
-Reply no_dispatcher(const Call& c) {
+public Reply no_dispatcher(const Call& c) {
     UNHANDLED.fetch_add(1, Ordering.relaxed);
     LAST_UNHANDLED.store((u64(c->class) << 24) | u64(c->number), Ordering.relaxed);
     return failure(DARWIN_ENOSYS);

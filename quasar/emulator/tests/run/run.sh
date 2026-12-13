@@ -9,13 +9,16 @@
 # built with LC_DYLD_INFO opcodes and with chained fixups, then run under
 # quasar, and its output and exit status are checked. Negative cases check
 # that what is outside the supported subset (docs/LOADING.md) is refused
-# with a reason and the documented exit status.
+# with a reason and the documented exit status. The runtime's programs
+# (docs/RUNTIME.md) are in programs/; darwin.h declares the Darwin
+# interfaces they use, written from the public documentation.
 #
 # Needs clang, ld64.lld and llvm-lipo (LLVM 18 names are tried first) on an
 # x86_64 host. Without them the script prints SKIP and exits 0.
 set -u
 Q=$1
 W=$2
+PROGRAMS=$(cd "$(dirname "$0")" && pwd)/programs
 pass=0
 fail=0
 
@@ -80,10 +83,29 @@ LINK="$LD -arch x86_64 -platform_version macos 11.0 11.0"
 cat > sys.c <<'EOF'
 /* Names only: Quasar binds these imports to its own libSystem subset. */
 #define F(n) void n(void) {}
+#define A(n, s) void n(void) __asm__(s); void n(void) {}
 F(printf) F(fprintf) F(snprintf) F(puts) F(putchar) F(strlen) F(strcmp)
 F(strtol) F(malloc) F(free) F(memcpy) F(memset) F(qsort) F(getenv) F(exit)
 F(atexit) F(__error) F(__stack_chk_fail) F(write) F(abort) F(frobnicate)
 F(_tlv_bootstrap)
+/* the runtime's programs */
+F(strerror) F(perror) F(strerror_r) F(_exit) F(getpid) F(getppid)
+F(open) F(close) F(read) F(pread) F(lseek) F(fcntl) F(unlink) F(mkdir) F(rmdir)
+F(rename) F(access) F(pipe) F(fork) F(waitpid) F(closedir)
+A(stat64_, "_stat$INODE64") A(fstat64_, "_fstat$INODE64") A(lstat64_, "_lstat$INODE64")
+A(opendir64_, "_opendir$INODE64") A(readdir64_, "_readdir$INODE64")
+F(uname) F(sysctl) F(sysctlbyname) F(_NSGetArgc) F(_NSGetArgv) F(_NSGetEnviron)
+F(_NSGetExecutablePath) F(getprogname) F(issetugid) F(clock_gettime) F(clock_gettime_nsec_np)
+F(mach_absolute_time) F(mach_timebase_info)
+F(pthread_create) F(pthread_join) F(pthread_exit) F(pthread_attr_init) F(pthread_attr_setdetachstate)
+F(pthread_attr_getdetachstate) F(pthread_attr_setstacksize) F(pthread_mutex_lock) F(pthread_mutex_trylock)
+F(pthread_mutex_unlock) F(pthread_mutex_init) F(pthread_mutex_destroy) F(pthread_mutexattr_init)
+F(pthread_mutexattr_settype) F(pthread_cond_wait) F(pthread_cond_signal) F(pthread_rwlock_rdlock)
+F(pthread_rwlock_trywrlock) F(pthread_rwlock_unlock) F(pthread_once) F(pthread_key_create)
+F(pthread_setspecific) F(pthread_getspecific) F(pthread_self) F(pthread_equal) F(pthread_threadid_np)
+F(pthread_main_np)
+F(signal) F(sigaction) F(raise) F(kill) F(sigemptyset) F(sigaddset) F(sigismember) F(sigprocmask)
+F(sigpending) F(pause) F(mmap) F(munmap)
 void *__stdoutp, *__stderrp;
 long __stack_chk_guard;
 void stub_binder(void) __asm__("dyld_stub_binder");
@@ -259,19 +281,6 @@ mkdir -p weak-missing
 cp weak/useopt weak/useopt-chained weak-missing/
 
 # A raw Darwin system call (getpid, BSD class): trapped, fails with ENOSYS.
-cat > sysc.c <<'EOF'
-int printf(const char *, ...);
-int main(void) {
-    long r; unsigned char cf;
-    __asm__ volatile("syscall; setc %1" : "=a"(r), "=r"(cf) : "a"(0x2000014L) : "rcx", "r11", "memory");
-    printf("darwin getpid: %ld, carry %d\n", r, cf);
-    return 0;
-}
-EOF
-build $CC sysc.c -o sysc.o
-both sysc sysc.o
-printf 'darwin getpid: 78, carry 1\n' >sysc.want
-
 cat > crash.c <<'EOF'
 int puts(const char *);
 int main(void) { puts("about to crash"); *(volatile int *)16 = 1; return 0; }
@@ -279,8 +288,113 @@ EOF
 build $CC crash.c -o crash.o
 both crash crash.o
 printf '~about to crash\n~the program crashed in main: SIGSEGV\n~data address 0x10,\n' >crash.want
-printf '~./crash address 0x1000\n' >>crash.want
+printf '~./crash address 0x1000\n~_main+0x\n' >>crash.want
 sed 's|./crash address|./crash-chained address|' crash.want >crash-chained.want
+
+# The runtime (programs/*.c).
+cp "$PROGRAMS"/darwin.h .
+for n in files errors sysinfo threads signals syscalls thread-crash; do
+    build $CC -I. "$PROGRAMS/$n.c" -o "$n.o"
+    both "$n" "$n.o"
+done
+cat > files.want <<'EOF'
+open: ok
+append flag kept: 1
+F_GETPATH ends with f.txt: 1
+exclusive create: -1 errno 17
+size by lseek: 12
+pread: world
+fstat: size 12, regular 1, links 1
+lock: 0
+child saw the lock: 7
+stat dir: 1
+readdir: a b c (types right: 3)
+renamed: -1 0
+rmdir: 0
+missing: -1 errno 2
+lstat missing: -1 errno 2
+empty pipe: -1 errno 35 (EAGAIN is 35)
+EOF
+# perror writes to stderr at once; stdout is a file, written at exit.
+cat > errors.want <<'EOF'
+perror: Operation not supported
+35: Resource temporarily unavailable
+11: Resource deadlock avoided
+88: Malformed Mach-o file
+0: Undefined error: 0
+999: Unknown error: 999
+strerror_r small: 34
+strerror_r: 0 No such file or directory
+strerror_r unknown: 22
+errno kept: 45
+EOF
+for v in "" -chained; do
+    cat > "sysinfo$v.want" <<EOF
+uname: Darwin 20.6.0 x86_64, nodename set
+kern.ostype: Darwin (7 bytes)
+kern.osproductversion needs 5 bytes
+hw.ncpu: 0, positive 1
+hw.memsize over 64 MiB: 1
+hw.pagesize by MIB: 0 4096
+too small: -1 errno 12
+unknown: -1 errno 2
+set: -1 errno 1
+_NSGetArgc 2, argv[1] arg1, environ set
+executable ./sysinfo$v, small buffer -1 (needs $((10 + ${#v})))
+progname sysinfo$v, issetugid 0
+timebase 1/1, monotonic 1
+CLOCK_MONOTONIC: 0, CLOCK_UPTIME_RAW ns positive 1
+bad clock: -1 errno 22
+EOF
+done
+cat > threads.want <<'EOF'
+counter 80000, results 100, once 1, destructors 10
+pthread_exit value 42
+condition 7
+detachstate 1, thread TSD at %gs 1
+recursive: 0 0 0 0
+errorcheck relock: 11 (EDEADLK is 11)
+trylock busy: 16
+init recursive: 0 0 0
+uninitialised: 22
+rwlock: 0 16 0
+main 1, self equal 1, threadid 1
+EOF
+# Quasar's log flushes standard output before it writes a warning.
+cat > signals.want <<'EOF'
+SIGUSR1 handled: 1
+SIGUSR2 by kill: 1
+old handler is ours: 1
+blocked, pending: 1, handled: 1
+unblocked, handled: 2
+child exit status 3, SIGCHLD 1
+child killed by signal 31
+quasar: warn: SA_SIGINFO handlers are not supported yet (signal 30)
+SA_SIGINFO: -1 errno 45
+quasar: warn: a handler for signal 11 is not supported: Quasar uses this signal itself
+SIGSEGV handler: -1 errno 45
+bad signal: -1 errno 22
+SIG_IGN: 1
+ignored: 2
+EOF
+cat > syscalls.want <<'EOF'
+raw write
+getpid: same 1, carry 0
+write: 10, carry 0
+open missing: 2, carry 1
+unknown: 78, carry 1
+task_self: 0x103
+getentropy: 0, carry 0, bytes 1
+getentropy too much: 5, carry 1
+raw mmap: carry 0, xy
+raw munmap: 0
+mmap: z, munmap 0
+mmap bad flags: 1 errno 22
+EOF
+printf '~the program crashed in a thread: SIGSEGV\n~_boom+0x\n~data address 0x18,\n~starting a thread\n' >thread-crash.want
+printf "~needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset\n~_pthread_create  libSystem (Quasar runtime)\n~_puts  libSystem (glibc)\n~Result: everything needed is available\n" >deps.want
+printf '~_frobnicate  MISSING\n~Result: cannot run: 1 symbol is missing\n' >deps-unres.want
+printf '~needs @executable_path/libopt.dylib (weak): \n~_opt_fn  \n~Result: everything needed is available\n' >deps-weak.want
 
 # Outside the subset.
 cat > tls.c <<'EOF'
@@ -322,8 +436,17 @@ for v in "" -chained; do
     expect "libc$v" 5 libc.want -- "$Q" run "./libc$v"
     expect "guard$v" 0 guard.want -- "$Q" run "./guard$v"
     expect "uselib$v" 0 uselib.want -- "$Q" run "./uselib$v"
-    expect "sysc$v" 0 sysc.want -- "$Q" run "./sysc$v"
     expect "crash$v" 139 "crash$v.want" -- "$Q" run "./crash$v"
+    rm -rf f.txt d
+    expect "files$v" 0 files.want -- "$Q" run "./files$v"
+    expect "errors$v" 0 errors.want -- "$Q" run "./errors$v"
+    expect "sysinfo$v" 0 "sysinfo$v.want" -- "$Q" run "./sysinfo$v" arg1
+    expect "threads$v" 0 threads.want -- "$Q" run "./threads$v"
+    expect "signals$v" 0 signals.want -- "$Q" run "./signals$v"
+    expect "syscalls$v" 0 syscalls.want -- "$Q" run "./syscalls$v"
+    expect "thread-crash$v" 139 thread-crash.want -- "$Q" run "./thread-crash$v"
+    expect "deps$v" 0 deps.want -- "$Q" deps "./thread-crash$v"
+    expect "deps-unres$v" 5 deps-unres.want -- "$Q" deps "./unres$v"
 done
 expect hello-nopie 0 hello.want -- "$Q" run ./hello-nopie
 expect hello-fat 0 hello.want -- "$Q" run ./hello-fat
@@ -335,6 +458,13 @@ expect weak-present-chained 0 weak.want -- "$Q" run weak/useopt-chained
 printf 'optional library missing\n' >weak-missing.want
 expect weak-missing 0 weak-missing.want -- "$Q" run weak-missing/useopt
 expect weak-missing-chained 0 weak-missing.want -- "$Q" run weak-missing/useopt-chained
+expect deps-weak 0 deps-weak.want -- "$Q" deps weak/useopt
+printf '~depends on @rpath/libfix.dylib, which was not found\n' >deps-nolib.want
+expect deps-missing-dylib 5 deps-nolib.want -- "$Q" deps nolib/uselib
+printf '~deps needs a program\n' >deps-noarg.want
+expect deps-no-path 2 deps-noarg.want -- "$Q" deps
+printf '~has no x86_64 code (arm64)\n' >deps-arm64.want
+expect deps-arm64 5 deps-arm64.want -- "$Q" deps ./hello-arm64
 # glibc's __stack_chk_fail aborts the process (SIGABRT, status 134 from sh).
 expect guard-smash 134 guard-smash.want -- sh -c "exec '$Q' run ./guard x 2>&1"
 

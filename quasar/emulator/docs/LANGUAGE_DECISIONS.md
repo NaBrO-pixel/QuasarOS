@@ -80,8 +80,9 @@ not only by reading documentation.
   still works.
 - **Gap: a function pointer's address as an integer.** `bitcast` refuses
   function pointers. The CPU tests read the pointer's bytes through its
-  address. Phase 5 passes many host function addresses to guest code, so
-  a direct conversion will be proposed to NovaC then.
+  address. Phase 5 passes many host function addresses to guest code;
+  `runtime/libc.nc` wraps that read in `fn_addr<F>`. A direct conversion is
+  still proposed to NovaC.
 - **Gap: statics of types with private fields.** Such a static can only be
   initialised in its type's own module, and a `constexpr` function cannot
   yet build a struct (D-059). The process's region map therefore lives in
@@ -111,7 +112,7 @@ not only by reading documentation.
 | — | CLI | NovaC | Implemented (Phase 1) |
 | — | unit tests | NovaC | Implemented (Phase 1) |
 | LD-001 | C side of the interop test | C | Implemented (test only) |
-| LD-002 | Variadic libSystem entry points that translate arguments | C (planned) | Phase 5 (direct bindings need none; §1.4) |
+| LD-002 | Variadic libSystem entry points that translate arguments | NovaC (C not needed so far) | `open`, `openat`, `fcntl` implemented in Phase 5; `ioctl` planned (§LD-002) |
 | LD-003 | Objective-C runtime | C/Objective-C or C++ (planned, undecided) | Phase 6 |
 | LD-004 | Unwinding for guest exceptions | C++ (planned, undecided) | Phase 6 |
 | LD-005 | Graphics bindings (Vulkan/OpenGL/Wayland) | Planned: NovaC over C ABI first | Phase 6 |
@@ -154,10 +155,23 @@ All of Phase 4 is NovaC (no C was added).
 - **Variadics need no C yet.** Guest code calls glibc's `printf` family
   directly: the Darwin and glibc x86_64 variadic conventions are the same,
   so no wrapper is needed. LD-002's C wrappers are needed only when a
-  variadic function must *translate* its arguments (Phase 5: `open`,
-  `fcntl`, `ioctl`).
+  variadic function must *translate* its arguments. Phase 5 found that
+  even these need no C so far (LD-002).
 
-### LD-002: Variadic libSystem entry points (planned)
+### LD-002: Variadic libSystem entry points (NovaC so far)
+
+- **Phase 5 outcome:** no C was needed. `open`, `openat` and `fcntl` have
+  one optional integer argument. On x86_64 a variadic caller passes it in
+  the same register as a fixed parameter (and only sets `%al` in
+  addition), so the NovaC shims in `runtime/files.nc` take it as a fixed
+  parameter and read it only when the flags or command say it is present.
+  This holds only for integer and pointer arguments within the six
+  argument registers. A function whose optional arguments can be floating
+  point or spill to the stack, or that must forward a `va_list`, still
+  needs the C wrapper described below. `ioctl` is not implemented.
+
+The original plan, kept for the cases above:
+
 
 - **Component:** guest-visible variadic functions whose arguments must be
   translated: `open`, `openat`, `fcntl`, `ioctl` and their relatives, in
@@ -213,3 +227,12 @@ All of Phase 4 is NovaC (no C was added).
   - to build the LD-001 test.
 
   No C++ compiler is needed.
+
+## 5. NovaC compiler issue met in Phase 5
+
+- **Slow -O2 compile of a large by-value optional.** `ncc -O2` ran for more
+  than ten minutes (and over 1 GB of memory) on `runtime/sysinfo.nc` while a
+  struct embedding a 4 KiB `text.Fixed` was returned in `optional<...>`.
+  `opt-18 -O2` on the same IR took about 5 seconds, so the time is spent in
+  ncc's own pipeline. Workaround: the struct (`sysinfo.Value`) holds a
+  256-byte buffer. To be reported to NovaC with a reduced test case.

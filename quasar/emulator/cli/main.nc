@@ -14,6 +14,7 @@ import emulator.core.log;
 import emulator.core.text;
 import emulator.core.version;
 import emulator.system.host;
+import emulator.cli.deps;
 import emulator.cli.doctor;
 import emulator.cli.inspect;
 import emulator.loader.bundle;
@@ -41,14 +42,17 @@ void usage() {
     io.println("             load commands, segments, dependencies, symbols");
     io.println("  run PATH [ARGS...]");
     io.println("             run a command-line x86_64 Mach-O program (or a bundle's executable);");
-    io.println("             only programs within the documented subset load (docs/LOADING.md)");
+    io.println("             only programs within the documented subset load (docs/LOADING.md,");
+    io.println("             docs/RUNTIME.md)");
+    io.println("  deps PATH  report a program's libraries and imported symbols, and whether");
+    io.println("             Quasar provides each (exit status 5 if something is missing)");
     io.println("  doctor     check that this host provides what Quasar needs");
     io.println("  config     show the effective configuration and where each value came from");
     io.println("  version    print the version");
     io.println("  help       print this text");
     io.println("");
     io.println("Planned, not implemented yet (they exit with status 6):");
-    io.println("  list       list installed applications (Phase 5)");
+    io.println("  list       list installed applications (QuasarOS integration, after Phase 8)");
     io.println("  sdk        SDK information (Phase 7)");
     io.println("");
     io.println("Options:");
@@ -177,11 +181,12 @@ void cmd_info(const config.Config& c) {
     io.println("  core       implemented: configuration, logging, errors");
     io.println("  macho      implemented: inspection of Mach-O files (`quasar inspect`)");
     io.println("  system     implemented: host probes (see `quasar doctor`)");
-    io.println("  cli        implemented: help, version, info, doctor, config, inspect, run");
-    io.println("  cpu        implemented: native guest calls, fault capture, %gs, Darwin syscall trap (no calls translated)");
+    io.println("  cli        implemented: help, version, info, doctor, config, inspect, run, deps");
+    io.println("  cpu        implemented: native guest calls, fault capture, %gs, Darwin syscall trap");
     io.println("  memory     implemented: guest address space (__PAGEZERO, commpage, regions, stacks)");
     io.println("  loader     implemented: Mach-O loading and linking, a libSystem subset (docs/LOADING.md)");
-    io.println("  runtime    planned (Phase 5)");
+    io.println("  runtime    implemented: files, errno, time, system information, signals, threads,");
+    io.println("             a subset of Darwin system calls (docs/RUNTIME.md)");
     io.println("  libraries  planned (Phase 6)");
     io.println("  cocoa      planned (Phase 6)");
     io.println("  graphics   planned (Phase 6)");
@@ -260,6 +265,27 @@ i32 cmd_run(usize first) {
     return r.unwrap();
 }
 
+// `quasar deps PATH` (a program or a bundle).
+i32 cmd_deps(usize first) {
+    usize n = env.args_len();
+    if (first >= n) return fail(error.make(error.Kind.Usage, "deps needs a program: quasar deps PATH"));
+    if (first + 1 < n) return fail(error.make(error.Kind.Usage, "deps takes one path"));
+    str<'static> path = env.arg(first).unwrap();
+    text.Fixed exe = text.Fixed.empty();
+    exe.set(path);
+    auto k = mapfile.kind_of(path);
+    if (k is err(e)) return fail(e);
+    if (k.unwrap() == mapfile.Kind.Missing) return fail(error.make(error.Kind.Usage, "{}: no such file", path));
+    if (k.unwrap() == mapfile.Kind.Directory) {
+        auto b = bundle.executable(path, &mut exe);
+        if (b is err(e)) return fail(e);
+        if (!b.unwrap()) return fail(error.make(error.Kind.Unsupported, "{} is a directory without Contents/Info.plist, not an application bundle", path));
+    }
+    auto r = deps.run(exe.as_str());
+    if (r is err(e)) return fail(e);
+    return r.unwrap();
+}
+
 i32 run() {
     Options o = Options{.config = none, .level = none, .verbose = 0, .quiet = false, .command = 0};
     auto parsed = parse_options();
@@ -285,9 +311,9 @@ i32 run() {
         return 0;
     }
     bool known = text.equals(cmd, "info") || text.equals(cmd, "doctor") || text.equals(cmd, "config") || text.equals(cmd, "inspect")
-        || text.equals(cmd, "run");
+        || text.equals(cmd, "run") || text.equals(cmd, "deps");
     str<'static> phase = "";
-    if (text.equals(cmd, "list")) phase = "Phase 5";
+    if (text.equals(cmd, "list")) phase = "the QuasarOS integration stage, after Phase 8";
     if (text.equals(cmd, "sdk")) phase = "Phase 7";
     if (!known && phase.len == 0) {
         return fail(error.make(error.Kind.Usage, "unknown command '{}'; run 'quasar help'", cmd));
@@ -309,6 +335,7 @@ i32 run() {
         return inspect.run(&io2);
     }
     if (text.equals(cmd, "run")) return cmd_run(o.command + 1);
+    if (text.equals(cmd, "deps")) return cmd_deps(o.command + 1);
     if (extra > 0) return fail(error.make(error.Kind.Usage, "'{}' takes no arguments", cmd));
     if (text.equals(cmd, "info")) {
         cmd_info(&c);

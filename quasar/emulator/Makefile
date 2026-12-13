@@ -23,8 +23,8 @@ ROOT := $(abspath $(HERE)/..)
 GEN := $(OUT)/gen
 NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
 
-SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu -name '*.nc')
-UNIT_TESTS := text error_log config host macho regions memory cpu trap loader
+SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime -name '*.nc')
+UNIT_TESTS := text error_log config host macho regions memory cpu trap loader runtime
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
 .PHONY: all test unit-test interop-test cli-test macho-test run-test repro-check clean check-ncc

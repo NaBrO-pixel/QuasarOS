@@ -1,0 +1,54 @@
+/* A Quasar program test (tests/run/run.sh): see darwin.h. */
+#include "darwin.h"
+struct utsname { char sysname[256], nodename[256], release[256], version[256], machine[256]; };
+int uname(struct utsname *);
+int sysctl(int *, unsigned, void *, size_t *, void *, size_t);
+int sysctlbyname(const char *, void *, size_t *, void *, size_t);
+int *_NSGetArgc(void);
+char ***_NSGetArgv(void);
+char ***_NSGetEnviron(void);
+int _NSGetExecutablePath(char *, unsigned *);
+const char *getprogname(void);
+int issetugid(void);
+struct timespec { long tv_sec; long tv_nsec; };
+struct mach_timebase_info { unsigned numer, denom; };
+int clock_gettime(int, struct timespec *);
+unsigned long long clock_gettime_nsec_np(int);
+unsigned long long mach_absolute_time(void);
+int mach_timebase_info(struct mach_timebase_info *);
+int main(int argc, char **argv) {
+    struct utsname u;
+    uname(&u);
+    printf("uname: %s %s %s, nodename %s\n", u.sysname, u.release, u.machine, u.nodename[0] ? "set" : "empty");
+    char s[64]; size_t len = sizeof s;
+    sysctlbyname("kern.ostype", s, &len, 0, 0);
+    printf("kern.ostype: %s (%ld bytes)\n", s, (long)len);
+    len = 0;
+    sysctlbyname("kern.osproductversion", 0, &len, 0, 0);
+    printf("kern.osproductversion needs %ld bytes\n", (long)len);
+    int ncpu = 0; len = sizeof ncpu;
+    printf("hw.ncpu: %d, positive %d\n", sysctlbyname("hw.ncpu", &ncpu, &len, 0, 0), ncpu > 0);
+    unsigned long long mem = 0; len = sizeof mem;
+    sysctlbyname("hw.memsize", &mem, &len, 0, 0);
+    printf("hw.memsize over 64 MiB: %d\n", mem > (64ull << 20));
+    int mib[2] = { 6, 7 }; long long page = 0; len = sizeof page;
+    printf("hw.pagesize by MIB: %d %lld\n", sysctl(mib, 2, &page, &len, 0, 0), page);
+    char tiny[3]; len = sizeof tiny;
+    printf("too small: %d errno %d\n", sysctlbyname("kern.ostype", tiny, &len, 0, 0), errno);
+    printf("unknown: %d errno %d\n", sysctlbyname("kern.nothing", s, &len, 0, 0), errno);
+    printf("set: %d errno %d\n", sysctlbyname("hw.ncpu", 0, 0, &ncpu, sizeof ncpu), errno);
+    printf("_NSGetArgc %d, argv[1] %s, environ %s\n", *_NSGetArgc(), (*_NSGetArgv())[1], **_NSGetEnviron() ? "set" : "empty");
+    char exe[1024]; unsigned size = sizeof exe;
+    _NSGetExecutablePath(exe, &size);
+    unsigned one = 1;
+    printf("executable %s, small buffer %d (needs %u)\n", exe, _NSGetExecutablePath(exe, &one), one);
+    printf("progname %s, issetugid %d\n", getprogname(), issetugid());
+    struct mach_timebase_info tb;
+    mach_timebase_info(&tb);
+    unsigned long long a = mach_absolute_time(), b = mach_absolute_time();
+    printf("timebase %u/%u, monotonic %d\n", tb.numer, tb.denom, b >= a && a > 0);
+    struct timespec ts;
+    printf("CLOCK_MONOTONIC: %d, CLOCK_UPTIME_RAW ns positive %d\n", clock_gettime(6, &ts), clock_gettime_nsec_np(8) > 0);
+    printf("bad clock: %d errno %d\n", clock_gettime(99, &ts), errno);
+    return 0;
+}

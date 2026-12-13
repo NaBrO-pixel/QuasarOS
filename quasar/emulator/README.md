@@ -36,13 +36,23 @@ the rest of QuasarOS.
     - a documented libSystem subset bound to glibc;
     - initializers, `main` with argv/envp/apple, exit status, crash reports;
     - tested by running C programs built in the tests.
+  - Phase 5, the early compatibility runtime (see
+    [docs/RUNTIME.md](docs/RUNTIME.md)):
+    - Darwin errno, file, time, error-message and system-information
+      (`sysctl`, `uname`) shims with structure and flag translation;
+    - guest threads (pthread mutexes, conditions, rwlocks, once, keys),
+      guest signal handlers, `fork`/`wait`;
+    - a subset of raw Darwin system calls, including `mmap` through
+      Quasar's address space;
+    - `quasar deps` reports which provider resolves each import, and
+      exits with status 5 when one is missing.
 - **Not yet:**
   - Only small command-line programs within the subset in `docs/LOADING.md`
-    run. Quasar cannot run macOS applications: there are no frameworks,
-    Objective-C runtime or translated system calls yet.
+    and `docs/RUNTIME.md` run. Quasar cannot run macOS applications: there
+    are no frameworks or Objective-C runtime yet.
   - `quasar list` and `sdk` exit with status 6 and say which phase will
     implement them.
-- **Next:** Phase 5, runtime and system compatibility.
+- **Next:** Phase 6, framework compatibility.
 
 ## Building
 

@@ -31,6 +31,8 @@ import emulator.loader.libsystem;
 
 extern "C" {
     c_void* memcpy(c_void* dst, const c_void* src, usize n);
+    c_void* calloc(usize n, usize size);
+    void free(c_void* p);
 }
 
 public constexpr u32 MAX_IMAGES = 16;
@@ -66,6 +68,8 @@ public struct Image {
     public bool has_main;
     public u64 entryoff;
     public u64 stacksize;
+    public bool has_symtab;
+    public parse.Symtab symtab;
 }
 
 // The bytes of a file map the loader keeps until exit.
@@ -261,6 +265,9 @@ result<void, error.Error> scan(Image& m, bool main) {
             m->stacksize = e.stacksize;
         } else if (cmd == format.LC_UNIXTHREAD) {
             thread = true;
+        } else if (cmd == format.LC_SYMTAB) {
+            m->symtab = try parse.symtab(f, &m->im, &c);
+            m->has_symtab = true;
         } else if (cmd == format.LC_REEXPORT_DYLIB) {
             parse.Dylib d = try parse.dylib(f, &m->im, &c);
             return err(error.make(error.Kind.Unsupported, "{} re-exports {}; re-exported libraries are not supported yet", path, parse.text(f, &c, d.name)));
@@ -371,6 +378,7 @@ result<u32, error.Error> open(Process& p, str path, bool main) {
     m->has_main = false;
     m->entryoff = 0;
     m->stacksize = 0;
+    m->has_symtab = false;
     try scan(m, main);
     try map_image(m, main);
     p->count++;
@@ -574,6 +582,126 @@ public result<void, error.Error> load(Process& p, str path) {
     return ok();
 }
 
+// ---- dependency reports (quasar deps) ------------------------------------------------
+
+// Opens the executable at path and every library it needs, as load does,
+// but applies no fixups: the images are only examined. p must be empty().
+public result<void, error.Error> open_all(Process& p, str path) {
+    u32 main_index = try open(p, path, true);
+    if (main_index != 0) return err(error.make(error.Kind.Internal, "open_all: the process was not empty"));
+    try link_deps(p, 0);
+    return ok();
+}
+
+// One imported symbol of an image, with what it resolves to.
+public struct Import {
+    public str<'static> name;
+    public i64 ordinal;           // the bind's library ordinal
+    public bool weak;
+    public optional<u64> address; // none: nothing provides it
+}
+
+constexpr u32 SEEN_MAX = 4096;
+
+struct Scan {
+    const Process* p;
+    u32 idx;
+    u64 ctx;
+    void fn(u64, Import) report;
+    u64[4096] seen;   // name offsets already reported
+    u32 nseen;
+    u32 count;
+}
+
+result<void, error.Error> scan_bind(u64 ctx, const fixups.Fixup& x) {
+    unsafe {
+        Scan& sc = &mut *ptr_from_addr::<Scan>(usize(ctx));
+        if (x->kind == fixups.Kind.Rebase) return ok();
+        const Process& p = &*sc->p;
+        const Image& m = &p->images[sc->idx];
+        slice<const u8, 'static> f = mapped(m->data, m->len);
+        str<'static> name = "";
+        if (bytes.cstr(f, usize(x->name), 4096) is some(s)) { name = s; } else {
+            return err(error.invalid("{}: a bind's symbol name is not NUL-terminated", m->path()));
+        }
+        for (u32 i = 0; i < sc->nseen; i++) {
+            if (bytes.cstr(f, usize(sc->seen[i]), 4096) is some(o)) {
+                if (text.equals(o, name)) return ok();
+            }
+        }
+        if (sc->nseen < SEEN_MAX) {
+            sc->seen[sc->nseen] = x->name;
+            sc->nseen++;
+        }
+        optional<u64> a = try resolve(p, sc->idx, x->ordinal, name);
+        Import im = Import{.name = name, .ordinal = x->ordinal, .weak = x->weak, .address = a};
+        sc->count++;
+        sc->report(sc->ctx, im);
+        return ok();
+    }
+}
+
+// Reports each distinct symbol image idx imports, in fixup order; returns
+// how many there were.
+public result<u32, error.Error> imports(const Process& p, u32 idx, u64 ctx, void fn(u64, Import) report) {
+    Scan* sc = null;
+    unsafe {
+        sc = ptr_from_addr::<Scan>(addr(calloc(1, sizeof(Scan))));
+        if (sc == null) return err(error.make(error.Kind.Internal, "out of memory"));
+        sc->p = p;
+        sc->idx = idx;
+        sc->ctx = ctx;
+        sc->report = report;
+    }
+    defer unsafe { free(ptr_from_addr::<c_void>(addr(sc))); }
+    fixups.Visitor v = fixups.Visitor{u64(addr(sc)), scan_bind};
+    slice<const u8> f = p->images[idx].file();
+    parse.Image im = p->images[idx].im;
+    fixups.Segs segs = p->images[idx].segs;
+    if (p->images[idx].has_chained) {
+        u32 n = try fixups.chains(f, &im, &segs, p->images[idx].chained, p->images[idx].low, &v);
+    } else if (p->images[idx].has_info) {
+        parse.DyldInfo info = p->images[idx].info;
+        u32 n = try fixups.binds(f, &im, &segs, info.bind, false, &v);
+        n = n + try fixups.binds(f, &im, &segs, info.weak_bind, false, &v);
+        n = n + try fixups.binds(f, &im, &segs, info.lazy_bind, true, &v);
+    }
+    unsafe { return ok(sc->count); }
+}
+
+// The install name of dependency k of image m (its LC_*_DYLIB command).
+public result<str<'static>, error.Error> dependency_name(const Image& m, u32 k) {
+    slice<const u8, 'static> f = mapped(m->data, m->len);
+    u64 off = m->im.cmds;
+    u32 seen = 0;
+    for (u32 i = 0; i < m->im.ncmds; i++) {
+        parse.Command c = parse.command(f, &m->im, off, i);
+        off = off + u64(c.size);
+        if (!parse.is_dependency(c.cmd)) continue;
+        if (seen == k) {
+            parse.Dylib d = try parse.dylib(f, &m->im, &c);
+            return ok(parse.text(f, &c, d.name));
+        }
+        seen++;
+    }
+    return err(error.make(error.Kind.Internal, "dependency {} not found", k));
+}
+
+// Whether dependency k of image m is weak (LC_LOAD_WEAK_DYLIB).
+public bool dependency_weak(const Image& m, u32 k) {
+    slice<const u8, 'static> f = mapped(m->data, m->len);
+    u64 off = m->im.cmds;
+    u32 seen = 0;
+    for (u32 i = 0; i < m->im.ncmds; i++) {
+        parse.Command c = parse.command(f, &m->im, off, i);
+        off = off + u64(c.size);
+        if (!parse.is_dependency(c.cmd)) continue;
+        if (seen == k) return c.cmd == format.LC_LOAD_WEAK_DYLIB;
+        seen++;
+    }
+    return false;
+}
+
 // ---- initializers -------------------------------------------------------------------
 
 // The order to run initializers in: every image after its dependencies.
@@ -658,4 +786,34 @@ public result<u32, error.Error> initializers(const Image& m, u64 ctx, result<voi
         }
     }
     return ok(n);
+}
+
+// ---- symbols, for crash reports --------------------------------------------------
+
+public struct Near {
+    public str<'static> name;
+    public u64 offset;   // from the symbol's address
+}
+
+// The defined symbol of image m at or below the unslid address a, the
+// nearest one (none without LC_SYMTAB or such a symbol).
+public optional<Near> nearest(const Image& m, u64 a) {
+    if (!m->has_symtab) return none;
+    slice<const u8, 'static> f = mapped(m->data, m->len);
+    bool found = false;
+    parse.Symbol best = parse.Symbol{0, 0, 0, 0, 0};
+    for (u32 i = 0; i < m->symtab.nsyms; i++) {
+        parse.Symbol s = parse.symbol(f, &m->im, &m->symtab, i);
+        if (parse.is_stab(&s) || (s.kind & format.N_TYPE) != format.N_SECT) continue;
+        if (s.value > a) continue;
+        if (!found || s.value > best.value) {
+            best = s;
+            found = true;
+        }
+    }
+    if (!found) return none;
+    if (parse.symbol_name(f, &m->im, &m->symtab, &best) is some(n)) {
+        return some(Near{.name = n, .offset = a - best.value});
+    }
+    return none;
 }

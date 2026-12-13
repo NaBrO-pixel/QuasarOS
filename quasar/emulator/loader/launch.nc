@@ -12,10 +12,12 @@
 //   initializer(argc, argv, envp, apple, NULL);
 // - main(argc, argv, envp, apple); its return value is the exit status.
 //
-// Darwin system calls made directly by guest code (syscall with a number of
-// 0x1000000 or more) are trapped and fail with ENOSYS: none is translated
-// yet (Phase 5). A guest fault ends the program with a message and status
-// 128 + the signal number, like a shell reports a killed process.
+// The runtime (docs/RUNTIME.md) is set up first: the process state behind
+// _NSGetArgv and friends, and the dispatcher for Darwin system calls made
+// directly by guest code. A guest fault, in any thread, ends the program
+// with a message naming the image, the unslid address and the nearest
+// symbol, and status 128 + the signal number, like a shell reports a
+// killed process.
 @mode(controlled) module emulator.loader.launch;
 import core.ffi;
 import emulator.core.error;
@@ -26,6 +28,9 @@ import emulator.memory.regions;
 import emulator.memory.space;
 import emulator.system.host;
 import emulator.loader.image;
+import emulator.runtime.syscalls;
+import emulator.runtime.sysinfo;
+import emulator.runtime.threads;
 
 extern "C" {
     static c_char** environ;
@@ -115,19 +120,39 @@ public result<Start, error.Error> build_stack(u64 top, u64 size, str exe, slice<
 }
 
 // The status a fault ends the program with, after reporting it with the
-// image and unslid address of the faulting instruction when it is in one.
+// image, unslid address and nearest symbol of the faulting instruction
+// when it is in one.
 i32 crashed(const image.Process& p, guest.Fault f, str what) {
     for (u32 i = 0; i < p->count; i++) {
         const image.Image& m = &p->images[i];
         if (f.rip >= m->base && f.rip < m->base + m->span) {
-            log.error("the program crashed in {}: {} at rip 0x{:x} ({} address 0x{:x}; data address 0x{:x}, stack 0x{:x})",
-                      what, guest.signal_name(f.signal), f.rip, m->path(), f.rip - m->slide, f.addr, f.rsp);
+            u64 unslid = f.rip - m->slide;
+            if (image.nearest(m, unslid) is some(n)) {
+                log.error("the program crashed in {}: {} at rip 0x{:x} ({} address 0x{:x}, {}+0x{:x}; data address 0x{:x}, stack 0x{:x})",
+                          what, guest.signal_name(f.signal), f.rip, m->path(), unslid, n.name, n.offset, f.addr, f.rsp);
+            } else {
+                log.error("the program crashed in {}: {} at rip 0x{:x} ({} address 0x{:x}; data address 0x{:x}, stack 0x{:x})",
+                          what, guest.signal_name(f.signal), f.rip, m->path(), unslid, f.addr, f.rsp);
+            }
             return 128 + f.signal;
         }
     }
     log.error("the program crashed in {}: {} at rip 0x{:x}, outside its images (data address 0x{:x}, stack 0x{:x})",
               what, guest.signal_name(f.signal), f.rip, f.addr, f.rsp);
     return 128 + f.signal;
+}
+
+// The running program, for reports of crashes in its other threads.
+static const image.Process* RUNNING = null;
+
+void thread_crashed(guest.Fault f) {
+    unsafe {
+        if (RUNNING != null) {
+            i32 s = crashed(&*RUNNING, f, "a thread");
+            return;
+        }
+    }
+    log.error("a thread of the program crashed: {} at rip 0x{:x}", guest.signal_name(f.signal), f.rip);
 }
 
 struct Runner {
@@ -174,6 +199,10 @@ public result<i32, error.Error> run(str path, slice<const str<'static>> args) {
     put(tsd, tsd);
     try guest.set_gs_base(tsd);
     try trap.install();
+    syscalls.install();
+    sysinfo.set_process(i32(st.argc), st.argv, path);
+    unsafe { RUNNING = &p; }
+    threads.set_crash_reporter(thread_crashed);
 
     Runner r = Runner{&p, st, 0, 0};
     u32[16] order = {};

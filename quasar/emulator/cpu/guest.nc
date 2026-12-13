@@ -26,10 +26,11 @@ import emulator.memory.space;
 // quasar_guest_exit is reached by the guest's return, or with rip set
 // there by the fault handler (r12 = frame, rax = 0); it restores the host
 // stack and registers and returns to the caller of quasar_guest_call.
-asm(".text\n.globl quasar_guest_call\n.type quasar_guest_call, @function\nquasar_guest_call:\n  push %rbp\n  push %rbx\n  push %r12\n  push %r13\n  push %r14\n  push %r15\n  mov %rcx, %r12\n  mov %rsp, (%r12)\n  mov %rdi, %r11\n  mov %rsi, %rax\n  mov %rdx, %rsp\n  mov (%rax), %rdi\n  mov 8(%rax), %rsi\n  mov 16(%rax), %rdx\n  mov 24(%rax), %rcx\n  mov 32(%rax), %r8\n  mov 40(%rax), %r9\n  xor %eax, %eax\n  xor %ebp, %ebp\n  call *%r11\n.globl quasar_guest_exit\nquasar_guest_exit:\n  mov (%r12), %rsp\n  pop %r15\n  pop %r14\n  pop %r13\n  pop %r12\n  pop %rbx\n  pop %rbp\n  ret\n.size quasar_guest_call, . - quasar_guest_call\n");
+asm(".text\n.globl quasar_guest_call\n.type quasar_guest_call, @function\nquasar_guest_call:\n  push %rbp\n  push %rbx\n  push %r12\n  push %r13\n  push %r14\n  push %r15\n  mov %rcx, %r12\n  mov %rsp, (%r12)\n  mov %rdi, %r11\n  mov %rsi, %rax\n  mov %rdx, %rsp\n  mov (%rax), %rdi\n  mov 8(%rax), %rsi\n  mov 16(%rax), %rdx\n  mov 24(%rax), %rcx\n  mov 32(%rax), %r8\n  mov 40(%rax), %r9\n  xor %eax, %eax\n  xor %ebp, %ebp\n  call *%r11\n.globl quasar_guest_exit\nquasar_guest_exit:\n  mov (%r12), %rsp\n  pop %r15\n  pop %r14\n  pop %r13\n  pop %r12\n  pop %rbx\n  pop %rbp\n  ret\n.size quasar_guest_call, . - quasar_guest_call\n.globl quasar_guest_leave\n.type quasar_guest_leave, @function\nquasar_guest_leave:\n  mov %rdi, %r12\n  mov %rsi, %rax\n  jmp quasar_guest_exit\n.size quasar_guest_leave, . - quasar_guest_leave\n");
 
 extern "C" {
     u64 quasar_guest_call(u64 entry, const u64* args, u64 stack_top, Frame* frame);
+    void quasar_guest_leave(Frame* frame, u64 value);
     static u8 quasar_guest_exit;
     c_int sigaction(c_int sig, const c_void* act, c_void* old);
     c_int sigaltstack(const stack_t* ss, stack_t* old);
@@ -97,7 +98,11 @@ public constexpr i32 SIGSEGV = 11;
 
 constexpr c_int SA_SIGINFO = 4;
 constexpr c_int SA_ONSTACK = 0x08000000;
-constexpr usize ALT_STACK = 64 * 1024;
+// The alternate signal stack also runs the Darwin system-call dispatcher
+// (cpu.trap's SIGSYS handler), which may map memory through memory.space;
+// unoptimised builds need well over 64 KiB for that. Pages that are never
+// touched cost nothing.
+constexpr usize ALT_STACK = 1024 * 1024;
 
 // ucontext_t on x86_64 glibc: mcontext's gregs start at offset 40; each
 // is 8 bytes. Register indices from <sys/ucontext.h>.
@@ -202,6 +207,21 @@ public result<u64, Fault> call(u64 entry, const u64[6]& args, u64 stack_top) {
         CURRENT = outer;
         if (f.signal != 0) return err(Fault{f.signal, f.code, f.addr, f.rip, f.rsp});
         return ok(v);
+    }
+}
+
+// True while this thread is inside guest.call.
+public bool in_guest() { unsafe { return CURRENT != null; } }
+
+// Ends the innermost guest.call on this thread as if the guest had
+// returned value (pthread_exit). The host frames between are abandoned;
+// they belong to C-convention shims that hold no resources. Returns only
+// when this thread is not running guest code.
+public void leave(u64 value) {
+    unsafe {
+        Frame* f = CURRENT;
+        if (f == null) return;
+        quasar_guest_leave(f, value);
     }
 }
 
