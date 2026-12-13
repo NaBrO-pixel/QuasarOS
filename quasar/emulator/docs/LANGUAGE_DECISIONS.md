@@ -66,6 +66,28 @@ not only by reading documentation.
   cases that crashed on some hosts.
 - **Consequence:** Quasar needs NovaC `9ac848f` or later.
 
+### 1.3 NovaC changes and gaps found in Phase 3
+
+- **`@thread_local` (fixed in NovaC, D-092, commit `c01ea22`).** The
+  specification listed it, but the compiler rejected it (E9001). The CPU
+  layer needs per-thread state that a signal handler can read: the active
+  guest frame. It was implemented in NovaC, with tests, rather than worked
+  around with `pthread_getspecific`.
+- **`try` on `result<void, E>` (fixed in NovaC, D-093, commit `d97a22f`).**
+  A `try f();` statement was warned as an unused value (W4001, an error
+  under `-Werror`). Quasar's Phase 1 and 2 code worked around it with
+  `if (f() is err(e)) return err(e);`. New code uses `try`; the old code
+  still works.
+- **Gap: a function pointer's address as an integer.** `bitcast` refuses
+  function pointers. The CPU tests read the pointer's bytes through its
+  address. Phase 5 passes many host function addresses to guest code, so
+  a direct conversion will be proposed to NovaC then.
+- **Gap: statics of types with private fields.** Such a static can only be
+  initialised in its type's own module, and a `constexpr` function cannot
+  yet build a struct (D-059). The process's region map therefore lives in
+  `memory/regions.nc` (`regions.process()`).
+- **Consequence:** Quasar needs NovaC `d97a22f` or later.
+
 ## 2. Licensing issue to resolve (owner decision)
 
 - NovaC is under the **PolyForm Noncommercial 1.0.0** licence (`LICENSE` in the

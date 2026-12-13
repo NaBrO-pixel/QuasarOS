@@ -80,17 +80,20 @@ compared:
 | Syscall User Dispatch (`PR_SET_SYSCALL_USER_DISPATCH`, Linux 5.11+) | Every syscall from outside an allowed address range raises SIGSYS. Wine uses this for Windows binaries. | Region-based, independent of the number. | Each glibc call made from guest-called code must run with the selector flipped. Needs 5.11+. |
 | ptrace supervisor | A second process intercepts syscalls. | No in-process signal tricks. | Two context switches per syscall; complicates threads and debugging. |
 
-Decision: implement the seccomp range filter in Phase 5. Keep SUD as a
-documented alternative. `quasar doctor` reports the availability of both
+Decision: the seccomp range filter. The trap itself was implemented in
+Phase 3 (`cpu/trap.nc`, see `CPU_AND_MEMORY.md`); translating the calls is
+Phase 5. Keep SUD as a documented alternative. `quasar doctor` reports the availability of both
 (Phase 1).
 
 ### 2.4 Unsupported instructions
 
 A guest x86_64 instruction the host CPU lacks (for example AVX-512 on a host
-without it) raises SIGILL. The CPU module installs a handler that decodes the
-faulting instruction's location, reports it with the image and offset, and
-ends the guest. It does not emulate the instruction. Instruction-level tests
-in Phase 3 cover the handler and the context switch, not an x86 decoder.
+without it) raises SIGILL. The CPU module's handler records the signal and
+the instruction's address and ends the guest call with a `Fault`
+(implemented in Phase 3); `space.lookup` names the region it came from, and
+Phase 4's `quasar run` will report the image and offset. The instruction is
+not emulated. The Phase 3 tests cover the handler and the context switch,
+not an x86 decoder.
 
 ## 3. Process model
 
@@ -149,7 +152,7 @@ Variadic libSystem functions (`printf`, `open`, `fcntl`, `ioctl`) cannot be
 defined in NovaC (F-962). They will be thin C entry points that forward to
 NovaC. See `LANGUAGE_DECISIONS.md` LD-002.
 
-## 5. Memory layout (planned, Phase 3)
+## 5. Memory layout (implemented, Phase 3; see CPU_AND_MEMORY.md)
 
 | Range | Owner | Notes |
 |---|---|---|
@@ -230,7 +233,8 @@ NovaC's own `core`/`std` library modules.
 | `tests/` | unit, CLI, interop and Mach-O fixture tests | Phase 1–2 |
 | `build/` | build scripts; outputs under `build/out/` (ignored) | Phase 1 |
 | `macho/` | Mach-O parser (`bytes`, `format`, `parse`) | Phase 2: implemented for inspection (see MACHO_INSPECTION.md) |
-| `cpu/`, `memory/` | execution context, signals, address space | Phase 3 |
+| `cpu/` | guest calls, fault capture, `%gs`, Darwin syscall trap | Phase 3: implemented (`guest.nc`, `trap.nc`) |
+| `memory/` | guest address space bookkeeping and mappings | Phase 3: implemented (`regions.nc`, `space.nc`) |
 | `loader/` | bundles; later mapping, binding, entry | Phase 2: `bundle.nc` (XML Info.plist). Mapping and binding: Phase 4 |
 | `runtime/` | process runtime | Phase 5 |
 | `libraries/`, `cocoa/`, `graphics/` | framework compatibility | Phase 6 |

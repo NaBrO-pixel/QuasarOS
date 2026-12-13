@@ -171,8 +171,8 @@ void cmd_info(const config.Config& c) {
     io.println("  macho      implemented: inspection of Mach-O files (`quasar inspect`)");
     io.println("  system     implemented: host probes (see `quasar doctor`)");
     io.println("  cli        implemented: help, version, info, doctor, config, inspect");
-    io.println("  cpu        planned (Phase 3)");
-    io.println("  memory     planned (Phase 3)");
+    io.println("  cpu        implemented: native guest calls, fault capture, %gs, Darwin syscall trap (no calls translated)");
+    io.println("  memory     implemented: guest address space (__PAGEZERO, commpage, regions, stacks)");
     io.println("  loader     planned (Phase 4)");
     io.println("  runtime    planned (Phase 5)");
     io.println("  libraries  planned (Phase 6)");

@@ -1,6 +1,6 @@
 # Quasar emulator build. Run from this directory or with `make -C quasar/emulator`.
 #
-# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit 9ac848f or later), and
+# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit d97a22f or later), and
 # a C compiler `cc` (ncc's link driver, and the C side of tests/interop).
 # Everything is written under $(OUT); nothing outside this directory is
 # read except the NovaC library and the system's glibc.
@@ -23,8 +23,8 @@ ROOT := $(abspath $(HERE)/..)
 GEN := $(OUT)/gen
 NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
 
-SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader -name '*.nc')
-UNIT_TESTS := text error_log config host macho
+SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu -name '*.nc')
+UNIT_TESTS := text error_log config host macho regions memory cpu trap
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
 .PHONY: all test unit-test interop-test cli-test macho-test repro-check clean check-ncc
