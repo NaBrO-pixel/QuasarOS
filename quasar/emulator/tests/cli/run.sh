@@ -37,7 +37,7 @@ expect "no command"        2 out "usage: quasar" --
 expect "help"              0 out "usage: quasar" -- help
 expect "--help"            0 out "Commands:" -- --help
 expect "-h"                0 out "Commands:" -- -h
-expect "version"           0 out "quasar 0.1.0-dev (development phase 6 of 8)" -- version
+expect "version"           0 out "quasar 0.1.0-dev (development phase 7 of 8)" -- version
 expect "--version"         0 out "quasar 0.1.0-dev" -- --version
 expect "version extra"     2 err "'version' takes no arguments" -- version x
 
@@ -109,9 +109,25 @@ expect "deps missing"      2 err "no such file" -- deps "$T/nope"
 expect "deps ELF"          5 err "not a Mach-O file (it is an ELF file)" -- deps /bin/true
 expect "deps non-bundle"   5 err "is a directory without Contents/Info.plist" -- deps "$T"
 
+# sdk: information, symbol lists and stubs (the stubs themselves are
+# checked by tests/sdk/run.sh).
+: >"$T/file"   # a file, so no stubs can be written under it
+expect "sdk info"          0 out "libSystem  244  /usr/lib/libSystem.B.dylib" -- sdk info
+expect "sdk info CF"       0 out "CoreFoundation  127  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
+expect "sdk info total"    0 out "total: 466 symbols" -- sdk info
+expect "sdk symbols"       0 out "_NSBeep" -- sdk symbols AppKit
+expect "sdk symbols lib"   0 out "_memset_pattern16" -- sdk symbols libSystem
+expect "sdk no subcommand" 2 err "sdk needs a subcommand: info, symbols LIBRARY or stubs DIR" -- sdk
+expect "sdk unknown"       2 err "unknown sdk subcommand 'build'" -- sdk build
+expect "sdk info extra"    2 err "'sdk info' takes no arguments" -- sdk info x
+expect "sdk symbols none"  2 err "sdk symbols needs one library" -- sdk symbols
+expect "sdk symbols bad"   2 err "unknown library 'Metal'" -- sdk symbols Metal
+expect "sdk stubs none"    2 err "sdk stubs needs one directory" -- sdk stubs
+expect "sdk stubs"         0 out "AppKit  $T/stubs/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit.tbd" -- sdk stubs "$T/stubs"
+expect "sdk stubs file"    4 err "$T/file/usr/lib/libSystem.B.tbd" -- sdk stubs "$T/file"
+
 # Planned commands say so: exit 6.
 expect "list"              6 err "'list' is not implemented yet (planned for the QuasarOS integration stage, after Phase 8)" -- list
-expect "sdk"               6 err "'sdk' is not implemented yet (planned for Phase 7)" -- sdk info
 
 # doctor runs every probe; on an x86_64 Linux host the core checks pass.
 # Its exit status depends on the host, so only the report is checked.

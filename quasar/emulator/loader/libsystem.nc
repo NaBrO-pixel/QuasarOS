@@ -28,7 +28,7 @@ extern "C" {
 
 public str<'static> install_name() { return "/usr/lib/libSystem.B.dylib"; }
 
-constexpr u32 N = 94;
+constexpr u32 N = 96;
 
 // Darwin name (with its leading underscore) -> glibc name. An if-chain
 // because NovaC statics cannot hold str values yet and switch takes no str.
@@ -41,6 +41,7 @@ optional<str<'static>> host_name(str n) {
     if (text.equals(n, "_vprintf")) return some("vprintf");
     if (text.equals(n, "_vfprintf")) return some("vfprintf");
     if (text.equals(n, "_vsnprintf")) return some("vsnprintf");
+    if (text.equals(n, "_dprintf")) return some("dprintf");
     if (text.equals(n, "_puts")) return some("puts");
     if (text.equals(n, "_putchar")) return some("putchar");
     if (text.equals(n, "_getchar")) return some("getchar");
@@ -65,6 +66,8 @@ optional<str<'static>> host_name(str n) {
     if (text.equals(n, "_memcmp")) return some("memcmp");
     if (text.equals(n, "_memchr")) return some("memchr");
     if (text.equals(n, "_bzero")) return some("bzero");
+    // clang lowers memset(p, 0, n) to __bzero for Darwin targets.
+    if (text.equals(n, "___bzero")) return some("bzero");
     // conversions
     if (text.equals(n, "_atoi")) return some("atoi");
     if (text.equals(n, "_atol")) return some("atol");

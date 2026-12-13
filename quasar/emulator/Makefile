@@ -1,13 +1,14 @@
 # Quasar emulator build. Run from this directory or with `make -C quasar/emulator`.
 #
-# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit d97a22f or later), and
+# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit f3334f3 or later), and
 # a C compiler `cc` (ncc's link driver, and the C side of tests/interop).
 # Everything is written under $(OUT); nothing outside this directory is
 # read except the NovaC library and the system's glibc.
 #
 #   make                build $(OUT)/quasar
-#   make test           unit, interop, CLI, Mach-O fixture, program and
-#                       framework tests
+#   make test           unit, interop, CLI, Mach-O fixture, program,
+#                       framework and SDK tests
+#   make sdk            assemble the SDK in build/out/sdk
 #   make repro-check    build twice in separate directories and compare
 #   make clean
 
@@ -27,10 +28,10 @@ NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
 LIBS := -lm
 
 SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime $(HERE)/libraries $(HERE)/graphics $(HERE)/cocoa -name '*.nc')
-UNIT_TESTS := text error_log config host macho regions memory cpu trap loader runtime frameworks
+UNIT_TESTS := text error_log config host macho regions memory cpu trap loader runtime frameworks sdk
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: all test unit-test interop-test cli-test macho-test run-test framework-test repro-check clean check-ncc
+.PHONY: all test unit-test interop-test cli-test macho-test run-test framework-test sdk sdk-test repro-check clean check-ncc
 
 all: $(OUT)/quasar
 
@@ -79,10 +80,25 @@ macho-test: $(OUT)/quasar
 run-test: $(OUT)/quasar
 	sh $(HERE)/tests/run/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/run)
 
+# The SDK tree (docs/SDK.md §2): headers, link stubs generated from
+# Quasar's own symbol tables, NovaC bindings, drivers, samples, documents.
+SDK_OUT := $(OUT)/sdk
+sdk: $(OUT)/quasar
+	rm -rf $(SDK_OUT)
+	mkdir -p $(SDK_OUT)/lib $(SDK_OUT)/share/doc
+	cp -R $(HERE)/include $(SDK_OUT)/include
+	cp -R $(HERE)/sdk/bin $(HERE)/sdk/novac $(HERE)/sdk/samples $(SDK_OUT)/
+	$(OUT)/quasar sdk stubs $(SDK_OUT)/lib/stubs > /dev/null
+	cp $(HERE)/docs/SDK.md $(HERE)/docs/FRAMEWORKS.md $(SDK_OUT)/share/doc/
+	@echo "SDK: $(abspath $(SDK_OUT))"
+
+sdk-test: sdk
+	sh $(HERE)/tests/sdk/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/sdk-test) $(NCC)
+
 framework-test: $(OUT)/quasar
 	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
 
-test: unit-test interop-test cli-test macho-test run-test framework-test
+test: unit-test interop-test cli-test macho-test run-test framework-test sdk-test
 
 repro-check:
 	rm -rf $(OUT)/repro-a $(OUT)/repro-b

@@ -81,6 +81,11 @@ Fixup blank() {
 
 // The location seg + offset, checked to hold an 8-byte pointer inside the
 // segment's file-backed bytes.
+// dyld's address arithmetic: 64 bits, wrapping. A ULEB added to the
+// address can encode a step backwards (ld64.lld emits such steps in
+// lazy bind streams); location() then checks the result.
+@overflow(wrap) u64 advance(u64 offset, u64 by) { return offset + by; }
+
 result<u64, error.Error> location(const Segs& s, u32 seg, u64 offset, str what) {
     if (seg >= s->count) return err(error.invalid("{}: segment index {} (the image has {})", what, seg, s->count));
     const Seg& g = &s->items[seg];
@@ -119,10 +124,10 @@ public result<u32, error.Error> rebases(slice<const u8> f, const parse.Image& im
             continue;
         }
         if (op == format.REBASE_OPCODE_ADD_ADDR_ULEB) {
-            if (c.uleb(f) is some(x)) { offset = offset + x; } else { return err(truncated("rebase")); }
+            if (c.uleb(f) is some(x)) { offset = advance(offset, x); } else { return err(truncated("rebase")); }
             continue;
         }
-        if (op == format.REBASE_OPCODE_ADD_ADDR_IMM_SCALED) { offset = offset + u64(imm) * 8; continue; }
+        if (op == format.REBASE_OPCODE_ADD_ADDR_IMM_SCALED) { offset = advance(offset, u64(imm) * 8); continue; }
         if (op == format.REBASE_OPCODE_DO_REBASE_IMM_TIMES) {
             times = u64(imm);
         } else if (op == format.REBASE_OPCODE_DO_REBASE_ULEB_TIMES) {
@@ -145,7 +150,7 @@ public result<u32, error.Error> rebases(slice<const u8> f, const parse.Image& im
             x.target = bytes.u64_at(f, usize(s->items[seg].fileoff + offset), false);
             try v->visit(v->ctx, &x);
             n++;
-            offset = offset + 8 + skip;
+            offset = advance(advance(offset, 8), skip);
         }
     }
     return ok(n);
@@ -207,7 +212,7 @@ public result<u32, error.Error> binds(slice<const u8> f, const parse.Image& im, 
             continue;
         }
         if (op == format.BIND_OPCODE_ADD_ADDR_ULEB) {
-            if (c.uleb(f) is some(x)) { offset = offset + x; } else { return err(truncated("bind")); }
+            if (c.uleb(f) is some(x)) { offset = advance(offset, x); } else { return err(truncated("bind")); }
             continue;
         }
         if (op == format.BIND_OPCODE_DO_BIND) {
@@ -239,7 +244,7 @@ public result<u32, error.Error> binds(slice<const u8> f, const parse.Image& im, 
             x.lazy = lazy;
             try v->visit(v->ctx, &x);
             n++;
-            offset = offset + 8 + skip;
+            offset = advance(advance(offset, 8), skip);
         }
     }
     return ok(n);

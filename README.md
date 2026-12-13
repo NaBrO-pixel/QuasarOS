@@ -17,3 +17,5 @@ programs within a documented subset of libSystem and of the C APIs of
 CoreFoundation, Foundation, CoreGraphics and AppKit
 ([quasar/emulator/docs/LOADING.md](quasar/emulator/docs/LOADING.md),
 [quasar/emulator/docs/FRAMEWORKS.md](quasar/emulator/docs/FRAMEWORKS.md)).
+An SDK builds such programs from C or NovaC
+([quasar/emulator/docs/SDK.md](quasar/emulator/docs/SDK.md)).

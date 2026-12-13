@@ -2,7 +2,7 @@
 //
 //     quasar [--config FILE] [--log-level LEVEL] [-v...] [-q] COMMAND
 //
-// Commands that are designed but not yet written (list, sdk) say so and
+// The command that is designed but not yet written (list) says so and
 // exit with status 6; nothing pretends to work.
 @mode(controlled) module emulator.cli.main;
 import std.env;
@@ -15,6 +15,7 @@ import emulator.core.text;
 import emulator.core.version;
 import emulator.system.host;
 import emulator.cli.deps;
+import emulator.cli.sdk;
 import emulator.cli.doctor;
 import emulator.cli.inspect;
 import emulator.loader.bundle;
@@ -51,9 +52,11 @@ void usage() {
     io.println("  version    print the version");
     io.println("  help       print this text");
     io.println("");
-    io.println("Planned, not implemented yet (they exit with status 6):");
+    io.println("  sdk info | symbols LIBRARY | stubs DIR");
+    io.println("             the SDK's libraries and symbols; write its link stubs (docs/SDK.md)");
+    io.println("");
+    io.println("Planned, not implemented yet (it exits with status 6):");
     io.println("  list       list installed applications (QuasarOS integration, after Phase 8)");
-    io.println("  sdk        SDK information (Phase 7)");
     io.println("");
     io.println("Options:");
     io.println("  --config FILE       read FILE instead of the default configuration file");
@@ -182,7 +185,7 @@ void cmd_info(const config.Config& c) {
     io.println("  core       implemented: configuration, logging, errors");
     io.println("  macho      implemented: inspection of Mach-O files (`quasar inspect`)");
     io.println("  system     implemented: host probes (see `quasar doctor`)");
-    io.println("  cli        implemented: help, version, info, doctor, config, inspect, run, deps");
+    io.println("  cli        implemented: help, version, info, doctor, config, inspect, run, deps, sdk");
     io.println("  cpu        implemented: native guest calls, fault capture, %gs, Darwin syscall trap");
     io.println("  memory     implemented: guest address space (__PAGEZERO, commpage, regions, stacks)");
     io.println("  loader     implemented: Mach-O loading and linking, a libSystem subset (docs/LOADING.md)");
@@ -191,7 +194,7 @@ void cmd_info(const config.Config& c) {
     io.println("  libraries  partial: CoreFoundation and Foundation C APIs (docs/FRAMEWORKS.md)");
     io.println("  cocoa      partial: AppKit's NSBeep; classes need the Objective-C runtime");
     io.println("  graphics   partial: CoreGraphics geometry and bitmap contexts");
-    io.println("  sdk        planned (Phase 7)");
+    io.println("  sdk        implemented: link stubs, headers, NovaC bindings, samples (docs/SDK.md)");
     io.println("");
     io.println("Configuration");
     io.println("  file:     {}", c->file.is_empty() ? "none" : c->file.as_str());
@@ -312,10 +315,9 @@ i32 run() {
         return 0;
     }
     bool known = text.equals(cmd, "info") || text.equals(cmd, "doctor") || text.equals(cmd, "config") || text.equals(cmd, "inspect")
-        || text.equals(cmd, "run") || text.equals(cmd, "deps");
+        || text.equals(cmd, "run") || text.equals(cmd, "deps") || text.equals(cmd, "sdk");
     str<'static> phase = "";
     if (text.equals(cmd, "list")) phase = "the QuasarOS integration stage, after Phase 8";
-    if (text.equals(cmd, "sdk")) phase = "Phase 7";
     if (!known && phase.len == 0) {
         return fail(error.make(error.Kind.Usage, "unknown command '{}'; run 'quasar help'", cmd));
     }
@@ -337,6 +339,13 @@ i32 run() {
     }
     if (text.equals(cmd, "run")) return cmd_run(o.command + 1);
     if (text.equals(cmd, "deps")) return cmd_deps(o.command + 1);
+    if (text.equals(cmd, "sdk")) {
+        Vec<str<'static>, Heap> args = Vec::<str<'static>, Heap>.with(Heap.new());
+        for (usize i = o.command + 1; i < env.args_len(); i++) args.push(env.arg(i).unwrap());
+        auto r = sdk.run(args.as_slice());
+        if (r is err(e)) return fail(e);
+        return r.unwrap();
+    }
     if (extra > 0) return fail(error.make(error.Kind.Usage, "'{}' takes no arguments", cmd));
     if (text.equals(cmd, "info")) {
         cmd_info(&c);

@@ -1,0 +1,4 @@
+CFRange 16 NSRange 16
+CGPoint 16 CGSize 16 CGRect 32 CGAffineTransform 48
+callbacks 40 48 40
+offsets 16 32

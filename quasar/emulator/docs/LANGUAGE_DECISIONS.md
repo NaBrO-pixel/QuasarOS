@@ -78,6 +78,14 @@ not only by reading documentation.
   under `-Werror`). Quasar's Phase 1 and 2 code worked around it with
   `if (f() is err(e)) return err(e);`. New code uses `try`; the old code
   still works.
+- **Same-named types in generic instances (fixed in NovaC, D-094, commit
+  `f3334f3`).** Generic instances over two types of the same name from
+  different modules shared one symbol, and the linker kept one body. In
+  Quasar, `core.fmt`'s instance for `emulator.core.error.Error` replaced
+  the one for `std.fs.Error`. At -O0, `quasar sdk stubs` on a path
+  through a regular file then formatted an `std.fs.Error` as Quasar's own
+  `Error` and panicked. The CLI test for that path found it. Type codes
+  now include the declaring module.
 - **Gap: a function pointer's address as an integer.** `bitcast` refuses
   function pointers. The CPU tests read the pointer's bytes through its
   address. Phase 5 passes many host function addresses to guest code;
@@ -87,7 +95,7 @@ not only by reading documentation.
   initialised in its type's own module, and a `constexpr` function cannot
   yet build a struct (D-059). The process's region map therefore lives in
   `memory/regions.nc` (`regions.process()`).
-- **Consequence:** Quasar needs NovaC `d97a22f` or later.
+- **Consequence:** Quasar needs NovaC `f3334f3` or later.
 
 ## 2. Licensing issue to resolve (owner decision)
 
@@ -257,6 +265,24 @@ The original plan, kept for reference:
     `@overflow(wrap)`.
 - `-lm` is linked for `sin`, `cos` and `floor` (CoreGraphics).
 
+### 1.6 NovaC notes from Phase 7
+
+- NovaC programs are built for Quasar by compiling to LLVM IR for the
+  hosted x86_64 Linux target and retargeting the IR to Mach-O with clang
+  (SDK.md §4). This works because both use the System V x86_64 ABI.
+- Limits worked around:
+  - The freestanding targets refuse floating point (E7010), so the hosted
+    target is used. Its default panic handler needs `dprintf`, now in
+    Quasar's libSystem.
+  - ncc emits COMDATs for generic instances, which Mach-O cannot hold.
+    `quasar-ncc` removes them; the instances stay weak definitions.
+  - `main` cannot take parameters (E8005).
+  - `ptr_cast` cannot drop `const`; `ptr_cast_mut` in `unsafe` is used.
+  - C callback types need a `@callconv(c)` typedef (E7030 otherwise).
+- No compiler defects were found.
+- The SDK drivers are POSIX shell scripts that call the LLVM tools; they
+  contain no C or C++.
+
 ## 4. Build tools
 
 - **GNU make** drives the build.
@@ -266,6 +292,9 @@ The original plan, kept for reference:
   - to build the LD-001 test.
 
   No C++ compiler is needed.
+- **clang and ld64.lld** (LLVM 18) build the Mach-O test programs, and are
+  what the SDK drivers run (SDK.md). They are optional: the tests that
+  need them print SKIP without them.
 
 ## 5. NovaC compiler issue met in Phase 5
 

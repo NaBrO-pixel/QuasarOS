@@ -1,0 +1,3 @@
+~Hello, Ada! (3 characters)
+~HELLO, ADA! (3 CHARACTERS)
+~] NSLog goes to standard error: Ada

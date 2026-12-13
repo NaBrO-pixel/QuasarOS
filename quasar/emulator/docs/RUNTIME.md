@@ -24,10 +24,10 @@ this order:
 
 1. `___stack_chk_guard`, Quasar's own canary.
 2. An assembly shim (`loader/shims.nc`): `_atexit`.
-3. A **runtime shim** (`runtime/symbols.nc`, 143 names). This is a NovaC
+3. A **runtime shim** (`runtime/symbols.nc`, 146 names). This is a NovaC
    function with C linkage (`extern "C"`) that converts the arguments,
    calls glibc, and converts the results and errno back.
-4. A **direct binding** to the glibc function of the same interface (94
+4. A **direct binding** to the glibc function of the same interface (96
    names, listed in LOADING.md).
 
 A name that none of these provide stays unresolved, and the program is
@@ -49,6 +49,7 @@ trapped by seccomp (`cpu/trap.nc`). They are answered by
 | `runtime/signals.nc` | signal handlers, masks, `kill`, `wait` |
 | `runtime/threads.nc` | threads, mutexes, condition variables, read-write locks, `pthread_once`, keys |
 | `runtime/syscalls.nc` | raw system calls; `mmap`, `munmap`, `mprotect` |
+| `runtime/strings.nc` | Darwin-only string functions: `memset_pattern4/8/16` (SDK.md §6) |
 | `runtime/symbols.nc` | the name → shim table |
 | `cli/deps.nc` | `quasar deps` |
 
@@ -288,14 +289,15 @@ thread, initializers and other threads.
 
 ## 11. Tests
 
-- `tests/unit/test_runtime.nc` (165 checks) covers:
+- `tests/unit/test_runtime.nc` (171 checks) covers:
   - every translation table, in both directions where there is one;
   - the values each table must refuse;
   - the structure conversions on synthetic buffers;
   - `sysctl`'s size, `ENOMEM` and `EPERM` rules;
   - errno messages, including Darwin-only and unknown values;
   - register conversions;
-  - the symbol table and providers.
+  - the symbol table and providers;
+  - `memset_pattern4/8/16`, including a partial last copy.
 - `tests/run/programs/*.c` are built and run by `tests/run/run.sh`, with
   `LC_DYLD_INFO` and with chained fixups:
 

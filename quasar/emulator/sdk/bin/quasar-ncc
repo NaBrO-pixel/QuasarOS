@@ -1,0 +1,69 @@
+#!/bin/sh
+# quasar-ncc: build NovaC programs for `quasar run` with the Quasar SDK
+# (docs/SDK.md §4):
+#
+#     quasar-ncc [-O0|-O1|-O2|-O3] [-o OUT] [-framework NAME]... FILE.nc...
+#
+# Each module (the given files and the SDK bindings they import, from
+# novac/quasar/) is compiled by ncc to LLVM IR, then to a Mach-O object by
+# clang; quasar-cc links them. Programs import the bindings (`import quasar.corefoundation;`)
+# and define `extern "C" i32 main()`. NovaC's std is not available: it is
+# built for Linux, and Quasar provides Darwin's libSystem instead.
+#
+# Environment: NCC (default: ncc on PATH), and those of quasar-cc.
+set -eu
+SDK=${QUASAR_SDK:-$(cd "$(dirname "$0")/.." && pwd)}
+NCC=${NCC:-ncc}
+command -v "$NCC" >/dev/null 2>&1 || { echo "quasar-ncc: '$NCC' not found (set NCC)" >&2; exit 2; }
+CLANG=${QUASAR_CLANG:-$(command -v clang-18 2>/dev/null || command -v clang 2>/dev/null)} || { echo "quasar-ncc: clang not found (set QUASAR_CLANG)" >&2; exit 2; }
+
+opt=-O0
+out=a.out
+links=""
+files=""
+while [ $# -gt 0 ]; do
+    case $1 in
+        -O0|-O1|-O2|-O3) opt=$1 ;;
+        -o) [ $# -ge 2 ] || { echo "quasar-ncc: -o needs a file" >&2; exit 2; }; out=$2; shift ;;
+        -framework) [ $# -ge 2 ] || { echo "quasar-ncc: -framework needs a name" >&2; exit 2; }; links="$links -framework $2"; shift ;;
+        -*) echo "quasar-ncc: unknown option $1" >&2; exit 2 ;;
+        *.nc) files="$files $1" ;;
+        *) echo "quasar-ncc: $1 is not a .nc file" >&2; exit 2 ;;
+    esac
+    shift
+done
+[ -n "$files" ] || { echo "usage: quasar-ncc [-O0|-O1|-O2|-O3] [-o OUT] [-framework NAME]... FILE.nc..." >&2; exit 2; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+paths="--module-path $SDK/novac"
+for f in $files; do paths="$paths --module-path $(cd "$(dirname "$f")" && pwd)"; done
+# The SDK binding modules the program imports, directly or through
+# another binding (each is compiled once).
+bindings=""
+scan=$files
+while [ -n "$scan" ]; do
+    next=""
+    for m in $(sed -n 's/^[[:space:]]*import[[:space:]]\{1,\}quasar\.\([a-z]*\).*/\1/p' $scan | sort -u); do
+        f="$SDK/novac/quasar/$m.nc"
+        [ -f "$f" ] || { echo "quasar-ncc: no SDK module quasar.$m" >&2; exit 2; }
+        case " $bindings " in *" $f "*) ;; *) bindings="$bindings $f"; next="$next $f" ;; esac
+    done
+    scan=$next
+done
+
+objs=""
+i=0
+for f in $files $bindings; do
+    i=$((i + 1))
+    # The hosted x86_64 target: its IR uses the System V ABI that Darwin
+    # x86_64 shares; clang re-targets it to Mach-O.
+    "$NCC" -Werror $opt $paths --emit=llvm-ir "$f" -o "$tmp/$i.ll"
+    # Mach-O has no COMDAT groups: generic instances (linkonce_odr) become
+    # plain weak definitions, which is what they mean on Mach-O.
+    sed -e '/^\$[^ ]* = comdat any$/d' -e 's/, comdat\( *([^)]*)\)\{0,1\}//' -e 's/ comdat\( *([^)]*)\)\{0,1\}//' "$tmp/$i.ll" >"$tmp/$i.macho.ll"
+    "$CLANG" -target x86_64-apple-macos11 -Wno-override-module $opt -c "$tmp/$i.macho.ll" -o "$tmp/$i.o"
+    objs="$objs $tmp/$i.o"
+done
+# shellcheck disable=SC2086
+"$SDK/bin/quasar-cc" -o "$out" $objs $links

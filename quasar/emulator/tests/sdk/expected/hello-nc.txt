@@ -1,0 +1,3 @@
+5 fruits, shortest first:
+fig < pear < kiwi < apple < banana
+letters: 22

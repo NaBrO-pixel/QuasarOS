@@ -58,14 +58,21 @@ the rest of QuasarOS.
     - C headers for exactly these functions in `include/`;
     - the Objective-C runtime requirements investigated
       ([docs/OBJC_RUNTIME.md](docs/OBJC_RUNTIME.md)).
+  - Phase 7, the SDK foundation (see [docs/SDK.md](docs/SDK.md)):
+    - `make sdk` assembles headers, `.tbd` link stubs generated from
+      Quasar's own symbol tables, NovaC bindings, drivers and samples;
+    - `quasar-cc` (C) and `quasar-ncc` (NovaC) build x86_64 Mach-O
+      programs with LLVM tools only, which then run under `quasar run`;
+    - `quasar sdk info | symbols | stubs`;
+    - tests that every declaration is provided, that layouts match, and
+      that the samples compile, link and run.
 - **Not yet:**
   - Only small programs within the subsets in `docs/LOADING.md`,
     `docs/RUNTIME.md` and `docs/FRAMEWORKS.md` run. Quasar cannot run
     macOS applications: there is no Objective-C runtime, so no Foundation
     or AppKit class, and no window system.
-  - `quasar list` and `sdk` exit with status 6 and say which phase will
-    implement them.
-- **Next:** Phase 7, the SDK foundation.
+  - `quasar list` exits with status 6 (not implemented).
+- **Next:** Phase 8, emulator validation.
 
 ## Building
 
@@ -74,7 +81,7 @@ Requirements:
 - A C compiler (`cc`), used as the link driver and for the interop test.
 - glibc.
 - NovaC's `ncc` from the `dev` branch of https://github.com/NaBrO-pixel/NovaC
-  (commit `d97a22f` or later), built with `make` in that repository.
+  (commit `f3334f3` or later), built with `make` in that repository.
 
 ```bash
 make -C quasar/emulator NCC=/path/to/NovaC/build/release-cc/ncc
@@ -85,7 +92,9 @@ The `make` targets:
 | Target | What it does |
 |---|---|
 | `make` | builds `build/out/quasar` |
-| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O fixture tests, the program tests and the framework tests |
+| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O fixture tests, the program tests, the framework tests and the SDK tests |
+| `make sdk` | assembles the SDK in `build/out/sdk` (docs/SDK.md) |
+| `make sdk-test` | builds C and NovaC programs with the SDK and runs them under `quasar run`; checks stubs, headers and bindings; prints SKIP if tools are missing |
 | `make framework-test` | builds C programs against `include/` with clang and ld64.lld and runs them under `quasar run` with Quasar's frameworks; prints SKIP if those tools are missing |
 | `make run-test` | builds small Mach-O programs with clang and ld64.lld and runs them under `quasar run`; prints SKIP if those tools are missing |
 | `make macho-test` | builds Mach-O fixtures with clang and ld64.lld and compares `quasar inspect` with llvm-objdump and llvm-nm; prints SKIP if those tools are missing |
@@ -100,6 +109,8 @@ quasar doctor
 quasar config
 quasar inspect [--symbols] [--arch NAME] PATH
 quasar run PATH [ARGS...]
+quasar deps PATH
+quasar sdk info | symbols LIBRARY | stubs DIR
 quasar --config FILE --log-level debug info
 ```
 
@@ -125,6 +136,9 @@ quasar --config FILE --log-level debug info
   (or a bundle's executable) within the subset in `docs/LOADING.md`, with
   the given arguments. The exit status is the program's (128 + signal if
   it crashes). A program outside the subset is refused with the reason.
+- `quasar sdk`: `info` lists the libraries the SDK links against,
+  `symbols LIBRARY` prints one library's symbols, and `stubs DIR` writes
+  the `.tbd` link stubs (docs/SDK.md).
 
 Exit statuses:
 - 0 success;
@@ -150,7 +164,8 @@ Exit statuses:
 | `libraries/` | CoreFoundation (`cf/`), Foundation's C functions, variadic entry points, the framework table |
 | `graphics/` | CoreGraphics |
 | `cocoa/` | AppKit |
-| `include/` | C headers for the implemented framework APIs |
+| `include/` | C headers for the implemented framework and libSystem APIs |
+| `sdk/` | SDK drivers, NovaC bindings and samples |
 | `runtime/` | the process runtime (RUNTIME.md) |
 | `cli/` | the `quasar` command |
 | `tests/unit/`, `tests/support/` | NovaC unit tests and their assertion helpers |
@@ -158,6 +173,7 @@ Exit statuses:
 | `tests/macho/` | Mach-O fixture tests (fixtures are built, not committed) |
 | `tests/run/` | program tests for `quasar run` (programs are built, not committed) |
 | `tests/frameworks/` | framework tests: C programs, expected output |
+| `tests/sdk/` | SDK tests: programs, expected output |
 | `tests/interop/` | NovaC/C interoperability test (C side: LANGUAGE_DECISIONS.md LD-001) |
 | `build/` | build outputs under `build/out/` (not committed) |
 | `docs/` | the documents below |
@@ -178,4 +194,5 @@ NovaC modules are named after their path from `quasar/`, for example
 | [docs/LANGUAGE_DECISIONS.md](docs/LANGUAGE_DECISIONS.md) | NovaC capabilities as verified, and every non-NovaC component |
 | [docs/COMPATIBILITY_PROJECT_RESEARCH.md](docs/COMPATIBILITY_PROJECT_RESEARCH.md) | Darling, PureDarwin, Acidanthera, GNUstep, Cocotron, Apple open source, licences |
 | [docs/API_COMPATIBILITY_MATRIX.md](docs/API_COMPATIBILITY_MATRIX.md) | Every investigated API and its status |
-| [docs/SDK_ARCHITECTURE.md](docs/SDK_ARCHITECTURE.md) | Planned developer SDK |
+| [docs/SDK.md](docs/SDK.md) | The SDK: layout, drivers, stubs, headers, bindings, tests |
+| [docs/SDK_ARCHITECTURE.md](docs/SDK_ARCHITECTURE.md) | The SDK's original design |

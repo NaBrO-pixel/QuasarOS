@@ -1,0 +1,4 @@
+~needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
+~_NSLog  Foundation (Quasar)
+~_CFStringCreateWithCString  
+~Result: everything needed is available

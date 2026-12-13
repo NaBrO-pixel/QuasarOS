@@ -1,0 +1,5 @@
+~] from NovaC: 42 text 2.50
+~union 2/8 intersection 4/3
+~page size 4096
+~system library: /System/Library
+~kCFBooleanTrue 1

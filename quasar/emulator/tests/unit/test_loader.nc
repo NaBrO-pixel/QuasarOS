@@ -197,6 +197,22 @@ void test_binds() {
     r = fixups.binds(b, &im, &segs, parse.Range{u32(DATA), u32(end - DATA)}, false, &v);
     check.that(r.is_ok() && s.n == 1, "bind: DONE ends the non-lazy stream");
 
+    // ADD_ADDR_ULEB with a step backwards: the ULEB is -0x20 as 64 bits
+    // and the address wraps, as in dyld (ld64.lld emits these).
+    u8[20] back = {0x40, '_', 'b', 0, 0x71, 0x18, 0x90, 0x80, 0xe0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0x90, 0x00};
+    end = put(b, DATA, &back);
+    s = seen();
+    v = fixups.Visitor{u64(addr(&mut s)), record};
+    r = fixups.binds(b, &im, &segs, parse.Range{u32(DATA), u32(end - DATA)}, false, &v);
+    check.that(r.is_ok() && s.n == 2 && s.items[0].vmaddr == 0x2018 && s.items[1].vmaddr == 0x2000, "bind: a step backwards wraps");
+    // A step back past the segment's start is reported, not wrapped into it.
+    back[8] = 0xd0;   // -0x30
+    end = put(b, DATA, &back);
+    s = seen();
+    v = fixups.Visitor{u64(addr(&mut s)), record};
+    r = fixups.binds(b, &im, &segs, parse.Range{u32(DATA), u32(end - DATA)}, false, &v);
+    check.that(fails(err_of(r), error.Kind.Invalid, "lies outside segment 1"), "bind: a step back before the segment is refused");
+
     // ULEB times with skip.
     u8[9] times = {0x40, '_', 'y', 0, 0x71, 0x00, 0xc0, 0x03, 0x00};
     end = put(b, DATA, &times);

@@ -149,8 +149,8 @@ Anything not provided stays unresolved, and the load fails with its name;
 
 | Group | Darwin symbols |
 |---|---|
-| stdio | `_printf` `_fprintf` `_sprintf` `_snprintf` `_vprintf` `_vfprintf` `_vsnprintf` `_puts` `_putchar` `_getchar` `_sscanf`; `___stdoutp` `___stderrp` `___stdinp` (glibc's `stdout`, `stderr`, `stdin`). The other stdio functions are runtime shims |
-| strings and memory | `_strlen` `_strnlen` `_strcmp` `_strncmp` `_strcpy` `_strncpy` `_strcat` `_strchr` `_strrchr` `_strstr` `_strdup` `_memcpy` `_memmove` `_memset` `_memcmp` `_memchr` `_bzero` |
+| stdio | `_printf` `_fprintf` `_dprintf` `_sprintf` `_snprintf` `_vprintf` `_vfprintf` `_vsnprintf` `_puts` `_putchar` `_getchar` `_sscanf`; `___stdoutp` `___stderrp` `___stdinp` (glibc's `stdout`, `stderr`, `stdin`). The other stdio functions are runtime shims |
+| strings and memory | `_strlen` `_strnlen` `_strcmp` `_strncmp` `_strcpy` `_strncpy` `_strcat` `_strchr` `_strrchr` `_strstr` `_strdup` `_memcpy` `_memmove` `_memset` `_memcmp` `_memchr` `_bzero` `___bzero` (glibc's `bzero`; clang emits it for `memset(p, 0, n)` on Darwin) |
 | strings, more | `_strncat` |
 | conversions | `_atoi` `_atol` `_atof` `_strtol` `_strtoul` `_strtoll` `_strtoull` `_strtod` `_abs` `_labs` `_rand` `_srand` |
 | allocation | `_malloc` `_calloc` `_realloc` `_free` |
@@ -202,9 +202,12 @@ File maps of loaded images stay mapped until the process exits.
 
 ## Tests
 
-- `tests/unit/test_loader.nc` (81 checks) works on byte streams built in
+- `tests/unit/test_loader.nc` (83 checks) works on byte streams built in
   the test:
   - rebase opcodes: immediate and ULEB repeat counts, skips;
+  - address steps that wrap around 64 bits, as dyld's do: ld64.lld steps
+    backwards in a lazy bind stream with a huge `ADD_ADDR_ULEB` value. The
+    result is still checked against the segment;
   - bind opcodes: ordinals (including special ordinals), names, addends,
     weak flags, the lazy stream's DONE separators;
   - chained fixups in both x86_64 formats, high8 and addends;
@@ -215,7 +218,8 @@ File maps of loaded images stay mapped until the process exits.
 
   The negative cases cover:
   - unknown opcodes, truncated ULEB/SLEB values and unterminated names;
-  - segment indices out of range, and pointers past a segment's file data;
+  - segment indices out of range, pointers past a segment's file data, and
+    a step before a segment's start;
   - a bind before any symbol name, threaded binds and non-pointer types;
   - an unsupported chain format, an import index out of range, and a chain
     or start leaving its segment;

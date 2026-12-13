@@ -11,6 +11,7 @@ import emulator.runtime.darwin;
 import emulator.runtime.errors;
 import emulator.runtime.libc;
 import emulator.runtime.signals;
+import emulator.runtime.strings;
 import emulator.runtime.symbols;
 import emulator.runtime.sysinfo;
 import emulator.tests.support.check;
@@ -279,7 +280,23 @@ void test_symbols() {
     check.str_eq(libsystem.provider("___stack_chk_guard").unwrap(), "Quasar", "provider: Quasar's own");
     check.that(libsystem.provider("_frobnicate").is_none(), "provider: nothing");
     check.that(libsystem.count() > 200, "libsystem: subset size");
-    check.that(symbols.COUNT == 143, "symbols: COUNT is the number of runtime names");
+    check.that(symbols.COUNT == 146, "symbols: COUNT is the number of runtime names");
+}
+
+void test_memset_pattern() {
+    u8[4] p4 = {1, 2, 3, 4};
+    u8[16] p16 = {};
+    for (usize i = 0; i < 16; i++) p16[i] = u8(0xa0 + i);
+    u8[23] out = {};
+    strings.quasar_memset_pattern4(u64(addr(&mut out[0])), u64(addr(&p4[0])), 10);
+    check.that(out[0] == 1 && out[3] == 4 && out[4] == 1 && out[9] == 2, "memset_pattern4: repeats, last copy cut");
+    check.that(out[10] == 0, "memset_pattern4: writes len bytes only");
+    strings.quasar_memset_pattern16(u64(addr(&mut out[0])), u64(addr(&p16[0])), 23);
+    check.that(out[0] == 0xa0 && out[15] == 0xaf && out[16] == 0xa0 && out[22] == 0xa6, "memset_pattern16: 16-byte pattern");
+    strings.quasar_memset_pattern8(u64(addr(&mut out[0])), u64(addr(&p16[0])), 0);
+    check.that(out[0] == 0xa0, "memset_pattern8: length 0 writes nothing");
+    check.that(symbols.lookup("_memset_pattern16").is_some() && symbols.lookup("_memset_pattern").is_none(), "symbols: memset_pattern");
+    check.str_eq(libsystem.provider("___bzero").unwrap(), "glibc", "provider: ___bzero is glibc's bzero");
 }
 
 int main(void) {
@@ -296,5 +313,6 @@ int main(void) {
     test_sysctl();
     test_registers();
     test_symbols();
+    test_memset_pattern();
     return check.finish("test_runtime");
 }

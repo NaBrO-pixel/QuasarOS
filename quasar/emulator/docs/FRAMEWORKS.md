@@ -229,8 +229,9 @@ above, written for Quasar from the public documentation:
 - `AppKit/AppKit.h`.
 
 The header declares an encoding or option constant only if Quasar
-supports it, so unsupported uses fail at compile time. The SDK (Phase 7,
-SDK_ARCHITECTURE.md) packages these headers.
+supports it, so unsupported uses fail at compile time. The SDK (SDK.md)
+packages these headers with link stubs, libSystem headers and NovaC
+bindings, and tests that every declaration is provided.
 
 ## 9. Implementation
 

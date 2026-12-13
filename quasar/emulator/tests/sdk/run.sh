@@ -1,0 +1,214 @@
+#!/bin/sh
+# SDK tests (docs/SDK.md §7): run.sh QUASAR SDK WORKDIR [NCC]
+#
+# SDK is the tree `make sdk` assembles. The script checks:
+# - the link stubs: one per library, listing exactly `quasar sdk symbols`;
+# - every public header compiles on its own as C11 and as C++17 with
+#   -Wall -Wextra -Werror -pedantic;
+# - every function and variable the headers declare is in the stubs (no
+#   header promises what Quasar does not provide), and every framework
+#   symbol is declared (one documented exception);
+# - every symbol the NovaC bindings declare is in the stubs;
+# - struct layouts, in C at compile time and in NovaC at run time;
+# - the samples and test programs compile, link and run under `quasar run`
+#   with the expected output, in C at -O0 and -O2 and in NovaC;
+# - negative cases: an undeclared API, an unsupported constant, a
+#   hand-declared missing function (link error), a NovaC panic, a binding
+#   the SDK does not have, and driver misuse.
+#
+# Needs clang, ld64.lld (LLVM 18 names first) and ncc on an x86_64 host;
+# prints SKIP without them.
+set -u
+Q=$1
+SDK=$2
+W=$3
+NCC=${4:-ncc}
+HERE=$(cd "$(dirname "$0")" && pwd)
+pass=0
+fail=0
+
+have() { command -v "$1" >/dev/null 2>&1; }
+{ have clang-18 || have clang; } && { have ld64.lld-18 || have ld64.lld; } || {
+    echo "SKIP: SDK tests need clang and ld64.lld"
+    exit 0
+}
+have "$NCC" || { echo "SKIP: SDK tests need ncc ('$NCC')"; exit 0; }
+if [ "$(uname -m)" != x86_64 ]; then
+    echo "SKIP: SDK tests need an x86_64 host"
+    exit 0
+fi
+CLANGXX=$(command -v clang++-18 || command -v clang++ || true)
+
+case $Q in /*) ;; *) Q=$(pwd)/$Q ;; esac
+case $SDK in /*) ;; *) SDK=$(pwd)/$SDK ;; esac
+case $NCC in */*) NCC=$(cd "$(dirname "$NCC")" && pwd)/$(basename "$NCC") ;; esac
+export NCC
+CC=$SDK/bin/quasar-cc
+NC=$SDK/bin/quasar-ncc
+rm -rf "$W"
+mkdir -p "$W"
+cd "$W" || exit 1
+
+ok() { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); echo "FAIL: $*"; }
+
+# expect NAME STATUS FILE -- COMMAND...: as in tests/run/run.sh (lines of
+# FILE starting with "~" are fixed strings that must appear instead).
+expect() {
+    name=$1 want=$2 file=$3
+    shift 4
+    "$@" >out.txt 2>&1
+    got=$?
+    if [ "$got" -ne "$want" ]; then
+        bad "$name: status $got, want $want"
+        sed 's/^/  | /' out.txt | head -20
+        return
+    fi
+    if grep -q '^~' "$file"; then
+        miss=0
+        while IFS= read -r line; do
+            case $line in "~"*) grep -qF -- "${line#\~}" out.txt || { miss=1; echo "  missing: ${line#\~}"; } ;; esac
+        done <"$file"
+        if [ $miss -eq 0 ]; then ok; else bad "$name: output"; sed 's/^/  | /' out.txt | head -20; fi
+    elif cmp -s "$file" out.txt; then
+        ok
+    else
+        bad "$name: output differs"
+        diff "$file" out.txt | head -20
+    fi
+}
+
+# builds NAME COMMAND...: the build must succeed.
+builds() {
+    name=$1
+    shift
+    if "$@" >build.log 2>&1; then ok; else bad "$name: build failed"; sed 's/^/  | /' build.log | head -20; fi
+}
+
+# refused NAME TEXT COMMAND...: the command must fail, printing TEXT.
+refused() {
+    name=$1 text=$2
+    shift 2
+    if "$@" >build.log 2>&1; then
+        bad "$name: succeeded, should fail"
+    elif grep -qF -- "$text" build.log; then
+        ok
+    else
+        bad "$name: failed without '$text'"
+        sed 's/^/  | /' build.log | head -10
+    fi
+}
+
+LIBS="libSystem CoreFoundation Foundation CoreGraphics AppKit"
+
+# ---- link stubs -------------------------------------------------------------------
+
+for l in $LIBS; do
+    "$Q" sdk symbols "$l" >"sym-$l.txt"
+done
+stub_of() {
+    case $1 in
+        libSystem) echo "$SDK/lib/stubs/usr/lib/libSystem.tbd" ;;
+        *) echo "$SDK/lib/stubs/System/Library/Frameworks/$1.framework/$1.tbd" ;;
+    esac
+}
+for l in $LIBS; do
+    f=$(stub_of "$l")
+    if [ -f "$f" ]; then
+        sed -n "s/^      - '\(.*\)'$/\1/p" "$f" >"tbd-$l.txt"
+        if cmp -s "sym-$l.txt" "tbd-$l.txt"; then ok; else bad "stub $l: symbols differ from 'quasar sdk symbols'"; fi
+    else
+        bad "stub $l: $f missing"
+    fi
+done
+grep -q "reexported-libraries" "$(stub_of Foundation)" && ok || bad "stub Foundation: no re-export of CoreFoundation"
+sed 's/^_//' sym-*.txt | sort -u >provided.txt
+
+# ---- headers ----------------------------------------------------------------------
+
+HEADERS="CoreFoundation/CoreFoundation.h CoreFoundation/CFBase.h CoreFoundation/CFString.h CoreFoundation/CFArray.h
+CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h CoreFoundation/CFDate.h
+Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
+CoreGraphics/CGContext.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h"
+n=0
+for h in $HEADERS; do
+    n=$((n + 1))
+    printf '#include <%s>\n' "$h" >"h$n.c"
+    builds "header $h (C11)" "$CC" -std=c11 -Wall -Wextra -Werror -pedantic -fsyntax-only "h$n.c"
+    if [ -n "$CLANGXX" ]; then
+        builds "header $h (C++17)" env QUASAR_CLANG="$CLANGXX" "$CC" -x c++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsyntax-only "h$n.c"
+    fi
+done
+[ -n "$CLANGXX" ] || echo "note: clang++ not found; C++ header checks skipped"
+
+# Every extern function and variable the headers declare (not the static
+# inline helpers), from clang's AST.
+for h in $HEADERS; do printf '#include <%s>\n' "$h"; done >all.c
+"$CC" -fsyntax-only -Xclang -ast-dump all.c 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' |
+    grep -E '^[|`]-(FunctionDecl|VarDecl) ' | grep -v ' implicit ' | grep -v -E "' static( inline)?$|static inline" |
+    sed -E "s/^([^']*) ([A-Za-z_0-9]+) '.*/\2/" | sort -u >declared.txt
+if [ "$(wc -l <declared.txt)" -gt 300 ]; then ok; else bad "headers: only $(wc -l <declared.txt) declarations found"; fi
+comm -23 declared.txt provided.txt >extra.txt
+if [ -s extra.txt ]; then bad "headers declare what Quasar does not provide:"; sed 's/^/  | /' extra.txt; else ok; fi
+# Each framework symbol is declared, except the string class word that
+# clang's CFSTR refers to by itself.
+cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt | sed 's/^_//' | sort -u |
+    comm -23 - declared.txt | grep -v -x '__CFConstantStringClassReference' >undeclared.txt
+if [ -s undeclared.txt ]; then bad "framework symbols without a declaration:"; sed 's/^/  | /' undeclared.txt; else ok; fi
+echo "headers: $(wc -l <declared.txt) declarations; libSystem: $(sed 's/^_//' sym-libSystem.txt | sort -u | comm -12 - declared.txt | wc -l) of $(wc -l <sym-libSystem.txt) names declared"
+
+# ---- NovaC bindings ---------------------------------------------------------------
+
+# The names declared inside `extern "C" { ... }` blocks.
+for f in "$SDK"/novac/quasar/*.nc; do
+    awk '/^extern "C" \{/ { inside = 1; next } inside && /^\}/ { inside = 0 } inside' "$f"
+done | sed -n -E 's/^ *public (static )?.*[ *]([A-Za-z_][A-Za-z_0-9]*) *[(;].*/\2/p' | sort -u >bound.txt
+if [ "$(wc -l <bound.txt)" -gt 150 ]; then ok; else bad "bindings: only $(wc -l <bound.txt) declarations found"; fi
+comm -23 bound.txt provided.txt >extra.txt
+if [ -s extra.txt ]; then bad "bindings declare what Quasar does not provide:"; sed 's/^/  | /' extra.txt; else ok; fi
+
+# ---- layouts ----------------------------------------------------------------------
+
+E=$HERE/expected
+P=$HERE/programs
+builds "layout.c" "$CC" -std=c11 -Wall -Werror -o layout-c "$P/layout.c"
+expect "layout.c runs" 0 "$E/layout-c.txt" -- "$Q" run ./layout-c
+builds "layout.nc" "$NC" -o layout-nc "$P/layout.nc" -framework Foundation
+expect "layout.nc runs" 0 "$E/layout-nc.txt" -- "$Q" run ./layout-nc
+
+# ---- samples ----------------------------------------------------------------------
+
+S=$SDK/samples
+for o in -O0 -O2; do
+    builds "hello.c $o" "$CC" $o -Wall -Wextra -Werror -o "hello$o" "$S/c/hello.c" -framework Foundation
+    expect "hello.c $o runs" 0 "$E/hello-c.txt" -- "$Q" run "./hello$o" Ada
+    builds "wordfreq.c $o" "$CC" $o -Wall -Wextra -Werror -o "wordfreq$o" "$S/c/wordfreq.c" -framework CoreFoundation
+    expect "wordfreq.c $o runs" 0 "$E/wordfreq-c.txt" -- "$Q" run "./wordfreq$o"
+    builds "draw.c $o" "$CC" $o -Wall -Wextra -Werror -o "draw$o" "$S/c/draw.c" -framework CoreGraphics
+    expect "draw.c $o runs" 0 "$E/draw-c.txt" -- "$Q" run "./draw$o"
+done
+builds "hello.nc" "$NC" -O2 -o hello-nc "$S/novac/hello.nc" -framework CoreFoundation
+expect "hello.nc runs" 0 "$E/hello-nc.txt" -- "$Q" run ./hello-nc
+builds "shapes.nc" "$NC" -O2 -o shapes-nc "$S/novac/shapes.nc" -framework CoreGraphics
+expect "shapes.nc runs" 0 "$E/shapes-nc.txt" -- "$Q" run ./shapes-nc
+builds "foundation.nc" "$NC" -o foundation-nc "$P/foundation.nc" -framework Foundation
+expect "foundation.nc runs" 0 "$E/foundation-nc.txt" -- "$Q" run ./foundation-nc
+# `quasar deps` agrees with what the linker recorded.
+expect "deps of a sample" 0 "$E/deps-hello.txt" -- "$Q" deps ./hello-O2
+
+# ---- negative cases ---------------------------------------------------------------
+
+refused "undeclared API" "CFURLCreateWithString" "$CC" -std=c11 -Werror -c -o x.o "$P/undeclared.c"
+refused "unsupported encoding" "kCFStringEncodingWindowsLatin1" "$CC" -std=c11 -c -o x.o "$P/bad-encoding.c"
+refused "missing function at link time" "undefined symbol: CFURLGetString" "$CC" -o x "$P/undefined.c" -framework CoreFoundation
+refused "missing framework at link time" "undefined symbol: CFStringGetLength" "$CC" -o x "$S/c/hello.c" -framework CoreGraphics
+refused "unknown framework" "Metal" "$CC" -o x "$P/layout.c" -framework Metal
+builds "panic.nc" "$NC" -o panic-nc "$P/panic.nc"
+expect "panic.nc aborts" 134 "$E/panic-nc.txt" -- sh -c "exec '$Q' run ./panic-nc 2>&1"
+refused "missing binding" "no SDK module quasar.metal" "$NC" -o x "$P/missing-binding.nc"
+refused "quasar-ncc without files" "usage: quasar-ncc" "$NC" -o x
+refused "quasar-ncc with a C file" "is not a .nc file" "$NC" "$P/layout.c"
+refused "quasar-cc outside an SDK" "is not a Quasar SDK" env QUASAR_SDK="$W" "$CC" -c "$P/layout.c"
+
+echo "sdk tests: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

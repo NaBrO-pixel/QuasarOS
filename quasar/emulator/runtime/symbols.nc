@@ -6,6 +6,7 @@
 import emulator.runtime.errors;
 import emulator.runtime.files;
 import emulator.runtime.signals;
+import emulator.runtime.strings;
 import emulator.runtime.syscalls;
 import emulator.runtime.sysinfo;
 import emulator.runtime.threads;
@@ -19,8 +20,9 @@ public optional<u64> lookup(str n) {
     if (signals.lookup(n) is some(a)) return some(a);
     if (threads.lookup(n) is some(a)) return some(a);
     if (syscalls.lookup(n) is some(a)) return some(a);
+    if (strings.lookup(n) is some(a)) return some(a);
     return none;
 }
 
 // How many names lookup answers (kept in step by tests/unit/test_runtime).
-public constexpr u32 COUNT = 143;
+public constexpr u32 COUNT = 146;
