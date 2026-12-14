@@ -5,7 +5,8 @@ Maintainer: QuasarOS developers <quasaros-maintainers@invalid>
 Build-Depends: debhelper-compat (= 13),
                novac (>= 0.3.0~dev),
                clang-18 <!nocheck>,
-               lld-18 <!nocheck>
+               lld-18 <!nocheck>,
+               desktop-file-utils <!nocheck>
 Standards-Version: 4.7.2
 Homepage: https://github.com/NaBrO-pixel/QuasarOS
 Vcs-Git: https://github.com/NaBrO-pixel/QuasarOS.git -b dev
@@ -53,3 +54,16 @@ Description: start x86_64 Mach-O executables directly with Quasar
  .
  The rule is shipped for systemd-binfmt and for binfmt-support and is
  registered when the package is configured.
+
+Package: quasar-desktop
+Architecture: amd64
+Depends: quasar-emulator (>= ${source:Version}), ${shlibs:Depends}, ${misc:Depends}
+Description: show installed macOS application bundles in desktop launchers
+ quasar-app-entries writes a freedesktop.org desktop entry for every
+ installed .app bundle that Quasar can run (see "quasar list"), so that
+ desktop launchers offer it, and removes the entries of bundles that are
+ gone. Each entry starts "quasar open" in a terminal: the applications
+ Quasar runs are command-line programs.
+ .
+ Systemd user units run it at login and when one of Quasar's default
+ applications directories changes.

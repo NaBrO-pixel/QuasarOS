@@ -96,6 +96,15 @@ void describe(App& app) {
     app->runnable = text.equals(app->status, "x86_64");
 }
 
+// Whether s has a byte below 0x20 or 0x7f (tabs and newlines would break
+// `quasar list --tsv`, and no launcher can show them).
+public bool has_control(str s) {
+    for (usize i = 0; i < s.len; i++) {
+        if (s[i] < 0x20 || s[i] == 0x7f) return true;
+    }
+    return false;
+}
+
 bool ends_with(str s, str suffix) {
     return s.len >= suffix.len && text.equals(s.sub(s.len - suffix.len, s.len), suffix);
 }
@@ -116,6 +125,10 @@ result<void, error.Error> scan_dir(str dir, Vec<App, Heap>& out) {
     for (usize i = 0; i < names.len(); i++) {
         str n = names.at(i)->as_str();
         if (!ends_with(n, ".app") || n.len == 4 || n[0] == '.') continue;
+        if (has_control(n)) {
+            log.warn("{}: a bundle name with control characters is skipped", dir);
+            continue;
+        }
         String<Heap> path = owned(dir);
         if (!ends_with(dir, "/")) path.push_str("/");
         path.push_str(n);

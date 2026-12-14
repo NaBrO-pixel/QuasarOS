@@ -11,6 +11,7 @@ decisions behind them are in `../../docs/INTEGRATION.md`.
 | `quasar-emulator` | amd64 | this repository, `debian/` | `/usr/bin/quasar`, `quasar(1)` |
 | `quasar-sdk` | all | this repository | `/usr/lib/quasar/sdk`, `/usr/bin/quasar-cc` and `quasar-ncc` (links), `quasar-cc(1)`, `quasar-ncc(1)` |
 | `quasar-integration` | all | this repository | `/usr/libexec/quasar/quasar-exec`, `/usr/lib/binfmt.d/quasar-macho.conf`, `/usr/share/binfmts/quasar-macho` |
+| `quasar-desktop` | amd64 | this repository, `desktop/` | `/usr/bin/quasar-app-entries`, `quasar-app-entries(1)`, the user units `quasar-app-entries.{service,path}` in `/usr/lib/systemd/user` (enabled for all users) |
 
 Each amd64 package also gets a `-dbgsym` package.
 
@@ -71,18 +72,25 @@ checks:
 
 1. That `dpkg` refuses to configure `quasar-sdk` while `quasar-emulator`
    is missing.
-2. That the three packages install with `apt-get`.
+2. That the four packages install with `apt-get`.
 3. `quasar version` and `quasar doctor`, which must report a usable host.
 4. That `/usr/bin/quasar-cc` and `/usr/bin/quasar-ncc` build the SDK's C
    and NovaC samples, and that the installed `quasar` runs them.
-5. With binfmt-support, binfmt_misc mounted:
+5. That `quasar list` and `quasar open` find bundles in the user's,
+   `/usr/local` and `/usr/lib` applications directories, and that
+   `quasar-app-entries` writes desktop entries for them that start
+   `/usr/bin/quasar`, pass `desktop-file-validate` and are removed with
+   the bundles.
+6. That the `quasar-desktop` user units are installed and enabled for all
+   users (`/etc/systemd/user/default.target.wants`).
+7. With binfmt-support, binfmt_misc mounted:
    - the postinst registered `quasar-macho` with the right interpreter;
    - `./hello Ada` starts directly;
    - with systemd's tools installed, `systemd-binfmt` registers the same
      rule from the `binfmt.d` file, and the program starts with it;
    - after `apt-get remove quasar-integration`, the rule is gone and the
      program no longer starts.
-6. That after `apt-get purge` of all three, none of their files or
+8. That after `apt-get purge` of all four, none of their files or
    directories remain, including binfmt-support's state in
    `/var/lib/binfmts`.
 
@@ -102,12 +110,13 @@ committed with this record.
 | `novac` build: unit tests | 4479 checks passed |
 | `novac` build: test programs (sanitizers) | 514 passed, 0 failed. Skipped: aarch64 and riscv64 (no cross toolchains or QEMU in the chroot), x86_64-novaris (no LibNovaC) |
 | `novac` build: install tests | 12 passed |
-| Quasar build: emulator unit tests | 767 checks in 14 programs, all passed |
-| Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 32, 17, 87 passed |
+| Quasar build: emulator unit tests | 771 checks in 14 programs, all passed |
+| Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 35, 17, 87 passed |
 | Quasar build: install tests | 25 passed |
-| Quasar build: integration tests | 30 passed, including the live binfmt_misc registration |
-| Package tests (§3) | 34 passed, 0 failed, none skipped (including `quasar list` and `quasar open` with bundles in the user's, `/usr/local` and `/usr/lib` directories) |
-| Repository tests (§5) | 27 passed, 0 failed |
+| Quasar build: integration tests | 27 passed. The live binfmt_misc registration was skipped, because the script mounts binfmt_misc in the chroot only after the build; the package tests below register it live |
+| Quasar build: desktop tests | `test_entry` 63, `run.sh` 51 (with `desktop-file-validate`), `units.sh` 9 passed |
+| Package tests (§3) | 52 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, and the live binfmt_misc registration) |
+| Repository tests (§5) | 28 passed, 0 failed |
 
 Lintian reports only errors of one kind, in every package: `bogus-mail-host`,
 for the Maintainer, Changed-By and changelog fields. These are the

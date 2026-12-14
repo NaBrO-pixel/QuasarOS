@@ -1,0 +1,15 @@
+[Unit]
+Description=Watch the Quasar applications directories
+Documentation=man:quasar-app-entries(1)
+
+[Path]
+# Quasar's default search path (quasar/emulator/docs/APPLICATIONS.md).
+# Directories set with the `applications` configuration key are not
+# watched; run quasar-app-entries after changing them.
+PathChanged=%h/.local/share/quasar/Applications
+PathChanged=/usr/local/lib/quasar/Applications
+PathChanged=@QUASAR_PKGAPPS@
+Unit=quasar-app-entries.service
+
+[Install]
+WantedBy=default.target

@@ -215,6 +215,19 @@ conf "$W/notadir:$U"
 expect "dir is a file"    0 err "$W/notadir is not a directory; skipped" -- --config "$W/q.conf" list
 expect "dir is a file 2"  0 out "Hello  1.2      org.example.hello  x86_64" -- --config "$W/q.conf" list
 
+# Names with control characters are skipped with a warning (they would
+# break the --tsv format).
+mkdir -p "$W/ctl"
+app "$W/ctl/$(printf 'Tab\tName').app" tool tool org.example.tab
+app "$W/ctl/$(printf 'New\nLine').app" tool tool org.example.newline
+app "$W/ctl/Fine.app" tool tool org.example.fine
+conf "$W/ctl"
+expect "control name warned" 0 err "$W/ctl: a bundle name with control characters is skipped" -- --config "$W/q.conf" list --tsv
+q --config "$W/q.conf" list --tsv >out 2>/dev/null
+if [ "$(wc -l < out)" -eq 1 ] && grep -q '^Fine	org.example.fine	' out; then ok; else bad "control names listed"; cat out; fi
+expect "control name open" 2 err "no installed application is named 'org.example.tab'" -- --config "$W/q.conf" open org.example.tab
+conf "$U:$S"
+
 # The default: <prefix>/Applications, /usr/local/lib/quasar/Applications,
 # then <install>/lib/quasar/Applications.
 mkdir -p "$W/home/.local/share/quasar/Applications"

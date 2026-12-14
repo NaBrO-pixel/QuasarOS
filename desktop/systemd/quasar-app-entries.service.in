@@ -1,0 +1,15 @@
+[Unit]
+Description=Desktop entries for installed macOS applications (Quasar)
+Documentation=man:quasar-app-entries(1)
+ConditionPathExists=@QUASAR_BINDIR@/quasar
+
+[Service]
+Type=oneshot
+# A bundle being copied appears in its directory before its files do:
+# wait briefly so that one copy produces one complete scan. A copy that
+# takes longer is picked up by the next change or the next login.
+ExecStartPre=/bin/sleep 2
+ExecStart=@BINDIR@/quasar-app-entries -q --quasar @QUASAR_BINDIR@/quasar
+
+[Install]
+WantedBy=default.target

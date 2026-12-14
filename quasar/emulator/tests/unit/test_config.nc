@@ -40,6 +40,7 @@ int main(void) {
     rejects("bogus = 1", "t.conf:1: unknown key 'bogus'");
     rejects("applications = rel/Apps", "t.conf:1: applications directory 'rel/Apps' is not an absolute path");
     rejects("applications = /a:rel", "t.conf:1: applications directory 'rel' is not an absolute path");
+    rejects("applications = /a\tb", "t.conf:1: applications directory has a control character");
     rejects("applications = /a::/b", "t.conf:1: applications has an empty directory (check the ':' separators)");
     rejects("applications = /a:", "t.conf:1: applications has an empty directory (check the ':' separators)");
     rejects("applications = :/a", "t.conf:1: applications has an empty directory (check the ':' separators)");

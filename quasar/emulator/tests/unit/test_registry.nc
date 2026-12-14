@@ -60,6 +60,8 @@ int main(void) {
     search("", "/bin/quasar", "/usr/local/lib/quasar/Applications:/lib/quasar/Applications", "program in /bin");
     search("", "", "/usr/local/lib/quasar/Applications", "nothing else");
 
+    check.that(registry.has_control("a\tb") && registry.has_control("a\nb") && registry.has_control("\x7f"), "control characters found");
+    check.that(!registry.has_control("Hello World.app") && !registry.has_control(""), "no control characters");
     Vec<registry.App, Heap> apps = Vec::<registry.App, Heap>.with(Heap.new());
     check.that(registry.scan("/nonexistent-a:/nonexistent-b", &mut apps).is_ok(), "missing directories are skipped");
     check.that(apps.len() == 0, "no applications found");

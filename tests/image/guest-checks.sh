@@ -70,7 +70,7 @@ check "apt sources are Debian's" sh -c "! grep -rhsE 'file:|copy:|trusted=yes' /
 check "apt sources name the mirror" sh -c "grep -rqs 'deb.debian.org' /etc/apt/sources.list /etc/apt/sources.list.d"
 check "dpkg --audit" test -z "$(dpkg --audit 2>&1)"
 check "apt-get check" apt-get check -q
-for p in quasar-emulator quasar-integration; do
+for p in quasar-emulator quasar-integration quasar-desktop; do
     check "$p installed" sh -c "dpkg-query -W -f '\${db:Status-Abbrev}' $p | grep -q '^ii'"
 done
 check "quasar-sdk not installed" sh -c "! dpkg-query -W -f '\${db:Status-Abbrev}' quasar-sdk 2>/dev/null | grep -q '^ii'"
@@ -85,11 +85,35 @@ check "binfmt rule enabled" grep -qx enabled /proc/sys/fs/binfmt_misc/quasar-mac
 cp "$T/hello" /tmp/hello && chmod +x /tmp/hello
 out=$(/tmp/hello Ada 2>/dev/null)
 case $out in "Hello, Ada! (3 characters)"*) ok "Mach-O program starts directly" ;; *) bad "Mach-O program starts directly" "$out" ;; esac
+# Desktop entries (docs/DESKTOP.md D1): root's user manager runs the
+# packaged user units; the path unit watches /usr/local/lib/quasar/
+# Applications, which does not exist yet.
+U="env XDG_RUNTIME_DIR=/run/user/0 systemctl --user"
+E=/root/.local/share/applications/quasar-org.quasaros.test.hello.desktop
+# wait_for SECONDS COMMAND...: until COMMAND succeeds.
+wait_for() {
+    w=$1
+    shift
+    while [ "$w" -gt 0 ]; do "$@" && return 0; sleep 1; w=$((w - 1)); done
+    return 1
+}
+if systemctl start user@0.service 2>/dev/null; then ok "root's user manager starts"; else
+    bad "root's user manager starts" "$(journalctl -b --no-pager -o cat -u user@0.service -u user-runtime-dir@0.service 2>&1 | tail -12 | tr '\n' ' ')"
+fi
+check "entries path unit active" wait_for 30 $U is-active --quiet quasar-app-entries.path
+check "entries service ran at start" wait_for 30 sh -c "$U show -P Result quasar-app-entries.service | grep -qx success && test -d /root/.local/share/applications"
 mkdir -p /usr/local/lib/quasar/Applications
 cp -R "$T/Hello.app" /usr/local/lib/quasar/Applications/
+if wait_for 60 test -f "$E"; then ok "entry appears when a bundle is copied in"; else
+    bad "entry appears when a bundle is copied in" "$($U status quasar-app-entries.path quasar-app-entries.service 2>&1 | tail -6 | tr '\n' ' ')"
+fi
+check "entry runs the installed quasar" grep -qx 'Exec="/usr/bin/quasar" open "org.quasaros.test.hello"' "$E"
 check "quasar list" sh -c "quasar list --tsv | grep -q '^Hello	org.quasaros.test.hello		x86_64	/usr/local/lib/quasar/Applications/Hello.app	'"
 out=$(quasar open org.quasaros.test.hello Ada 2>/dev/null)
 case $out in "Hello, Ada! (3 characters)"*) ok "quasar open" ;; *) bad "quasar open" "$out" ;; esac
+rm -r /usr/local/lib/quasar/Applications/Hello.app
+check "entry goes when the bundle is removed" wait_for 60 sh -c "! test -e $E"
 rm -r /usr/local/lib/quasar
+systemctl stop user@0.service
 
 echo "CHECKS DONE boot=$BOOT pass=$pass fail=$fail"

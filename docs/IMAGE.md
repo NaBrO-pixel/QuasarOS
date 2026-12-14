@@ -22,12 +22,15 @@ packages:
 - `systemd-boot`, the boot loader;
 - `systemd-resolved` and `systemd-repart`;
 - `dbus`;
-- the packages `quasar-emulator` and `quasar-integration`.
+- `libpam-systemd`, so that logins get a systemd user manager (the
+  desktop's user units need one);
+- the packages `quasar-emulator`, `quasar-integration` and
+  `quasar-desktop` (`docs/DESKTOP.md` D1).
 
 `quasar-sdk` is left out because it pulls in clang and lld, about 400 MB.
 `config/image/image.conf` lists the packages. `manifest.txt`, written
 next to the image, lists every installed package with its version
-(167 packages in the verified build).
+(169 packages in the verified build).
 
 No Debian file is replaced or diverted. The kernel, glibc, systemd and
 dpkg/APT are Debian's. The files QuasarOS adds are not owned by any
@@ -157,7 +160,12 @@ The results come back on the second serial port.
 - Quasar: `quasar version`, `quasar doctor`, `quasar run` of a program
   built with the SDK, the same program started directly through
   binfmt_misc, and `quasar list` and `quasar open` of a bundle in
-  `/usr/local/lib/quasar/Applications`.
+  `/usr/local/lib/quasar/Applications`;
+- desktop entries: root's user manager is started, the packaged
+  `quasar-app-entries` units are active, the entry for the bundle appears
+  after it is copied in (the directory is created at that point, so the
+  path unit's watch on a missing directory is covered), it starts
+  `/usr/bin/quasar`, and it goes when the bundle is removed.
 
 **The first boot also checks** that the first-boot unit ran. **The second
 also checks** that the machine ID and root password were kept and that the
@@ -165,18 +173,23 @@ first-boot unit was skipped.
 
 **Verification record.** One run of `scripts/image-in-chroot.sh` on the
 tree as committed with this record, with the packages built by
-`quasar/packaging/build-in-chroot.sh` from commit 45033a3 (record in
+`quasar/packaging/build-in-chroot.sh` from the same tree (record in
 `quasar/packaging/README.md` §4). The host was an x86_64 container
 without KVM, so QEMU ran in software (TCG); each boot took about a minute.
 
 | Step | Result |
 |---|---|
 | Refusal tests | 7 passed, 0 failed |
-| Image | 2306 MiB raw GPT image, 167 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, quasar-emulator and quasar-integration 0.1.0~dev from commit 45033a3) |
-| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797245081 identical (SHA-256 bc9c29b7…fe5167c) |
-| Boot 1 (guest checks) | 32 passed, 0 failed |
-| Boot 2 (guest checks) | 34 passed, 0 failed |
+| Image | 2306 MiB raw GPT image, 169 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, quasar-emulator, quasar-integration and quasar-desktop 0.1.0~dev) |
+| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797247620 identical (SHA-256 73e91294…eb7863d) |
+| Boot 1 (guest checks) | 39 passed, 0 failed |
+| Boot 2 (guest checks) | 41 passed, 0 failed |
 | Host-side checks | 7 passed, 0 failed (both boots powered off by themselves; login prompt on the serial console) |
+
+The first run of the desktop checks found that root's user manager could
+not start: the image lacked `libpam-systemd`, so `pam_systemd.so` was
+missing and no systemd user manager could run for any user. The package was
+added (§3), and the run above is the one after that change.
 
 ## 6. Reproducibility
 

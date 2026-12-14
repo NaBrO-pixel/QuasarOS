@@ -9,12 +9,14 @@ project.
 | [quasar/emulator/](quasar/emulator/) | The Quasar emulator, self-contained | Phases 0–8 complete (see its README) |
 | [quasar/integration/](quasar/integration/) | binfmt_misc registration: x86_64 Mach-O executables start with Quasar | Integration milestone I1 |
 | [quasar/packaging/](quasar/packaging/) | Building and testing the Debian packages in Debian 13 | Integration milestone I1 |
-| [debian/](debian/) | Debian source package: `quasar-emulator`, `quasar-sdk`, `quasar-integration` | Integration milestone I1 |
+| [debian/](debian/) | Debian source package: `quasar-emulator`, `quasar-sdk`, `quasar-integration`, `quasar-desktop` | Integration milestone I1, desktop milestone D1 |
+| [desktop/](desktop/) | QuasarOS desktop components: `quasar-app-entries` puts installed `.app` bundles in desktop launchers | Desktop milestone D1 |
 | [config/image/](config/image/), [boot/](boot/) | The disk image's definition: packages, settings, added files, boot loader configuration | Integration milestone I4 |
 | [scripts/](scripts/) | `build-image.sh` (builds the disk image) and `image-in-chroot.sh` (builds and boot-tests it in a Debian 13 chroot) | Integration milestone I4 |
 | [tests/image/](tests/image/) | Image tests: refusals, and two boots in QEMU checked from the inside | Integration milestone I4 |
 | [docs/IMAGE.md](docs/IMAGE.md) | The disk image: contents, layout, first boot, tests, reproducibility | — |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | The integration stage: milestones, packages, decisions, open owner decisions | — |
+| [docs/DESKTOP.md](docs/DESKTOP.md) | The desktop stage: milestones, decisions, verification | — |
 
 The integration stage has begun ([docs/INTEGRATION.md](docs/INTEGRATION.md)).
 Its first milestone packages the emulator, its SDK and the binfmt_misc
@@ -24,13 +26,15 @@ the installed `.app` bundles and `quasar open NAME` runs one
 ([quasar/emulator/docs/APPLICATIONS.md](quasar/emulator/docs/APPLICATIONS.md)).
 A bootable QuasarOS disk image (Debian 13 with Quasar, UEFI) is built
 reproducibly and boot-tested in QEMU ([docs/IMAGE.md](docs/IMAGE.md)).
+The desktop stage has begun ([docs/DESKTOP.md](docs/DESKTOP.md)): installed
+bundles that Quasar can run appear in desktop launchers as desktop entries.
 Not yet done:
 - publishing the APT repository and images (the tooling is done; the
   signing key and location are owner decisions);
 - an installer;
-- the desktop.
+- the graphical session and the rest of the desktop (milestones D2–D5).
 
-Other directories of the planned layout (`desktop/`, `packages/`, `tools/`,
+Other directories of the planned layout (`packages/`, `tools/`,
 ...) will be created when they first get content. QuasarOS has no licence yet. That decision, and
 others, are listed in [docs/INTEGRATION.md](docs/INTEGRATION.md) §4.
 

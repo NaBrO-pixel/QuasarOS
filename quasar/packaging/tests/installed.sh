@@ -14,6 +14,9 @@
 #     the installed quasar runs them;
 #   - quasar list and quasar open find bundles in the user's, /usr/local's
 #     and /usr/lib's applications directories;
+#   - quasar-app-entries writes valid desktop entries for them that start
+#     the installed quasar, and removes them with the bundles; its systemd
+#     user units are installed and enabled for every user;
 #   - with binfmt-support and binfmt_misc mounted, configuring
 #     quasar-integration registers the rule, a Mach-O program starts
 #     directly; where systemd is installed, systemd-binfmt registers the
@@ -26,8 +29,8 @@ pass=0 fail=0
 ok() { pass=$((pass + 1)); }
 bad() { fail=$((fail + 1)); echo "FAIL: $*"; }
 deb() { ls "$D"/"$1"_*.deb 2>/dev/null | head -1; }
-EMU=$(deb quasar-emulator) SDKDEB=$(deb quasar-sdk) INT=$(deb quasar-integration)
-[ -n "$EMU" ] && [ -n "$SDKDEB" ] && [ -n "$INT" ] || { echo "FAIL: $D lacks one of the three .deb files"; exit 1; }
+EMU=$(deb quasar-emulator) SDKDEB=$(deb quasar-sdk) INT=$(deb quasar-integration) DSK=$(deb quasar-desktop)
+[ -n "$EMU" ] && [ -n "$SDKDEB" ] && [ -n "$INT" ] && [ -n "$DSK" ] || { echo "FAIL: $D lacks one of the four .deb files"; exit 1; }
 [ "$(id -u)" -eq 0 ] || { echo "FAIL: run as root, in a disposable system"; exit 1; }
 [ -r /proc/self/maps ] && [ -c /dev/null ] || { echo "FAIL: /proc and /dev must be mounted (quasar run needs them)"; exit 1; }
 W=$(mktemp -d) || exit 1
@@ -38,8 +41,8 @@ if dpkg -i "$SDKDEB" >sdk-alone.log 2>&1; then bad "quasar-sdk configured withou
 else grep -q "depends on quasar-emulator" sdk-alone.log && ok || { bad "quasar-sdk alone: unexpected error"; cat sdk-alone.log; }; fi
 dpkg --remove quasar-sdk >/dev/null 2>&1
 
-apt-get install -y -q "$EMU" "$SDKDEB" "$INT" >install.log 2>&1 && ok || { bad "apt-get install"; tail -20 install.log; }
-for p in quasar-emulator quasar-sdk quasar-integration; do
+apt-get install -y -q "$EMU" "$SDKDEB" "$INT" "$DSK" >install.log 2>&1 && ok || { bad "apt-get install"; tail -20 install.log; }
+for p in quasar-emulator quasar-sdk quasar-integration quasar-desktop; do
     [ "$(dpkg-query -W -f '${db:Status-Abbrev}' $p 2>/dev/null)" = "ii " ] && ok || bad "$p not installed"
 done
 
@@ -81,11 +84,34 @@ if [ -f hello ]; then
         case $(env -i PATH=/usr/bin:/bin HOME="$W/home" quasar open "$a" Ada 2>/dev/null) in
             "Hello, Ada! (3 characters)"*) ok ;; *) bad "quasar open $a" ;; esac
     done
-    rm -r /usr/lib/quasar/Applications /usr/local/lib/quasar "$W/home"
+    # Desktop entries (desktop/README.md) for the same three bundles.
+    A=$W/home/.local/share/applications
+    env -i PATH=/usr/bin:/bin HOME="$W/home" quasar-app-entries --quasar /usr/bin/quasar >entries.log 2>&1 \
+        && grep -qF "3 applications in $A (3 added" entries.log && ok || { bad "quasar-app-entries"; cat entries.log; }
+    for id in org.example.mine org.example.local org.example.packaged; do
+        grep -qxF "Exec=\"/usr/bin/quasar\" open \"$id\"" "$A/quasar-$id.desktop" 2>/dev/null && ok || bad "entry for $id"
+    done
+    if command -v desktop-file-validate >/dev/null 2>&1; then
+        desktop-file-validate "$A"/*.desktop >validate.log 2>&1 && [ ! -s validate.log ] && ok || { bad "desktop-file-validate"; cat validate.log; }
+    fi
+    rm -r /usr/lib/quasar/Applications /usr/local/lib/quasar "$W/home/.local/share/quasar"
+    env -i PATH=/usr/bin:/bin HOME="$W/home" quasar-app-entries -q --quasar /usr/bin/quasar && [ -z "$(ls -A "$A")" ] \
+        && ok || bad "entries not removed with their bundles"
+    rm -r "$W/home"
     rmdir /usr/local/lib 2>/dev/null || true
 else
     bad "no sample program for the registry checks"
 fi
+
+# The desktop package's user units, enabled for every user by
+# deb-systemd-helper (dh_installsystemduser).
+for u in quasar-app-entries.service quasar-app-entries.path; do
+    [ -f "/usr/lib/systemd/user/$u" ] && ok || bad "/usr/lib/systemd/user/$u missing"
+    [ -L "/etc/systemd/user/default.target.wants/$u" ] && ok || bad "$u not enabled for users"
+done
+grep -qx 'ExecStart=/usr/bin/quasar-app-entries -q --quasar /usr/bin/quasar' /usr/lib/systemd/user/quasar-app-entries.service \
+    && ok || bad "service ExecStart"
+grep -qx 'PathChanged=/usr/lib/quasar/Applications' /usr/lib/systemd/user/quasar-app-entries.path && ok || bad "path unit watches /usr/lib"
 
 # Integration: binfmt_misc.
 B=/proc/sys/fs/binfmt_misc
@@ -116,10 +142,12 @@ else
 fi
 
 # Purge.
-apt-get purge -y -q quasar-integration quasar-sdk quasar-emulator >purge.log 2>&1 && ok || { bad "apt-get purge"; tail -5 purge.log; }
+apt-get purge -y -q quasar-desktop quasar-integration quasar-sdk quasar-emulator >purge.log 2>&1 && ok || { bad "apt-get purge"; tail -5 purge.log; }
 for f in /usr/bin/quasar /usr/bin/quasar-cc /usr/bin/quasar-ncc /usr/lib/quasar /usr/libexec/quasar \
          /usr/lib/binfmt.d/quasar-macho.conf /usr/share/binfmts/quasar-macho /var/lib/binfmts/quasar-macho \
-         /usr/share/doc/quasar-emulator; do
+         /usr/share/doc/quasar-emulator /usr/bin/quasar-app-entries /usr/lib/systemd/user/quasar-app-entries.service \
+         /usr/lib/systemd/user/quasar-app-entries.path /etc/systemd/user/default.target.wants/quasar-app-entries.service \
+         /etc/systemd/user/default.target.wants/quasar-app-entries.path; do
     [ -e "$f" ] && bad "$f left after purge" || ok
 done
 

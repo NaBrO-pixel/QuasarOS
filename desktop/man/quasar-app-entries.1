@@ -1,0 +1,106 @@
+.\" quasar-app-entries(1), QuasarOS desktop milestone D1 (docs/DESKTOP.md).
+.TH QUASAR-APP-ENTRIES 1 2026-12-14 "QuasarOS 0.1.0-dev" "QuasarOS"
+.SH NAME
+quasar-app-entries \- show installed macOS application bundles in desktop launchers
+.SH SYNOPSIS
+.B quasar-app-entries
+.RB [ \-\-quasar
+.IR COMMAND ]
+.RB [ \-\-dir
+.IR DIR ]
+.RB [ \-q ]
+.SH DESCRIPTION
+.B quasar-app-entries
+asks
+.B quasar list \-\-tsv
+which
+.I .app
+bundles are installed and writes a desktop entry (freedesktop.org Desktop
+Entry Specification 1.5) for each one that Quasar can run, so that desktop
+launchers offer it. An entry starts
+.B quasar open
+with the bundle's identifier (or its name when it has none) in a
+terminal: the applications Quasar runs are command-line programs.
+.PP
+Bundles that Quasar cannot run (another architecture, no executable, an
+unsupported Info.plist) and bundles hidden by an earlier one of the same
+name or identifier get no entry.
+.PP
+Each entry is
+.IR DIR /quasar\- IDENTIFIER .desktop,
+or
+.IR DIR /quasar\-app\- NAME .desktop
+for a bundle without an identifier, with every byte other than letters,
+digits,
+.BR . ,
+.B \-
+and
+.B _
+replaced by
+.BR _ .
+When two bundles give the same file name, the first one listed gets it and
+a warning names the other.
+.PP
+An entry is written (through a temporary file and a rename) only when its
+text changes. Entries this program wrote earlier, marked by the line
+.BR X\-Quasar\-Generated=true ,
+are removed when their bundle is gone. Other files in
+.I DIR
+are never changed.
+.PP
+The systemd user units
+.B quasar-app-entries.path
+and
+.B quasar-app-entries.service
+run the program at login and when an applications directory of Quasar's
+default search path changes.
+.SH OPTIONS
+.TP
+.BI \-\-quasar " COMMAND"
+The quasar program to ask and to start in the entries (default:
+.BR quasar ,
+found on
+.BR PATH ).
+.TP
+.BI \-\-dir " DIR"
+Where the entries go (default:
+.IR $XDG_DATA_HOME /applications
+when
+.B XDG_DATA_HOME
+is an absolute path, else
+.IR $HOME /.local/share/applications).
+It is created when missing.
+.TP
+.B \-q
+Print nothing but warnings and errors.
+.TP
+.BR \-h ", " \-\-help
+Print a summary of the options.
+.SH OUTPUT
+One line for each entry added, updated or removed, then a summary.
+.SH EXIT STATUS
+.TP
+.B 0
+The entries match the installed applications.
+.TP
+.B 2
+Bad arguments, or no directory for the entries.
+.TP
+.B 3
+quasar could not be run, failed, or printed something unexpected.
+.TP
+.B 4
+A file or directory could not be created, read, written or removed.
+.SH LIMITS
+Directories set with Quasar's
+.B applications
+configuration key are listed but not watched by the path unit; run
+.B quasar-app-entries
+after changing them. A bundle that takes more than about two seconds to
+copy may be scanned before it is complete; it is picked up by the next
+change or login. Entries have a generic icon: bundle icons
+.RI ( .icns )
+are not read yet.
+.SH SEE ALSO
+.BR quasar (1),
+.BR systemd.path (5)

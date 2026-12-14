@@ -88,6 +88,11 @@ result<void, error.Error> check_search(str value, str file, usize line) {
         if (d.len == 0) {
             return err(error.make(error.Kind.Config, "{}:{}: applications has an empty directory (check the ':' separators)", file, line));
         }
+        for (usize k = 0; k < d.len; k++) {
+            if (d[k] < 0x20 || d[k] == 0x7f) {
+                return err(error.make(error.Kind.Config, "{}:{}: applications directory has a control character", file, line));
+            }
+        }
         if (d[0] != '/') {
             return err(error.make(error.Kind.Config, "{}:{}: applications directory '{}' is not an absolute path", file, line, d));
         }

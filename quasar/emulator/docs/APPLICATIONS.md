@@ -42,7 +42,8 @@ skipped; a search-path entry that is a file is skipped with a warning.
 
 Setting `applications` replaces the whole default. Each directory must be
 absolute; an empty entry (`/a::/b`, a leading or trailing `:`) is a
-configuration error (status 3), as is a duplicate key.
+configuration error (status 3), as is a duplicate key or a directory
+name with a control character.
 
 ## 3. `quasar list [--tsv]`
 
@@ -71,7 +72,11 @@ process can load only one program.
 
 `--tsv` prints one line per bundle with six tab-separated fields: name,
 identifier, version, status (or `shadowed`), bundle path, executable path.
-Missing values are empty fields.
+Missing values are empty fields. Bundles whose names contain a control
+character (a byte below 0x20, or 0x7f: tabs and newlines would break this
+format, and no launcher can show them) are skipped by every command, with
+a warning. `quasar-app-entries` (`desktop/README.md` in the QuasarOS
+repository) reads this format to make desktop entries.
 
 ## 4. `quasar open NAME [ARGS...]`
 

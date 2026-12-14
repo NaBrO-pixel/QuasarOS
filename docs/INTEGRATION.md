@@ -15,8 +15,8 @@ programs within the documented subsets.
 | I3 Application registry | where `.app` bundles are installed; `quasar list` lists them and `quasar open NAME` runs one by name or bundle identifier | Done in the emulator and tested (`quasar/emulator/docs/APPLICATIONS.md`). Applications still run only if they stay within the emulator's subsets. |
 | I4 System image | a bootable QuasarOS disk image built with Debian's tools (`config/image/`, `boot/`, `scripts/build-image.sh`) | Done and boot-tested in QEMU, reproducible (`docs/IMAGE.md`). An installer, BIOS boot and Secure Boot are planned (`docs/IMAGE.md` §9). |
 
-The desktop (the brief's §11) follows I1–I4. `quasar-desktop` belongs to
-it.
+The desktop (the brief's §11) follows I1–I4. Its plan, milestones and
+decisions are in `docs/DESKTOP.md`. `quasar-desktop` is its first package.
 
 ## 2. Packages
 
@@ -27,12 +27,13 @@ it.
 | `quasar-sdk` | `/usr/lib/quasar/sdk`; `/usr/bin/quasar-cc` and `quasar-ncc` | Built and tested |
 | `quasar-integration` | `quasar-exec` and the binfmt_misc rule (`quasar/integration/`) | Built and tested |
 | `quasar-runtime` | — | **Not created.** Quasar's runtime and frameworks are linked into the `quasar` binary (`quasar/emulator/docs/ARCHITECTURE.md`), so the package would be empty. It will be created when runtime libraries ship on their own, for example for the SDK's planned Linux-native target (`SDK_ARCHITECTURE.md` §3). |
-| `quasar-desktop` | — | **Not created.** It belongs to the desktop stage. |
+| `quasar-desktop` | `quasar-app-entries` and its systemd user units (`desktop/`, `docs/DESKTOP.md` D1) | Built and tested |
 
 The packages need nothing but stock Debian 13:
 - `quasar-emulator` depends only on glibc.
 - `quasar-sdk` depends on `clang-18` and `lld-18`.
 - `quasar-integration` works with Debian's systemd or binfmt-support.
+- `quasar-desktop` depends on glibc and `quasar-emulator`.
 
 None of them replaces or diverts a Debian file. The kernel, glibc, systemd
 and dpkg/APT are used as Debian ships them.
@@ -97,8 +98,8 @@ and dpkg/APT are used as Debian ships them.
   2. Desktop entries as the registry.
   3. Applications directories scanned on each use, as on macOS.
 - **Choice:** (3). Install by copying a bundle in, uninstall by deleting
-  it. There is no state to go stale. Desktop entries can be generated from
-  it at the desktop stage.
+  it. There is no state to go stale. Desktop entries are generated from it
+  (`docs/DESKTOP.md` DD-2).
 - **Directories:** the user's `<prefix>/Applications`, then
   `/usr/local/lib/quasar/Applications` (installed by hand), then
   `/usr/lib/quasar/Applications` (installed by packages), configurable with
