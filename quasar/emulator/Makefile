@@ -7,8 +7,10 @@
 #
 #   make                build $(OUT)/quasar
 #   make test           unit, interop, CLI, Mach-O fixture, program,
-#                       framework and SDK tests
+#                       framework, SDK and install tests
 #   make sdk            assemble the SDK in build/out/sdk
+#   make install        install quasar and the SDK under $(DESTDIR)$(PREFIX)
+#                       (install-emulator and install-sdk do one each)
 #   make repro-check    build twice in separate directories and compare
 #   make validate       Phase 8 validation (docs/VALIDATION.md): the tests
 #                       at -O2 and -O0, repro-check, the validation suite
@@ -34,7 +36,7 @@ SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(
 UNIT_TESTS := text error_log config host macho regions memory cpu trap loader runtime frameworks sdk
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: all test unit-test interop-test cli-test macho-test run-test framework-test sdk sdk-test repro-check clean check-ncc \
+.PHONY: install install-emulator install-sdk install-test all test unit-test interop-test cli-test macho-test run-test framework-test sdk sdk-test repro-check clean check-ncc \
 	validate validate-suite coverage
 
 all: $(OUT)/quasar
@@ -96,13 +98,40 @@ sdk: $(OUT)/quasar
 	cp $(HERE)/docs/SDK.md $(HERE)/docs/FRAMEWORKS.md $(SDK_OUT)/share/doc/
 	@echo "SDK: $(abspath $(SDK_OUT))"
 
+# Installation (QuasarOS integration, docs/INSTALL.md). The emulator is a
+# single self-contained binary; the SDK is installed whole under
+# $(PREFIX)/lib/quasar/sdk, relocatable as in build/out/sdk, and its drivers
+# are linked into $(PREFIX)/bin. Files get fixed modes, in sorted order.
+PREFIX ?= /usr/local
+SDK_DIR = $(PREFIX)/lib/quasar/sdk
+
+install: install-emulator install-sdk
+
+install-emulator: $(OUT)/quasar
+	install -d $(DESTDIR)$(PREFIX)/bin
+	install -m 0755 $(OUT)/quasar $(DESTDIR)$(PREFIX)/bin/quasar
+
+install-sdk: sdk
+	@set -e; cd $(SDK_OUT); for f in $$(find . -type f | LC_ALL=C sort); do \
+	    d=$(DESTDIR)$(SDK_DIR)/$${f#./}; install -d "$${d%/*}"; \
+	    case $$f in ./bin/*) m=0755 ;; *) m=0644 ;; esac; install -m $$m "$$f" "$$d"; \
+	done
+	install -d $(DESTDIR)$(PREFIX)/bin
+	ln -sfn ../lib/quasar/sdk/bin/quasar-cc $(DESTDIR)$(PREFIX)/bin/quasar-cc
+	ln -sfn ../lib/quasar/sdk/bin/quasar-ncc $(DESTDIR)$(PREFIX)/bin/quasar-ncc
+
 sdk-test: sdk
 	sh $(HERE)/tests/sdk/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/sdk-test) $(NCC)
 
 framework-test: $(OUT)/quasar
 	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
 
-test: unit-test interop-test cli-test macho-test run-test framework-test sdk-test
+test: unit-test interop-test cli-test macho-test run-test framework-test sdk-test install-test
+
+# A scratch install under $(OUT)/install-test (tests/install/run.sh).
+install-test: $(OUT)/quasar sdk
+	chmod -R u+w $(OUT)/install-test 2>/dev/null; rm -rf $(OUT)/install-test
+	sh $(HERE)/tests/install/run.sh $(HERE) $(abspath $(OUT)) $(abspath $(OUT)/install-test) $(NCC)
 
 repro-check:
 	rm -rf $(OUT)/repro-a $(OUT)/repro-b

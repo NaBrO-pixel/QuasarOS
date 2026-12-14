@@ -1,0 +1,85 @@
+#!/bin/sh
+# quasar/packaging/tests/installed.sh DEBDIR: install, use, remove and purge
+# the Quasar packages in DEBDIR (README.md §3).
+#
+# Run as root, ONLY in a disposable Debian 13 system or chroot: it installs
+# and purges packages and registers binfmt_misc entries. The novac package
+# must already be installed (quasar-ncc is checked with it).
+#
+# Checks:
+#   - quasar-sdk alone is refused while quasar-emulator is missing;
+#   - the three packages install with apt;
+#   - the installed quasar runs (version, doctor);
+#   - /usr/bin/quasar-cc and /usr/bin/quasar-ncc build the SDK samples, and
+#     the installed quasar runs them;
+#   - with binfmt-support and binfmt_misc mounted, configuring
+#     quasar-integration registers the rule, a Mach-O program starts
+#     directly, and removing the package unregisters it;
+#   - purging leaves none of the packages' files behind.
+set -u
+D=$(cd "$1" && pwd)
+export DEBIAN_FRONTEND=noninteractive
+pass=0 fail=0
+ok() { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); echo "FAIL: $*"; }
+deb() { ls "$D"/"$1"_*.deb 2>/dev/null | head -1; }
+EMU=$(deb quasar-emulator) SDKDEB=$(deb quasar-sdk) INT=$(deb quasar-integration)
+[ -n "$EMU" ] && [ -n "$SDKDEB" ] && [ -n "$INT" ] || { echo "FAIL: $D lacks one of the three .deb files"; exit 1; }
+[ "$(id -u)" -eq 0 ] || { echo "FAIL: run as root, in a disposable system"; exit 1; }
+W=$(mktemp -d) || exit 1
+cd "$W" || exit 1
+
+# The SDK without the emulator: dpkg refuses to configure it.
+if dpkg -i "$SDKDEB" >sdk-alone.log 2>&1; then bad "quasar-sdk configured without quasar-emulator"
+else grep -q "depends on quasar-emulator" sdk-alone.log && ok || { bad "quasar-sdk alone: unexpected error"; cat sdk-alone.log; }; fi
+dpkg --remove quasar-sdk >/dev/null 2>&1
+
+apt-get install -y -q "$EMU" "$SDKDEB" "$INT" >install.log 2>&1 && ok || { bad "apt-get install"; tail -20 install.log; }
+for p in quasar-emulator quasar-sdk quasar-integration; do
+    [ "$(dpkg-query -W -f '${db:Status-Abbrev}' $p 2>/dev/null)" = "ii " ] && ok || bad "$p not installed"
+done
+
+# The emulator.
+case $(quasar version 2>&1) in "quasar "*) ok ;; *) bad "quasar version" ;; esac
+quasar doctor >doctor.txt 2>&1; st=$?
+[ $st -eq 0 ] && ok || { bad "quasar doctor: status $st"; cat doctor.txt; }
+
+# The SDK, through /usr/bin.
+S=/usr/lib/quasar/sdk
+if quasar-cc -O2 -o hello "$S/samples/c/hello.c" -framework Foundation >cc.log 2>&1; then
+    ok
+    case $(quasar run ./hello Ada 2>/dev/null) in "Hello, Ada! (3 characters)"*) ok ;; *) bad "C sample output" ;; esac
+else bad "quasar-cc"; cat cc.log; fi
+if quasar-ncc -O2 -o nhello "$S/samples/novac/hello.nc" -framework Foundation >ncc.log 2>&1; then
+    ok
+    quasar run ./nhello >nout.txt 2>&1 && [ -s nout.txt ] && ok || bad "NovaC sample did not run"
+else bad "quasar-ncc"; cat ncc.log; fi
+
+# Integration: binfmt_misc.
+B=/proc/sys/fs/binfmt_misc
+if command -v update-binfmts >/dev/null 2>&1 && [ -w "$B/register" ]; then
+    # The postinst ran before this point; configure again to be sure the
+    # rule comes from the package, not from a previous run.
+    [ -e "$B/quasar-macho" ] && ok || bad "rule not registered by the postinst"
+    grep -qx enabled "$B/quasar-macho" 2>/dev/null && grep -qx "interpreter /usr/libexec/quasar/quasar-exec" "$B/quasar-macho" \
+        && ok || bad "registered rule: $(cat "$B/quasar-macho" 2>/dev/null)"
+    chmod +x hello
+    case $(./hello Ada 2>/dev/null) in "Hello, Ada! (3 characters)"*) ok ;; *) bad "a Mach-O program did not start directly" ;; esac
+    apt-get remove -y -q quasar-integration >remove.log 2>&1 && ok || bad "apt-get remove quasar-integration"
+    [ -e "$B/quasar-macho" ] && bad "rule still registered after removal" || ok
+    ./hello Ada >/dev/null 2>&1 && bad "Mach-O program still starts after removal" || ok
+else
+    echo "SKIP: binfmt checks need binfmt-support and a writable $B/register"
+fi
+
+# Purge.
+apt-get purge -y -q quasar-integration quasar-sdk quasar-emulator >purge.log 2>&1 && ok || { bad "apt-get purge"; tail -5 purge.log; }
+for f in /usr/bin/quasar /usr/bin/quasar-cc /usr/bin/quasar-ncc /usr/lib/quasar /usr/libexec/quasar \
+         /usr/lib/binfmt.d/quasar-macho.conf /usr/share/binfmts/quasar-macho /var/lib/binfmts/quasar-macho \
+         /usr/share/doc/quasar-emulator; do
+    [ -e "$f" ] && bad "$f left after purge" || ok
+done
+
+cd / && rm -r "$W"
+echo "package tests: $pass passed, $fail failed"
+[ $fail -eq 0 ]

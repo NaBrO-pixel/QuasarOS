@@ -6,12 +6,24 @@ project.
 
 | Path | Contents | Status |
 |---|---|---|
-| [quasar/emulator/](quasar/emulator/) | The Quasar emulator, self-contained | In development (see its README) |
+| [quasar/emulator/](quasar/emulator/) | The Quasar emulator, self-contained | Phases 0–8 complete (see its README) |
+| [quasar/integration/](quasar/integration/) | binfmt_misc registration: x86_64 Mach-O executables start with Quasar | Integration milestone I1 |
+| [quasar/packaging/](quasar/packaging/) | Building and testing the Debian packages in Debian 13 | Integration milestone I1 |
+| [debian/](debian/) | Debian source package: `quasar-emulator`, `quasar-sdk`, `quasar-integration` | Integration milestone I1 |
+| [docs/INTEGRATION.md](docs/INTEGRATION.md) | The integration stage: milestones, packages, decisions, open owner decisions | — |
 
-The distribution, desktop and Debian packaging belong to the QuasarOS
-integration stage, which follows the emulator's Phase 8 validation and has not
-begun. Their directories (`boot/`, `debian/`,
-`desktop/`, ...) will be created when they first get content.
+The integration stage has begun ([docs/INTEGRATION.md](docs/INTEGRATION.md)).
+Its first milestone packages the emulator, its SDK and the binfmt_misc
+integration for Debian 13. The packages are built, tested and installed in
+a Debian 13 system. Not yet done:
+- an APT repository;
+- the application registry;
+- the system image;
+- the desktop.
+
+Their directories (`boot/`, `config/`, `desktop/`, ...) will be created when
+they first get content. QuasarOS has no licence yet. That decision, and
+others, are listed in [docs/INTEGRATION.md](docs/INTEGRATION.md) §4.
 
 Quasar cannot run macOS applications yet. It runs small x86_64 Mach-O
 programs within a documented subset of libSystem and of the C APIs of

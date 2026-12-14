@@ -1,0 +1,14 @@
+#!/bin/sh
+# Registers the Mach-O rule now; systemd-binfmt and binfmt-support also
+# register it at every boot.
+set -e
+
+if [ "$1" = configure ]; then
+    if command -v update-binfmts >/dev/null 2>&1; then
+        update-binfmts --import quasar-macho || true
+    elif [ -d /run/systemd/system ] && [ -x /usr/lib/systemd/systemd-binfmt ]; then
+        /usr/lib/systemd/systemd-binfmt /usr/lib/binfmt.d/quasar-macho.conf || true
+    fi
+fi
+
+#DEBHELPER#

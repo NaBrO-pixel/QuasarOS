@@ -1,0 +1,4 @@
+# systemd-binfmt(8) registration: x86_64 Mach-O executables run with Quasar.
+# Matches the 64-bit magic, CPU type x86_64 and file type MH_EXECUTE; the CPU
+# subtype is masked. The same rule as @DATADIR@/binfmts/quasar-macho.
+:quasar-macho:M::\xcf\xfa\xed\xfe\x07\x00\x00\x01\x00\x00\x00\x00\x02\x00\x00\x00:\xff\xff\xff\xff\xff\xff\xff\xff\x00\x00\x00\x00\xff\xff\xff\xff:@LIBEXECDIR@/quasar/quasar-exec:

@@ -1,0 +1,6 @@
+quasar (0.1.0~dev) unstable; urgency=medium
+
+  * First Debian packaging (QuasarOS integration, milestone I1):
+    quasar-emulator, quasar-sdk and quasar-integration.
+
+ -- QuasarOS developers <quasaros-maintainers@invalid>  Mon, 14 Dec 2026 00:00:00 +0000

@@ -12,7 +12,9 @@
 #
 # Environment: NCC (default: ncc on PATH), and those of quasar-cc.
 set -eu
-SDK=${QUASAR_SDK:-$(cd "$(dirname "$0")/.." && pwd)}
+# The SDK is the parent of this script's directory, after following
+# symbolic links (an installed SDK links its drivers into /usr/bin).
+SDK=${QUASAR_SDK:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}
 NCC=${NCC:-ncc}
 command -v "$NCC" >/dev/null 2>&1 || { echo "quasar-ncc: '$NCC' not found (set NCC)" >&2; exit 2; }
 CLANG=${QUASAR_CLANG:-$(command -v clang-18 2>/dev/null || command -v clang 2>/dev/null)} || { echo "quasar-ncc: clang not found (set QUASAR_CLANG)" >&2; exit 2; }

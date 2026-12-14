@@ -1,0 +1,36 @@
+#!/usr/bin/make -f
+# Debian build for Quasar (quasar/packaging/README.md). The emulator keeps
+# its own build (quasar/emulator/Makefile); this file only calls it.
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+E := quasar/emulator
+OUT := $(CURDIR)/build/deb
+# -g: DWARF line tables, so that quasar-emulator-dbgsym has content.
+EMAKE := $(MAKE) -C $(E) NCC=ncc OUT=$(OUT) NCFLAGS="-O2 -g"
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	$(EMAKE) all sdk
+
+# The emulator's full suite (unit, interop, CLI, Mach-O, program,
+# framework, SDK and install tests) and the integration checks.
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(EMAKE) test
+	$(MAKE) -C quasar/integration test QUASAR=$(OUT)/quasar SDK=$(OUT)/sdk WORK=$(OUT)/integration-test
+endif
+
+override_dh_auto_install:
+	$(EMAKE) install-emulator PREFIX=/usr DESTDIR=$(CURDIR)/debian/quasar-emulator
+	$(EMAKE) install-sdk PREFIX=/usr DESTDIR=$(CURDIR)/debian/quasar-sdk
+	$(MAKE) -C quasar/integration install PREFIX=/usr DESTDIR=$(CURDIR)/debian/quasar-integration
+
+# dwz 0.15 cannot read the DWARF 5 .debug_addr section in ncc's line
+# tables ("Unknown debugging section"); the debug symbols are kept
+# uncompressed.
+override_dh_dwz:
+
+override_dh_auto_clean:
+	rm -rf build/deb

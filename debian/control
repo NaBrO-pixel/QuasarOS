@@ -1,0 +1,55 @@
+Source: quasar
+Section: non-free/otherosfs
+Priority: optional
+Maintainer: QuasarOS developers <quasaros-maintainers@invalid>
+Build-Depends: debhelper-compat (= 13),
+               novac (>= 0.3.0~dev),
+               clang-18 <!nocheck>,
+               lld-18 <!nocheck>
+Standards-Version: 4.7.2
+Homepage: https://github.com/NaBrO-pixel/QuasarOS
+Vcs-Git: https://github.com/NaBrO-pixel/QuasarOS.git -b dev
+Rules-Requires-Root: no
+
+Package: quasar-emulator
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Suggests: quasar-integration, quasar-sdk
+Description: run small x86_64 macOS command-line programs on Linux
+ Quasar loads x86_64 Mach-O executables and runs their code natively,
+ serving their calls to libSystem and to the C interfaces of
+ CoreFoundation, Foundation, CoreGraphics and AppKit from its own
+ implementation over glibc. No Apple code or binary is used.
+ .
+ Only small command-line programs that stay within the documented subsets
+ run (quasar/emulator/docs/COMPATIBILITY_REPORT.md). Graphical applications,
+ Objective-C, Swift and C++ programs, and programs built with Apple's
+ toolchain do not run.
+ .
+ This package contains the quasar command: run, inspect, deps, doctor.
+
+Package: quasar-sdk
+Architecture: all
+Depends: quasar-emulator (>= ${source:Version}), clang-18, lld-18, ${misc:Depends}
+Suggests: novac
+Description: build Mach-O programs for Quasar from C or NovaC
+ The Quasar SDK: C headers and NovaC bindings for the subsets of libSystem,
+ CoreFoundation, Foundation, CoreGraphics and AppKit that Quasar implements,
+ link stubs generated from Quasar's own symbol tables, samples, and the
+ quasar-cc and quasar-ncc drivers. Programs are built with LLVM's clang and
+ ld64.lld; no Apple SDK is needed or used.
+ .
+ quasar-ncc also needs the NovaC compiler (novac).
+
+Package: quasar-integration
+Architecture: all
+Depends: quasar-emulator (>= ${source:Version}), ${misc:Depends}
+Suggests: binfmt-support
+Description: start x86_64 Mach-O executables directly with Quasar
+ Registers a binfmt_misc rule so that x86_64 Mach-O executables (file type
+ MH_EXECUTE) with execute permission start under quasar-emulator, like
+ native programs. Object files, libraries, other architectures and fat
+ files are not matched.
+ .
+ The rule is shipped for systemd-binfmt and for binfmt-support and is
+ registered when the package is configured.

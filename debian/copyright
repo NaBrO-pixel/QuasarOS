@@ -1,0 +1,21 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: QuasarOS
+Source: https://github.com/NaBrO-pixel/QuasarOS
+Comment: These packages are built for local QuasarOS testing. They must not
+ be redistributed until the owner chooses a licence for QuasarOS
+ (quasar/emulator/docs/LANGUAGE_DECISIONS.md §2). The quasar binary also
+ contains code from the NovaC library (lib/core, lib/alloc, lib/std), which
+ is under the PolyForm Noncommercial License 1.0.0; how that licence applies
+ to compiled programs is an open NovaC question (Q-01).
+ .
+ No Apple source code, SDK material, binary or asset is included. Every
+ header in quasar/emulator/include was written for Quasar from public
+ documentation.
+
+Files: *
+Copyright: 2026 QuasarOS contributors (repository owner: NaBrO-pixel)
+License: no-licence-chosen
+
+License: no-licence-chosen
+ No licence has been granted for QuasarOS yet. Until the copyright holder
+ chooses one, all rights are reserved.

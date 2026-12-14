@@ -1,0 +1,99 @@
+# QuasarOS integration
+
+The integration stage brings the Quasar emulator into Debian 13 (the
+brief's §10). It began after the emulator's Phase 8 validation
+(`quasar/emulator/docs/COMPATIBILITY_REPORT.md`). It does not change what
+Quasar can run. That is still only small x86_64 command-line Mach-O
+programs within the documented subsets.
+
+## 1. Milestones
+
+| Milestone | Content | Status |
+|---|---|---|
+| I1 Packaging foundation | `make install` for NovaC and the emulator; the `novac` package; the `quasar-emulator`, `quasar-sdk` and `quasar-integration` packages; binfmt_misc registration; built, tested and installed in Debian 13 | Done (`quasar/packaging/README.md` §4) |
+| I2 Package repository | an APT repository with signed metadata, so QuasarOS systems install Quasar with `apt` | Planned; needs the owner decisions in §4 |
+| I3 Application registry | where `.app` bundles are installed, and `quasar list` (today it exits with status 6, "planned") | Planned |
+| I4 System image | a QuasarOS installation image (`config/`, `boot/`) built with Debian's tools | Planned |
+
+The desktop (the brief's §11) follows I1–I4. `quasar-desktop` belongs to
+it.
+
+## 2. Packages
+
+| Package | Contents | Status |
+|---|---|---|
+| `novac` (NovaC repository) | `/usr/bin/ncc`, `/usr/lib/novac` | Built and tested (NovaC D-096) |
+| `quasar-emulator` | `/usr/bin/quasar` and documentation | Built and tested |
+| `quasar-sdk` | `/usr/lib/quasar/sdk`; `/usr/bin/quasar-cc` and `quasar-ncc` | Built and tested |
+| `quasar-integration` | `quasar-exec` and the binfmt_misc rule (`quasar/integration/`) | Built and tested |
+| `quasar-runtime` | — | **Not created.** Quasar's runtime and frameworks are linked into the `quasar` binary (`quasar/emulator/docs/ARCHITECTURE.md`), so the package would be empty. It will be created when runtime libraries ship on their own, for example for the SDK's planned Linux-native target (`SDK_ARCHITECTURE.md` §3). |
+| `quasar-desktop` | — | **Not created.** It belongs to the desktop stage. |
+
+The packages need nothing but stock Debian 13:
+- `quasar-emulator` depends only on glibc.
+- `quasar-sdk` depends on `clang-18` and `lld-18`.
+- `quasar-integration` works with Debian's systemd or binfmt-support.
+
+None of them replaces or diverts a Debian file. The kernel, glibc, systemd
+and dpkg/APT are used as Debian ships them.
+
+## 3. Decisions
+
+**ID-1. How Quasar's package gets NovaC.**
+- **Options:**
+  1. A `novac` package built from the NovaC repository.
+  2. Quasar vendors and builds NovaC itself.
+  3. Ship a prebuilt ncc.
+- **Choice:** (1). See NovaC D-096.
+- **Why:** (2) duplicates the compiler. (3) does not build from source,
+  which Debian requires.
+
+**ID-2. Where the Debian source package lives.**
+- `dpkg-buildpackage` requires `debian/` at the root of the source tree,
+  so it is the top-level `debian/`.
+- `debian/rules` only calls `quasar/emulator/Makefile` and
+  `quasar/integration/Makefile`. The emulator stays independently
+  buildable and testable (`make -C quasar/emulator test`).
+- Integration files live in `quasar/integration/`.
+- The packaging tests and the chroot build script live in
+  `quasar/packaging/`.
+
+**ID-3. How Mach-O executables start directly.**
+- **Options:**
+  1. binfmt_misc, through systemd-binfmt.
+  2. binfmt_misc, through binfmt-support.
+  3. Both.
+  4. No registration; users type `quasar run`.
+- **Choice:** (3). Debian 13 packages already do the same
+  (`quasar/integration/README.md`). It works with or without
+  binfmt-support.
+- **Opt-in:** registration is in its own package, so installing only
+  `quasar-emulator` registers nothing.
+
+**ID-4. What the rule matches.**
+- Only x86_64 `MH_EXECUTE`, the one file type `quasar run` runs.
+- Fat files are left out. Their magic is the Java class file magic, which
+  `quasar run` can still be given explicitly.
+- No `C` flag (credentials) and no `F` flag.
+
+**ID-5. Archive area.**
+- All packages are `non-free`. NovaC's licence is not DFSG-free.
+- QuasarOS has no licence yet.
+- The packages are for local QuasarOS testing until §4 is decided.
+
+## 4. Owner decisions needed
+
+These are recorded, not decided:
+
+1. **A licence for QuasarOS.** There is none. `debian/copyright` states
+   that no licence has been granted.
+2. **NovaC's licence for compiled programs** (NovaC Q-01). It decides the
+   terms of every Quasar binary.
+3. **A maintainer name and address for the packages.** Both `debian/control`
+   files use `.invalid` placeholder addresses.
+4. **Where packages are published, and the key that signs the
+   repository** (I2).
+
+## 5. Building
+
+See `quasar/packaging/README.md`.

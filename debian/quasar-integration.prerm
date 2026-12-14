@@ -1,0 +1,14 @@
+#!/bin/sh
+# Unregisters the Mach-O rule, whichever way it was registered.
+set -e
+
+if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
+    if command -v update-binfmts >/dev/null 2>&1; then
+        update-binfmts --package quasar-integration --remove quasar-macho /usr/libexec/quasar/quasar-exec || true
+    fi
+    if [ -e /proc/sys/fs/binfmt_misc/quasar-macho ]; then
+        echo -1 > /proc/sys/fs/binfmt_misc/quasar-macho || true
+    fi
+fi
+
+#DEBHELPER#

@@ -79,8 +79,10 @@ the rest of QuasarOS.
     macOS applications: there is no Objective-C runtime, so no Foundation
     or AppKit class, and no window system.
   - `quasar list` exits with status 6 (not implemented).
-- **Next:** the QuasarOS integration stage. It has not begun. Running
-  applications first needs the work listed in
+- **Integration (after Phase 8):** the emulator installs with
+  `make install` ([docs/INSTALL.md](docs/INSTALL.md)), and QuasarOS packages
+  it for Debian 13 (`../../docs/INTEGRATION.md`). Running applications still
+  needs the work listed in
   [docs/COMPATIBILITY_REPORT.md](docs/COMPATIBILITY_REPORT.md) §6.
 
 ## Building
@@ -101,8 +103,9 @@ The `make` targets:
 | Target | What it does |
 |---|---|
 | `make` | builds `build/out/quasar` |
-| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O fixture tests, the program tests, the framework tests and the SDK tests |
+| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O fixture tests, the program tests, the framework tests, the SDK tests and the install tests |
 | `make sdk` | assembles the SDK in `build/out/sdk` (docs/SDK.md) |
+| `make install PREFIX=/usr/local` | installs `quasar` and the SDK (docs/INSTALL.md); `install-emulator`, `install-sdk` do one each; `DESTDIR` for staging |
 | `make validate` | Phase 8 validation (docs/VALIDATION.md); summary in `build/out/validation.txt` |
 | `make validate-suite` | differential, stability, robustness and memcheck sections only (after `make test`) |
 | `make coverage` | function coverage of the tests with an instrumented build |
@@ -187,6 +190,7 @@ Exit statuses:
 | `tests/frameworks/` | framework tests: C programs, expected output |
 | `tests/sdk/` | SDK tests: programs, expected output |
 | `tests/validate/` | validation suite: differential programs, the Mach-O mutation tool, coverage summary |
+| `tests/install/` | install tests: layout, modes, the installed drivers and emulator |
 | `tests/interop/` | NovaC/C interoperability test (C side: LANGUAGE_DECISIONS.md LD-001) |
 | `build/` | build outputs under `build/out/` (not committed) |
 | `docs/` | the documents below |
@@ -198,6 +202,7 @@ NovaC modules are named after their path from `quasar/`, for example
 
 | Document | Contents |
 |---|---|
+| [docs/INSTALL.md](docs/INSTALL.md) | `make install`: what is installed where, and its tests |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Execution strategy (native x86_64), process model, memory layout, module status |
 | [docs/CPU_AND_MEMORY.md](docs/CPU_AND_MEMORY.md) | Execution and memory foundation, architecture coverage |
 | [docs/MACHO_INSPECTION.md](docs/MACHO_INSPECTION.md) | What `quasar inspect` reads, checks and does not support yet |

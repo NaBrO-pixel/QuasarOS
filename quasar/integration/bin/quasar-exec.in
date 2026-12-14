@@ -1,0 +1,8 @@
+#!/bin/sh
+# quasar-exec PROGRAM [ARGS...]: run an x86_64 Mach-O program with Quasar.
+#
+# binfmt_misc starts this as the interpreter of a Mach-O executable
+# (quasar/integration/README.md): the kernel passes the program's path and
+# then its arguments, and `quasar run` takes them in the same order. The
+# program's exit status, or Quasar's own (docs/LOADING.md), is returned.
+exec @BINDIR@/quasar run "$@"

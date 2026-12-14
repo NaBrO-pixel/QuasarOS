@@ -10,10 +10,12 @@
 # result runs under `quasar run` (and on macOS 11 or later where it uses
 # only what macOS provides).
 #
-# Environment: QUASAR_SDK (default: this script's ../), QUASAR_CLANG and
+# Environment: QUASAR_SDK (default: this script's ../, links followed), QUASAR_CLANG and
 # QUASAR_LD (default: clang-18/clang and ld64.lld-18/ld64.lld on PATH).
 set -eu
-SDK=${QUASAR_SDK:-$(cd "$(dirname "$0")/.." && pwd)}
+# The SDK is the parent of this script's directory, after following
+# symbolic links (an installed SDK links its drivers into /usr/bin).
+SDK=${QUASAR_SDK:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)}
 
 find_tool() {
     for n in "$@"; do
