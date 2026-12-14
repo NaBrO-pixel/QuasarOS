@@ -61,7 +61,7 @@ for f in Release InRelease Release.gpg non-free/binary-amd64/Packages non-free/b
 done
 [ -n "$(ls "$R"/pool/non-free/q/quasar/quasar-emulator_*.deb 2>/dev/null)" ] && ok || bad "quasar-emulator not in pool/non-free/q/quasar"
 ls "$R"/pool/*/*/*/*-dbgsym_* >/dev/null 2>&1 && bad "dbgsym packages in the repository" || ok
-for p in quasar-emulator quasar-sdk quasar-integration quasar-desktop; do
+for p in quasar-emulator quasar-sdk quasar-integration quasar-desktop quasaros-session; do
     grep -qx "Package: $p" "$I/non-free/binary-amd64/Packages" && ok || bad "$p not in Packages"
 done
 gpgv --keyring "$T/key.gpg" "$I/InRelease" >/dev/null 2>&1 && ok || bad "InRelease does not verify"

@@ -6,7 +6,8 @@ Build-Depends: debhelper-compat (= 13),
                novac (>= 0.3.0~dev),
                clang-18 <!nocheck>,
                lld-18 <!nocheck>,
-               desktop-file-utils <!nocheck>
+               desktop-file-utils <!nocheck>,
+               python3:any <!nocheck>
 Standards-Version: 4.7.2
 Homepage: https://github.com/NaBrO-pixel/QuasarOS
 Vcs-Git: https://github.com/NaBrO-pixel/QuasarOS.git -b dev
@@ -67,3 +68,19 @@ Description: show installed macOS application bundles in desktop launchers
  .
  Systemd user units run it at login and when one of Quasar's default
  applications directories changes.
+
+Package: quasaros-session
+Architecture: amd64
+Depends: labwc, waybar, fuzzel, mako-notifier, foot, swaybg, greetd, tuigreet,
+         fonts-dejavu-core, librsvg2-common, dbus-user-session, libpam-systemd,
+         ${shlibs:Depends}, ${misc:Depends}
+Recommends: quasar-desktop
+Description: QuasarOS Wayland desktop session and appearances
+ The QuasarOS desktop, built from Debian's Wayland components: the labwc
+ compositor, a waybar panel with an application button, task list and
+ clock, the fuzzel application launcher, mako notifications, the foot
+ terminal and a wallpaper, in QuasarOS's own dark and light appearance.
+ Logins go through greetd with the tuigreet login screen.
+ .
+ quasaros-theme switches between the dark and light appearance. Users'
+ own configuration in ~/.config still takes precedence.

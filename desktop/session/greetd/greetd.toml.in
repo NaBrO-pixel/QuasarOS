@@ -1,0 +1,8 @@
+# QuasarOS login (greetd(5)). greetd reads this file instead of
+# /etc/greetd/config.toml (greetd.service.d/quasaros.conf).
+[terminal]
+vt = 7
+
+[default_session]
+command = "tuigreet --time --remember --remember-user-session --asterisks --greeting 'Welcome to QuasarOS' --sessions /usr/share/wayland-sessions --cmd @BINDIR@/quasaros-session --theme 'border=yellow;title=yellow;greet=cyan;prompt=yellow;input=white;time=cyan;action=cyan;button=yellow'"
+user = "_greetd"

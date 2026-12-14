@@ -13,12 +13,21 @@
 # 11), together with the root password, so the image carries no test
 # hooks. The same copy is booted twice: first boot (first-boot setup,
 # growth) and second boot (nothing re-done, state kept).
+#
+# The desktop checks need a keyboard and a screen. The guest asks for them
+# with "HOST ..." lines on the check port: "type TEXT", "key KEYS",
+# "sleep N" and "screendump NAME". This script carries them out in order
+# through QEMU's monitor (sendkey, screendump) and answers each with
+# "done REQUEST" on the guest's third serial port (a pipe), which the
+# guest waits for. Afterwards it compares pixels of the "desktop-*" and
+# "notification-*" dumps with the colours in desktop/session/palette.
 set -u
 [ $# -eq 3 ] || { echo "usage: $0 IMAGE SDKDEB WORKDIR" >&2; exit 2; }
 IMAGE=$1 SDKDEB=$2 W=$3
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../config/image/image.conf"
-: "${QEMU_TIMEOUT:=900}"
+: "${QEMU_TIMEOUT:=1500}"
+PALETTES=$HERE/../../desktop/session/palette
 for t in qemu-system-x86_64 mkfs.ext4 dpkg-deb base64; do
     command -v $t >/dev/null 2>&1 || { echo "FAIL: $t is not installed"; exit 1; }
 done
@@ -53,10 +62,13 @@ cat > "$TD/Hello.app/Contents/Info.plist" <<'EOF'
 EOF
 cp "$HERE/guest-checks.sh" "$TD/"
 PASSWORD=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
+# The desktop test user's password; hexadecimal, so the host can type it.
+USER_PASSWORD=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
 DISK_MB=4608
 cat > "$TD/expect.env" <<EOF
 ROOT_GUID=$IMAGE_ROOT_GUID
 PASSWORD=$PASSWORD
+USER_PASSWORD=$USER_PASSWORD
 MIN_ROOT_MB=$((DISK_MB - IMAGE_ESP_MB - 512))
 EOF
 rm -f "$W/testdisk.img"
@@ -71,6 +83,83 @@ cp $OVMF_VARS "$W/vars.fd"
 # cred NAME FILE: a QEMU -smbios argument passing FILE as credential NAME.
 cred() { echo "type=11,value=io.systemd.credential.binary:$1=$(base64 -w0 "$2")"; }
 
+# ---- the keyboard and the screen ---------------------------------------------------------
+
+# mon COMMAND: a QEMU monitor command (fd 3 is the monitor's input).
+mon() { echo "$1" >&3; }
+# act N VERB ARGS: carry out one "HOST" request of boot N.
+act() {
+    n=$1 verb=$2
+    shift 2
+    case $verb in
+    type)
+        # The newline matters: read drops a last line without one.
+        printf '%s\n' "$1" | fold -w1 | while read -r c; do
+            case $c in [a-z0-9]) k=$c ;; -) k=minus ;; .) k=dot ;; *) echo "FAIL: cannot type '$c'"; continue ;; esac
+            mon "sendkey $k"
+            sleep 0.2
+        done ;;
+    key) mon "sendkey $1"; sleep 0.5 ;;
+    sleep) sleep "$1" ;;
+    screendump)
+        mon "screendump $W/shot-$n-$1.ppm"
+        sleep 2 ;;
+    *) echo "FAIL: unknown host request '$verb'" ;;
+    esac
+}
+# serve N PID: carry out boot N's requests until PID ends.
+serve() {
+    done_n=0
+    while kill -0 "$2" 2>/dev/null; do
+        tr -d '\r' < "$W/checks-$1.log" 2>/dev/null | grep -a '^HOST ' > "$W/host-$1.req"
+        total=$(wc -l < "$W/host-$1.req")
+        while [ "$done_n" -lt "$total" ]; do
+            done_n=$((done_n + 1))
+            r=$(sed -n "${done_n}p" "$W/host-$1.req" | cut -d' ' -f2-)
+            act "$1" $r
+            # The guest waits for this answer (third serial port).
+            echo "done $r" >&4
+        done
+        sleep 1
+    done
+}
+# pixel FILE X Y: the colour at (X, Y) of a binary PPM file, as rrggbb.
+pixel() {
+    hdr=$(head -n 3 "$1" | tr '\n' ' ')
+    set -- "$1" "$2" "$3" $hdr
+    [ "$4" = P6 ] || { echo none; return; }
+    hlen=$(printf '%s\n%s %s\n%s\n' "$4" "$5" "$6" "$7" | wc -c)
+    od -An -tx1 -j $((hlen + ($3 * $5 + $2) * 3)) -N3 "$1" | tr -d ' \n'
+}
+# near A B TOL: whether colours A and B (rrggbb) differ by at most TOL in
+# each channel.
+near() {
+    for i in 1 3 5; do
+        a=$(printf '%d' "0x$(echo "$1" | cut -c$i-$((i + 1)))")
+        b=$(printf '%d' "0x$(echo "$2" | cut -c$i-$((i + 1)))")
+        d=$((a - b))
+        [ ${d#-} -le "$3" ] || return 1
+    done
+}
+colour() { sed -n "s/^$2=#//p" "$PALETTES/$1.env"; }
+# screen N VARIANT: the panel and the wallpaper of dump desktop-VARIANT
+# have the variant's colours.
+screen() {
+    f=$W/shot-$1-desktop-$2.ppm
+    [ -s "$f" ] || { bad "boot $1: no screen dump desktop-$2"; return; }
+    p=$(pixel "$f" 900 4) && near "$p" "$(colour "$2" SURFACE)" 3 && ok || bad "boot $1: panel colour $p, want $2 $(colour "$2" SURFACE)"
+    p=$(pixel "$f" 3 796) && near "$p" "$(colour "$2" BG_DEEP)" 16 && ok || bad "boot $1: wallpaper colour $p, want about $2 $(colour "$2" BG_DEEP)"
+}
+# note N VARIANT: dump notification-VARIANT shows the notification: mako's
+# box (top right, 360 wide, 12 from the edges, below the panel or not) has
+# the variant's surface colour where the wallpaper would be darker or
+# lighter.
+note() {
+    f=$W/shot-$1-notification-$2.ppm
+    [ -s "$f" ] || { bad "boot $1: no screen dump notification-$2"; return; }
+    p=$(pixel "$f" 1250 60) && near "$p" "$(colour "$2" SURFACE)" 3 && ok || bad "boot $1: no notification drawn (colour $p at 1250,60, want $2 $(colour "$2" SURFACE))"
+}
+
 boot() { # N: boot the disk, run guest-checks.sh N, check the result
     n=$1
     cat > "$W/test.service" <<EOF
@@ -84,7 +173,10 @@ ExecStart=/bin/sh -c 'mkdir -p /run/quasaros-test && mount -o ro LABEL=QUASARTES
 EOF
     printf '[Unit]\nWants=quasaros-image-test.service\n' > "$W/dropin.conf"
     printf '%s' "$PASSWORD" > "$W/password"
-    timeout "$QEMU_TIMEOUT" qemu-system-x86_64 -machine q35 -m 2048 -smp 2 \
+    rm -f "$W/mon.in" "$W/mon.out" "$W/ack.in" "$W/ack.out"
+    mkfifo "$W/mon.in" "$W/mon.out" "$W/ack.in" "$W/ack.out"
+    : > "$W/checks-$n.log"
+    timeout "$QEMU_TIMEOUT" qemu-system-x86_64 -machine q35 -m 2048 -smp 2 -vga std \
         -drive if=pflash,format=raw,unit=0,readonly=on,file=$OVMF_CODE \
         -drive if=pflash,format=raw,unit=1,file="$W/vars.fd" \
         -drive file="$W/disk.img",format=raw,if=virtio \
@@ -93,8 +185,17 @@ EOF
         -smbios "$(cred systemd.unit-dropin.multi-user.target "$W/dropin.conf")" \
         -smbios "$(cred passwd.plaintext-password.root "$W/password")" \
         -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
-        -display none -monitor none -serial file:"$W/serial-$n.log" -serial file:"$W/checks-$n.log" -no-reboot
+        -display none -monitor pipe:"$W/mon" -serial file:"$W/serial-$n.log" -serial file:"$W/checks-$n.log" \
+        -serial pipe:"$W/ack" -no-reboot &
+    qpid=$!
+    cat "$W/mon.out" > "$W/monitor-$n.log" &
+    exec 3>"$W/mon.in"
+    cat "$W/ack.out" > /dev/null &
+    exec 4>"$W/ack.in"
+    serve "$n" "$qpid"
+    wait "$qpid"
     st=$?
+    exec 3>&- 4>&-
     sed 's/\x1b\[[0-9;?!]*[a-zA-Z]//g' "$W/serial-$n.log" | tr -d '\r' > "$W/serial-$n.txt"
     tr -d '\r' < "$W/checks-$n.log" > "$W/checks-$n.txt"
     [ $st -eq 0 ] && ok || bad "boot $n: qemu status $st (124 is a timeout)"
@@ -110,7 +211,12 @@ EOF
 }
 
 boot 1
+screen 1 dark
+screen 1 light
+note 1 dark
 boot 2
+screen 2 light
+note 2 light
 # The serial console showed the boot menu and the login prompt.
 grep -q "quasaros login:" "$W/serial-1.txt" && ok || bad "no login prompt on the serial console"
 

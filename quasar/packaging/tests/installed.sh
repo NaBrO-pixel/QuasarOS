@@ -17,6 +17,9 @@
 #   - quasar-app-entries writes valid desktop entries for them that start
 #     the installed quasar, and removes them with the bundles; its systemd
 #     user units are installed and enabled for every user;
+#   - quasaros-session installs with its Debian dependencies; the installed
+#     quasaros-theme finds its data and switches a user's appearance; the
+#     login configuration and the greetd drop-in are in place;
 #   - with binfmt-support and binfmt_misc mounted, configuring
 #     quasar-integration registers the rule, a Mach-O program starts
 #     directly; where systemd is installed, systemd-binfmt registers the
@@ -30,7 +33,8 @@ ok() { pass=$((pass + 1)); }
 bad() { fail=$((fail + 1)); echo "FAIL: $*"; }
 deb() { ls "$D"/"$1"_*.deb 2>/dev/null | head -1; }
 EMU=$(deb quasar-emulator) SDKDEB=$(deb quasar-sdk) INT=$(deb quasar-integration) DSK=$(deb quasar-desktop)
-[ -n "$EMU" ] && [ -n "$SDKDEB" ] && [ -n "$INT" ] && [ -n "$DSK" ] || { echo "FAIL: $D lacks one of the four .deb files"; exit 1; }
+SES=$(deb quasaros-session)
+[ -n "$EMU" ] && [ -n "$SDKDEB" ] && [ -n "$INT" ] && [ -n "$DSK" ] && [ -n "$SES" ] || { echo "FAIL: $D lacks one of the five .deb files"; exit 1; }
 [ "$(id -u)" -eq 0 ] || { echo "FAIL: run as root, in a disposable system"; exit 1; }
 [ -r /proc/self/maps ] && [ -c /dev/null ] || { echo "FAIL: /proc and /dev must be mounted (quasar run needs them)"; exit 1; }
 W=$(mktemp -d) || exit 1
@@ -41,8 +45,8 @@ if dpkg -i "$SDKDEB" >sdk-alone.log 2>&1; then bad "quasar-sdk configured withou
 else grep -q "depends on quasar-emulator" sdk-alone.log && ok || { bad "quasar-sdk alone: unexpected error"; cat sdk-alone.log; }; fi
 dpkg --remove quasar-sdk >/dev/null 2>&1
 
-apt-get install -y -q "$EMU" "$SDKDEB" "$INT" "$DSK" >install.log 2>&1 && ok || { bad "apt-get install"; tail -20 install.log; }
-for p in quasar-emulator quasar-sdk quasar-integration quasar-desktop; do
+apt-get install -y -q "$EMU" "$SDKDEB" "$INT" "$DSK" "$SES" >install.log 2>&1 && ok || { bad "apt-get install"; tail -20 install.log; }
+for p in quasar-emulator quasar-sdk quasar-integration quasar-desktop quasaros-session; do
     [ "$(dpkg-query -W -f '${db:Status-Abbrev}' $p 2>/dev/null)" = "ii " ] && ok || bad "$p not installed"
 done
 
@@ -113,6 +117,28 @@ grep -qx 'ExecStart=/usr/bin/quasar-app-entries -q --quasar /usr/bin/quasar' /us
     && ok || bad "service ExecStart"
 grep -qx 'PathChanged=/usr/lib/quasar/Applications' /usr/lib/systemd/user/quasar-app-entries.path && ok || bad "path unit watches /usr/lib"
 
+# The session package (desktop/session/README.md).
+for f in /usr/bin/quasaros-session /usr/libexec/quasaros/session-start /usr/libexec/quasaros/component; do
+    [ -x "$f" ] && ok || bad "$f missing"
+done
+for v in dark light; do
+    [ -f "/usr/share/quasaros/xdg/$v/labwc/rc.xml" ] && [ -f "/usr/share/quasaros/xdg/$v/quasaros/wallpaper.svg" ] && ok || bad "appearance $v missing"
+done
+[ -f /usr/share/themes/QuasarOS-Dark/labwc/themerc ] && [ -f /usr/share/themes/QuasarOS-Light/labwc/themerc ] && ok || bad "window themes missing"
+grep -qx 'Exec=/usr/bin/quasaros-session' /usr/share/wayland-sessions/quasaros.desktop && ok || bad "session entry"
+grep -q -- '--cmd /usr/bin/quasaros-session' /etc/quasaros/greetd.toml && ok || bad "login configuration"
+grep -qx '/etc/quasaros/greetd.toml' /var/lib/dpkg/info/quasaros-session.conffiles && ok || bad "greetd.toml is not a conffile"
+grep -qx 'ExecStart=/usr/sbin/greetd --config /etc/quasaros/greetd.toml' /usr/lib/systemd/system/greetd.service.d/quasaros.conf && ok || bad "greetd drop-in"
+for u in waybar mako; do
+    grep -qx 'ConditionEnvironment=!XDG_SESSION_DESKTOP=quasaros' /usr/lib/systemd/user/$u.service.d/quasaros.conf && [ -f /usr/lib/systemd/user/$u.service ] && ok || bad "$u.service drop-in"
+done
+[ -x /usr/sbin/greetd ] && command -v labwc >/dev/null && command -v tuigreet >/dev/null && ok || bad "session dependencies not installed"
+mkdir -p "$W/thome"
+th() { env -i PATH=/usr/bin:/bin HOME="$W/thome" quasaros-theme "$@"; }
+[ "$(th --ensure)" = dark ] && [ "$(readlink "$W/thome/.local/state/quasaros/xdg")" = /usr/share/quasaros/xdg/dark ] && ok || bad "installed quasaros-theme --ensure"
+[ "$(th light)" = light ] && [ "$(th)" = light ] && ok || bad "installed quasaros-theme light"
+rm -r "$W/thome"
+
 # Integration: binfmt_misc.
 B=/proc/sys/fs/binfmt_misc
 if command -v update-binfmts >/dev/null 2>&1 && [ -w "$B/register" ]; then
@@ -142,12 +168,17 @@ else
 fi
 
 # Purge.
-apt-get purge -y -q quasar-desktop quasar-integration quasar-sdk quasar-emulator >purge.log 2>&1 && ok || { bad "apt-get purge"; tail -5 purge.log; }
+apt-get purge -y -q quasaros-session quasar-desktop quasar-integration quasar-sdk quasar-emulator >purge.log 2>&1 && ok || { bad "apt-get purge"; tail -5 purge.log; }
+# The dependencies the packages pulled in go too, so the system is as before.
+apt-get autoremove --purge -y -q >>purge.log 2>&1 && ok || { bad "apt-get autoremove"; tail -5 purge.log; }
 for f in /usr/bin/quasar /usr/bin/quasar-cc /usr/bin/quasar-ncc /usr/lib/quasar /usr/libexec/quasar \
          /usr/lib/binfmt.d/quasar-macho.conf /usr/share/binfmts/quasar-macho /var/lib/binfmts/quasar-macho \
          /usr/share/doc/quasar-emulator /usr/bin/quasar-app-entries /usr/lib/systemd/user/quasar-app-entries.service \
          /usr/lib/systemd/user/quasar-app-entries.path /etc/systemd/user/default.target.wants/quasar-app-entries.service \
-         /etc/systemd/user/default.target.wants/quasar-app-entries.path; do
+         /etc/systemd/user/default.target.wants/quasar-app-entries.path /usr/bin/quasaros-session /usr/bin/quasaros-theme \
+         /usr/libexec/quasaros /usr/share/quasaros /usr/share/themes/QuasarOS-Dark /etc/quasaros \
+         /usr/lib/systemd/system/greetd.service.d/quasaros.conf /usr/share/wayland-sessions/quasaros.desktop \
+         /usr/lib/systemd/user/waybar.service.d /usr/lib/systemd/user/mako.service.d; do
     [ -e "$f" ] && bad "$f left after purge" || ok
 done
 

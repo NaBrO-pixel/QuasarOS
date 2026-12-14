@@ -1,0 +1,32 @@
+// QuasarOS panel (waybar(5)). Text only: no icon font is needed.
+{
+    "layer": "top",
+    "position": "top",
+    "height": 30,
+    "spacing": 6,
+    "modules-left": ["custom/launcher", "wlr/taskbar"],
+    "modules-right": ["tray", "custom/theme", "clock"],
+    "custom/launcher": {
+        "format": "QuasarOS",
+        "tooltip-format": "Applications (Super+Space)",
+        "on-click": "fuzzel"
+    },
+    "wlr/taskbar": {
+        "format": "{title}",
+        "tooltip-format": "{title}",
+        "on-click": "activate",
+        "on-click-middle": "close"
+    },
+    "custom/theme": {
+        "format": "◐",
+        "tooltip-format": "Switch between dark and light",
+        "on-click": "quasaros-theme toggle"
+    },
+    "clock": {
+        "format": "{:%a %d %b  %H:%M}",
+        "tooltip": false
+    },
+    "tray": {
+        "spacing": 8
+    }
+}

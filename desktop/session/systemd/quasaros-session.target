@@ -1,0 +1,7 @@
+[Unit]
+Description=QuasarOS graphical session
+Documentation=man:quasaros-session(1)
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+Wants=quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service

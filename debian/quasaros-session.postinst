@@ -1,0 +1,10 @@
+#!/bin/sh
+# quasaros-session: make systemd read the greetd drop-in. greetd itself is
+# not restarted, because that would end the running sessions; the QuasarOS
+# login screen appears at the next start of greetd (for example at boot).
+set -e
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+#DEBHELPER#
+exit 0

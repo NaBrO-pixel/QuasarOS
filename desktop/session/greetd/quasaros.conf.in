@@ -1,0 +1,5 @@
+# QuasarOS: greetd uses the QuasarOS login configuration. Debian's
+# /etc/greetd/config.toml is left as the package ships it.
+[Service]
+ExecStart=
+ExecStart=@SBINDIR@/greetd --config @SYSCONFDIR@/quasaros/greetd.toml

@@ -1,0 +1,99 @@
+.\" quasaros-theme(1), QuasarOS desktop milestone D2 (docs/DESKTOP.md).
+.TH QUASAROS-THEME 1 2026-12-14 "QuasarOS 0.1.0-dev" "QuasarOS"
+.SH NAME
+quasaros-theme \- switch the QuasarOS desktop between its dark and light appearance
+.SH SYNOPSIS
+.B quasaros-theme
+.RB [ \-\-data
+.IR DIR ]
+.RB [ \-\-no\-reload ]
+.RB [ \-q ]
+.RB [ dark | light | toggle | \-\-ensure ]
+.SH DESCRIPTION
+The QuasarOS session reads the configuration of its window manager, panel,
+launcher, notifications, terminal and wallpaper from one directory per
+appearance,
+.IR DATA /xdg/dark
+or
+.IR DATA /xdg/light.
+Each user's choice is the symbolic link
+.IR STATE /quasaros/xdg
+that points at one of them, where
+.I STATE
+is
+.B $XDG_STATE_HOME
+when it is an absolute path, else
+.IR $HOME /.local/state.
+The session puts that link first in
+.B XDG_CONFIG_DIRS
+(after the user's own
+.IR ~/.config ,
+which always wins).
+.PP
+Without an argument,
+.B quasaros-theme
+prints the active appearance:
+.BR dark ,
+.BR light ,
+.B dark (default; not chosen yet)
+when there is no link, or
+.BI custom( TARGET )
+when the link points elsewhere.
+.PP
+With
+.BR dark ,
+.B light
+or
+.B toggle
+it points the link at that appearance (replacing it atomically) and, in a
+running session, makes the session use it:
+.B labwc \-\-reconfigure
+when
+.B LABWC_PID
+is set, and a restart of the panel, notification and wallpaper user units
+when
+.B XDG_RUNTIME_DIR
+is set. A failed reload is a warning; the choice is kept.
+.SH OPTIONS
+.TP
+.B \-\-ensure
+Create the link with the default appearance (dark) when it is missing,
+broken or points elsewhere; otherwise change nothing. Nothing is reloaded.
+The session runs this at login.
+.TP
+.BI \-\-data " DIR"
+The installed data (default:
+.IR PREFIX /share/quasaros,
+found from the program's own location).
+.TP
+.B \-\-no\-reload
+Do not ask the running session to reread its configuration.
+.TP
+.B \-q
+Print nothing but warnings and errors.
+.TP
+.BR \-h ", " \-\-help
+Print a summary of the options.
+.SH EXIT STATUS
+.TP
+.B 0
+Success (also when a reload failed).
+.TP
+.B 2
+Bad arguments, or no absolute
+.B XDG_STATE_HOME
+or
+.BR HOME .
+.TP
+.B 4
+The link could not be read, created or replaced.
+.TP
+.B 5
+The appearance is not installed, or the data could not be found.
+.TP
+.B 6
+The link's path is taken by something that is not a symbolic link; it is
+left alone.
+.SH SEE ALSO
+.BR quasaros-session (1),
+.BR labwc (1)

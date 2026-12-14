@@ -1,0 +1,30 @@
+#!/bin/sh
+# quasaros-session: the QuasarOS Wayland session (quasaros-session(1)).
+# greetd starts it after a login. It chooses the user's appearance,
+# runs labwc and, when labwc exits, stops the session's user units.
+set -u
+if [ -z "${HOME:-}" ]; then
+    echo "quasaros-session: error: HOME is not set" >&2
+    exit 2
+fi
+case ${XDG_STATE_HOME:-} in /*) STATE=$XDG_STATE_HOME ;; *) STATE=$HOME/.local/state ;; esac
+# The default appearance when the user has chosen none (or the choice is
+# broken); errors are reported, and the session starts anyway.
+@BINDIR@/quasaros-theme --ensure -q || echo "quasaros-session: warning: the appearance could not be set up" >&2
+
+# The QuasarOS configuration comes after the user's own (~/.config) and
+# before the system's (/etc/xdg).
+XDG_CONFIG_DIRS="$STATE/quasaros/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
+XDG_CURRENT_DESKTOP=QuasarOS:wlroots
+XDG_SESSION_DESKTOP=quasaros
+XDG_SESSION_TYPE=wayland
+export XDG_CONFIG_DIRS XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE
+[ -n "${LANG:-}" ] || export LANG=C.UTF-8
+# Without a GPU (virtual machines), wlroots draws with pixman.
+[ -e /dev/dri/renderD128 ] || export WLR_RENDERER=${WLR_RENDERER:-pixman}
+
+labwc --merge-config --startup @LIBEXECDIR@/quasaros/session-start
+st=$?
+systemctl --user stop quasaros-session.target
+systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY LABWC_PID XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XDG_CONFIG_DIRS
+exit $st

@@ -6,7 +6,7 @@ import alloc.string.{String};
 import alloc.vec.{Vec};
 import std.heap.{Heap};
 import desktop.entries.entry;
-import desktop.entries.sys;
+import desktop.common.sys;
 
 static u32 PASSED = 0;
 static u32 FAILED = 0;

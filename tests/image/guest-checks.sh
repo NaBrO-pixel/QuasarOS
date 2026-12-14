@@ -7,7 +7,7 @@
 set -u
 BOOT=$1
 T=$(cd "$(dirname "$0")" && pwd)
-. "$T/expect.env"   # ROOT_GUID, PASSWORD, MIN_ROOT_MB
+. "$T/expect.env"   # ROOT_GUID, PASSWORD, USER_PASSWORD, MIN_ROOT_MB
 pass=0 fail=0
 ok() { pass=$((pass + 1)); echo "CHECK ok $1"; }
 bad() { fail=$((fail + 1)); echo "CHECK FAIL $1: $2"; }
@@ -70,7 +70,7 @@ check "apt sources are Debian's" sh -c "! grep -rhsE 'file:|copy:|trusted=yes' /
 check "apt sources name the mirror" sh -c "grep -rqs 'deb.debian.org' /etc/apt/sources.list /etc/apt/sources.list.d"
 check "dpkg --audit" test -z "$(dpkg --audit 2>&1)"
 check "apt-get check" apt-get check -q
-for p in quasar-emulator quasar-integration quasar-desktop; do
+for p in quasar-emulator quasar-integration quasar-desktop quasaros-session; do
     check "$p installed" sh -c "dpkg-query -W -f '\${db:Status-Abbrev}' $p | grep -q '^ii'"
 done
 check "quasar-sdk not installed" sh -c "! dpkg-query -W -f '\${db:Status-Abbrev}' quasar-sdk 2>/dev/null | grep -q '^ii'"
@@ -115,5 +115,99 @@ rm -r /usr/local/lib/quasar/Applications/Hello.app
 check "entry goes when the bundle is removed" wait_for 60 sh -c "! test -e $E"
 rm -r /usr/local/lib/quasar
 systemctl stop user@0.service
+
+# ---- The desktop session (docs/DESKTOP.md D2) ------------------------------------------
+# A user logs in through the login screen with keys that the host types
+# (tests/image/run.sh carries out the "HOST ..." lines printed here, in
+# order, and checks the screen dumps against the palettes). The host
+# answers each request on the third serial port once it is carried out,
+# so a screen dump shows the screen at the point where it is requested.
+exec 5</dev/ttyS2
+stty raw -echo <&5
+host() {
+    echo "HOST $*"
+    a=$(timeout 120 head -n 1 <&5)
+    [ "$a" = "done $*" ] || bad "host request '$*'" "answered '$a'"
+}
+TU=ada
+check "greetd active" systemctl is-active --quiet greetd.service
+check "greetd uses the QuasarOS login configuration" sh -c "systemctl show -P ExecStart greetd.service | grep -q -- '--config /etc/quasaros/greetd.toml'"
+check "login screen running" wait_for 90 pgrep -u _greetd -x tuigreet
+[ "$BOOT" -eq 1 ] && { useradd -m -s /bin/bash "$TU"; echo "$TU:$USER_PASSWORD" | chpasswd; }
+check "test user $TU exists" id "$TU"
+H=$(getent passwd "$TU" | cut -d: -f6)
+RT=/run/user/$(id -u "$TU")
+mkdir -p /usr/local/lib/quasar/Applications
+cp -R "$T/Hello.app" /usr/local/lib/quasar/Applications/
+host sleep 3
+host screendump greeter
+if [ "$BOOT" -eq 1 ]; then
+    host type "$TU"
+    host key ret
+    host sleep 2
+else
+    # tuigreet --remember: the user name is filled in already.
+    check "login screen remembers the user" grep -qx "$TU" /var/cache/tuigreet/lastuser
+fi
+host type "$USER_PASSWORD"
+host key ret
+# uctl ARGS...: systemctl for the user's manager.
+uctl() { runuser -u "$TU" -- env XDG_RUNTIME_DIR="$RT" systemctl --user "$@"; }
+if wait_for 120 pgrep -u "$TU" -x labwc >/dev/null; then ok "login through the login screen starts labwc"; else
+    bad "login through the login screen starts labwc" "$(loginctl list-sessions --no-legend | tr '\n' ' ') $(journalctl -b -u greetd -o cat --no-pager | tail -6 | tr '\n' ' ')"
+fi
+check "session on seat0" sh -c "loginctl list-sessions --no-legend | awk '\$3 == \"$TU\" && \$4 == \"seat0\"' | grep -q ."
+check "session target active" wait_for 60 uctl is-active --quiet quasaros-session.target
+for u in panel notifications wallpaper; do
+    check "quasaros-$u running" wait_for 60 uctl is-active --quiet quasaros-$u.service
+done
+# Debian's own waybar and mako units are enabled for every graphical
+# session; the QuasarOS drop-in skips them here, so each program runs once.
+for u in waybar mako; do
+    check "Debian's $u.service skipped in the session" sh -c "[ \"\$(runuser -u $TU -- env XDG_RUNTIME_DIR=$RT systemctl --user show -P ConditionResult $u.service)\" = no ]"
+done
+check "one panel" test "$(pgrep -u "$TU" -x waybar | wc -l)" -eq 1
+check "one notification daemon" test "$(pgrep -u "$TU" -x mako | wc -l)" -eq 1
+pid=$(pgrep -u "$TU" -x labwc | head -1)
+check "labwc reads the user's appearance first" sh -c "tr '\\0' '\\n' < /proc/$pid/environ | grep -qx 'XDG_CONFIG_DIRS=$H/.local/state/quasaros/xdg:/etc/xdg'"
+[ "$BOOT" -eq 1 ] && V=dark || V=light
+check "appearance at login is $V" test "$(readlink "$H/.local/state/quasaros/xdg")" = /usr/share/quasaros/xdg/$V
+check "foot accepts its configuration" runuser -u "$TU" -- env XDG_CONFIG_DIRS="$H/.local/state/quasaros/xdg" foot --check-config
+check "fuzzel accepts its configuration" runuser -u "$TU" -- env XDG_CONFIG_DIRS="$H/.local/state/quasaros/xdg" fuzzel --check-config
+check "the bundle is in the user's launcher entries" wait_for 60 test -f "$H/.local/share/applications/quasar-org.quasaros.test.hello.desktop"
+sleep 8
+host screendump desktop-$V
+
+# Notifications: one through D-Bus, shown by mako.
+nt() { runuser -u "$TU" -- env XDG_RUNTIME_DIR="$RT" DBUS_SESSION_BUS_ADDRESS="unix:path=$RT/bus" "$@"; }
+check "notification accepted" nt busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications \
+    org.freedesktop.Notifications Notify susssasa{sv}i QuasarOS 0 "" "QuasarOS test" "A notification from the image test" 0 0 0
+check "notification shown by mako" wait_for 20 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT DBUS_SESSION_BUS_ADDRESS=unix:path=$RT/bus makoctl list | grep -q 'QuasarOS test'"
+host sleep 2
+host screendump notification-$V
+nt makoctl dismiss --all >/dev/null 2>&1
+
+# The launcher (Super+Space) lists the macOS application and starts it.
+host key meta_l-spc
+check "launcher opens with Super+Space" wait_for 30 pgrep -u "$TU" -x fuzzel
+host sleep 2
+host type hello
+host sleep 2
+host screendump launcher-$V
+host key ret
+check "launcher starts the macOS application through Quasar" wait_for 60 pgrep -u "$TU" -f "foot --hold .*quasar.* open org.quasaros.test.hello"
+host sleep 4
+host screendump application-$V
+
+if [ "$BOOT" -eq 1 ]; then
+    # Super+T switches to the light appearance, which the next boot keeps.
+    ppid=$(uctl show -P MainPID quasaros-panel.service)
+    host key meta_l-t
+    check "Super+T switches to light" wait_for 30 sh -c "test \"\$(readlink $H/.local/state/quasaros/xdg)\" = /usr/share/quasaros/xdg/light"
+    check "the panel restarts with it" wait_for 30 sh -c "p=\$(runuser -u $TU -- env XDG_RUNTIME_DIR=$RT systemctl --user show -P MainPID quasaros-panel.service); [ -n \"\$p\" ] && [ \"\$p\" != 0 ] && [ \"\$p\" != $ppid ]"
+    host sleep 8
+    host screendump desktop-light
+fi
+rm -r /usr/local/lib/quasar
 
 echo "CHECKS DONE boot=$BOOT pass=$pass fail=$fail"

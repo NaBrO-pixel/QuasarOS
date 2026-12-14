@@ -1,0 +1,83 @@
+.\" quasaros-session(1), QuasarOS desktop milestone D2 (docs/DESKTOP.md).
+.TH QUASAROS-SESSION 1 2026-12-14 "QuasarOS 0.1.0-dev" "QuasarOS"
+.SH NAME
+quasaros-session \- the QuasarOS Wayland desktop session
+.SH SYNOPSIS
+.B quasaros-session
+.SH DESCRIPTION
+.B quasaros-session
+is the command the login screen (greetd with tuigreet) runs after a user
+logs in. It:
+.IP 1. 4
+chooses the default appearance if the user has none
+.RB ( "quasaros-theme \-\-ensure" );
+.IP 2. 4
+puts the user's appearance first in
+.BR XDG_CONFIG_DIRS ,
+and sets
+.BR XDG_CURRENT_DESKTOP=QuasarOS:wlroots ,
+.B XDG_SESSION_TYPE=wayland
+and, when unset,
+.BR LANG=C.UTF-8 ;
+without a GPU render node it selects wlroots' software renderer;
+.IP 3. 4
+runs the labwc compositor with merged configuration, so files in
+.I ~/.config/labwc
+add to the QuasarOS ones;
+.IP 4. 4
+once labwc is ready, passes the session's environment to the user's
+systemd and D-Bus and starts
+.BR quasaros-session.target ,
+which starts the panel (waybar), the notification daemon (mako) and the
+wallpaper (swaybg) as the user units
+.BR quasaros-panel.service ,
+.B quasaros-notifications.service
+and
+.BR quasaros-wallpaper.service ;
+.IP 5. 4
+when labwc exits (Log Out in the desktop menu), stops them.
+.PP
+A user's own
+.I ~/.config/waybar
+or
+.I ~/.config/mako
+configuration replaces the QuasarOS one for that component.
+.SH KEYS
+.TP
+.B Super+Space
+Applications (fuzzel). Installed macOS applications that Quasar can run
+are listed too
+.RB ( quasar-app-entries (1)).
+.TP
+.B Super+Return
+Terminal (foot).
+.TP
+.B Super+T
+Switch between dark and light.
+.TP
+.B Super+Q
+Close the window.
+.TP
+.B Super+Up
+Maximize or restore the window.
+.PP
+labwc's own default bindings (for example Alt+Tab) also apply. A right
+click on the desktop opens the QuasarOS menu.
+.SH FILES
+.TP
+.I /usr/share/quasaros/xdg/{dark,light}
+The two appearances.
+.TP
+.I /usr/share/themes/QuasarOS-{Dark,Light}
+The window themes.
+.TP
+.I /etc/quasaros/greetd.toml
+The login screen's configuration, used by greetd through the drop-in
+.IR /usr/lib/systemd/system/greetd.service.d/quasaros.conf .
+.SH SEE ALSO
+.BR quasaros-theme (1),
+.BR labwc (1),
+.BR waybar (5),
+.BR fuzzel (1),
+.BR mako (1),
+.BR greetd (1)

@@ -22,7 +22,7 @@ import alloc.string.{String};
 import alloc.vec.{Vec};
 import std.heap.{Heap};
 import desktop.entries.entry;
-import desktop.entries.sys;
+import desktop.common.sys;
 
 constexpr i32 USAGE = 2;
 constexpr i32 QUASAR = 3;

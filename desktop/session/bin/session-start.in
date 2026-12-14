@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run by labwc once it is ready (quasaros-session --startup): pass the
+# session's environment to the user's systemd and D-Bus, then start the
+# session's units (panel, notifications, wallpaper).
+set -u
+V="WAYLAND_DISPLAY DISPLAY LABWC_PID XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XDG_CONFIG_DIRS LANG"
+dbus-update-activation-environment --systemd $V 2>/dev/null || systemctl --user import-environment $V
+exec systemctl --user start quasaros-session.target

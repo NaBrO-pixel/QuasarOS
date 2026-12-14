@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The QuasarOS logo. Original artwork for QuasarOS: a quasar's core,
+     accretion disk and jets in a rounded square. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="core" cx="128" cy="128" r="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffd58a"/>
+      <stop offset="0.3" stop-color="#f2a93b" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#f2a93b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="#0d1220"/>
+  <circle cx="128" cy="128" r="70" fill="url(#core)"/>
+  <g transform="rotate(-18 128 128)">
+    <path d="M128 128 L121 26 L135 26 Z" fill="#5fc9e6"/>
+    <path d="M128 128 L121 230 L135 230 Z" fill="#5fc9e6"/>
+    <ellipse cx="128" cy="128" rx="92" ry="20" fill="none" stroke="#f2a93b" stroke-width="7"/>
+  </g>
+  <circle cx="128" cy="128" r="12" fill="#ffd58a"/>
+</svg>

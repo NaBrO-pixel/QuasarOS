@@ -7,8 +7,9 @@ in a virtual machine.
 What it is not:
 - **Not an installer.** No program copies the system from live media onto
   another disk; you write the image itself to the target disk (§7).
-- **Not a desktop.** It boots to a text console. The desktop is the next
-  stage (brief §11).
+- **A first desktop only.** It boots to a login screen and the QuasarOS
+  Wayland session (`docs/DESKTOP.md` D2). System controls, settings and a
+  file manager are later desktop milestones.
 - **No change to what Quasar can run.** That is still small x86_64
   command-line Mach-O programs within the documented subsets.
 
@@ -24,13 +25,16 @@ packages:
 - `dbus`;
 - `libpam-systemd`, so that logins get a systemd user manager (the
   desktop's user units need one);
-- the packages `quasar-emulator`, `quasar-integration` and
-  `quasar-desktop` (`docs/DESKTOP.md` D1).
+- the packages `quasar-emulator`, `quasar-integration`, `quasar-desktop`
+  and `quasaros-session` (`docs/DESKTOP.md` D1, D2). `quasaros-session`
+  brings in its Debian dependencies: labwc, waybar, fuzzel, mako, foot,
+  swaybg, greetd and tuigreet, with Mesa, GTK 3 and Xwayland through their
+  own dependencies.
 
 `quasar-sdk` is left out because it pulls in clang and lld, about 400 MB.
 `config/image/image.conf` lists the packages. `manifest.txt`, written
 next to the image, lists every installed package with its version
-(169 packages in the verified build).
+(377 packages in the verified build; 169 before the session was added).
 
 No Debian file is replaced or diverted. The kernel, glibc, systemd and
 dpkg/APT are Debian's. The files QuasarOS adds are not owned by any
@@ -44,6 +48,7 @@ package:
 | `/etc/systemd/network/80-quasaros-wired.network` | `config/image/overlay` | DHCP on wired interfaces (systemd-networkd) |
 | `/etc/repart.d/50-root.conf` | `config/image/overlay` | grow the root partition to the disk |
 | `/etc/systemd/system/quasaros-firstboot.service` | `config/image/overlay` | root password on first boot (§4) |
+| `/etc/locale.conf` | `config/image/overlay` | `LANG=C.UTF-8`, so that the desktop's programs get UTF-8 without the `locales` package (glibc has `C.UTF-8` built in); `/etc/default/locale` is systemd's link to it |
 | ESP `loader/loader.conf` | `boot/loader.conf` | systemd-boot menu: 3 s timeout, no editor |
 
 The image keeps Debian's name in `/etc/os-release` and in the boot menu.
@@ -53,19 +58,24 @@ branding belongs to the desktop stage, which has to do it the Debian way
 
 ## 2. Disk layout and boot
 
-- **Disk:** GPT, 1 MiB aligned, `quasaros-amd64.img`, 2306 MiB.
+- **Disk:** GPT, 1 MiB aligned, `quasaros-amd64.img`, 3330 MiB.
   1. **ESP:** 256 MiB FAT32, mounted at `/efi`. It holds systemd-boot
      (`EFI/BOOT/BOOTX64.EFI` and `EFI/systemd/`), the loader
      configuration, one Boot Loader Specification entry per kernel
      (`loader/entries/quasaros-<version>.conf`), and the kernel and initrd
      (`quasaros/<version>/`).
-  2. **Root:** 2 GiB ext4, labelled `quasaros-root`. Its type is the
+  2. **Root:** 3 GiB ext4, labelled `quasaros-root`. Its type is the
      discoverable-partitions GUID for x86-64 roots.
 - **Boot path:** UEFI firmware → systemd-boot → Debian's kernel and initrd
   (initramfs-tools) → systemd. The root is named by `root=PARTUUID=...`.
 - **Console:** kernel and boot messages go to the screen and to the first
-  serial port (`console=ttyS0,115200 console=tty0`). Login prompts appear
-  on both.
+  serial port (`loglevel=4 console=ttyS0,115200 console=tty0`). The
+  kernel's notices, such as the audit log, are left out (`loglevel=4`),
+  because they would be drawn over the login screen. A text login prompt
+  appears on the serial port.
+- **Login screen:** greetd shows tuigreet on virtual terminal 7 and starts
+  the QuasarOS session (`docs/DESKTOP.md` DD-5). The image has no user
+  account besides root, so create one before logging in (§7).
 - **Kernel updates:** `bootctl is-installed` is true, so Debian's
   `zz-systemd-boot` hook runs `kernel-install`, which writes the new
   kernel and its entry to the ESP.
@@ -166,28 +176,79 @@ The results come back on the second serial port.
   after it is copied in (the directory is created at that point, so the
   path unit's watch on a missing directory is covered), it starts
   `/usr/bin/quasar`, and it goes when the bundle is removed.
+- the desktop session (`docs/DESKTOP.md` D2):
+  - greetd runs with QuasarOS's configuration, and tuigreet as `_greetd`;
+  - a user (`ada`, created on the first boot) logs in through the login
+    screen with keys typed by the host;
+  - labwc runs in a logind session on `seat0`;
+  - `quasaros-session.target` and the panel, notification and wallpaper
+    units are active;
+  - Debian's own `waybar.service` and `mako.service` are skipped in the
+    session, and one panel and one notification daemon run;
+  - labwc's `XDG_CONFIG_DIRS` starts with the user's appearance link, and
+    the link points to the expected appearance;
+  - foot and fuzzel accept their configuration;
+  - the bundle's entry is in the user's launcher entries;
+  - a notification sent over D-Bus is accepted and shown by mako;
+  - Super+Space opens the launcher, and typing `hello` and Enter starts
+    the macOS program through Quasar in a terminal.
 
-**The first boot also checks** that the first-boot unit ran. **The second
-also checks** that the machine ID and root password were kept and that the
-first-boot unit was skipped.
+The host takes screen dumps at the guest's request: the login screen, the
+desktop, the notification, the launcher and the application. It checks
+the following pixels against `desktop/session/palette`:
+- the panel's colour (within 3 per channel);
+- the wallpaper's colour near its darkest corner (within 16);
+- the notification's background (within 3).
+
+**How the guest drives the keyboard and the screen.** The guest prints
+`HOST type TEXT`, `HOST key KEYS`, `HOST sleep N` or `HOST screendump NAME`
+on its check port. `run.sh` carries the request out through QEMU's monitor
+(`sendkey`, `screendump`). It then answers `done REQUEST` on the guest's
+third serial port, a pipe. The guest waits for that answer, so each dump
+shows the screen at the point where it was requested.
+
+**The first boot also checks:**
+- that the first-boot unit ran;
+- that Super+T switches the user to the light appearance and restarts the
+  panel. The host then checks the light desktop's pixels.
+
+**The second also checks:**
+- that the machine ID and root password were kept, and that the first-boot
+  unit was skipped;
+- that the login screen remembers the user;
+- that the session starts in the light appearance chosen on the first
+  boot.
 
 **Verification record.** One run of `scripts/image-in-chroot.sh` on the
 tree as committed with this record, with the packages built by
 `quasar/packaging/build-in-chroot.sh` from the same tree (record in
 `quasar/packaging/README.md` §4). The host was an x86_64 container
-without KVM, so QEMU ran in software (TCG); each boot took about a minute.
+without KVM, so QEMU ran in software (TCG).
 
 | Step | Result |
 |---|---|
 | Refusal tests | 7 passed, 0 failed |
-| Image | 2306 MiB raw GPT image, 169 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, quasar-emulator, quasar-integration and quasar-desktop 0.1.0~dev) |
-| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797247620 identical (SHA-256 73e91294…eb7863d) |
-| Boot 1 (guest checks) | 39 passed, 0 failed |
-| Boot 2 (guest checks) | 41 passed, 0 failed |
-| Host-side checks | 7 passed, 0 failed (both boots powered off by themselves; login prompt on the serial console) |
+| Image | 3330 MiB raw GPT image, 377 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, labwc 0.8.3-1, waybar 0.12.0-1, greetd 0.10.3-4; quasar-emulator, quasar-integration, quasar-desktop and quasaros-session 0.1.0~dev) |
+| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797250339 identical (SHA-256 ad2ee5de…303588a0) |
+| Boot 1 (guest checks) | 65 passed, 0 failed |
+| Boot 2 (guest checks) | 66 passed, 0 failed |
+| Host-side checks | 15 passed, 0 failed (both boots powered off by themselves; the panel, wallpaper and notification pixels of the dark and light dumps; login prompt on the serial console) |
 
-The first run of the desktop checks found that root's user manager could
-not start: the image lacked `libpam-systemd`, so `pam_systemd.so` was
+**Findings of the session checks (D2).** The first runs found the following,
+each fixed before the run above:
+- `/etc/default/locale` is a link that systemd creates to
+  `/etc/locale.conf`, and copying the overlay through it failed. The
+  overlay now provides `/etc/locale.conf`.
+- Debian's `waybar.service` and `mako.service` would have run a second
+  panel and notification daemon (`docs/DESKTOP.md` DD-5).
+- Kernel audit messages were drawn over the login screen. Fixed with
+  `loglevel=4`.
+- The harness dropped the last character it typed.
+- Its requests ran behind the guest, so a dump could show a later moment.
+  Requests are now answered, and the guest waits for the answer (§5).
+
+The first run of the desktop entry checks (D1) found that root's user
+manager could not start: the image lacked `libpam-systemd`, so `pam_systemd.so` was
 missing and no systemd user manager could run for any user. The package was
 added (§3), and the run above is the one after that change.
 
@@ -221,6 +282,10 @@ qemu-system-x86_64 -machine q35 -m 2048 -smp 2 -enable-kvm \
   -drive file=quasaros-amd64.img,format=raw,if=virtio \
   -nic user,model=virtio-net-pci
 ```
+
+The image has only the root account. To use the desktop, log in as root on
+a text console (Ctrl+Alt+F2, or the serial port) and create a user, for
+example with `adduser NAME`; the login screen then accepts it.
 
 On a machine: write the image to a whole disk (`dd if=quasaros-amd64.img
 of=/dev/sdX bs=4M conv=fsync`; this erases the disk) and boot it in UEFI

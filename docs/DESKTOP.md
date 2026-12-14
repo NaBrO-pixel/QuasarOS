@@ -28,7 +28,7 @@ They are done in order. Each one ends with tests and a verification record.
 | Milestone | Content | Status |
 |---|---|---|
 | D1 Applications in launchers | `quasar-app-entries`: a freedesktop.org desktop entry for each installed bundle Quasar can run, refreshed by systemd user units; the `quasar-desktop` package | Done (§4) |
-| D2 Wayland session | a graphical session in the image: compositor, panel with launcher and task list, notifications, terminal, original theme (dark and light) and branding; boot-tested in QEMU with screenshots | Planned |
+| D2 Wayland session | a graphical session in the image: compositor, panel with launcher and task list, notifications, terminal, original theme (dark and light) and branding; boot-tested in QEMU with screenshots | Done (§5) |
 | D3 System controls | network (NetworkManager) and audio (PipeWire) controls in the panel; notification of new applications | Planned |
 | D4 Settings | a QuasarOS settings application (theme, display, network, sound, applications) | Planned |
 | D5 Files | a file manager; opening `.app` bundles in it runs them with Quasar | Planned |
@@ -105,12 +105,75 @@ They are done in order. Each one ends with tests and a verification record.
   Quasar's checks and error messages.
 - `TryExec` hides the entries if Quasar is uninstalled.
 
+**DD-5. How the session is assembled (D2).**
+- **Components:** DD-1's candidates were confirmed. A wallpaper program
+  (`swaybg`) and a greeter for greetd (`tuigreet`) were added. tuigreet is
+  a text login screen. A graphical greeter (`gtkgreet`) would need a
+  compositor of its own before login.
+- **Starting the session:** `quasaros-session` sets the environment and
+  runs labwc. labwc's start-up command imports the environment into the
+  user's systemd manager and starts `quasaros-session.target`. The target
+  pulls in the panel, notification and wallpaper services.
+  - **Why systemd user units:** a crashed panel is restarted, and the
+    session's programs are stopped when it ends.
+  - **Alternative:** labwc's `autostart` file, which runs the programs
+    once and does not restart them.
+- **Login:** greetd starts with QuasarOS's configuration through a
+  systemd drop-in (`greetd.service.d/quasaros.conf`, `--config
+  /etc/quasaros/greetd.toml`). Debian's `/etc/greetd/config.toml` is left
+  unchanged. Removing the package therefore leaves Debian's own
+  configuration in force.
+- **Debian's own units:** Debian's waybar and mako packages enable
+  `waybar.service` and `mako.service` in every graphical session, with
+  their default configuration. A drop-in
+  (`ConditionEnvironment=!XDG_SESSION_DESKTOP=quasaros`) skips them in the
+  QuasarOS session only, so each program runs once, with QuasarOS's files.
+  Other sessions keep Debian's behaviour.
+  - **Limit:** mako's D-Bus activation file is unchanged. A notification
+    sent before the session's units start would start mako without the
+    QuasarOS configuration. That case is not tested. The image test sends
+    its notification after start-up, and QuasarOS's mako shows it.
+- **Rendering:** without a GPU render node, the session asks wlroots for
+  its software renderer (`WLR_RENDERER=pixman`). That is the case in QEMU
+  with `-vga std`.
+
+**DD-6. How dark and light appearances work.**
+- **Options:**
+  1. Generate every program's configuration twice, once per palette, as
+     package data. Each user's choice is one symbolic link, placed first in
+     `XDG_CONFIG_DIRS`.
+  2. Write the configuration into each user's `~/.config` when the
+     appearance changes.
+  3. One configuration per program that reads colours at run time.
+- **Choice:** (1).
+  - Nothing is written into `~/.config`, so the user's own files there
+    still win.
+  - Switching is one atomic `rename` of a link.
+  - The data is checked at build time: contrast, syntax, and no unfilled
+    names.
+- **Why not the others:**
+  - (2) mixes generated and user files.
+  - (3) is not possible: labwc, foot, fuzzel and mako take fixed colours.
+- **Programs that do not search `XDG_CONFIG_DIRS`:** waybar and mako. Their
+  units pass the files on the command line, unless the user has their own
+  file in `~/.config`.
+- **The default is dark.** The choice is kept per user in
+  `~/.local/state/quasaros/xdg`.
+- **The tool:** `quasaros-theme` sets the link and asks the running
+  session to reload. That means `labwc --reconfigure`, then restarting the
+  panel, notification and wallpaper units. The panel's ◐ button,
+  Super+T, and the desktop menu all run it.
+
 ## 3. Code
 
-`desktop/` (`desktop/README.md`). The D1 program is NovaC. It calls glibc
-directly for what NovaC's standard library lacks yet (environment,
-`popen`, `mkdir`, `opendir`, `rename`), as the emulator does. No C or C++
-is used.
+`desktop/` (`desktop/README.md`).
+- **NovaC programs:** `quasar-app-entries` (D1) and `quasaros-theme` (D2).
+  They call glibc directly for what NovaC's standard library lacks yet
+  (environment, `popen`, `mkdir`, `opendir`, `rename`, `symlink`,
+  `readlink`), as the emulator does. No C or C++ is used.
+- **Shell:** the session's three start-up scripts are POSIX shell. They
+  set the environment and `exec` programs, which NovaC cannot do yet
+  (`desktop/session/README.md`).
 
 ## 4. D1 verification record
 
@@ -157,3 +220,46 @@ user manager and check the following:
 Boot 1 passed 39 checks and boot 2 passed 41. This check found that the
 image lacked `libpam-systemd`, without which no user manager starts; the
 image now includes it.
+
+## 5. D2 verification record
+
+The record below is from 2026-12-14. It covers one run of the package build
+(`quasar/packaging/README.md` §4) and one run of the image test
+(`docs/IMAGE.md` §5) on the tree as committed with this record.
+
+| Check | Result |
+|---|---|
+| `desktop/tests/test_theme.nc`: variants, paths, link targets, data directory | 37 passed |
+| `desktop/tests/theme.sh`: `quasaros-theme` with stand-in `labwc` and `systemctl` (showing, setting, toggling, `--ensure`, reloading, custom links, missing data, files in the way, usage errors) | 45 passed |
+| `desktop/tests/session.sh` in the Debian 13 chroot: palettes, contrast, both generated appearances, XML, JSONC and TOML syntax, the scripts, the session entry with `desktop-file-validate` | 45 passed |
+| `desktop/tests/units.sh`: `systemd-analyze verify` of the session units, the greetd drop-in and the drop-in for Debian's waybar and mako units, with broken copies reported | 30 passed |
+| Package tests: the session package's files, conffile, drop-ins and dependencies, the installed `quasaros-theme`, purge | part of 79 passed |
+| Image, boot 1 (guest checks) | 65 passed |
+| Image, boot 2 (guest checks) | 66 passed |
+| Image, host-side checks (pixels of the screen dumps, among others) | 15 passed |
+
+**What the image test does** in both boots:
+- logs in through the login screen;
+- checks the session's processes and units;
+- sends a notification;
+- opens the launcher with Super+Space;
+- starts the Hello bundle from it. The terminal shows the program's
+  output, run by Quasar.
+
+In boot 1, Super+T switches to the light appearance. Boot 2 starts in
+light and remembers the user name. The screen dumps were also looked at
+by eye. They show:
+- the login screen;
+- the dark and light desktops, with panel and wallpaper;
+- the notification;
+- the launcher, listing "Hello";
+- the program's output in foot.
+
+**Not tested:**
+- real hardware and GPUs (QEMU's `-vga std` with the software renderer
+  only);
+- other screen sizes than 1280×800;
+- the tray, which has no item in the test;
+- logging out from the desktop menu;
+- the activation race in DD-5;
+- keyboard layouts other than US (QEMU's `sendkey`).

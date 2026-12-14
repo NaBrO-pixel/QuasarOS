@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=QuasarOS
+Comment=The QuasarOS desktop (labwc, Wayland)
+Exec=@BINDIR@/quasaros-session

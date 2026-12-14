@@ -7,9 +7,12 @@ desktop stack and replace none of it.
 | Path | What | Milestone |
 | --- | --- | --- |
 | `entries/` | `quasar-app-entries`: a desktop entry for each installed `.app` bundle Quasar can run (NovaC) | D1 |
-| `systemd/` | user units that run it at login and when an applications directory changes | D1 |
-| `man/` | manual page | D1 |
-| `tests/` | unit tests (`test_entry.nc`), command tests (`run.sh`), unit-file checks (`units.sh`) | D1 |
+| `systemd/` | user units that run it at login and when an applications directory changes; the session's units | D1, D2 |
+| `theme/` | `quasaros-theme`: shows and sets the appearance, dark or light (NovaC) | D2 |
+| `session/` | the QuasarOS Wayland session: configuration, palettes, window themes, artwork, login screen (`session/README.md`) | D2 |
+| `common/` | glibc declarations shared by the programs (`sys.nc`) | D1, D2 |
+| `man/` | manual pages | D1, D2 |
+| `tests/` | unit tests (`test_entry.nc`, `test_theme.nc`), command tests (`run.sh`, `theme.sh`), session files (`session.sh`), unit-file checks (`units.sh`) | D1, D2 |
 
 ## Build, test, install
 
@@ -28,7 +31,10 @@ make -C desktop NCC=/path/to/ncc install PREFIX=/usr/local
 The tests need a built `quasar` (default: the emulator's build directory).
 `desktop-file-validate` (Debian package `desktop-file-utils`) and
 `systemd-analyze` are used when installed; without them those checks are
-reported as not run. The Debian package is `quasar-desktop` (`debian/`).
+reported as not run. The Debian packages are `quasar-desktop` (the
+entries) and `quasaros-session` (the session and `quasaros-theme`), in
+`debian/`. `make install` installs both parts; `install-entries` and
+`install-session` install one.
 
 ## quasar-app-entries
 
@@ -69,8 +75,8 @@ X-Quasar-Generated=true
 
 The program is NovaC. NovaC's standard library has no environment access,
 directory creation, directory listing, rename or process creation yet, so
-`entries/sys.nc` declares those glibc functions (`getenv`, `popen`,
-`mkdir`, `opendir`/`readdir`, `rename`) itself, as the emulator's `system/`
+`common/sys.nc` declares those glibc functions (`getenv`, `popen`,
+`mkdir`, `opendir`/`readdir`, `rename`, `symlink`, `readlink`) itself, as the emulator's `system/`
 layer does. No C or C++ is used.
 
 ### Limits

@@ -16,7 +16,8 @@ programs within the documented subsets.
 | I4 System image | a bootable QuasarOS disk image built with Debian's tools (`config/image/`, `boot/`, `scripts/build-image.sh`) | Done and boot-tested in QEMU, reproducible (`docs/IMAGE.md`). An installer, BIOS boot and Secure Boot are planned (`docs/IMAGE.md` §9). |
 
 The desktop (the brief's §11) follows I1–I4. Its plan, milestones and
-decisions are in `docs/DESKTOP.md`. `quasar-desktop` is its first package.
+decisions are in `docs/DESKTOP.md`. Its packages are `quasar-desktop` and
+`quasaros-session`.
 
 ## 2. Packages
 
@@ -28,12 +29,16 @@ decisions are in `docs/DESKTOP.md`. `quasar-desktop` is its first package.
 | `quasar-integration` | `quasar-exec` and the binfmt_misc rule (`quasar/integration/`) | Built and tested |
 | `quasar-runtime` | — | **Not created.** Quasar's runtime and frameworks are linked into the `quasar` binary (`quasar/emulator/docs/ARCHITECTURE.md`), so the package would be empty. It will be created when runtime libraries ship on their own, for example for the SDK's planned Linux-native target (`SDK_ARCHITECTURE.md` §3). |
 | `quasar-desktop` | `quasar-app-entries` and its systemd user units (`desktop/`, `docs/DESKTOP.md` D1) | Built and tested |
+| `quasaros-session` | the QuasarOS Wayland session: configuration and appearances for Debian's labwc, waybar, fuzzel, mako, foot and greetd; `quasaros-theme` (`desktop/session/`, `docs/DESKTOP.md` D2) | Built and tested |
 
 The packages need nothing but stock Debian 13:
 - `quasar-emulator` depends only on glibc.
 - `quasar-sdk` depends on `clang-18` and `lld-18`.
 - `quasar-integration` works with Debian's systemd or binfmt-support.
 - `quasar-desktop` depends on glibc and `quasar-emulator`.
+- `quasaros-session` depends on glibc and Debian 13's desktop packages. It
+  configures greetd through a systemd drop-in and its own file in
+  `/etc/quasaros`, not by editing greetd's configuration.
 
 None of them replaces or diverts a Debian file. The kernel, glibc, systemd
 and dpkg/APT are used as Debian ships them.

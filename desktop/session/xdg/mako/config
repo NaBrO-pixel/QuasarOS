@@ -1,0 +1,17 @@
+# QuasarOS notifications, @VARIANT@ variant (mako(5)).
+font=DejaVu Sans 10
+background-color=@SURFACE@
+text-color=@TEXT@
+border-color=@ACCENT@
+progress-color=over @JET@
+border-size=1
+border-radius=8
+padding=12
+margin=12
+width=360
+default-timeout=8000
+anchor=top-right
+
+[urgency=critical]
+border-color=@URGENT@
+default-timeout=0

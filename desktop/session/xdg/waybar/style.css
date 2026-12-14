@@ -1,0 +1,43 @@
+/* QuasarOS panel, @VARIANT@ variant (waybar-styles(5)). */
+* {
+    font-family: "DejaVu Sans", sans-serif;
+    font-size: 13px;
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+}
+window#waybar {
+    background-color: @SURFACE@;
+    color: @TEXT@;
+    border-bottom: 1px solid @BORDER@;
+}
+#custom-launcher {
+    background-color: @ACCENT@;
+    color: @ACCENT_TEXT@;
+    font-weight: bold;
+    padding: 0 14px;
+}
+#taskbar button {
+    color: @MUTED@;
+    padding: 0 10px;
+    border-bottom: 2px solid transparent;
+}
+#taskbar button.active {
+    color: @TEXT@;
+    background-color: @SURFACE_ALT@;
+    border-bottom: 2px solid @JET@;
+}
+#taskbar button:hover {
+    background-color: @SURFACE_ALT@;
+}
+#custom-theme, #clock, #tray {
+    padding: 0 10px;
+}
+#custom-theme {
+    color: @JET@;
+}
+tooltip {
+    background-color: @SURFACE@;
+    border: 1px solid @BORDER@;
+    color: @TEXT@;
+}

@@ -29,7 +29,7 @@ J=$(mktemp -d "$C/build/image.XXXXXX")
 JR=/build/${J##*/}
 mkdir "$J/src" "$J/debs"
 (cd "$TOP" && tar --exclude=./build --exclude=./.git -cf - .) | tar -xf - -C "$J/src"
-cp "$D"/quasar-*.deb "$J/debs/"
+cp "$D"/quasar-*.deb "$D"/quasaros-*.deb "$J/debs/"
 for m in proc dev; do mountpoint -q "$C/$m" || mount --bind "/$m" "$C/$m"; done
 in_chroot() { chroot "$C" /bin/sh -c "$1"; }
 if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
@@ -57,5 +57,5 @@ cp --sparse=always "$J/out/quasaros-amd64.img" "$OUT/"
 echo "== image tests"
 in_chroot "sh $JR/src/tests/image/run.sh $JR/out/quasaros-amd64.img $(ls "$J"/debs/quasar-sdk_*.deb | sed "s|^$J|$JR|") $JR/test" 2>&1 \
     | grep -v '^ext2fs_check_if_mount' | tee "$OUT/test.log"
-cp "$J"/test/serial-*.txt "$J"/test/checks-*.txt "$OUT/" 2>/dev/null || true
+cp "$J"/test/serial-*.txt "$J"/test/checks-*.txt "$J"/test/shot-*.ppm "$OUT/" 2>/dev/null || true
 grep -q "image tests: .* 0 failed" "$OUT/test.log"

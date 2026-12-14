@@ -1,0 +1,20 @@
+#!/bin/sh
+# component NAME XDG: run one session component with the QuasarOS
+# configuration in XDG (the user's link, quasaros-theme(1)), unless the
+# user has a configuration of their own for it.
+set -u
+[ $# -eq 2 ] || { echo "usage: component panel|notifications|wallpaper XDG" >&2; exit 2; }
+C=${XDG_CONFIG_HOME:-$HOME/.config}
+case $1 in
+panel)
+    if [ -e "$C/waybar/config" ] || [ -e "$C/waybar/config.jsonc" ]; then exec waybar; fi
+    exec waybar -c "$2/waybar/config.jsonc" -s "$2/waybar/style.css" ;;
+notifications)
+    if [ -e "$C/mako/config" ]; then exec mako; fi
+    exec mako --config "$2/mako/config" ;;
+wallpaper)
+    exec swaybg -m fill -i "$2/quasaros/wallpaper.svg" ;;
+*)
+    echo "component: unknown component '$1'" >&2
+    exit 2 ;;
+esac

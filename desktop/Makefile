@@ -1,15 +1,17 @@
 # QuasarOS desktop components (README.md). Run from this directory or with
 # `make -C desktop`.
 #
-# Needs: GNU make, NovaC's `ncc` and glibc. Everything is written under
-# $(OUT).
+# Needs: GNU make, NovaC's `ncc`, glibc and sed. Everything is written
+# under $(OUT).
 #
-#   make            build $(OUT)/quasar-app-entries
+#   make            build quasar-app-entries, quasaros-theme and the two
+#                   appearance variants of the session (session/)
 #   make test QUASAR=path/to/quasar
-#                   unit tests and tests/run.sh (QUASAR defaults to the
-#                   emulator's build, ../quasar/emulator/build/out/quasar)
-#   make install    install under $(DESTDIR)$(PREFIX): the program, its
-#                   manual page and the systemd user units
+#                   unit tests, tests/run.sh, tests/theme.sh,
+#                   tests/session.sh and tests/units.sh (QUASAR defaults to
+#                   the emulator's build, ../quasar/emulator/build/out/quasar)
+#   make install    install-entries and install-session under
+#                   $(DESTDIR)$(PREFIX)
 #   make clean
 
 NCC ?= ncc
@@ -17,11 +19,16 @@ OUT ?= build/out
 NCFLAGS ?= -O2
 PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
-MANDIR ?= $(PREFIX)/share/man
-# systemd reads user units from /usr/lib/systemd/user and, for local
-# installs, /usr/local/lib/systemd/user (systemd.unit(5)).
+SBINDIR ?= /usr/sbin
+LIBEXECDIR ?= $(PREFIX)/libexec
+DATADIR ?= $(PREFIX)/share
+MANDIR ?= $(DATADIR)/man
+SYSCONFDIR ?= $(PREFIX)/etc
+# systemd reads units from /usr/lib/systemd/{user,system} and, for local
+# installs, /usr/local/lib/systemd/{user,system} (systemd.unit(5)).
 USERUNITDIR ?= $(PREFIX)/lib/systemd/user
-# The directory holding the quasar program the units run.
+SYSTEMUNITDIR ?= $(PREFIX)/lib/systemd/system
+# The directory holding the quasar program the entry units run.
 QUASAR_BINDIR ?= $(BINDIR)
 # The package applications directory Quasar searches for that program
 # (quasar/emulator/docs/APPLICATIONS.md): <install>/lib/quasar/Applications.
@@ -32,13 +39,26 @@ HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 ROOT := $(abspath $(HERE)/..)
 NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT)
 QUASAR ?= $(ROOT)/quasar/emulator/build/out/quasar
-SUBST = sed -e 's|@BINDIR@|$(BINDIR)|g' -e 's|@QUASAR_BINDIR@|$(QUASAR_BINDIR)|g' -e 's|@QUASAR_PKGAPPS@|$(QUASAR_PKGAPPS)|g'
+SUBST = sed -e 's|@BINDIR@|$(BINDIR)|g' -e 's|@SBINDIR@|$(SBINDIR)|g' -e 's|@LIBEXECDIR@|$(LIBEXECDIR)|g' \
+	-e 's|@SYSCONFDIR@|$(SYSCONFDIR)|g' -e 's|@QUASAR_BINDIR@|$(QUASAR_BINDIR)|g' -e 's|@QUASAR_PKGAPPS@|$(QUASAR_PKGAPPS)|g'
 
-ENTRIES := $(wildcard $(HERE)/entries/*.nc)
+COMMON := $(wildcard $(HERE)/common/*.nc)
+ENTRIES := $(wildcard $(HERE)/entries/*.nc) $(COMMON)
+THEME := $(wildcard $(HERE)/theme/*.nc) $(COMMON)
 
-.PHONY: all test install clean check-ncc
+# The session's appearance: every template in session/xdg is filled once
+# per palette in session/palette (NAME=#rrggbb gives @NAME@ and, without
+# the '#', @NAME_RAW@).
+S := $(HERE)/session
+VARIANTS := dark light
+TEMPLATES := labwc/rc.xml labwc/menu.xml waybar/config.jsonc waybar/style.css mako/config \
+	fuzzel/fuzzel.ini foot/foot.ini quasaros/wallpaper.svg
+GEN := $(OUT)/session
+UNITS := quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service
 
-all: $(OUT)/quasar-app-entries
+.PHONY: all test install install-entries install-session clean check-ncc
+
+all: $(OUT)/quasar-app-entries $(OUT)/quasaros-theme $(GEN)/stamp
 
 check-ncc:
 	@command -v $(NCC) >/dev/null 2>&1 || { echo "error: '$(NCC)' not found; build NovaC and set NCC=/path/to/ncc" >&2; exit 1; }
@@ -47,23 +67,79 @@ $(OUT)/quasar-app-entries: $(ENTRIES) | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $(HERE)/entries/main.nc -o $@
 
+$(OUT)/quasaros-theme: $(THEME) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $(HERE)/theme/main.nc -o $@
+
 $(OUT)/test_entry: $(HERE)/tests/test_entry.nc $(ENTRIES) | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $< -o $@
 
-test: $(OUT)/quasar-app-entries $(OUT)/test_entry
+$(OUT)/test_theme: $(HERE)/tests/test_theme.nc $(THEME) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@
+
+$(GEN)/stamp: $(addprefix $(S)/xdg/,$(TEMPLATES)) $(S)/themes/themerc $(wildcard $(S)/palette/*.env)
+	rm -rf $(GEN)
+	set -e; for v in $(VARIANTS); do \
+	    p=$(S)/palette/$$v.env; \
+	    { sed -n 's/^\([A-Z_]*\)=#\{0,1\}\(.*\)$$/s|@\1_RAW@|\2|g/p' $$p; \
+	      sed -n 's/^\([A-Z_]*\)=\(.*\)$$/s|@\1@|\2|g/p' $$p; } > $(GEN).$$v.sed; \
+	    for t in $(TEMPLATES); do \
+	        mkdir -p $$(dirname $(GEN)/xdg/$$v/$$t); \
+	        sed -f $(GEN).$$v.sed $(S)/xdg/$$t > $(GEN)/xdg/$$v/$$t; \
+	    done; \
+	    title=$$(sed -n 's/^VARIANT_TITLE=//p' $$p); \
+	    mkdir -p $(GEN)/themes/QuasarOS-$$title/labwc; \
+	    sed -f $(GEN).$$v.sed $(S)/themes/themerc > $(GEN)/themes/QuasarOS-$$title/labwc/themerc; \
+	    rm $(GEN).$$v.sed; \
+	done
+	@if grep -rn '@[A-Z_]*@' $(GEN); then echo "error: unfilled template variables (above)" >&2; exit 1; fi
+	touch $@
+
+test: all $(OUT)/test_entry $(OUT)/test_theme
 	$(OUT)/test_entry
+	$(OUT)/test_theme
 	@test -x "$(QUASAR)" || { echo "error: no quasar at $(QUASAR); build the emulator or set QUASAR" >&2; exit 2; }
 	sh $(HERE)/tests/run.sh $(OUT)/quasar-app-entries $(abspath $(QUASAR)) $(abspath $(OUT))/entries-test
-	sh $(HERE)/tests/units.sh $(HERE)/systemd $(OUT)/quasar-app-entries $(abspath $(QUASAR))
+	sh $(HERE)/tests/theme.sh $(OUT)/quasaros-theme $(abspath $(GEN)) $(abspath $(OUT))/theme-test
+	sh $(HERE)/tests/session.sh $(HERE) $(abspath $(GEN))
+	sh $(HERE)/tests/units.sh $(HERE) $(OUT)/quasar-app-entries $(abspath $(QUASAR))
 
-install: $(OUT)/quasar-app-entries
+install: install-entries install-session
+
+# quasar-desktop: desktop entries for Quasar's applications (D1).
+install-entries: $(OUT)/quasar-app-entries
 	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1 $(DESTDIR)$(USERUNITDIR)
 	install -m 0755 $(OUT)/quasar-app-entries $(DESTDIR)$(BINDIR)/quasar-app-entries
 	install -m 0644 $(HERE)/man/quasar-app-entries.1 $(DESTDIR)$(MANDIR)/man1/quasar-app-entries.1
 	for u in quasar-app-entries.service quasar-app-entries.path; do \
 	    $(SUBST) $(HERE)/systemd/$$u.in > $(DESTDIR)$(USERUNITDIR)/$$u && chmod 0644 $(DESTDIR)$(USERUNITDIR)/$$u || exit 1; \
 	done
+
+# quasaros-session: the QuasarOS Wayland session (D2).
+install-session: $(OUT)/quasaros-theme $(GEN)/stamp
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(LIBEXECDIR)/quasaros $(DESTDIR)$(MANDIR)/man1 \
+	    $(DESTDIR)$(USERUNITDIR) $(DESTDIR)$(SYSTEMUNITDIR)/greetd.service.d $(DESTDIR)$(SYSCONFDIR)/quasaros \
+	    $(DESTDIR)$(DATADIR)/quasaros/branding $(DESTDIR)$(DATADIR)/wayland-sessions $(DESTDIR)$(DATADIR)/themes
+	install -m 0755 $(OUT)/quasaros-theme $(DESTDIR)$(BINDIR)/quasaros-theme
+	$(SUBST) $(S)/bin/quasaros-session.in > $(DESTDIR)$(BINDIR)/quasaros-session
+	$(SUBST) $(S)/bin/session-start.in > $(DESTDIR)$(LIBEXECDIR)/quasaros/session-start
+	$(SUBST) $(S)/bin/component.in > $(DESTDIR)$(LIBEXECDIR)/quasaros/component
+	chmod 0755 $(DESTDIR)$(BINDIR)/quasaros-session $(DESTDIR)$(LIBEXECDIR)/quasaros/session-start $(DESTDIR)$(LIBEXECDIR)/quasaros/component
+	cp -R $(GEN)/xdg $(DESTDIR)$(DATADIR)/quasaros/
+	cp -R $(GEN)/themes/. $(DESTDIR)$(DATADIR)/themes/
+	find $(DESTDIR)$(DATADIR)/quasaros/xdg $(DESTDIR)$(DATADIR)/themes -type d -exec chmod 0755 {} + -o -type f -exec chmod 0644 {} +
+	install -m 0644 $(S)/branding/quasaros-logo.svg $(DESTDIR)$(DATADIR)/quasaros/branding/quasaros-logo.svg
+	$(SUBST) $(S)/quasaros.desktop.in > $(DESTDIR)$(DATADIR)/wayland-sessions/quasaros.desktop
+	install -m 0644 $(S)/systemd/quasaros-session.target $(DESTDIR)$(USERUNITDIR)/quasaros-session.target
+	for u in waybar mako; do install -D -m 0644 $(S)/systemd/stock-off.conf $(DESTDIR)$(USERUNITDIR)/$$u.service.d/quasaros.conf || exit 1; done
+	for u in $(UNITS); do $(SUBST) $(S)/systemd/$$u.in > $(DESTDIR)$(USERUNITDIR)/$$u || exit 1; done
+	$(SUBST) $(S)/greetd/greetd.toml.in > $(DESTDIR)$(SYSCONFDIR)/quasaros/greetd.toml
+	$(SUBST) $(S)/greetd/quasaros.conf.in > $(DESTDIR)$(SYSTEMUNITDIR)/greetd.service.d/quasaros.conf
+	chmod 0644 $(DESTDIR)$(DATADIR)/wayland-sessions/quasaros.desktop $(addprefix $(DESTDIR)$(USERUNITDIR)/,$(UNITS)) \
+	    $(DESTDIR)$(SYSCONFDIR)/quasaros/greetd.toml $(DESTDIR)$(SYSTEMUNITDIR)/greetd.service.d/quasaros.conf
+	install -m 0644 $(S)/man/quasaros-session.1 $(S)/man/quasaros-theme.1 $(DESTDIR)$(MANDIR)/man1/
 
 clean:
 	rm -rf $(OUT)

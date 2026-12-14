@@ -10,6 +10,7 @@
 /debian/quasar-sdk/
 /debian/quasar-integration/
 /debian/quasar-desktop/
+/debian/quasaros-session/
 # desktop/Makefile's default output directory.
 /desktop/build/
 /debian/tmp/

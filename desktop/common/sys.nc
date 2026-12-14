@@ -1,8 +1,8 @@
-// desktop.entries.sys: the host calls quasar-app-entries needs that NovaC's
+// desktop.common.sys: the host calls the desktop programs need that NovaC's
 // standard library does not have yet (environment, running a command,
-// directories, rename), made directly to glibc as the emulator's system/
+// directories, rename, symbolic links), made directly to glibc as the emulator's system/
 // layer does. Every call checks its result; errors carry errno.
-@mode(controlled) module desktop.entries.sys;
+@mode(controlled) module desktop.common.sys;
 import core.ffi;
 import alloc.string.{String};
 import alloc.vec.{Vec};
@@ -20,6 +20,8 @@ extern "C" {
     c_int closedir(c_void* dir);
     c_char* strerror(c_int code);
     c_int* __errno_location();
+    c_int symlink(const c_char* target, const c_char* path);
+    isize readlink(const c_char* path, u8* buf, usize size);
 }
 
 public i32 errno() { unsafe { return i32(*__errno_location()); } }
@@ -132,4 +134,37 @@ public i32 names(str path, Vec<String<Heap>, Heap>& out) {
         out->push(String::<Heap>.from(name, Heap.new()));
     }
     return 0;
+}
+
+// symlink(2): a symbolic link at path pointing to target. 0, or -errno.
+public i32 make_link(str target, str path) {
+    u8[4096] a = {};
+    u8[4096] b = {};
+    if (ffi.to_cstr(target, &mut a) is some(ct)) {
+        if (ffi.to_cstr(path, &mut b) is some(cp)) {
+            c_int r = 0;
+            unsafe { r = symlink(ct, cp); }
+            return r == 0 ? 0 : -errno();
+        }
+    }
+    return -22;
+}
+
+// readlink(2): the target of the symbolic link at path, replacing out's
+// contents. 0, or -errno (-22, EINVAL, when path is not a link; -2,
+// ENOENT, when it does not exist).
+public i32 link_target(str path, String<Heap>& out) {
+    u8[4096] a = {};
+    u8[4096] t = {};
+    if (ffi.to_cstr(path, &mut a) is some(cp)) {
+        isize n = 0;
+        unsafe { n = readlink(cp, &mut t[0], 4096); }
+        if (n < 0) return -errno();
+        if (n >= 4096) return -36;   // ENAMETOOLONG
+        str all = &t;
+        out->clear();
+        out->push_str(all.sub(0, usize(n)));
+        return 0;
+    }
+    return -22;
 }

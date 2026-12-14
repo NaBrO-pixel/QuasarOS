@@ -12,6 +12,7 @@ decisions behind them are in `../../docs/INTEGRATION.md`.
 | `quasar-sdk` | all | this repository | `/usr/lib/quasar/sdk`, `/usr/bin/quasar-cc` and `quasar-ncc` (links), `quasar-cc(1)`, `quasar-ncc(1)` |
 | `quasar-integration` | all | this repository | `/usr/libexec/quasar/quasar-exec`, `/usr/lib/binfmt.d/quasar-macho.conf`, `/usr/share/binfmts/quasar-macho` |
 | `quasar-desktop` | amd64 | this repository, `desktop/` | `/usr/bin/quasar-app-entries`, `quasar-app-entries(1)`, the user units `quasar-app-entries.{service,path}` in `/usr/lib/systemd/user` (enabled for all users) |
+| `quasaros-session` | amd64 | this repository, `desktop/` | the QuasarOS Wayland session: `/usr/bin/quasaros-session`, `/usr/bin/quasaros-theme`, `/usr/libexec/quasaros`, `/usr/share/quasaros` (both appearances, artwork), the window themes `/usr/share/themes/QuasarOS-{Dark,Light}`, the session entry `/usr/share/wayland-sessions/quasaros.desktop`, the user units `quasaros-*` in `/usr/lib/systemd/user`, the login configuration `/etc/quasaros/greetd.toml` (a conffile) and the drop-in `greetd.service.d/quasaros.conf`, two manual pages |
 
 Each amd64 package also gets a `-dbgsym` package.
 
@@ -22,6 +23,10 @@ Each amd64 package also gets a `-dbgsym` package.
 - **Dependencies:**
   - `quasar-sdk` depends on `clang-18` and `lld-18`.
   - `quasar-ncc` also needs `novac`, which is suggested, not required.
+  - `quasaros-session` depends on the Debian programs it configures
+    (`labwc`, `waybar`, `fuzzel`, `mako-notifier`, `foot`, `swaybg`,
+    `greetd`, `tuigreet`), `fonts-dejavu-core`, `librsvg2-common` (SVG
+    wallpaper), `dbus-user-session` and `libpam-systemd`.
 - **Manual pages:** written by hand, in the emulator's `docs/man/` and in
   NovaC's `docs/ncc.1`. The install tests check that they name every
   command and option of the programs' `--help`.
@@ -72,7 +77,7 @@ checks:
 
 1. That `dpkg` refuses to configure `quasar-sdk` while `quasar-emulator`
    is missing.
-2. That the four packages install with `apt-get`.
+2. That the five packages install with `apt-get`.
 3. `quasar version` and `quasar doctor`, which must report a usable host.
 4. That `/usr/bin/quasar-cc` and `/usr/bin/quasar-ncc` build the SDK's C
    and NovaC samples, and that the installed `quasar` runs them.
@@ -83,14 +88,19 @@ checks:
    the bundles.
 6. That the `quasar-desktop` user units are installed and enabled for all
    users (`/etc/systemd/user/default.target.wants`).
-7. With binfmt-support, binfmt_misc mounted:
+7. That `quasaros-session` installs its programs, both appearances, the
+   window themes, the session entry, the login configuration (as a
+   conffile) and the greetd drop-in, that its dependencies are installed,
+   and that the installed `quasaros-theme` finds its data and sets a
+   user's appearance.
+8. With binfmt-support, binfmt_misc mounted:
    - the postinst registered `quasar-macho` with the right interpreter;
    - `./hello Ada` starts directly;
    - with systemd's tools installed, `systemd-binfmt` registers the same
      rule from the `binfmt.d` file, and the program starts with it;
    - after `apt-get remove quasar-integration`, the rule is gone and the
      program no longer starts.
-8. That after `apt-get purge` of all four, none of their files or
+9. That after `apt-get purge` of all five, none of their files or
    directories remain, including binfmt-support's state in
    `/var/lib/binfmts`.
 
@@ -113,10 +123,10 @@ committed with this record.
 | Quasar build: emulator unit tests | 771 checks in 14 programs, all passed |
 | Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 35, 17, 87 passed |
 | Quasar build: install tests | 25 passed |
-| Quasar build: integration tests | 27 passed. The live binfmt_misc registration was skipped, because the script mounts binfmt_misc in the chroot only after the build; the package tests below register it live |
-| Quasar build: desktop tests | `test_entry` 63, `run.sh` 51 (with `desktop-file-validate`), `units.sh` 9 passed |
-| Package tests (§3) | 52 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, and the live binfmt_misc registration) |
-| Repository tests (§5) | 28 passed, 0 failed |
+| Quasar build: integration tests | 30 passed, including the live binfmt_misc registration. binfmt_misc was still mounted in the chroot from an earlier run; on a fresh chroot the script mounts it only after the build, and those 3 checks are skipped (27 passed) |
+| Quasar build: desktop tests | `test_entry` 63, `test_theme` 37, `run.sh` 51 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 45, `units.sh` 30 passed |
+| Package tests (§3) | 79 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package, and the live binfmt_misc registration) |
+| Repository tests (§5) | 29 passed, 0 failed |
 
 Lintian reports only errors of one kind, in every package: `bogus-mail-host`,
 for the Maintainer, Changed-By and changelog fields. These are the
