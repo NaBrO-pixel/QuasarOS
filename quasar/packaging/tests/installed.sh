@@ -113,7 +113,7 @@ for u in quasar-app-entries.service quasar-app-entries.path; do
     [ -f "/usr/lib/systemd/user/$u" ] && ok || bad "/usr/lib/systemd/user/$u missing"
     [ -L "/etc/systemd/user/default.target.wants/$u" ] && ok || bad "$u not enabled for users"
 done
-grep -qx 'ExecStart=/usr/bin/quasar-app-entries -q --quasar /usr/bin/quasar' /usr/lib/systemd/user/quasar-app-entries.service \
+grep -qx 'ExecStart=/usr/bin/quasar-app-entries -q --notify --quasar /usr/bin/quasar' /usr/lib/systemd/user/quasar-app-entries.service \
     && ok || bad "service ExecStart"
 grep -qx 'PathChanged=/usr/lib/quasar/Applications' /usr/lib/systemd/user/quasar-app-entries.path && ok || bad "path unit watches /usr/lib"
 
@@ -132,6 +132,7 @@ grep -qx 'ExecStart=/usr/sbin/greetd --config /etc/quasaros/greetd.toml' /usr/li
 for u in waybar mako; do
     grep -qx 'ConditionEnvironment=!XDG_SESSION_DESKTOP=quasaros' /usr/lib/systemd/user/$u.service.d/quasaros.conf && [ -f /usr/lib/systemd/user/$u.service ] && ok || bad "$u.service drop-in"
 done
+command -v wpctl >/dev/null && command -v pulsemixer >/dev/null && [ -x /usr/bin/pipewire-pulse ] && ok || bad "sound dependencies not installed"
 [ -x /usr/sbin/greetd ] && command -v labwc >/dev/null && command -v tuigreet >/dev/null && ok || bad "session dependencies not installed"
 mkdir -p "$W/thome"
 th() { env -i PATH=/usr/bin:/bin HOME="$W/thome" quasaros-theme "$@"; }

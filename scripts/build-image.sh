@@ -70,7 +70,7 @@ mmdebstrap --mode=root --variant=important --components="$IMAGE_COMPONENTS" \
     --customize-hook="printf '127.0.0.1 localhost\n127.0.1.1 $IMAGE_HOSTNAME\n::1 localhost ip6-localhost ip6-loopback\n' > \"\$1/etc/hosts\"" \
     --customize-hook="printf '%s\n' \"$FSTAB\" > \"\$1/etc/fstab\"" \
     --customize-hook="mkdir -p \"\$1/efi\" \"\$1/etc/kernel\" && echo '$CMDLINE' > \"\$1/etc/kernel/cmdline\" && echo quasaros > \"\$1/etc/kernel/entry-token\" && echo layout=bls > \"\$1/etc/kernel/install.conf\"" \
-    --customize-hook='chroot "$1" systemctl enable systemd-networkd.service systemd-resolved.service' \
+    --customize-hook='chroot "$1" systemctl enable NetworkManager.service systemd-resolved.service' \
     --customize-hook="mount --bind $ESP \"\$1/efi\"" \
     --customize-hook='chroot "$1" env SYSTEMD_RELAX_ESP_CHECKS=1 bootctl install --esp-path=/efi --no-variables --entry-token=literal:quasaros' \
     --customize-hook='for k in "$1"/boot/vmlinuz-*; do v=${k##*/vmlinuz-}; chroot "$1" env SYSTEMD_RELAX_ESP_CHECKS=1 BOOT_MNT=/efi kernel-install --esp-path=/efi add "$v" "/boot/vmlinuz-$v"; done' \

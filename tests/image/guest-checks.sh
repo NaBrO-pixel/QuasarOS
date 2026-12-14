@@ -168,6 +168,9 @@ for u in waybar mako; do
 done
 check "one panel" test "$(pgrep -u "$TU" -x waybar | wc -l)" -eq 1
 check "one notification daemon" test "$(pgrep -u "$TU" -x mako | wc -l)" -eq 1
+# The notification daemon on the bus is the session's, with QuasarOS's
+# configuration, not one that D-Bus activation started (docs/DESKTOP.md DD-5).
+check "the session's mako owns the notification service" wait_for 30 sh -c "o=\$(runuser -u $TU -- env XDG_RUNTIME_DIR=$RT DBUS_SESSION_BUS_ADDRESS=unix:path=$RT/bus busctl --user status org.freedesktop.Notifications | sed -n 's/^PID=//p'); m=\$(runuser -u $TU -- env XDG_RUNTIME_DIR=$RT systemctl --user show -P MainPID quasaros-notifications.service); echo \"owner \$o, service \$m\"; [ -n \"\$o\" ] && [ \"\$o\" = \"\$m\" ]"
 pid=$(pgrep -u "$TU" -x labwc | head -1)
 check "labwc reads the user's appearance first" sh -c "tr '\\0' '\\n' < /proc/$pid/environ | grep -qx 'XDG_CONFIG_DIRS=$H/.local/state/quasaros/xdg:/etc/xdg'"
 [ "$BOOT" -eq 1 ] && V=dark || V=light
@@ -198,6 +201,78 @@ host key ret
 check "launcher starts the macOS application through Quasar" wait_for 60 pgrep -u "$TU" -f "foot --hold .*quasar.* open org.quasaros.test.hello"
 host sleep 4
 host screendump application-$V
+
+# ---- System controls (docs/DESKTOP.md D3) ------------------------------------------------
+# Network: NetworkManager, not systemd-networkd, manages the wired link.
+check "NetworkManager active" systemctl is-active --quiet NetworkManager.service
+check "systemd-networkd not running" sh -c "s=\$(systemctl is-active systemd-networkd.service); echo \"networkd: \$s, \$(systemctl is-enabled systemd-networkd.service)\"; [ \"\$s\" != active ]"
+check "NetworkManager connected" wait_for 60 sh -c "nmcli -t -f STATE general | grep -qx connected"
+# NetworkManager gives systemd-resolved the DNS server from DHCP (QEMU's
+# user network: 10.0.2.3).
+check "DNS through systemd-resolved" wait_for 30 sh -c "resolvectl dns | grep -q '10\.0\.2\.3' || { resolvectl dns; false; }"
+# Super+N opens the network settings (nmtui in a terminal); Super+Q closes them.
+host key meta_l-n
+check "Super+N opens the network settings" wait_for 30 pgrep -u "$TU" -x nmtui
+host sleep 3
+host screendump network-$V
+host key meta_l-q
+check "the network settings close" wait_for 30 sh -c "! pgrep -u $TU -x nmtui"
+# The session's user may change the network (polkit): asked from a
+# terminal of the session, which logind counts as the active session.
+rm -f /tmp/nm-perm
+host key meta_l-ret
+host sleep 3
+host type "nmcli -t general permissions >/tmp/nm-perm; exit"
+host key ret
+check "the session's user may control the network" wait_for 30 grep -qx "org.freedesktop.NetworkManager.network-control:yes" /tmp/nm-perm
+# Sound: PipeWire and WirePlumber for the user, the emulated sound card as
+# the default output; the volume keys and the mute key work.
+wp() { runuser -u "$TU" -- env XDG_RUNTIME_DIR="$RT" wpctl "$@"; }
+check "PipeWire runs for the user" wait_for 30 pgrep -u "$TU" -x pipewire
+check "WirePlumber runs for the user" wait_for 30 pgrep -u "$TU" -x wireplumber
+check "PipeWire's PulseAudio server runs" wait_for 30 pgrep -u "$TU" -x pipewire-pulse
+check "the sound card is the default output" wait_for 30 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl inspect @DEFAULT_AUDIO_SINK@ | grep -q 'api.alsa.pcm.card'"
+wp set-volume @DEFAULT_AUDIO_SINK@ 0.40
+host key volumeup
+check "the volume-up key raises the volume" wait_for 10 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -qx 'Volume: 0.45'"
+host key volumedown
+host key volumedown
+check "the volume-down key lowers it" wait_for 10 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -qx 'Volume: 0.35'"
+host key audiomute
+check "the mute key mutes" wait_for 10 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -q MUTED"
+host sleep 3
+host screendump muted-$V
+host key audiomute
+check "the mute key unmutes" wait_for 10 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -qx 'Volume: 0.35'"
+# Super+A opens the mixer (pulsemixer in a terminal).
+host key meta_l-a
+check "Super+A opens the mixer" wait_for 30 pgrep -u "$TU" -f "pulsemixer"
+host sleep 3
+host screendump sound-$V
+host key meta_l-q
+check "the mixer closes" wait_for 30 sh -c "! pgrep -u $TU -f pulsemixer"
+# The panel shows a lost connection (the host checks the colour).
+nmcli networking off
+check "networking off" wait_for 30 sh -c "nmcli -t -f STATE general | grep -qx asleep"
+host sleep 3
+host screendump offline-$V
+nmcli networking on
+check "networking back on" wait_for 60 sh -c "nmcli -t -f STATE general | grep -qx connected"
+# A new application is announced (quasar-app-entries --notify).
+nt makoctl dismiss --all >/dev/null 2>&1
+cp -R "$T/Hello.app" /tmp/Greeter.app
+sed -i 's/org.quasaros.test.hello/org.quasaros.test.greeter/' /tmp/Greeter.app/Contents/Info.plist
+mv /tmp/Greeter.app /usr/local/lib/quasar/Applications/
+check "the new application gets an entry" wait_for 60 test -f "$H/.local/share/applications/quasar-org.quasaros.test.greeter.desktop"
+# mako 1.10's "makoctl list" shows each notice's summary and application
+# name, not its body; the screen dump that follows shows the body.
+check "the new application is announced" wait_for 30 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT DBUS_SESSION_BUS_ADDRESS=unix:path=$RT/bus makoctl list > /tmp/mako-list; grep -q '^Notification [0-9]*: New application\$' /tmp/mako-list && grep -q '^  App name: Quasar\$' /tmp/mako-list || { cat /tmp/mako-list; runuser -u $TU -- env XDG_RUNTIME_DIR=$RT systemctl --user show-environment | grep -E '^(WAYLAND_)?DISPLAY='; runuser -u $TU -- env XDG_RUNTIME_DIR=$RT journalctl -q --user -u quasar-app-entries.service -n 3 --no-pager; false; }"
+host sleep 2
+host screendump new-application-$V
+nt makoctl dismiss --all >/dev/null 2>&1
+# Removing it removes its entry, so the next boot installs it afresh.
+rm -r /usr/local/lib/quasar/Applications/Greeter.app
+check "the removed application loses its entry" wait_for 60 test ! -e "$H/.local/share/applications/quasar-org.quasaros.test.greeter.desktop"
 
 if [ "$BOOT" -eq 1 ]; then
     # Super+T switches to the light appearance, which the next boot keeps.

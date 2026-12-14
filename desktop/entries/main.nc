@@ -2,7 +2,7 @@
 // milestone D1). Makes every installed .app bundle that Quasar can run
 // appear in desktop launchers, as an XDG desktop entry.
 //
-//     quasar-app-entries [--quasar COMMAND] [--dir DIR] [-q]
+//     quasar-app-entries [--quasar COMMAND] [--dir DIR] [--notify] [-q]
 //
 // The list of applications is `quasar list --tsv` (so it follows the user's
 // configuration and search path). For each runnable bundle the tool writes
@@ -10,7 +10,8 @@
 // else $HOME/.local/share/applications), rewriting it only when its text
 // changes, and removes the entries it wrote earlier for bundles that are
 // gone. Files it did not write (no X-Quasar-Generated=true line) are never
-// touched.
+// touched. With --notify, inside a graphical session, it announces the
+// entries it added with a desktop notification (D-Bus, through busctl).
 //
 // Exit status: 0; 2 usage; 3 quasar could not list the applications; 4 a
 // file or directory could not be read or written.
@@ -29,7 +30,7 @@ constexpr i32 QUASAR = 3;
 constexpr i32 IO = 4;
 
 void usage() {
-    io.println("usage: quasar-app-entries [--quasar COMMAND] [--dir DIR] [-q]");
+    io.println("usage: quasar-app-entries [--quasar COMMAND] [--dir DIR] [--notify] [-q]");
     io.println("");
     io.println("Writes a desktop entry for every installed .app bundle that Quasar can run");
     io.println("(see 'quasar list') and removes the entries of bundles that are gone.");
@@ -37,6 +38,8 @@ void usage() {
     io.println("  --quasar COMMAND  the quasar program (default: quasar, found on PATH)");
     io.println("  --dir DIR         where the entries go (default: $XDG_DATA_HOME/applications,");
     io.println("                    else $HOME/.local/share/applications)");
+    io.println("  --notify          announce added applications with a desktop notification,");
+    io.println("                    when WAYLAND_DISPLAY or DISPLAY is set");
     io.println("  -q                print nothing but errors");
     io.println("  -h, --help        print this text");
 }
@@ -67,15 +70,50 @@ i32 fail(i32 status, str what) {
     return status;
 }
 
+// Whether a graphical session is running: outside one, a notification
+// would start a notification daemon that has no screen.
+bool graphical() {
+    if (sys.env("WAYLAND_DISPLAY") is some(w)) { if (w.len > 0) return true; }
+    if (sys.env("DISPLAY") is some(d)) { if (d.len > 0) return true; }
+    return false;
+}
+
+// Sends the notice for count added applications (Desktop Notifications
+// Specification, Notify) with busctl, which systemd provides. A failure
+// is a warning: the entries are written. "--" ends busctl's options, so
+// the expiry -1 is an argument, not an option. --auto-start=no: only a
+// notification daemon that is already running gets the notice. D-Bus
+// activation would start one without the session's configuration (for
+// example while the session is still starting).
+void announce(str[3] first, usize count) {
+    String<Heap> cmd = owned("busctl --user --auto-start=no call -- org.freedesktop.Notifications /org/freedesktop/Notifications ");
+    cmd.push_str("org.freedesktop.Notifications Notify 'susssasa{sv}i' Quasar 0 application-x-executable ");
+    String<Heap> summary = entry.notice_summary(count);
+    push_shell_quoted(&mut cmd, summary.as_str());
+    cmd.push(' ');
+    String<Heap> body = entry.notice_body(first, count);
+    push_shell_quoted(&mut cmd, body.as_str());
+    cmd.push_str(" 0 0 -1 2>&1");
+    String<Heap> out = owned("");
+    i32 st = sys.run(cmd.as_str(), &mut out);
+    if (st < 0) {
+        io.eprintln("quasar-app-entries: warning: cannot send the notification: {}", sys.describe(-st));
+    } else if (st != 0) {
+        io.eprintln("quasar-app-entries: warning: the notification was not sent (busctl status {}): {}", st, out.as_str());
+    }
+}
+
 i32 run() {
     str<'static> quasar = "quasar";
     optional<str<'static>> dir_opt = none;
     bool quiet = false;
+    bool notify = false;
     usize n = env.args_len();
     for (usize i = 1; i < n; i++) {
         str<'static> a = env.arg(i).unwrap();
         if (a == "-h" || a == "--help") { usage(); return 0; }
         if (a == "-q") { quiet = true; continue; }
+        if (a == "--notify") { notify = true; continue; }
         if (a == "--quasar" || a == "--dir") {
             if (i + 1 >= n) { io.eprintln("quasar-app-entries: error: {} needs a value", a); return USAGE; }
             str<'static> v = env.arg(i + 1).unwrap();
@@ -119,6 +157,7 @@ i32 run() {
     // The entries wanted: file name and text.
     Vec<String<Heap>, Heap> names = Vec::<String<Heap>, Heap>.with(Heap.new());
     Vec<String<Heap>, Heap> texts = Vec::<String<Heap>, Heap>.with(Heap.new());
+    Vec<String<Heap>, Heap> labels = Vec::<String<Heap>, Heap>.with(Heap.new());
     str all = listing.as_str();
     usize pos = 0;
     while (pos < all.len) {
@@ -140,6 +179,7 @@ i32 run() {
             continue;
         }
         texts.push(entry.render(&r, quasar));
+        labels.push(owned(r.name.as_str()));
         names.push(id);
     }
 
@@ -151,6 +191,8 @@ i32 run() {
     usize added = 0;
     usize updated = 0;
     usize removed = 0;
+    // The names of the applications added, for the notice (up to three).
+    str[3] first = {"", "", ""};
     for (usize k = 0; k < names.len(); k++) {
         String<Heap> path = join(dir.as_str(), names.at(k)->as_str());
         str want = texts.at(k)->as_str();
@@ -182,7 +224,12 @@ i32 run() {
             io.eprintln("quasar-app-entries: error: cannot rename {}: {}", tmp.as_str(), sys.describe(-mv));
             return IO;
         }
-        if (exists) { updated++; } else { added++; }
+        if (exists) {
+            updated++;
+        } else {
+            if (added < 3) first[added] = labels.at(k)->as_str();
+            added++;
+        }
         if (!quiet) io.println("{} {}", exists ? "updated" : "added", names.at(k)->as_str());
     }
 
@@ -215,6 +262,7 @@ i32 run() {
             if (!quiet) io.println("removed {}", f);
         }
     }
+    if (notify && added > 0 && graphical()) announce(first, added);
     if (!quiet) {
         io.println("{} application{} in {} ({} added, {} updated, {} removed)", names.len(), names.len() == 1 ? "" : "s",
                    dir.as_str(), added, updated, removed);

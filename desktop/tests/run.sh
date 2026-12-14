@@ -9,7 +9,7 @@
 # that files the tool did not write stay. Negative cases: bundles Quasar
 # cannot run, bundles shadowed by name and by identifier, two bundles whose
 # names give one file ID, bad
-# arguments, a quasar that is missing, fails or prints garbage, a target
+# arguments, --notify outside a graphical session and with a failing bus, a quasar that is missing, fails or prints garbage, a target
 # directory that cannot be created or written.
 set -u
 E=$1
@@ -218,6 +218,74 @@ else
 fi
 mkdir -p "$W/blocked/quasar-org.example.hello.desktop"
 expect "entry path is a directory" 4 err "$W/blocked/quasar-org.example.hello.desktop" -- --quasar "$QW" --dir "$W/blocked"
+
+# ---- --notify -----------------------------------------------------------------------------
+# A stand-in busctl records its arguments, one per line, then a line "--".
+# Like busctl (getopt), it takes any argument before "--" that starts with
+# "-" as an option, and knows only --user and --auto-start=no: a call whose arguments are not
+# behind "--" fails as it does with busctl ("-1" is not an option).
+mkdir -p "$W/fake"
+cat > "$W/fake/busctl" <<STANDIN
+#!/bin/sh
+for a in "\$@"; do printf "%s\\n" "\$a"; done >> "$W/busctl.log"
+echo -- >> "$W/busctl.log"
+for a in "\$@"; do
+    case \$a in
+        --) break ;;
+        --user|--auto-start=no) ;;
+        -?*) echo "busctl: invalid option \$a" >&2; exit 1 ;;
+    esac
+done
+[ -z "\${BUSCTL_FAIL:-}" ] || { echo "no bus" >&2; exit 1; }
+STANDIN
+chmod +x "$W/fake/busctl"
+# n [VAR=VALUE...] -- ARGS...: the tool with the stand-in, in a clean environment.
+n() {
+    vars=""
+    while [ "$1" != "--" ]; do vars="$vars $1"; shift; done
+    shift
+    env -i PATH="$W/fake:$PATH" HOME="$W/home" $vars "$E" "$@"
+}
+rm -rf "$W/n" "$W/nu" "$W/busctl.log"
+mkdir -p "$W/nu"
+printf 'applications = %s\n' "$W/nu" > "$W/qn.conf"
+printf '#!/bin/sh\nexec "%s" --config "%s" "$@"\n' "$Q" "$W/qn.conf" > "$W/qn"
+chmod +x "$W/qn"
+bundle "$W/nu" "Tom & <Jerry's>" org.example.tom 1.0
+n -- --quasar "$W/qn" --dir "$W/n" --notify -q >out 2>err
+[ $? -eq 0 ] && [ -e "$W/n/quasar-org.example.tom.desktop" ] && ok || bad "--notify outside a graphical session still writes the entry"
+[ ! -e "$W/busctl.log" ] && ok || bad "no notification outside a graphical session"
+rm -r "$W/n"
+n WAYLAND_DISPLAY= DISPLAY= -- --quasar "$W/qn" --dir "$W/n" --notify -q >out 2>err
+[ ! -e "$W/busctl.log" ] && ok || bad "no notification with empty WAYLAND_DISPLAY and DISPLAY"
+rm -r "$W/n"
+n WAYLAND_DISPLAY=wayland-1 -- --quasar "$W/qn" --dir "$W/n" --notify -q >out 2>err
+[ $? -eq 0 ] && [ ! -s err ] && ok || { bad "--notify in a session"; cat err; }
+printf '%s\n' --user --auto-start=no call -- org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Notify \
+    'susssasa{sv}i' Quasar 0 application-x-executable "New application" \
+    "Tom &amp; &lt;Jerry's&gt; is in the application launcher, run by Quasar." 0 0 -1 -- > "$W/busctl.want"
+same "the notification's D-Bus call" "$W/busctl.log" "$W/busctl.want"
+rm "$W/busctl.log"
+n WAYLAND_DISPLAY=wayland-1 -- --quasar "$W/qn" --dir "$W/n" --notify -q
+[ ! -e "$W/busctl.log" ] && ok || bad "no notification when nothing was added"
+bundle "$W/nu" Hello org.example.hello 1.2
+bundle "$W/nu" Clock org.example.clock 1.0
+bundle "$W/nu" Dice org.example.dice 1.0
+bundle "$W/nu" Echo org.example.echo 1.0
+n DISPLAY=:0 -- --quasar "$W/qn" --dir "$W/n" --notify -q
+grep -qx "4 new applications" "$W/busctl.log" && ok || bad "the summary counts the added applications (DISPLAY set)"
+grep -qx "Clock, Dice, Echo and 1 other are in the application launcher, run by Quasar." "$W/busctl.log" && ok || { bad "the body names three and counts the rest"; cat "$W/busctl.log"; }
+rm "$W/busctl.log"
+bundle "$W/nu" Fox org.example.fox 1.0
+n WAYLAND_DISPLAY=wayland-1 BUSCTL_FAIL=1 -- --quasar "$W/qn" --dir "$W/n" --notify -q >out 2>err
+st=$?
+[ $st -eq 0 ] && [ -e "$W/n/quasar-org.example.fox.desktop" ] && ok || bad "a failed notification is not an error (status $st)"
+grep -q "warning: the notification was not sent (busctl status 1): no bus" err && ok || { bad "a failed notification is reported"; cat err; }
+rm -f "$W/busctl.log"
+n WAYLAND_DISPLAY=wayland-1 -- --quasar "$W/qn" --dir "$W/n" -q
+bundle "$W/nu" Gnu org.example.gnu 1.0
+n WAYLAND_DISPLAY=wayland-1 -- --quasar "$W/qn" --dir "$W/n" -q
+[ ! -e "$W/busctl.log" ] && ok || bad "no notification without --notify"
 
 # ---- quasar failures and usage --------------------------------------------------------------
 

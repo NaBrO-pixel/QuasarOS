@@ -1,13 +1,15 @@
 # The QuasarOS session
 
-The QuasarOS Wayland desktop (`docs/DESKTOP.md` D2). It is made of stock
+The QuasarOS Wayland desktop (`docs/DESKTOP.md` D2, D3). It is made of stock
 Debian 13 programs, in QuasarOS's own configuration and appearance:
 
 | Part | Program | Configured in |
 | --- | --- | --- |
 | login screen | greetd with tuigreet | `greetd/greetd.toml.in`, `greetd/quasaros.conf.in` |
 | compositor, window decorations, desktop menu | labwc | `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `themes/themerc` |
-| panel: QuasarOS button, task list, appearance switch, tray, clock | waybar | `xdg/waybar/` |
+| panel: QuasarOS button, task list, tray, network, volume, appearance switch, clock | waybar | `xdg/waybar/` |
+| network connections | NetworkManager, nmtui (Super+N) | `xdg/waybar/config.jsonc`, `xdg/labwc/rc.xml` |
+| sound | PipeWire with WirePlumber; wpctl for the volume keys, pulsemixer (Super+A) | `xdg/waybar/config.jsonc`, `xdg/labwc/rc.xml` |
 | application launcher | fuzzel | `xdg/fuzzel/fuzzel.ini` |
 | notifications | mako | `xdg/mako/config` |
 | terminal | foot | `xdg/foot/foot.ini` |
@@ -62,4 +64,7 @@ is NovaC.
   screen pixels with the palettes:
   - the session, panel, notifications, launcher and appearance switch
     work;
+  - the network and volume controls, the volume keys and the notice for
+    a newly installed application work, and the panel shows offline and
+    muted states in the alert colour;
   - the choice is kept across a reboot.

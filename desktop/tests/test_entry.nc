@@ -137,6 +137,20 @@ int main(void) {
     that(sys.names("/nonexistent-quasar-dir", &mut names) == -2, "list a missing directory: ENOENT");
     str_eq(sys.describe(2), "No such file or directory", "describe");
 
+    // The notice for new applications.
+    str_eq(entry.notice_summary(1).as_str(), "New application", "summary for one");
+    str_eq(entry.notice_summary(12).as_str(), "12 new applications", "summary for twelve");
+    str[3] one = {"Hello", "", ""};
+    str_eq(entry.notice_body(one, 1).as_str(), "Hello is in the application launcher, run by Quasar.", "body for one");
+    str[3] two = {"Hello", "Clock", ""};
+    str_eq(entry.notice_body(two, 2).as_str(), "Hello and Clock are in the application launcher, run by Quasar.", "body for two");
+    str[3] three = {"A", "B", "C"};
+    str_eq(entry.notice_body(three, 3).as_str(), "A, B and C are in the application launcher, run by Quasar.", "body for three");
+    str_eq(entry.notice_body(three, 4).as_str(), "A, B, C and 1 other are in the application launcher, run by Quasar.", "body for four");
+    str_eq(entry.notice_body(three, 10).as_str(), "A, B, C and 7 others are in the application launcher, run by Quasar.", "body for ten");
+    str[3] markup = {"Tom & <Jerry>", "", ""};
+    str_eq(entry.notice_body(markup, 1).as_str(), "Tom &amp; &lt;Jerry&gt; is in the application launcher, run by Quasar.", "body escapes markup");
+
     unsafe {
         io.println("test_entry: {} passed, {} failed", PASSED, FAILED);
         return FAILED == 0 ? 0 : 1;

@@ -25,6 +25,9 @@ packages:
 - `dbus`;
 - `libpam-systemd`, so that logins get a systemd user manager (the
   desktop's user units need one);
+- `network-manager`, `wpasupplicant` and `polkitd`: the network, Wi-Fi,
+  and the logged-in user's right to change connections
+  (`docs/DESKTOP.md` DD-7);
 - the packages `quasar-emulator`, `quasar-integration`, `quasar-desktop`
   and `quasaros-session` (`docs/DESKTOP.md` D1, D2). `quasaros-session`
   brings in its Debian dependencies: labwc, waybar, fuzzel, mako, foot,
@@ -45,9 +48,9 @@ package:
 | `/etc/hostname`, `/etc/hosts` | build script | host name `quasaros` |
 | `/etc/fstab` | build script | root and ESP by partition UUID; `x-systemd.growfs` on the root |
 | `/etc/kernel/cmdline`, `entry-token`, `install.conf` | build script | how `kernel-install` writes boot entries, now and on kernel updates |
-| `/etc/systemd/network/80-quasaros-wired.network` | `config/image/overlay` | DHCP on wired interfaces (systemd-networkd) |
 | `/etc/repart.d/50-root.conf` | `config/image/overlay` | grow the root partition to the disk |
 | `/etc/systemd/system/quasaros-firstboot.service` | `config/image/overlay` | root password on first boot (§4) |
+| `/etc/systemd/system-preset/80-quasaros.preset` | `config/image/overlay` | keep systemd-networkd off when the first boot applies the presets (§4) |
 | `/etc/locale.conf` | `config/image/overlay` | `LANG=C.UTF-8`, so that the desktop's programs get UTF-8 without the `locales` package (glibc has `C.UTF-8` built in); `/etc/default/locale` is systemd's link to it |
 | ESP `loader/loader.conf` | `boot/loader.conf` | systemd-boot menu: 3 s timeout, no editor |
 
@@ -118,6 +121,12 @@ from the environment.
 - `/etc/machine-id` is `uninitialized` (machine-id(5)), so the first boot
   is a first boot. An empty file would not be: the first test build
   showed that `ConditionFirstBoot` was then false.
+- Because it is a first boot, systemd also applies the unit presets
+  (systemd.preset(5)) to every unit. systemd's own `90-systemd.preset`
+  enables systemd-networkd; the overlay's
+  `/etc/systemd/system-preset/80-quasaros.preset` disables it and keeps
+  NetworkManager enabled. The first D3 test run found networkd running
+  next to NetworkManager because this file was missing.
 - systemd sets the machine ID. `systemd-boot-random-seed` writes a new
   random seed; the image ships none.
 - systemd-repart grows the root partition to the end of the disk, and
@@ -135,8 +144,10 @@ from the environment.
   interactive prompt itself is **not tested** automatically: the test can
   only drive the serial port, and the prompt is on the screen. The
   credential path is tested.
-- **Network:** systemd-networkd configures wired interfaces with DHCP;
-  systemd-resolved handles DNS. Debian's ifupdown is also installed, as
+- **Network:** NetworkManager configures wired interfaces with DHCP on its
+  own (no configuration file is added); systemd-resolved handles DNS.
+  Until D3 the image used systemd-networkd, with a `.network` file of its
+  own. Debian's ifupdown is also installed, as
   part of the `important` set, and configures only the loopback interface.
 
 ## 5. Tests
@@ -192,13 +203,34 @@ The results come back on the second serial port.
   - a notification sent over D-Bus is accepted and shown by mako;
   - Super+Space opens the launcher, and typing `hello` and Enter starts
     the macOS program through Quasar in a terminal.
+- system controls (`docs/DESKTOP.md` D3):
+  - NetworkManager is active and connected, systemd-networkd is not, and
+    systemd-resolved has the DNS server from DHCP;
+  - Super+N opens the network settings and Super+Q closes them;
+  - a command typed into a terminal of the session shows that the user
+    may control the network (polkit);
+  - PipeWire, WirePlumber and `pipewire-pulse` run for the user, and the
+    emulated sound card (QEMU's Intel HDA) is the default output;
+  - the volume keys change the volume by 5%, and the mute key mutes and
+    unmutes;
+  - Super+A opens the mixer;
+  - the panel shows a muted output and a lost network connection;
+  - a bundle copied in while the user is logged in gets an entry and a
+    notification ("New application", from Quasar; mako's `makoctl list`
+    shows only the summary and the sender, and the screen dump shows the
+    text that names the bundle); its entry goes when it is removed, so
+    the second boot installs it afresh.
 
 The host takes screen dumps at the guest's request: the login screen, the
-desktop, the notification, the launcher and the application. It checks
+desktop, the notification, the launcher, the application, the network and
+sound settings, the muted and offline panel, and the new-application
+notice. It checks
 the following pixels against `desktop/session/palette`:
 - the panel's colour (within 3 per channel);
 - the wallpaper's colour near its darkest corner (within 16);
-- the notification's background (within 3).
+- the notification's background (within 3);
+- whether the panel shows text in the URGENT colour (within 24): not on
+  the normal desktop, yes when muted and when offline.
 
 **How the guest drives the keyboard and the screen.** The guest prints
 `HOST type TEXT`, `HOST key KEYS`, `HOST sleep N` or `HOST screendump NAME`
@@ -228,11 +260,16 @@ without KVM, so QEMU ran in software (TCG).
 | Step | Result |
 |---|---|
 | Refusal tests | 7 passed, 0 failed |
-| Image | 3330 MiB raw GPT image, 377 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, labwc 0.8.3-1, waybar 0.12.0-1, greetd 0.10.3-4; quasar-emulator, quasar-integration, quasar-desktop and quasaros-session 0.1.0~dev) |
-| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797250339 identical (SHA-256 ad2ee5de…303588a0) |
-| Boot 1 (guest checks) | 65 passed, 0 failed |
-| Boot 2 (guest checks) | 66 passed, 0 failed |
-| Host-side checks | 15 passed, 0 failed (both boots powered off by themselves; the panel, wallpaper and notification pixels of the dark and light dumps; login prompt on the serial console) |
+| Image | 3330 MiB raw GPT image, 426 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, labwc 0.8.3-1, waybar 0.12.0-1, greetd 0.10.3-4, NetworkManager 1.52.1-1, WirePlumber 0.5.8-2; quasar-emulator, quasar-integration, quasar-desktop and quasaros-session 0.1.0~dev) |
+| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797261607 identical (SHA-256 116e587f…05eee4f8) |
+| Boot 1 (guest checks) | 88 passed, 0 failed |
+| Boot 2 (guest checks) | 89 passed, 0 failed |
+| Host-side checks | 21 passed, 0 failed (both boots powered off by themselves; the panel, wallpaper and notification pixels of the dark and light dumps; the URGENT colour in the panel of the desktop, muted and offline dumps; login prompt on the serial console) |
+
+**Findings of the system control checks (D3)** are listed in
+`docs/DESKTOP.md` §6. The one about the image itself: systemd-networkd
+ran next to NetworkManager, because the first boot applies systemd's
+presets (§4).
 
 **Findings of the session checks (D2).** The first runs found the following,
 each fixed before the run above:

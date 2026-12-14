@@ -94,7 +94,8 @@ $(GEN)/stamp: $(addprefix $(S)/xdg/,$(TEMPLATES)) $(S)/themes/themerc $(wildcard
 	    sed -f $(GEN).$$v.sed $(S)/themes/themerc > $(GEN)/themes/QuasarOS-$$title/labwc/themerc; \
 	    rm $(GEN).$$v.sed; \
 	done
-	@if grep -rn '@[A-Z_]*@' $(GEN); then echo "error: unfilled template variables (above)" >&2; exit 1; fi
+	@# @DEFAULT_AUDIO_SINK@ is wpctl's name for the default output, not a variable.
+	@if grep -rn '@[A-Z_]*@' $(GEN) | grep -v '@DEFAULT_AUDIO_SINK@'; then echo "error: unfilled template variables (above)" >&2; exit 1; fi
 	touch $@
 
 test: all $(OUT)/test_entry $(OUT)/test_theme

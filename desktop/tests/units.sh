@@ -55,7 +55,7 @@ verify() {
 m=$(verify ./quasar-app-entries.service ./quasar-app-entries.path)
 if [ -z "$m" ]; then ok; else bad "systemd-analyze verify reports:"; echo "$m"; fi
 
-grep -qx 'ExecStart=.*/quasar-app-entries -q --quasar .*/quasar' "$W/units/quasar-app-entries.service" && ok || bad "ExecStart"
+grep -qx 'ExecStart=.*/quasar-app-entries -q --notify --quasar .*/quasar' "$W/units/quasar-app-entries.service" && ok || bad "ExecStart"
 grep -qx 'Unit=quasar-app-entries.service' "$W/units/quasar-app-entries.path" && ok || bad "path unit starts the service"
 n=$(grep -c '^PathChanged=' "$W/units/quasar-app-entries.path")
 [ "$n" -eq 3 ] && ok || bad "three watched directories ($n)"

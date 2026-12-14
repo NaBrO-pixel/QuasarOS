@@ -8,6 +8,7 @@ quasar-app-entries \- show installed macOS application bundles in desktop launch
 .IR COMMAND ]
 .RB [ \-\-dir
 .IR DIR ]
+.RB [ \-\-notify ]
 .RB [ \-q ]
 .SH DESCRIPTION
 .B quasar-app-entries
@@ -52,7 +53,9 @@ The systemd user units
 .B quasar-app-entries.path
 and
 .B quasar-app-entries.service
-run the program at login and when an applications directory of Quasar's
+run the program, with
+.BR \-\-notify ,
+at login and when an applications directory of Quasar's
 default search path changes.
 .SH OPTIONS
 .TP
@@ -70,6 +73,23 @@ when
 is an absolute path, else
 .IR $HOME /.local/share/applications).
 It is created when missing.
+.TP
+.B \-\-notify
+When entries were added and a graphical session is running
+.RB ( WAYLAND_DISPLAY
+or
+.B DISPLAY
+is set and not empty), announce them with one desktop notification
+(the Desktop Notifications Specification's
+.B Notify
+method on the user's session bus, called with
+.BR busctl (1)).
+It names up to three applications and counts the others. Only a
+notification daemon that is already running receives it: the call does
+not start one through D-Bus activation, which would run it without the
+session's configuration. A notification that cannot be sent (for
+example, because no daemon is running yet) is a warning; the exit status
+does not change.
 .TP
 .B \-q
 Print nothing but warnings and errors.
@@ -103,4 +123,5 @@ change or login. Entries have a generic icon: bundle icons
 are not read yet.
 .SH SEE ALSO
 .BR quasar (1),
+.BR busctl (1),
 .BR systemd.path (5)

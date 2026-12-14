@@ -9,7 +9,7 @@ Type=oneshot
 # wait briefly so that one copy produces one complete scan. A copy that
 # takes longer is picked up by the next change or the next login.
 ExecStartPre=/bin/sleep 2
-ExecStart=@BINDIR@/quasar-app-entries -q --quasar @QUASAR_BINDIR@/quasar
+ExecStart=@BINDIR@/quasar-app-entries -q --notify --quasar @QUASAR_BINDIR@/quasar
 
 [Install]
 WantedBy=default.target

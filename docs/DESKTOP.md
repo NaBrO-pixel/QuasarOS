@@ -29,7 +29,7 @@ They are done in order. Each one ends with tests and a verification record.
 |---|---|---|
 | D1 Applications in launchers | `quasar-app-entries`: a freedesktop.org desktop entry for each installed bundle Quasar can run, refreshed by systemd user units; the `quasar-desktop` package | Done (§4) |
 | D2 Wayland session | a graphical session in the image: compositor, panel with launcher and task list, notifications, terminal, original theme (dark and light) and branding; boot-tested in QEMU with screenshots | Done (§5) |
-| D3 System controls | network (NetworkManager) and audio (PipeWire) controls in the panel; notification of new applications | Planned |
+| D3 System controls | network (NetworkManager) and audio (PipeWire) controls in the panel; notification of new applications | Done (§6) |
 | D4 Settings | a QuasarOS settings application (theme, display, network, sound, applications) | Planned |
 | D5 Files | a file manager; opening `.app` bundles in it runs them with Quasar | Planned |
 | Later | QuasarOS's own launcher and dock in NovaC, replacing the D2 components where that is worth it | Planned |
@@ -131,8 +131,10 @@ They are done in order. Each one ends with tests and a verification record.
   Other sessions keep Debian's behaviour.
   - **Limit:** mako's D-Bus activation file is unchanged. A notification
     sent before the session's units start would start mako without the
-    QuasarOS configuration. That case is not tested. The image test sends
-    its notification after start-up, and QuasarOS's mako shows it.
+    QuasarOS configuration. `quasar-app-entries` avoids this (DD-8);
+    other programs that send a notification during start-up can still
+    cause it. The image test checks that the session's mako owns the
+    notification service after login.
 - **Rendering:** without a GPU render node, the session asks wlroots for
   its software renderer (`WLR_RENDERER=pixman`). That is the case in QEMU
   with `-vga std`.
@@ -163,6 +165,73 @@ They are done in order. Each one ends with tests and a verification record.
   session to reload. That means `labwc --reconfigure`, then restarting the
   panel, notification and wallpaper units. The panel's ◐ button,
   Super+T, and the desktop menu all run it.
+
+**DD-7. Network and sound controls (D3).**
+- **Network manager:**
+  - **Options:**
+    1. NetworkManager.
+    2. systemd-networkd, used by the image until D2, with iwd for Wi-Fi.
+    3. ConnMan.
+  - **Choice:** (1). It is Debian's default for desktops. It handles wired
+    links, Wi-Fi, VPNs and mobile broadband. It comes with a text
+    interface (`nmtui`) and a D-Bus API, and polkit lets the logged-in
+    user change connections without root.
+  - **Why not the others:** (2) has no tool for users to choose a Wi-Fi
+    network or change a connection. (3) is less used in Debian.
+  - DNS stays with systemd-resolved, which NetworkManager uses.
+- **Sound:** PipeWire with WirePlumber and `pipewire-pulse`, Debian 13's
+  default sound server. PulseAudio itself would also work with the
+  panel, but PipeWire also serves PulseAudio and JACK clients.
+- **Panel:**
+  - **Network:** waybar's own `network` module shows "Wired",
+    "Wi-Fi NAME 70%" or "Offline". Clicking it opens the network settings.
+  - **Sound:** waybar's `wireplumber` module shows "Vol 40%" or "Muted".
+    A click mutes, scrolling changes the volume, and a right click opens
+    the mixer.
+  - Lost network and muted sound are shown in the palette's URGENT colour.
+  - The labels are text: no icon font is needed.
+- **Settings tools:** `nmtui` and `pulsemixer`, each in a foot window.
+  - **Alternatives:** nm-connection-editor (GTK 3) and pavucontrol (GTK 4,
+    which nothing else in the session needs).
+  - The text tools are small, and they match the terminal-based tools of
+    this stage. QuasarOS's own settings application (D4) is to take over
+    these windows.
+- **Keys:**
+  - Super+N opens the network settings and Super+A the mixer.
+  - The volume and mute keys work through `wpctl`.
+  - The desktop menu also has "Network" and "Sound".
+- **Packages:** `quasaros-session` depends on WirePlumber, `pipewire-pulse`
+  and pulsemixer, and recommends NetworkManager. A system that manages
+  its network otherwise keeps doing so; the panel still shows the link.
+  The image installs NetworkManager, wpa_supplicant and polkit
+  (`docs/IMAGE.md`).
+
+**DD-8. Notice of new applications (D3).**
+- `quasar-app-entries --notify` sends one desktop notification for the
+  entries it added. The notification names up to three applications and
+  counts the rest. The user units pass `--notify`.
+- **How:** the Desktop Notifications Specification's `Notify` call, made
+  with `busctl`, which systemd ships. Any notification daemon shows it,
+  not only mako, and no package is added.
+  - **Alternative:** `notify-send` (`libnotify-bin`), which would be a new
+    dependency.
+  - The call's arguments follow `--`: busctl parses options with getopt,
+    and the expiry argument `-1` would otherwise be read as an option and
+    the call refused. The first image test found this; the host test's
+    stand-in busctl now parses options the same way.
+  - `--auto-start=no`: only a notification daemon that is already running
+    gets the notice. With D-Bus activation, a notice sent while the
+    session was still starting (at login, for the bundles already
+    installed) started mako without QuasarOS's configuration. The first
+    recorded D3 image run found this (DD-5's limit); the image test now
+    checks that the session's mako owns the notification service.
+- **When:**
+  - only with `WAYLAND_DISPLAY` or `DISPLAY` set, so outside a graphical
+    session no notification daemon is started for nothing;
+  - only for added entries, not updated or removed ones.
+- **Markup:** names are escaped for the body's markup.
+- **Failure:** a notification that fails is a warning. The entries are
+  still written.
 
 ## 3. Code
 
@@ -263,3 +332,76 @@ by eye. They show:
 - logging out from the desktop menu;
 - the activation race in DD-5;
 - keyboard layouts other than US (QEMU's `sendkey`).
+
+## 6. D3 verification record
+
+The record below is from 2026-12-14. It covers one run of the package build
+(`quasar/packaging/README.md` §4) and one run of the image test
+(`docs/IMAGE.md` §5) on the tree as committed with this record.
+
+| Check | Result |
+|---|---|
+| `desktop/tests/test_entry.nc`, now with the notice's summary and text (one and several applications, the count of the rest, markup escaping) | 71 passed |
+| `desktop/tests/run.sh`: `--notify` with a stand-in `busctl` that parses options as busctl does (no session, empty display variables, the exact D-Bus call, nothing added, four added, a failing call, no `--notify`) | 62 passed (with `desktop-file-validate`) |
+| `desktop/tests/session.sh`: the network and sound actions in both appearances, the volume keys, the URGENT colour's contrast | 50 passed |
+| `desktop/tests/units.sh`: the units with `--notify` | 30 passed |
+| Package tests: the session package's sound dependencies among the rest | part of 80 passed |
+| Image, boot 1 (guest checks) | 88 passed |
+| Image, boot 2 (guest checks) | 89 passed |
+| Image, host-side checks (now also the URGENT colour in the panel: not on the normal desktop, yes when muted and when offline, in both appearances) | 21 passed |
+
+**What the image test does** in both boots, after D2's checks:
+- checks that NetworkManager, not systemd-networkd, manages the network,
+  and that systemd-resolved has the DNS server from DHCP;
+- opens the network settings with Super+N and closes them;
+- types a command into a terminal of the session that shows that the
+  user may control the network;
+- checks PipeWire, WirePlumber and `pipewire-pulse`, and that QEMU's
+  Intel HDA sound card is the default output;
+- presses the volume keys and the mute key (QEMU's `volumeup`,
+  `volumedown`, `audiomute`) and reads the volume back with `wpctl`;
+- opens the mixer with Super+A;
+- turns networking off and on again;
+- copies in a bundle while the user is logged in, waits for the entry
+  and the notice, then removes it again;
+- checks that the session's mako, not one started by D-Bus activation,
+  owns the notification service.
+
+The screen dumps were also looked at by eye. They show, in both
+appearances:
+- the panel's "Wired" and "Vol 40%";
+- nmtui in a window titled "Network", and pulsemixer in one titled
+  "Sound", showing "Built-in Audio Analog Stereo";
+- "Muted" and "Offline" in the URGENT colour;
+- the notice "New application: Greeter is in the application launcher,
+  run by Quasar." in QuasarOS's notification style.
+
+**Findings.** The first runs found the following, each fixed before the
+run above:
+- systemd-networkd ran next to NetworkManager: the first boot applies
+  systemd's presets, which enable it (`docs/IMAGE.md` §4).
+- The notice was never sent: busctl read the expiry `-1` as an option
+  (DD-8). The host test's stand-in had accepted it.
+- At login, the notice for the bundles already installed started mako
+  through D-Bus activation, without QuasarOS's configuration (DD-5, DD-8).
+  The D2 pixel check of the notification found it.
+- pulsemixer replaced its window's title; the windows now keep theirs
+  (foot's `locked-title`).
+- The image test's own mistakes: a DNS check that needed a lookup first,
+  a bundle left installed for the second boot, and a check for the
+  notice's text in `makoctl list`, which in mako 1.10 shows only the
+  summary and the sender.
+
+**Not tested:**
+- Wi-Fi, VPNs and other connection types (QEMU's wired network only);
+- changing a connection in nmtui, or a setting in pulsemixer;
+- sound actually reaching a speaker (QEMU's audio back end is `none`),
+  and microphones;
+- clicking or scrolling on the panel's network and volume (the mouse is
+  not driven; the keys and `wpctl` are);
+- Bluetooth.
+
+**Known limits:**
+- nmtui keeps its own colours; it is not themed.
+- The Network and Sound windows have no icon of their own; their title
+  bars show a fallback icon.

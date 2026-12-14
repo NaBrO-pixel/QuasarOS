@@ -52,7 +52,7 @@ contrast() {
 }
 for v in dark light; do
     p=$S/palette/$v.env
-    for c in "TEXT SURFACE 4.5" "TEXT SURFACE_ALT 4.5" "TEXT BG 4.5" "ACCENT_TEXT ACCENT 4.5" "MUTED SURFACE 3" "ACCENT SURFACE 3" "JET SURFACE 3"; do
+    for c in "TEXT SURFACE 4.5" "TEXT SURFACE_ALT 4.5" "TEXT BG 4.5" "ACCENT_TEXT ACCENT 4.5" "MUTED SURFACE 3" "ACCENT SURFACE 3" "JET SURFACE 3" "URGENT SURFACE 4.5"; do
         set -- $c
         r=$(contrast "$p" "$1" "$2" "$3") && ok || bad "$v: contrast of $1 on $2 is $r (need $3)"
     done
@@ -68,7 +68,15 @@ contrast "$W/p.env" A B 4.5 >/dev/null && bad "contrast check accepts 1.1:1" || 
 (cd "$G/xdg/light" && find . -type f | sort) > "$W/light.list"
 cmp -s "$W/dark.list" "$W/light.list" && ok || bad "the variants have different files"
 [ "$(wc -l < "$W/dark.list")" -eq 8 ] && ok || bad "8 files per variant"
-grep -rln '@[A-Z_]*@' "$G" >/dev/null && bad "unfilled template variables" || ok
+# @DEFAULT_AUDIO_SINK@ is wpctl's name for the default output, kept as is.
+grep -rn '@[A-Z_]*@' "$G" | grep -v '@DEFAULT_AUDIO_SINK@' >/dev/null && bad "unfilled template variables" || ok
+grep -q 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle' "$G/xdg/dark/labwc/rc.xml" && ok || bad "the mute key keeps wpctl's @DEFAULT_AUDIO_SINK@"
+for v in dark light; do
+    grep -q 'foot --title Network --app-id quasaros-network -o locked-title=yes nmtui' "$G/xdg/$v/labwc/rc.xml" &&
+        grep -q 'foot --title Network --app-id quasaros-network -o locked-title=yes nmtui' "$G/xdg/$v/waybar/config.jsonc" &&
+        grep -q 'foot --title Sound --app-id quasaros-sound -o locked-title=yes pulsemixer' "$G/xdg/$v/labwc/menu.xml" &&
+        grep -q "quasaros-sound -o locked-title=yes pulsemixer" "$G/xdg/$v/waybar/config.jsonc" && ok || bad "$v: network and sound actions"
+done
 [ -f "$G/themes/QuasarOS-Dark/labwc/themerc" ] && [ -f "$G/themes/QuasarOS-Light/labwc/themerc" ] && ok || bad "window themes"
 grep -qx '    <name>QuasarOS-Light</name>' "$G/xdg/light/labwc/rc.xml" && ok || bad "light rc.xml names the light theme"
 cmp -s "$G/xdg/dark/waybar/style.css" "$G/xdg/light/waybar/style.css" && bad "the variants' styles are equal" || ok

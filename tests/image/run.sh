@@ -94,8 +94,11 @@ act() {
     case $verb in
     type)
         # The newline matters: read drops a last line without one.
-        printf '%s\n' "$1" | fold -w1 | while read -r c; do
-            case $c in [a-z0-9]) k=$c ;; -) k=minus ;; .) k=dot ;; *) echo "FAIL: cannot type '$c'"; continue ;; esac
+        printf '%s\n' "$*" | fold -w1 | while IFS= read -r c; do
+            case $c in
+                [a-z0-9]) k=$c ;; -) k=minus ;; .) k=dot ;; ' ') k=spc ;; /) k=slash ;; ';') k=semicolon ;;
+                '>') k=shift-dot ;; *) echo "FAIL: cannot type '$c'"; continue ;;
+            esac
             mon "sendkey $k"
             sleep 0.2
         done ;;
@@ -142,6 +145,27 @@ near() {
     done
 }
 colour() { sed -n "s/^$2=#//p" "$PALETTES/$1.env"; }
+# shows FILE Y0 Y1 COLOUR TOL: whether rows Y0..Y1 of a binary PPM file have
+# a pixel within TOL per channel of COLOUR (rrggbb).
+shows() {
+    hdr=$(head -n 3 "$1" | tr '\n' ' ')
+    set -- "$1" "$2" "$3" "$4" "$5" $hdr
+    [ "$6" = P6 ] || return 1
+    hlen=$(printf '%s\n%s %s\n%s\n' "$6" "$7" "$8" "$9" | wc -c)
+    od -An -v -tu1 -w3 -j $((hlen + $2 * $7 * 3)) -N $(( ($3 - $2 + 1) * $7 * 3 )) "$1" |
+        awk -v r="$(printf '%d' "0x$(echo "$4" | cut -c1-2)")" -v g="$(printf '%d' "0x$(echo "$4" | cut -c3-4)")" \
+            -v b="$(printf '%d' "0x$(echo "$4" | cut -c5-6)")" -v t="$5" '
+            function d(x, y) { return x > y ? x - y : y - x }
+            d($1, r) <= t && d($2, g) <= t && d($3, b) <= t { found = 1; exit } END { exit !found }'
+}
+# alert N NAME VARIANT WANT: the panel of dump NAME-VARIANT shows text in the
+# variant's URGENT colour (WANT yes: a muted sound or lost network) or not.
+alert() {
+    f=$W/shot-$1-$2-$3.ppm
+    [ -s "$f" ] || { bad "boot $1: no screen dump $2-$3"; return; }
+    if shows "$f" 4 26 "$(colour "$3" URGENT)" 24; then got=yes; else got=no; fi
+    [ "$got" = "$4" ] && ok || bad "boot $1: $2-$3: URGENT colour in the panel: $got, want $4"
+}
 # screen N VARIANT: the panel and the wallpaper of dump desktop-VARIANT
 # have the variant's colours.
 screen() {
@@ -186,7 +210,8 @@ EOF
         -smbios "$(cred passwd.plaintext-password.root "$W/password")" \
         -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
         -display none -monitor pipe:"$W/mon" -serial file:"$W/serial-$n.log" -serial file:"$W/checks-$n.log" \
-        -serial pipe:"$W/ack" -no-reboot &
+        -serial pipe:"$W/ack" \
+        -audiodev none,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0 -no-reboot &
     qpid=$!
     cat "$W/mon.out" > "$W/monitor-$n.log" &
     exec 3>"$W/mon.in"
@@ -214,9 +239,15 @@ boot 1
 screen 1 dark
 screen 1 light
 note 1 dark
+alert 1 desktop dark no
+alert 1 muted dark yes
+alert 1 offline dark yes
 boot 2
 screen 2 light
 note 2 light
+alert 2 desktop light no
+alert 2 muted light yes
+alert 2 offline light yes
 # The serial console showed the boot menu and the login prompt.
 grep -q "quasaros login:" "$W/serial-1.txt" && ok || bad "no login prompt on the serial console"
 

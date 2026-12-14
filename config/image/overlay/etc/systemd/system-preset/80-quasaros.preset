@@ -1,0 +1,7 @@
+# QuasarOS presets (systemd.preset(5)). The image's first boot applies the
+# presets to every unit (/etc/machine-id is "uninitialized"), and systemd's
+# own 90-systemd.preset enables systemd-networkd. NetworkManager manages
+# the network in QuasarOS (docs/DESKTOP.md DD-7), so networkd stays off.
+disable systemd-networkd*
+enable NetworkManager.service
+enable NetworkManager-wait-online.service

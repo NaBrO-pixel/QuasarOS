@@ -140,3 +140,53 @@ public bool generated(str text) {
     }
     return false;
 }
+
+// ---- The notice for new applications (quasar-app-entries --notify) ----
+
+// s for the body of a notification: notification servers may read the body
+// as markup (Desktop Notifications Specification, "Markup"), so '&', '<'
+// and '>' are written as entities.
+public void push_markup_text(String<Heap>& out, str s) {
+    for (usize i = 0; i < s.len; i++) {
+        if (s[i] == '&') { out->push_str("&amp;"); continue; }
+        if (s[i] == '<') { out->push_str("&lt;"); continue; }
+        if (s[i] == '>') { out->push_str("&gt;"); continue; }
+        out->push(s[i]);
+    }
+}
+
+void push_count(String<Heap>& out, usize n) {
+    u8[20] d = {};
+    usize k = 0;
+    if (n == 0) { out->push('0'); return; }
+    while (n > 0) { d[k] = u8(n % 10) + '0'; n = n / 10; k++; }
+    while (k > 0) { k--; out->push(d[k]); }
+}
+
+// The summary line for count (at least 1) new applications.
+public String<Heap> notice_summary(usize count) {
+    if (count == 1) return owned("New application");
+    String<Heap> s = owned("");
+    push_count(&mut s, count);
+    s.push_str(" new applications");
+    return s;
+}
+
+// The body: the first names (escaped; first holds min(count, 3) of them),
+// the number of the others, and where to find them. count is at least 1.
+public String<Heap> notice_body(str[3] first, usize count) {
+    String<Heap> s = owned("");
+    usize shown = count < 3 ? count : 3;
+    for (usize i = 0; i < shown; i++) {
+        if (i > 0) s.push_str(i + 1 == shown && count <= 3 ? " and " : ", ");
+        push_markup_text(&mut s, first[i]);
+    }
+    if (count > 3) {
+        s.push_str(" and ");
+        push_count(&mut s, count - 3);
+        s.push_str(count - 3 == 1 ? " other" : " others");
+    }
+    s.push_str(count == 1 ? " is" : " are");
+    s.push_str(" in the application launcher, run by Quasar.");
+    return s;
+}

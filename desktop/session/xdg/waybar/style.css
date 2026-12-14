@@ -30,6 +30,13 @@ window#waybar {
 #taskbar button:hover {
     background-color: @SURFACE_ALT@;
 }
+#network, #wireplumber {
+    padding: 0 10px;
+    color: @TEXT@;
+}
+#network.disconnected, #wireplumber.muted {
+    color: @URGENT@;
+}
 #custom-theme, #clock, #tray {
     padding: 0 10px;
 }

@@ -26,7 +26,12 @@ Each amd64 package also gets a `-dbgsym` package.
   - `quasaros-session` depends on the Debian programs it configures
     (`labwc`, `waybar`, `fuzzel`, `mako-notifier`, `foot`, `swaybg`,
     `greetd`, `tuigreet`), `fonts-dejavu-core`, `librsvg2-common` (SVG
-    wallpaper), `dbus-user-session` and `libpam-systemd`.
+    wallpaper), `dbus-user-session` and `libpam-systemd`, and on the
+    sound stack the panel controls (`wireplumber`, which brings PipeWire,
+    `pipewire-pulse` and `pulsemixer`). It recommends `network-manager`:
+    the panel's network module reads the kernel's link state, so it works
+    with any network manager, but the network settings it opens (nmtui)
+    need NetworkManager.
 - **Manual pages:** written by hand, in the emulator's `docs/man/` and in
   NovaC's `docs/ncc.1`. The install tests check that they name every
   command and option of the programs' `--help`.
@@ -90,8 +95,8 @@ checks:
    users (`/etc/systemd/user/default.target.wants`).
 7. That `quasaros-session` installs its programs, both appearances, the
    window themes, the session entry, the login configuration (as a
-   conffile) and the greetd drop-in, that its dependencies are installed,
-   and that the installed `quasaros-theme` finds its data and sets a
+   conffile) and the greetd drop-in, that its dependencies (among them
+   `wpctl`, `pulsemixer` and `pipewire-pulse`) are installed, and that the installed `quasaros-theme` finds its data and sets a
    user's appearance.
 8. With binfmt-support, binfmt_misc mounted:
    - the postinst registered `quasar-macho` with the right interpreter;
@@ -124,8 +129,8 @@ committed with this record.
 | Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 35, 17, 87 passed |
 | Quasar build: install tests | 25 passed |
 | Quasar build: integration tests | 30 passed, including the live binfmt_misc registration. binfmt_misc was still mounted in the chroot from an earlier run; on a fresh chroot the script mounts it only after the build, and those 3 checks are skipped (27 passed) |
-| Quasar build: desktop tests | `test_entry` 63, `test_theme` 37, `run.sh` 51 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 45, `units.sh` 30 passed |
-| Package tests (§3) | 79 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package, and the live binfmt_misc registration) |
+| Quasar build: desktop tests | `test_entry` 71, `test_theme` 37, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 50, `units.sh` 30 passed |
+| Package tests (§3) | 80 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package and its sound dependencies, and the live binfmt_misc registration) |
 | Repository tests (§5) | 29 passed, 0 failed |
 
 Lintian reports only errors of one kind, in every package: `bogus-mail-host`,

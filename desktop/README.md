@@ -39,7 +39,7 @@ entries) and `quasaros-session` (the session and `quasaros-theme`), in
 ## quasar-app-entries
 
 ```bash
-quasar-app-entries [--quasar COMMAND] [--dir DIR] [-q]
+quasar-app-entries [--quasar COMMAND] [--dir DIR] [--notify] [-q]
 ```
 
 It runs `quasar list --tsv` and, for every bundle whose status is
@@ -50,7 +50,9 @@ starts `quasar open <identifier>` in a terminal. `DIR` defaults to
 every freedesktop.org launcher looks. A file is rewritten only when its
 text changes. Entries it wrote (marked `X-Quasar-Generated=true`) are
 removed when their bundle goes; no other file is touched. Exit status 2 is
-usage, 3 is a quasar failure, 4 is a file error. `man quasar-app-entries`
+usage, 3 is a quasar failure, 4 is a file error. With `--notify` (which the
+user units pass), applications it added are announced with a desktop
+notification when a graphical session is running (D3). `man quasar-app-entries`
 has the details.
 
 Example entry:
