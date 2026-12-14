@@ -1,15 +1,15 @@
 # Quasar Debian packages
 
-How the QuasarOS packages of Quasar are built and tested. The decisions
-behind them are in `../../docs/INTEGRATION.md`.
+How the QuasarOS packages of Quasar are built, tested and published. The
+decisions behind them are in `../../docs/INTEGRATION.md`.
 
 ## 1. Packages
 
 | Package | Arch | Built from | Installs |
 |---|---|---|---|
-| `novac` | amd64 | NovaC repository, `debian/` | `/usr/bin/ncc`, `/usr/lib/novac/{core,alloc,std}` |
-| `quasar-emulator` | amd64 | this repository, `debian/` | `/usr/bin/quasar` |
-| `quasar-sdk` | all | this repository | `/usr/lib/quasar/sdk`, `/usr/bin/quasar-cc`, `/usr/bin/quasar-ncc` (links) |
+| `novac` | amd64 | NovaC repository, `debian/` | `/usr/bin/ncc`, `/usr/lib/novac/{core,alloc,std}`, `ncc(1)` |
+| `quasar-emulator` | amd64 | this repository, `debian/` | `/usr/bin/quasar`, `quasar(1)` |
+| `quasar-sdk` | all | this repository | `/usr/lib/quasar/sdk`, `/usr/bin/quasar-cc` and `quasar-ncc` (links), `quasar-cc(1)`, `quasar-ncc(1)` |
 | `quasar-integration` | all | this repository | `/usr/libexec/quasar/quasar-exec`, `/usr/lib/binfmt.d/quasar-macho.conf`, `/usr/share/binfmts/quasar-macho` |
 
 Each amd64 package also gets a `-dbgsym` package.
@@ -21,6 +21,9 @@ Each amd64 package also gets a `-dbgsym` package.
 - **Dependencies:**
   - `quasar-sdk` depends on `clang-18` and `lld-18`.
   - `quasar-ncc` also needs `novac`, which is suggested, not required.
+- **Manual pages:** written by hand, in the emulator's `docs/man/` and in
+  NovaC's `docs/ncc.1`. The install tests check that they name every
+  command and option of the programs' `--help`.
 
 ## 2. Building
 
@@ -40,6 +43,7 @@ a Debian 13 chroot, as root:
 2. Builds the Quasar packages.
 3. Runs lintian.
 4. Mounts binfmt_misc and runs the package tests (§3).
+5. Runs the repository tests (§5).
 
 Logs and `.deb` files go to OUTDIR, by default `build/packages`, which is
 not committed.
@@ -55,11 +59,15 @@ Then these were installed in it:
 - `python3`
 - `lintian`
 - `binfmt-support`
+- `systemd` (for `systemd-binfmt`; it is not booted)
+- `apt-utils`
+- `gnupg`
 
 ## 3. Package tests
 
 `tests/installed.sh DEBDIR` runs in the Debian 13 system, as root. Run it
-only in a disposable system. It checks:
+only in a disposable system. `/proc` and `/dev` must be mounted. It
+checks:
 
 1. That `dpkg` refuses to configure `quasar-sdk` while `quasar-emulator`
    is missing.
@@ -70,50 +78,107 @@ only in a disposable system. It checks:
 5. With binfmt-support, binfmt_misc mounted:
    - the postinst registered `quasar-macho` with the right interpreter;
    - `./hello Ada` starts directly;
+   - with systemd's tools installed, `systemd-binfmt` registers the same
+     rule from the `binfmt.d` file, and the program starts with it;
    - after `apt-get remove quasar-integration`, the rule is gone and the
      program no longer starts.
 6. That after `apt-get purge` of all three, none of their files or
    directories remain, including binfmt-support's state in
    `/var/lib/binfmts`.
 
-## 4. Verification record (milestone I1)
+## 4. Verification record
 
 The record below is from 2026-12-14.
 
 **Environment:** a Debian 13 (trixie) minbase chroot on an x86_64 Linux
-6.18 host, with LLVM 18.1.8 and debhelper 13.24.2.
+6.18 host, with LLVM 18.1.8, debhelper 13.24.2, lintian 2.122 and
+systemd 257.
 
-**Run:** the final run of `build-in-chroot.sh` built both repositories'
-trees as committed with this record. The one exception was NovaC's
-`debian/rules`, which got one more line afterwards: it removes a
-duplicate `changelog.Debian`. That `novac` package was rebuilt with
-`nocheck` and lintian rechecked.
+**Run:** one run of `build-in-chroot.sh` on both repositories' trees as
+committed with this record.
 
 | Step | Result |
 |---|---|
 | `novac` build: unit tests | 4479 checks passed |
 | `novac` build: test programs (sanitizers) | 514 passed, 0 failed. Skipped: aarch64 and riscv64 (no cross toolchains or QEMU in the chroot), x86_64-novaris (no LibNovaC) |
-| `novac` build: install tests | 10 passed |
+| `novac` build: install tests | 12 passed |
 | Quasar build: emulator unit tests | 718 checks in 13 programs, all passed |
 | Quasar build: interop, CLI, Mach-O, program, framework, SDK tests | 1, 71, 49, 54, 17, 87 passed |
-| Quasar build: install tests | 15 passed |
+| Quasar build: install tests | 25 passed |
 | Quasar build: integration tests | 30 passed, including the live binfmt_misc registration |
-| Package tests (§3) | 27 passed, 0 failed |
+| Package tests (§3) | 30 passed, 0 failed, none skipped |
+| Repository tests (§5) | 27 passed, 0 failed |
 
-Lintian 2.122 reports these, and nothing else:
+Lintian reports only errors of one kind, in every package: `bogus-mail-host`,
+for the Maintainer, Changed-By and changelog fields. These are the
+`.invalid` placeholder addresses, which need an owner decision
+(`../../docs/INTEGRATION.md` §4). It reports no warnings.
 
-| Finding | Packages | Status |
-|---|---|---|
-| E `bogus-mail-host` (Maintainer, Changed-By, changelog) | all | The `.invalid` placeholder addresses. Needs an owner decision (`../../docs/INTEGRATION.md` §4). |
-| W `no-manual-page` | `ncc`, `quasar`, `quasar-cc`, `quasar-ncc` | Open: no manual pages yet. `--help` describes each command. |
+## 5. APT repository
 
-## 5. Not covered
+`repo/make-repo.sh DEBDIR REPODIR` builds a signed APT repository from the
+`.deb` files in DEBDIR. `-dbgsym` packages are left out.
+
+- **Layout:** Debian's.
+  - `pool/<component>/<letter>/<source>/` holds the packages.
+  - `dists/<suite>/<component>/binary-<arch>/Packages{,.gz}` lists them.
+  - `dists/<suite>/Release` carries the hashes of every index.
+  - `InRelease` (clear-signed) and `Release.gpg` (detached) sign it.
+- **Tools:** `apt-ftparchive` (from `apt-utils`) and `gpg`.
+- **Defaults:**
+  - suite `trixie`;
+  - component `non-free`;
+  - architectures `amd64` (with the `all` packages);
+  - Origin and Label `QuasarOS`.
+- **Signing key:** `SIGNING_KEY` names the key's fingerprint, and
+  `GNUPGHOME` selects the keyring. The script refuses to run without the
+  key, with a key it cannot find, or into an existing directory.
+
+No signing key is in this repository, and none is chosen. The key, where
+the repository is served, and whether Release gets a `Valid-Until` date
+are owner decisions (`../../docs/INTEGRATION.md` §4). A client would use:
+
+```
+Types: deb
+URIs: <where the repository is served>
+Suites: trixie
+Components: non-free
+Signed-By: /usr/share/keyrings/<the QuasarOS archive key>.gpg
+```
+
+`repo/test.sh DEBDIR` checks the script with apt, in a disposable Debian 13
+system, as root. It uses throw-away ed25519 keys in a temporary
+directory, and only its own repository as an apt source. It checks:
+1. The script's three refusals.
+2. The layout.
+3. That InRelease and Release.gpg verify with `gpgv` against the key, and
+   not against another key.
+4. That `apt-get update` accepts the repository with `Signed-By` naming
+   the key.
+5. That `apt-cache policy` offers the packages from it, and that
+   `quasar-integration` and `quasar-emulator` install from it and are
+   purged afterwards.
+6. That `apt-get update` fails in each of these cases:
+
+| Case | apt's error |
+|---|---|
+| a Packages file changed after signing | `Hash Sum mismatch` |
+| `Signed-By` naming another key | `Missing key …`, `is not signed` |
+| no InRelease or Release.gpg | `is not signed` |
+
+Debian 13's apt verifies signatures with Sequoia's `sqv`. The ed25519
+test keys are accepted by its policy.
+
+## 6. Not covered
 
 - **Real systems:**
-  - The packages have not been installed on a booted Debian 13 system
-    with systemd.
-  - The chroot has no systemd. The systemd-binfmt path of the postinst
-    is therefore untested, and only the binfmt-support path ran.
+  - The packages have not been installed on a booted Debian 13 system.
+    `systemd-binfmt` was run directly, not as `systemd-binfmt.service` at
+    boot.
+  - The postinst's systemd branch, taken when systemd is running and
+    binfmt-support is not installed, has not run.
 - **Upgrades:** there is only one version, so upgrades are not tested.
 - **Architectures:** only amd64 is built. arm64 is not, because Quasar
   runs x86_64 guest code natively.
+- **Repository serving:** the repository was tested through a `file:` URI.
+  No HTTP server or published location was tested.

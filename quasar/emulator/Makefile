@@ -110,6 +110,8 @@ install: install-emulator install-sdk
 install-emulator: $(OUT)/quasar
 	install -d $(DESTDIR)$(PREFIX)/bin
 	install -m 0755 $(OUT)/quasar $(DESTDIR)$(PREFIX)/bin/quasar
+	install -d $(DESTDIR)$(PREFIX)/share/man/man1
+	install -m 0644 $(HERE)/docs/man/quasar.1 $(DESTDIR)$(PREFIX)/share/man/man1/quasar.1
 
 install-sdk: sdk
 	@set -e; cd $(SDK_OUT); for f in $$(find . -type f | LC_ALL=C sort); do \
@@ -119,6 +121,8 @@ install-sdk: sdk
 	install -d $(DESTDIR)$(PREFIX)/bin
 	ln -sfn ../lib/quasar/sdk/bin/quasar-cc $(DESTDIR)$(PREFIX)/bin/quasar-cc
 	ln -sfn ../lib/quasar/sdk/bin/quasar-ncc $(DESTDIR)$(PREFIX)/bin/quasar-ncc
+	install -d $(DESTDIR)$(PREFIX)/share/man/man1
+	install -m 0644 $(HERE)/docs/man/quasar-cc.1 $(HERE)/docs/man/quasar-ncc.1 $(DESTDIR)$(PREFIX)/share/man/man1/
 
 sdk-test: sdk
 	sh $(HERE)/tests/sdk/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/sdk-test) $(NCC)

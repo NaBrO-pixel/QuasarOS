@@ -4,8 +4,8 @@
 #
 # CHROOT is a Debian 13 (trixie) tree, for example from
 #     debootstrap --variant=minbase trixie CHROOT http://deb.debian.org/debian
-# with the build dependencies of both source packages, lintian and
-# binfmt-support installed. Run as root. The script:
+# with the build dependencies of both source packages, lintian,
+# binfmt-support, systemd, apt-utils and gnupg installed. Run as root. The script:
 #   1. copies NOVAC_SRC and this QuasarOS checkout into new directories in
 #      CHROOT/build (without build/ or .git/);
 #   2. builds novac with dpkg-buildpackage (which runs its test suite) and
@@ -13,7 +13,9 @@
 #   3. builds the Quasar packages the same way;
 #   4. runs lintian on every package (reported, not fatal);
 #   5. mounts binfmt_misc in the chroot if it can, and runs
-#      tests/installed.sh there.
+#      tests/installed.sh there;
+#   6. runs repo/test.sh: a signed APT repository of the packages, made
+#      with a throw-away key, used and refused by apt.
 # The .deb files and logs are copied to OUTDIR (default ./build/packages).
 set -eu
 C=$(cd "$1" && pwd)
@@ -46,4 +48,7 @@ echo "== package tests"
 B=$C/proc/sys/fs/binfmt_misc
 [ -e "$B/register" ] || mount -t binfmt_misc binfmt_misc "$B" 2>/dev/null || echo "binfmt_misc could not be mounted; binfmt checks will be skipped"
 in_chroot "sh $JR/quasar/quasar/packaging/tests/installed.sh $JR" 2>&1 | tee "$OUT/installed-test.log"
+echo "== repository tests"
+in_chroot "sh $JR/quasar/quasar/packaging/repo/test.sh $JR" 2>&1 | grep -v '^gpg:' | tee "$OUT/repo-test.log"
 grep -q "package tests: .* 0 failed" "$OUT/installed-test.log"
+grep -q "repository tests: .* 0 failed" "$OUT/repo-test.log"

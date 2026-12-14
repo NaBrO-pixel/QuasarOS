@@ -4,8 +4,11 @@
 #
 # Installs the build in OUT twice, under WORKDIR/a/usr and WORKDIR/b/usr,
 # and checks that:
-#   - quasar, the SDK tree and the driver links are installed with fixed
-#     modes, nothing else is, and the two installs are identical;
+#   - quasar, the SDK tree, the driver links and the manual pages are
+#     installed with fixed modes, nothing else is, and the two installs are
+#     identical;
+#   - the manual pages have no groff warnings and name every command and
+#     option of `quasar help` and of quasar-ncc's usage;
 #   - the installed quasar runs;
 #   - the drivers, called through their links in bin/ with no QUASAR_SDK,
 #     find the installed SDK and build C and NovaC programs that the
@@ -38,8 +41,37 @@ got=$(cd "$R/lib/quasar/sdk" && find . -type f | wc -l)
 [ "$want" -eq "$got" ] && ok || bad "SDK files: $got installed, $want built"
 odd=$(find "$R/lib/quasar/sdk" -type f ! -path '*/sdk/bin/*' ! -perm 0644 | head -1)
 [ -z "$odd" ] && ok || bad "SDK file mode: $odd"
-extra=$(cd "$W/a" && find . ! -type d ! -path ./usr/bin/quasar ! -path ./usr/bin/quasar-cc ! -path ./usr/bin/quasar-ncc ! -path './usr/lib/quasar/sdk/*' | head -1)
-[ -z "$extra" ] && ok || bad "installed outside bin/ and lib/quasar/sdk: $extra"
+extra=$(cd "$W/a" && find . ! -type d ! -path ./usr/bin/quasar ! -path ./usr/bin/quasar-cc ! -path ./usr/bin/quasar-ncc ! -path './usr/lib/quasar/sdk/*' \
+    ! -path ./usr/share/man/man1/quasar.1 ! -path ./usr/share/man/man1/quasar-cc.1 ! -path ./usr/share/man/man1/quasar-ncc.1 | head -1)
+[ -z "$extra" ] && ok || bad "installed outside bin/, lib/quasar/sdk and the manual pages: $extra"
+
+# Manual pages: installed; without groff warnings where groff exists; and
+# naming every command and option of `quasar help` and quasar-ncc's usage.
+M=$R/share/man/man1
+for m in quasar quasar-cc quasar-ncc; do
+    [ "$(stat -c %a "$M/$m.1" 2>/dev/null)" = 644 ] && ok || bad "$m.1 missing or not mode 644"
+    if command -v groff >/dev/null 2>&1; then
+        w=$(groff -man -Tutf8 -ww -z "$M/$m.1" 2>&1)
+        [ -z "$w" ] && ok || bad "$m.1: groff: $w"
+    fi
+done
+# covers PAGE WORD...: every WORD appears in PAGE, outside a longer word.
+covers() {
+    page=$(sed -e 's/\\-/-/g' -e 's/\\f[BIRP]//g' "$1"); shift
+    missing=""
+    for o in "$@"; do
+        printf '%s\n' "$page" | grep -qE -- "(^|[^A-Za-z0-9-])$o([^a-z0-9-]|$)" || missing="$missing $o"
+    done
+    [ -z "$missing" ] && ok || bad "${PAGE_NAME}: not described:$missing"
+}
+help=$("$R/bin/quasar" help)
+cmds=$(printf '%s\n' "$help" | sed -n 's/^  \([a-z][a-z]*\) .*/\1/p; s/^  \([a-z][a-z]*\)$/\1/p' | sort -u)
+opts=$(printf '%s\n' "$help" | grep -E '^ +-' | grep -oE -- '(^|[ ,])-{1,2}[A-Za-z][a-z0-9-]*' | tr -d ' ,' | sort -u)
+[ "$(echo $cmds | wc -w)" -ge 10 ] && [ "$(echo $opts | wc -w)" -ge 8 ] && ok || bad "could not read quasar help ($cmds / $opts)"
+PAGE_NAME=quasar.1 covers "$M/quasar.1" $cmds $opts
+nopts=$(grep -o 'usage: quasar-ncc [^"]*' "$R/lib/quasar/sdk/bin/quasar-ncc" | head -1 | grep -oE -- '(^|[ [|])-[A-Za-z][a-z0-9-]*' | tr -d ' [|' | sort -u)
+[ "$(echo $nopts | wc -w)" -ge 5 ] && ok || bad "could not read quasar-ncc's usage ($nopts)"
+PAGE_NAME=quasar-ncc.1 covers "$M/quasar-ncc.1" $nopts
 list() { (cd "$1" && find . -printf '%p %y %m %l\n' | LC_ALL=C sort); }
 if [ "$(list "$W/a")" = "$(list "$W/b")" ] && diff -r "$W/a" "$W/b" >/dev/null; then ok; else bad "two installs differ"; fi
 

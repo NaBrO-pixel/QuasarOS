@@ -1,0 +1,72 @@
+.\" quasar-ncc(1): the Quasar SDK's NovaC driver (sdk/bin/quasar-ncc).
+.\" Every option of its usage line must appear here (tests/install/run.sh).
+.TH QUASAR\-NCC 1 2026-12-14 "Quasar 0.1.0-dev" "Quasar"
+.SH NAME
+quasar\-ncc \- build NovaC programs for Quasar with the Quasar SDK
+.SH SYNOPSIS
+.B quasar\-ncc
+.RB [ \-O0 | \-O1 | \-O2 | \-O3 ]
+.RB [ \-o
+.IR OUT ]
+.RB [ \-framework
+.IR NAME ]...
+.IR FILE.nc ...
+.SH DESCRIPTION
+.B quasar\-ncc
+builds x86_64 Mach-O executables from NovaC sources for
+.BR "quasar run" .
+Each given module, and each SDK binding module it imports
+.RB ( "import quasar.corefoundation;" ,
+from the SDK's
+.IR novac/quasar/ ),
+is compiled by
+.B ncc
+to LLVM IR and by
+.B clang
+to a Mach-O object;
+.BR quasar\-cc (1)
+links them.
+.PP
+Programs define
+.B extern """C""" i32 main()
+and use the bindings for libSystem, CoreFoundation, Foundation,
+CoreGraphics and AppKit. NovaC's
+.B std
+library is not available: it is built for Linux, and Quasar provides
+Darwin's libSystem instead.
+.SH OPTIONS
+.TP
+.B \-O0\fR, \fB\-O1\fR, \fB\-O2\fR, \fB\-O3
+Optimisation level (default
+.BR \-O0 ).
+.TP
+.BI \-o " OUT"
+The output file (default
+.BR a.out ).
+.TP
+.BI \-framework " NAME"
+Link a framework, as for
+.BR quasar\-cc .
+.SH ENVIRONMENT
+.TP
+.B NCC
+The NovaC compiler (default:
+.B ncc
+on
+.BR PATH ).
+.TP
+.BR QUASAR_SDK ", " QUASAR_CLANG ", " QUASAR_LD
+As for
+.BR quasar\-cc (1).
+.SH EXIT STATUS
+0 on success; 2 for invalid usage, a missing tool or an unknown SDK
+module; otherwise the status of the failing ncc, clang or link step.
+.SH EXAMPLES
+.nf
+quasar\-ncc \-O2 \-o hello hello.nc \-framework Foundation
+quasar run ./hello
+.fi
+.SH SEE ALSO
+.BR quasar (1),
+.BR quasar\-cc (1),
+.BR ncc (1)

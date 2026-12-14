@@ -1,0 +1,85 @@
+.\" quasar-cc(1): the Quasar SDK's C driver (sdk/bin/quasar-cc).
+.TH QUASAR\-CC 1 2026-12-14 "Quasar 0.1.0-dev" "Quasar"
+.SH NAME
+quasar\-cc \- build C programs for Quasar with the Quasar SDK
+.SH SYNOPSIS
+.B quasar\-cc
+.RI [ clang\-options ]
+.IR file ...
+.RB [ \-framework
+.IR NAME ]...
+.SH DESCRIPTION
+.B quasar\-cc
+compiles and links C programs into x86_64 Mach-O executables that run
+under
+.BR "quasar run" .
+It runs LLVM's
+.B clang
+for the target
+.B x86_64\-apple\-macos11
+and links with
+.BR ld64.lld ,
+against the SDK's headers
+.RI ( include/ )
+and its link stubs
+.RI ( lib/stubs/ ),
+which are generated from Quasar's own symbol tables.
+No Apple SDK, header or binary is used.
+.PP
+Every argument is passed to clang, so the usual options apply:
+.BR \-o ,
+.BR \-c ,
+.BR \-O2 ,
+.BR \-Wall ,
+.BR \-dynamiclib ,
+and
+.BI \-framework " NAME"
+for
+.BR CoreFoundation ,
+.BR Foundation ,
+.B CoreGraphics
+and
+.BR AppKit .
+The host's C headers describe glibc, not Darwin, so they are never used.
+.PP
+Only the APIs in the SDK's headers are available, and only those that
+Quasar implements; the SDK documentation
+.RI ( share/doc/SDK.md
+in the SDK) lists them. C++ is not supported.
+.SH ENVIRONMENT
+.TP
+.B QUASAR_SDK
+The SDK directory. The default is the parent of the directory holding
+.B quasar\-cc
+after symbolic links are followed; an installed
+.B /usr/bin/quasar\-cc
+uses
+.BR /usr/lib/quasar/sdk .
+.TP
+.B QUASAR_CLANG
+The C compiler (default:
+.B clang\-18
+or
+.B clang
+on
+.BR PATH ).
+.TP
+.B QUASAR_LD
+The Mach-O linker (default:
+.B ld64.lld\-18
+or
+.B ld64.lld
+on
+.BR PATH ).
+.SH EXIT STATUS
+clang's status; 2 if clang or ld64.lld is not found, or if the SDK
+directory is not a Quasar SDK.
+.SH EXAMPLES
+.nf
+quasar\-cc \-O2 \-o hello hello.c \-framework Foundation
+quasar run ./hello Ada
+.fi
+.SH SEE ALSO
+.BR quasar (1),
+.BR quasar\-ncc (1),
+.BR clang (1)

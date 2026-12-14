@@ -10,8 +10,8 @@ make NCC=/path/to/ncc install PREFIX=/usr/local [DESTDIR=/staging]
 
 | Target | Installs |
 |---|---|
-| `install-emulator` | `$(PREFIX)/bin/quasar`, mode 0755 |
-| `install-sdk` | the SDK tree of `make sdk` under `$(PREFIX)/lib/quasar/sdk` (drivers 0755, everything else 0644), and links `$(PREFIX)/bin/quasar-cc` and `quasar-ncc` to its drivers |
+| `install-emulator` | `$(PREFIX)/bin/quasar`, mode 0755, and `quasar(1)` in `$(PREFIX)/share/man/man1` |
+| `install-sdk` | the SDK tree of `make sdk` under `$(PREFIX)/lib/quasar/sdk` (drivers 0755, everything else 0644), and links `$(PREFIX)/bin/quasar-cc` and `quasar-ncc` to its drivers; `quasar-cc(1)` and `quasar-ncc(1)` |
 | `install` | both |
 
 - `quasar` is one self-contained binary. Its runtime and framework
@@ -30,6 +30,9 @@ which:
 1. Installs twice into `build/out/install-test`.
 2. Checks:
    - the layout, modes and links;
+   - that the manual pages (`docs/man/`) have no groff warnings and name
+     every command and option of `quasar help` and of `quasar-ncc`'s
+     usage;
    - that nothing else is installed;
    - that the two installs are identical.
 3. Runs the installed `quasar`.

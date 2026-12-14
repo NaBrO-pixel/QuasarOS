@@ -10,8 +10,8 @@ programs within the documented subsets.
 
 | Milestone | Content | Status |
 |---|---|---|
-| I1 Packaging foundation | `make install` for NovaC and the emulator; the `novac` package; the `quasar-emulator`, `quasar-sdk` and `quasar-integration` packages; binfmt_misc registration; built, tested and installed in Debian 13 | Done (`quasar/packaging/README.md` §4) |
-| I2 Package repository | an APT repository with signed metadata, so QuasarOS systems install Quasar with `apt` | Planned; needs the owner decisions in §4 |
+| I1 Packaging foundation | `make install` for NovaC and the emulator; the `novac` package; the `quasar-emulator`, `quasar-sdk` and `quasar-integration` packages; manual pages; binfmt_misc registration through binfmt-support and systemd-binfmt; built, tested and installed in Debian 13 | Done (`quasar/packaging/README.md` §4) |
+| I2 Package repository | an APT repository with signed metadata, so QuasarOS systems install Quasar with `apt` | In progress. The tooling is done and tested with apt (`quasar/packaging/README.md` §5). Publishing needs the owner decisions in §4: the signing key and the location. |
 | I3 Application registry | where `.app` bundles are installed, and `quasar list` (today it exits with status 6, "planned") | Planned |
 | I4 System image | a QuasarOS installation image (`config/`, `boot/`) built with Debian's tools | Planned |
 
@@ -81,6 +81,16 @@ and dpkg/APT are used as Debian ships them.
 - QuasarOS has no licence yet.
 - The packages are for local QuasarOS testing until §4 is decided.
 
+**ID-6. How the repository is generated.**
+- **Options:**
+  1. `apt-ftparchive` with `gpg`.
+  2. `reprepro`.
+  3. `aptly`.
+- **Choice:** (1). It is in `apt-utils`, part of apt itself, and is
+  enough for one suite.
+- **Why not the others:** (2) and (3) keep their own databases and add a
+  dependency. They would pay off with several suites or with history.
+
 ## 4. Owner decisions needed
 
 These are recorded, not decided:
@@ -92,7 +102,10 @@ These are recorded, not decided:
 3. **A maintainer name and address for the packages.** Both `debian/control`
    files use `.invalid` placeholder addresses.
 4. **Where packages are published, and the key that signs the
-   repository** (I2).
+   repository** (I2). `make-repo.sh` takes the key as `SIGNING_KEY`, and
+   no key is stored in this repository. Whether `Release` should carry a
+   `Valid-Until` date, which makes clients reject stale metadata, is part
+   of this decision.
 
 ## 5. Building
 

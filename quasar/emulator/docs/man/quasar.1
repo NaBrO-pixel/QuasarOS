@@ -1,0 +1,181 @@
+.\" quasar(1). Every command and option of `quasar help` must appear here
+.\" (tests/install/run.sh checks it).
+.TH QUASAR 1 2026-12-14 "Quasar 0.1.0-dev" "Quasar"
+.SH NAME
+quasar \- run and inspect x86_64 Mach-O programs on Linux
+.SH SYNOPSIS
+.B quasar
+.RI [ options ]
+.I command
+.RI [ arguments ]
+.SH DESCRIPTION
+.B quasar
+loads x86_64 Mach-O executables and runs their code natively. Their calls
+to libSystem, and to the C interfaces of CoreFoundation, Foundation,
+CoreGraphics and AppKit, are served by Quasar's own implementation over
+glibc. No Apple code or binary is used.
+.PP
+Only small command-line programs that stay within the documented subsets
+run. Graphical applications, Objective-C, Swift and C++ programs, and
+programs built with Apple's toolchain do not run. What works and what does
+not is listed in
+.IR COMPATIBILITY_REPORT.md ,
+installed with the package documentation.
+.SH COMMANDS
+.TP
+.B info
+The version, build, host and the status of each subsystem.
+.TP
+.BR inspect " [" \-\-symbols "] [" \-\-arch
+.IR NAME ]
+.I PATH
+Describe a Mach-O file or the executable of an
+.B .app
+bundle: architectures, header, load commands, segments, dependencies,
+symbol counts and imports, and what Quasar does not support.
+.B \-\-symbols
+lists every symbol;
+.B \-\-arch
+selects one slice of a universal file. The file is only read.
+.TP
+.B run \fIPATH\fP \fR[\fIARGS\fP...]
+Run a command-line x86_64 Mach-O program, or a bundle's executable, with
+.IR ARGS .
+The exit status is the program's, or 128 plus the signal number if it
+crashes. A program outside the supported subset is refused with the reason
+(status 5).
+.TP
+.B deps \fIPATH
+Report a program's libraries and imported symbols, and whether Quasar
+provides each. The status is 5 if something is missing.
+.TP
+.B doctor
+Check that this host provides what Quasar needs: Linux on x86_64, glibc,
+the configuration, the fixed guest mappings (image base,
+.BR __PAGEZERO ,
+commpage), Darwin system-call trapping (seccomp, Syscall User Dispatch),
+the
+.B %gs
+base and FSGSBASE, and
+.BR dlopen .
+The status is 1 if a required check fails.
+.TP
+.B config
+Show the effective configuration and where each value came from.
+.TP
+.B version
+Print the version.
+.TP
+.B help
+Print the usage.
+.TP
+.B sdk info \fR|\fP sdk symbols \fILIBRARY\fP \fR|\fP sdk stubs \fIDIR
+The libraries that the SDK links against, with their install names and
+symbol counts; every symbol of one library; or write the SDK's link stubs
+(.tbd files) under
+.IR DIR .
+.TP
+.B list
+Planned: list installed applications. It is not implemented and exits
+with status 6.
+.SH OPTIONS
+.TP
+.BI \-\-config " FILE"
+Read
+.I FILE
+instead of the default configuration file.
+.TP
+.BI \-\-log\-level " LEVEL"
+.BR error ,
+.BR warn ,
+.BR info ,
+.B debug
+or
+.BR trace .
+.TP
+.B \-v\fR, \fB\-vv\fR, \fB\-q
+More output (info, debug), or errors only.
+.TP
+.B \-h\fR, \fB\-\-help
+Print the usage.
+.TP
+.B \-\-version
+Print the version.
+.SH CONFIGURATION
+The first that applies is read:
+.BR \-\-config ,
+.B $QUASAR_CONFIG
+(both must exist),
+.BR $XDG_CONFIG_HOME/quasar/quasar.conf ,
+.BR $HOME/.config/quasar/quasar.conf .
+Lines are
+.IB key " = " value\fR;
+the keys are
+.B log.level
+(as
+.BR \-\-log\-level ;
+default warn),
+.B prefix
+(an absolute path; default
+.B $XDG_DATA_HOME/quasar
+or
+.BR $HOME/.local/share/quasar )
+and
+.B guest.arch
+.RB ( x86_64 ).
+.SH ENVIRONMENT
+.TP
+.B QUASAR_CONFIG
+The configuration file.
+.TP
+.B QUASAR_LOG
+The log level, overriding the configuration file;
+.B \-\-log\-level
+overrides it.
+.TP
+.BR XDG_CONFIG_HOME ", " XDG_DATA_HOME ", " HOME
+Used for the default configuration file and prefix.
+.SH EXIT STATUS
+For
+.BR run ,
+the program's status. Otherwise:
+.TP
+.B 0
+success
+.TP
+.B 1
+a check failed
+.TP
+.B 2
+usage error
+.TP
+.B 3
+configuration error
+.TP
+.B 4
+input or output error
+.TP
+.B 5
+unsupported: the program needs something Quasar does not provide
+.TP
+.B 6
+not implemented
+.TP
+.B 7
+invalid input: a malformed Mach-O file or bundle
+.TP
+.B 70
+internal error
+.SH EXAMPLES
+.nf
+quasar inspect ./hello
+quasar deps ./hello
+quasar run ./hello Ada
+.fi
+.PP
+With the quasar-integration package installed, an executable x86_64
+Mach-O program also starts directly:
+.B ./hello Ada
+.SH SEE ALSO
+.BR quasar\-cc (1),
+.BR quasar\-ncc (1)

@@ -14,7 +14,8 @@
 #     the installed quasar runs them;
 #   - with binfmt-support and binfmt_misc mounted, configuring
 #     quasar-integration registers the rule, a Mach-O program starts
-#     directly, and removing the package unregisters it;
+#     directly; where systemd is installed, systemd-binfmt registers the
+#     same rule from the binfmt.d file; removing the package unregisters it;
 #   - purging leaves none of the packages' files behind.
 set -u
 D=$(cd "$1" && pwd)
@@ -26,6 +27,7 @@ deb() { ls "$D"/"$1"_*.deb 2>/dev/null | head -1; }
 EMU=$(deb quasar-emulator) SDKDEB=$(deb quasar-sdk) INT=$(deb quasar-integration)
 [ -n "$EMU" ] && [ -n "$SDKDEB" ] && [ -n "$INT" ] || { echo "FAIL: $D lacks one of the three .deb files"; exit 1; }
 [ "$(id -u)" -eq 0 ] || { echo "FAIL: run as root, in a disposable system"; exit 1; }
+[ -r /proc/self/maps ] && [ -c /dev/null ] || { echo "FAIL: /proc and /dev must be mounted (quasar run needs them)"; exit 1; }
 W=$(mktemp -d) || exit 1
 cd "$W" || exit 1
 
@@ -65,6 +67,17 @@ if command -v update-binfmts >/dev/null 2>&1 && [ -w "$B/register" ]; then
         && ok || bad "registered rule: $(cat "$B/quasar-macho" 2>/dev/null)"
     chmod +x hello
     case $(./hello Ada 2>/dev/null) in "Hello, Ada! (3 characters)"*) ok ;; *) bad "a Mach-O program did not start directly" ;; esac
+    # The same rule through systemd's parser: unregister it, let
+    # systemd-binfmt register the installed binfmt.d file, and run again.
+    SB=/usr/lib/systemd/systemd-binfmt
+    if [ -x "$SB" ]; then
+        echo -1 >"$B/quasar-macho"
+        "$SB" /usr/lib/binfmt.d/quasar-macho.conf >sb.log 2>&1 && ok || { bad "systemd-binfmt rejected the file"; cat sb.log; }
+        grep -qx "interpreter /usr/libexec/quasar/quasar-exec" "$B/quasar-macho" 2>/dev/null && ok || bad "systemd-binfmt did not register quasar-macho"
+        case $(./hello Ada 2>/dev/null) in "Hello, Ada! (3 characters)"*) ok ;; *) bad "program did not start with systemd-binfmt's rule" ;; esac
+    else
+        echo "SKIP: $SB not installed; the binfmt.d file was not parsed by systemd"
+    fi
     apt-get remove -y -q quasar-integration >remove.log 2>&1 && ok || bad "apt-get remove quasar-integration"
     [ -e "$B/quasar-macho" ] && bad "rule still registered after removal" || ok
     ./hello Ada >/dev/null 2>&1 && bad "Mach-O program still starts after removal" || ok
