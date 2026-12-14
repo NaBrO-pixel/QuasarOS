@@ -37,6 +37,8 @@ public struct Config {
     public Source prefix_from;
     public GuestArch guest_arch;
     public Source guest_arch_from;
+    public text.Fixed applications; // ':'-separated directories; empty means the default
+    public Source applications_from;
     public text.Fixed file;     // the file that was read, or empty
 }
 
@@ -48,6 +50,7 @@ public Config defaults(optional<str> xdg_data, optional<str> home) {
         .log_level = log.Level.Warn, .log_level_from = Source.Default,
         .prefix = text.Fixed.empty(), .prefix_from = Source.Default,
         .guest_arch = GuestArch.X86_64, .guest_arch_from = Source.Default,
+        .applications = text.Fixed.empty(), .applications_from = Source.Default,
         .file = text.Fixed.empty(),
     };
     bool done = false;
@@ -73,6 +76,26 @@ result<log.Level, error.Error> level_value(str value, str file, usize line) {
     return err(error.make(error.Kind.Config, "{}:{}: log.level '{}' is not one of error, warn, info, debug, trace", file, line, value));
 }
 
+// An applications search path: absolute directories separated by ':',
+// none of them empty.
+result<void, error.Error> check_search(str value, str file, usize line) {
+    usize pos = 0;
+    while (pos <= value.len) {
+        str rest = value.sub(pos, value.len);
+        usize end = rest.len;
+        if (text.find(rest, ':') is some(i)) end = i;
+        str d = rest.sub(0, end);
+        if (d.len == 0) {
+            return err(error.make(error.Kind.Config, "{}:{}: applications has an empty directory (check the ':' separators)", file, line));
+        }
+        if (d[0] != '/') {
+            return err(error.make(error.Kind.Config, "{}:{}: applications directory '{}' is not an absolute path", file, line, d));
+        }
+        pos = pos + end + 1;
+    }
+    return ok();
+}
+
 // Applies the `key = value` lines of src (named file in errors) to c.
 public result<void, error.Error> apply_text(Config& c, str src, str file) {
     usize pos = 0;
@@ -80,6 +103,7 @@ public result<void, error.Error> apply_text(Config& c, str src, str file) {
     bool seen_level = false;
     bool seen_prefix = false;
     bool seen_arch = false;
+    bool seen_apps = false;
     while (pos < src.len) {
         line++;
         str rest = src.sub(pos, src.len);
@@ -120,6 +144,14 @@ public result<void, error.Error> apply_text(Config& c, str src, str file) {
             }
             c->guest_arch = GuestArch.X86_64;
             c->guest_arch_from = Source.File;
+        } else if (text.equals(key, "applications")) {
+            if (seen_apps) return err(error.make(error.Kind.Config, "{}:{}: duplicate key 'applications'", file, line));
+            seen_apps = true;
+            try check_search(value, file, line);
+            if (!c->applications.set(value)) {
+                return err(error.make(error.Kind.Config, "{}:{}: applications is longer than {} bytes", file, line, text.FIXED_MAX));
+            }
+            c->applications_from = Source.File;
         } else {
             return err(error.make(error.Kind.Config, "{}:{}: unknown key '{}'", file, line, key));
         }

@@ -15,9 +15,12 @@ project.
 The integration stage has begun ([docs/INTEGRATION.md](docs/INTEGRATION.md)).
 Its first milestone packages the emulator, its SDK and the binfmt_misc
 integration for Debian 13. The packages are built, tested and installed in
-a Debian 13 system. Not yet done:
-- an APT repository;
-- the application registry;
+a Debian 13 system. The application registry is done: `quasar list` shows
+the installed `.app` bundles and `quasar open NAME` runs one
+([quasar/emulator/docs/APPLICATIONS.md](quasar/emulator/docs/APPLICATIONS.md)).
+Not yet done:
+- publishing the APT repository (the tooling is done; the signing key and
+  location are owner decisions);
 - the system image;
 - the desktop.
 

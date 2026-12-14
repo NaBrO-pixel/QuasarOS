@@ -12,6 +12,8 @@
 #   - the installed quasar runs (version, doctor);
 #   - /usr/bin/quasar-cc and /usr/bin/quasar-ncc build the SDK samples, and
 #     the installed quasar runs them;
+#   - quasar list and quasar open find bundles in the user's, /usr/local's
+#     and /usr/lib's applications directories;
 #   - with binfmt-support and binfmt_misc mounted, configuring
 #     quasar-integration registers the rule, a Mach-O program starts
 #     directly; where systemd is installed, systemd-binfmt registers the
@@ -56,6 +58,34 @@ if quasar-ncc -O2 -o nhello "$S/samples/novac/hello.nc" -framework Foundation >n
     ok
     quasar run ./nhello >nout.txt 2>&1 && [ -s nout.txt ] && ok || bad "NovaC sample did not run"
 else bad "quasar-ncc"; cat ncc.log; fi
+
+# The application registry (quasar/emulator/docs/APPLICATIONS.md): the
+# installed quasar searches the user's directory, /usr/local and /usr/lib.
+# The bundles are removed again before the purge check.
+bundle() { # DIR ID: a bundle around ./hello
+    mkdir -p "$1/Contents/MacOS"
+    cp hello "$1/Contents/MacOS/hello"
+    printf '<?xml version="1.0"?>\n<plist version="1.0"><dict>\n<key>CFBundleExecutable</key><string>hello</string>\n<key>CFBundleIdentifier</key><string>%s</string>\n</dict></plist>\n' "$2" >"$1/Contents/Info.plist"
+}
+if [ -f hello ]; then
+    bundle /usr/lib/quasar/Applications/Packaged.app org.example.packaged
+    bundle /usr/local/lib/quasar/Applications/Local.app org.example.local
+    bundle "$W/home/.local/share/quasar/Applications/Mine.app" org.example.mine
+    env -i PATH=/usr/bin:/bin HOME="$W/home" quasar list --tsv >list.txt 2>&1
+    cut -f1,4,5 list.txt >got.txt
+    printf 'Mine\tx86_64\t%s\nLocal\tx86_64\t%s\nPackaged\tx86_64\t%s\n' \
+        "$W/home/.local/share/quasar/Applications/Mine.app" /usr/local/lib/quasar/Applications/Local.app \
+        /usr/lib/quasar/Applications/Packaged.app >want.txt
+    cmp -s want.txt got.txt && ok || { bad "quasar list"; cat list.txt; }
+    for a in Mine org.example.local Packaged; do
+        case $(env -i PATH=/usr/bin:/bin HOME="$W/home" quasar open "$a" Ada 2>/dev/null) in
+            "Hello, Ada! (3 characters)"*) ok ;; *) bad "quasar open $a" ;; esac
+    done
+    rm -r /usr/lib/quasar/Applications /usr/local/lib/quasar "$W/home"
+    rmdir /usr/local/lib 2>/dev/null || true
+else
+    bad "no sample program for the registry checks"
+fi
 
 # Integration: binfmt_misc.
 B=/proc/sys/fs/binfmt_misc

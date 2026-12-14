@@ -2,8 +2,6 @@
 //
 //     quasar [--config FILE] [--log-level LEVEL] [-v...] [-q] COMMAND
 //
-// The command that is designed but not yet written (list) says so and
-// exit with status 6; nothing pretends to work.
 @mode(controlled) module emulator.cli.main;
 import std.env;
 import std.io;
@@ -20,6 +18,8 @@ import emulator.cli.doctor;
 import emulator.cli.inspect;
 import emulator.loader.bundle;
 import emulator.loader.launch;
+import emulator.loader.registry;
+import emulator.system.dirs;
 import emulator.system.mapfile;
 import alloc.vec.{Vec};
 import std.heap.{Heap};
@@ -45,6 +45,12 @@ void usage() {
     io.println("             run a command-line x86_64 Mach-O program (or a bundle's executable);");
     io.println("             only programs within the documented subset load (docs/LOADING.md,");
     io.println("             docs/RUNTIME.md)");
+    io.println("  list [--tsv]");
+    io.println("             list the installed applications: the .app bundles in the");
+    io.println("             applications directories (see `quasar config`)");
+    io.println("  open NAME [ARGS...]");
+    io.println("             run the installed application whose bundle name or identifier");
+    io.println("             is NAME, the first in search order");
     io.println("  deps PATH  report a program's libraries and imported symbols, and whether");
     io.println("             Quasar provides each (exit status 5 if something is missing)");
     io.println("  doctor     check that this host provides what Quasar needs");
@@ -54,9 +60,6 @@ void usage() {
     io.println("");
     io.println("  sdk info | symbols LIBRARY | stubs DIR");
     io.println("             the SDK's libraries and symbols; write its link stubs (docs/SDK.md)");
-    io.println("");
-    io.println("Planned, not implemented yet (it exits with status 6):");
-    io.println("  list       list installed applications (QuasarOS integration, after Phase 8)");
     io.println("");
     io.println("Options:");
     io.println("  --config FILE       read FILE instead of the default configuration file");
@@ -123,7 +126,9 @@ optional<str> nonempty(optional<str<'static>> v) {
     return none;
 }
 
-// Defaults, then the configuration file, then QUASAR_LOG, then options.
+// Defaults, then the configuration file, then QUASAR_LOG, then options;
+// the applications search path defaults from the prefix and the program's
+// location.
 // (c is an out parameter rather than a result payload: LANGUAGE_DECISIONS.md §1.1.)
 result<void, error.Error> load(const Options& o, config.Config& c) {
     *c = config.defaults(nonempty(host.env("XDG_DATA_HOME")), nonempty(host.env("HOME")));
@@ -151,6 +156,13 @@ result<void, error.Error> load(const Options& o, config.Config& c) {
         u8 r = log.rank(c->log_level) + o->verbose;
         c->log_level = log.from_rank(r > 4 ? 4 : r);
         c->log_level_from = config.Source.CommandLine;
+    }
+    if (c->applications.is_empty()) {
+        text.Fixed exe = text.Fixed.empty();
+        if (!dirs.self_exe(&mut exe)) exe.clear();
+        if (!registry.default_search(c->prefix.as_str(), exe.as_str(), &mut c->applications)) {
+            return err(error.make(error.Kind.Config, "the default applications search path is longer than {} bytes", text.FIXED_MAX));
+        }
     }
     return ok();
 }
@@ -185,7 +197,8 @@ void cmd_info(const config.Config& c) {
     io.println("  core       implemented: configuration, logging, errors");
     io.println("  macho      implemented: inspection of Mach-O files (`quasar inspect`)");
     io.println("  system     implemented: host probes (see `quasar doctor`)");
-    io.println("  cli        implemented: help, version, info, doctor, config, inspect, run, deps, sdk");
+    io.println("  cli        implemented: help, version, info, doctor, config, inspect, run, list,");
+    io.println("             open, deps, sdk");
     io.println("  cpu        implemented: native guest calls, fault capture, %gs, Darwin syscall trap");
     io.println("  memory     implemented: guest address space (__PAGEZERO, commpage, regions, stacks)");
     io.println("  loader     implemented: Mach-O loading and linking, a libSystem subset (docs/LOADING.md)");
@@ -210,6 +223,11 @@ void cmd_config(const config.Config& c) {
         io.println("prefix = {}    # {}", c->prefix.as_str(), config.source_name(c->prefix_from));
     }
     io.println("guest.arch = {}    # {}", config.arch_name(c->guest_arch), config.source_name(c->guest_arch_from));
+    if (c->applications.is_empty()) {
+        io.println("# applications is not set (no prefix and no installation directory)");
+    } else {
+        io.println("applications = {}    # {}", c->applications.as_str(), config.source_name(c->applications_from));
+    }
 }
 
 // The arguments of `inspect`, from argv index first on.
@@ -239,6 +257,73 @@ result<inspect.Options, error.Error> inspect_options(usize first) {
     }
     if (!have_path) return err(error.make(error.Kind.Usage, "inspect needs a path: quasar inspect [--symbols] [--arch NAME] PATH"));
     return ok(io2);
+}
+
+// `quasar list [--tsv]`.
+i32 cmd_list(const config.Config& c, usize first) {
+    bool tsv = false;
+    for (usize i = first; i < env.args_len(); i++) {
+        str a = env.arg(i).unwrap();
+        if (text.equals(a, "--tsv")) { tsv = true; continue; }
+        return fail(error.make(error.Kind.Usage, "list: unknown argument '{}'; usage: quasar list [--tsv]", a));
+    }
+    Vec<registry.App, Heap> apps = Vec::<registry.App, Heap>.with(Heap.new());
+    if (registry.scan(c->applications.as_str(), &mut apps) is err(e)) return fail(e);
+    if (tsv) {
+        for (usize i = 0; i < apps.len(); i++) {
+            const registry.App& a = apps.at(i);
+            io.println("{}\t{}\t{}\t{}\t{}\t{}", a->name.as_str(), a->id.as_str(), a->version.as_str(),
+                       a->shadowed ? "shadowed" : a->status, a->path.as_str(), a->exe.as_str());
+        }
+        return 0;
+    }
+    if (apps.len() == 0) {
+        io.println("No applications installed (searched: {})", c->applications.is_empty() ? "nothing" : c->applications.as_str());
+        return 0;
+    }
+    usize wn = 4;
+    usize wv = 7;
+    usize wi = 10;
+    for (usize i = 0; i < apps.len(); i++) {
+        const registry.App& a = apps.at(i);
+        if (a->name.len() > wn) wn = a->name.len();
+        if (a->version.len() > wv) wv = a->version.len();
+        if (a->id.len() > wi) wi = a->id.len();
+    }
+    io.println("{:<*}  {:<*}  {:<*}  {}", wn, "NAME", wv, "VERSION", wi, "IDENTIFIER", "STATUS");
+    for (usize i = 0; i < apps.len(); i++) {
+        const registry.App& a = apps.at(i);
+        str v = a->version.len() > 0 ? a->version.as_str() : "-";
+        str id = a->id.len() > 0 ? a->id.as_str() : "-";
+        str st = a->shadowed ? "shadowed by an earlier application" : a->status;
+        io.println("{:<*}  {:<*}  {:<*}  {}", wn, a->name.as_str(), wv, v, wi, id, st);
+        io.println("  {}", a->path.as_str());
+    }
+    return 0;
+}
+
+// `quasar open NAME [ARGS...]`.
+i32 cmd_open(const config.Config& c, usize first) {
+    usize n = env.args_len();
+    if (first >= n) return fail(error.make(error.Kind.Usage, "open needs an application: quasar open NAME [ARGS...]"));
+    str<'static> want = env.arg(first).unwrap();
+    if (want.len == 0) return fail(error.make(error.Kind.Usage, "open needs an application name"));
+    Vec<registry.App, Heap> apps = Vec::<registry.App, Heap>.with(Heap.new());
+    if (registry.scan(c->applications.as_str(), &mut apps) is err(e)) return fail(e);
+    usize at = 0;
+    if (registry.find(&apps, want) is some(i)) { at = i; } else {
+        return fail(error.make(error.Kind.Usage, "no installed application is named '{}' (see 'quasar list')", want));
+    }
+    const registry.App& a = apps.at(at);
+    log.info("opening {}", a->path.as_str());
+    if (!a->runnable) {
+        return fail(error.make(error.Kind.Unsupported, "{}: {}", a->path.as_str(), a->status));
+    }
+    Vec<str<'static>, Heap> args = Vec::<str<'static>, Heap>.with(Heap.new());
+    for (usize i = first + 1; i < n; i++) args.push(env.arg(i).unwrap());
+    auto r = launch.run(a->exe.as_str(), args.as_slice());
+    if (r is err(e)) return fail(e);
+    return r.unwrap();
 }
 
 i32 fail(error.Error e) {
@@ -315,10 +400,9 @@ i32 run() {
         return 0;
     }
     bool known = text.equals(cmd, "info") || text.equals(cmd, "doctor") || text.equals(cmd, "config") || text.equals(cmd, "inspect")
-        || text.equals(cmd, "run") || text.equals(cmd, "deps") || text.equals(cmd, "sdk");
-    str<'static> phase = "";
-    if (text.equals(cmd, "list")) phase = "the QuasarOS integration stage, after Phase 8";
-    if (!known && phase.len == 0) {
+        || text.equals(cmd, "run") || text.equals(cmd, "deps") || text.equals(cmd, "sdk")
+        || text.equals(cmd, "list") || text.equals(cmd, "open");
+    if (!known) {
         return fail(error.make(error.Kind.Usage, "unknown command '{}'; run 'quasar help'", cmd));
     }
 
@@ -328,9 +412,6 @@ i32 run() {
     log.debug("log level {} ({})", log.name(c.log_level), config.source_name(c.log_level_from));
     log.debug("configuration file: {}", c.file.is_empty() ? "none" : c.file.as_str());
 
-    if (phase.len > 0) {
-        return fail(error.make(error.Kind.NotImplemented, "'{}' is not implemented yet (planned for {})", cmd, phase));
-    }
     if (text.equals(cmd, "inspect")) {
         auto io_opts = inspect_options(o.command + 1);
         if (io_opts is err(e)) return fail(e);
@@ -339,6 +420,8 @@ i32 run() {
     }
     if (text.equals(cmd, "run")) return cmd_run(o.command + 1);
     if (text.equals(cmd, "deps")) return cmd_deps(o.command + 1);
+    if (text.equals(cmd, "list")) return cmd_list(&c, o.command + 1);
+    if (text.equals(cmd, "open")) return cmd_open(&c, o.command + 1);
     if (text.equals(cmd, "sdk")) {
         Vec<str<'static>, Heap> args = Vec::<str<'static>, Heap>.with(Heap.new());
         for (usize i = o.command + 1; i < env.args_len(); i++) args.push(env.arg(i).unwrap());

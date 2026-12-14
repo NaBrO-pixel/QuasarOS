@@ -12,7 +12,7 @@ programs within the documented subsets.
 |---|---|---|
 | I1 Packaging foundation | `make install` for NovaC and the emulator; the `novac` package; the `quasar-emulator`, `quasar-sdk` and `quasar-integration` packages; manual pages; binfmt_misc registration through binfmt-support and systemd-binfmt; built, tested and installed in Debian 13 | Done (`quasar/packaging/README.md` §4) |
 | I2 Package repository | an APT repository with signed metadata, so QuasarOS systems install Quasar with `apt` | In progress. The tooling is done and tested with apt (`quasar/packaging/README.md` §5). Publishing needs the owner decisions in §4: the signing key and the location. |
-| I3 Application registry | where `.app` bundles are installed, and `quasar list` (today it exits with status 6, "planned") | Planned |
+| I3 Application registry | where `.app` bundles are installed; `quasar list` lists them and `quasar open NAME` runs one by name or bundle identifier | Done in the emulator and tested (`quasar/emulator/docs/APPLICATIONS.md`). Applications still run only if they stay within the emulator's subsets. |
 | I4 System image | a QuasarOS installation image (`config/`, `boot/`) built with Debian's tools | Planned |
 
 The desktop (the brief's §11) follows I1–I4. `quasar-desktop` belongs to
@@ -90,6 +90,21 @@ and dpkg/APT are used as Debian ships them.
   enough for one suite.
 - **Why not the others:** (2) and (3) keep their own databases and add a
   dependency. They would pay off with several suites or with history.
+
+**ID-7. The application registry.**
+- **Options:**
+  1. A database that an install command updates.
+  2. Desktop entries as the registry.
+  3. Applications directories scanned on each use, as on macOS.
+- **Choice:** (3). Install by copying a bundle in, uninstall by deleting
+  it. There is no state to go stale. Desktop entries can be generated from
+  it at the desktop stage.
+- **Directories:** the user's `<prefix>/Applications`, then
+  `/usr/local/lib/quasar/Applications` (installed by hand), then
+  `/usr/lib/quasar/Applications` (installed by packages), configurable with
+  the `applications` key. The packages create none of these directories.
+  An application package ships its own, and Debian Policy keeps
+  `/usr/local` for the administrator.
 
 ## 4. Owner decisions needed
 

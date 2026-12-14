@@ -45,6 +45,43 @@ The exit status is the program's, or 128 plus the signal number if it
 crashes. A program outside the supported subset is refused with the reason
 (status 5).
 .TP
+.BR list " [" \-\-tsv ]
+List the installed applications: the
+.B .app
+bundles in the applications directories (see
+.BR CONFIGURATION ),
+in search order and, within a directory, by name. For each: its name (the
+bundle's file name without
+.BR .app ),
+version (CFBundleShortVersionString), identifier (CFBundleIdentifier),
+status and location. The status is
+.B x86_64
+when the executable is an x86_64 Mach-O program, the one kind
+.B run
+loads; otherwise it says what is wrong (no Info.plist, a binary
+Info.plist, a missing, arm64, universal or non-Mach-O executable). A
+bundle whose name or identifier an earlier one already has is shown as
+shadowed. An
+.B x86_64
+status does not mean that every function the program imports is provided:
+.B deps
+checks that.
+.B \-\-tsv
+prints one tab-separated line per bundle instead: name, identifier,
+version, status (or
+.BR shadowed ),
+bundle path and executable path.
+.TP
+.B open \fINAME\fP \fR[\fIARGS\fP...]
+Run the first installed application, in search order, whose name or
+identifier is exactly
+.IR NAME ,
+as
+.B run
+would run its executable. The status is 2 if no application matches and 5
+if its status is not
+.BR x86_64 .
+.TP
 .B deps \fIPATH
 Report a program's libraries and imported symbols, and whether Quasar
 provides each. The status is 5 if something is missing.
@@ -74,10 +111,6 @@ The libraries that the SDK links against, with their install names and
 symbol counts; every symbol of one library; or write the SDK's link stubs
 (.tbd files) under
 .IR DIR .
-.TP
-.B list
-Planned: list installed applications. It is not implemented and exits
-with status 6.
 .SH OPTIONS
 .TP
 .BI \-\-config " FILE"
@@ -120,9 +153,29 @@ default warn),
 .B $XDG_DATA_HOME/quasar
 or
 .BR $HOME/.local/share/quasar )
-and
+,
 .B guest.arch
-.RB ( x86_64 ).
+.RB ( x86_64 )
+and
+.B applications
+(absolute directories separated by
+.BR : ;
+default
+.I prefix\fB/Applications\fP,
+.B /usr/local/lib/quasar/Applications
+(for applications an administrator installs) and
+.IR install \fB/lib/quasar/Applications\fP
+(for packaged applications),
+where
+.I install
+is the directory above the one holding the
+.B quasar
+program, so
+.B /usr/bin/quasar
+also searches
+.BR /usr/lib/quasar/Applications ).
+Directories that do not exist are skipped. An application is installed by
+copying its bundle into one of them and removed by deleting it.
 .SH ENVIRONMENT
 .TP
 .B QUASAR_CONFIG

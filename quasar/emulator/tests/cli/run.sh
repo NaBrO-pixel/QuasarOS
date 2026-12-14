@@ -129,8 +129,23 @@ expect "sdk stubs none"    2 err "sdk stubs needs one directory" -- sdk stubs
 expect "sdk stubs"         0 out "AppKit  $T/stubs/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit.tbd" -- sdk stubs "$T/stubs"
 expect "sdk stubs file"    4 err "$T/file/usr/lib/libSystem.B.tbd" -- sdk stubs "$T/file"
 
-# Planned commands say so: exit 6.
-expect "list"              6 err "'list' is not implemented yet (planned for the QuasarOS integration stage, after Phase 8)" -- list
+# list and open with no applications installed (tests/apps has the rest).
+expect "list empty"        0 out "No applications installed (searched: $T/home/.local/share/quasar/Applications:/usr/local/lib/quasar/Applications:" -- list
+expect "list tsv empty"    0 "" "" -- list --tsv
+expect "list bad option"   2 err "list: unknown argument '--json'; usage: quasar list [--tsv]" -- list --json
+expect "open nothing"      2 err "open needs an application: quasar open NAME [ARGS...]" -- open
+expect "open empty"        2 err "open needs an application name" -- open ""
+expect "open unknown"      2 err "no installed application is named 'Nope' (see 'quasar list')" -- open Nope
+expect "config apps"       0 out "applications = $T/home/.local/share/quasar/Applications:/usr/local/lib/quasar/Applications:" -- config
+printf 'applications = relative/Applications\n' >"$T/apps-rel.conf"
+printf 'applications = /a::/b\n' >"$T/apps-empty.conf"
+printf 'applications = /a\napplications = /b\n' >"$T/apps-dup.conf"
+printf 'applications = /a:/b\n' >"$T/apps-ok.conf"
+expect "apps relative"     3 err "$T/apps-rel.conf:1: applications directory 'relative/Applications' is not an absolute path" -- --config "$T/apps-rel.conf" list
+expect "apps empty part"   3 err "$T/apps-empty.conf:1: applications has an empty directory (check the ':' separators)" -- --config "$T/apps-empty.conf" list
+expect "apps duplicate"    3 err "$T/apps-dup.conf:2: duplicate key 'applications'" -- --config "$T/apps-dup.conf" list
+expect "apps file"         0 out "applications = /a:/b    # file" -- --config "$T/apps-ok.conf" config
+expect "apps missing dirs" 0 out "No applications installed (searched: /a:/b)" -- --config "$T/apps-ok.conf" list
 
 # doctor runs every probe; on an x86_64 Linux host the core checks pass.
 # Its exit status depends on the host, so only the report is checked.

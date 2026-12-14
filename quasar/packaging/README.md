@@ -102,11 +102,11 @@ committed with this record.
 | `novac` build: unit tests | 4479 checks passed |
 | `novac` build: test programs (sanitizers) | 514 passed, 0 failed. Skipped: aarch64 and riscv64 (no cross toolchains or QEMU in the chroot), x86_64-novaris (no LibNovaC) |
 | `novac` build: install tests | 12 passed |
-| Quasar build: emulator unit tests | 718 checks in 13 programs, all passed |
-| Quasar build: interop, CLI, Mach-O, program, framework, SDK tests | 1, 71, 49, 54, 17, 87 passed |
+| Quasar build: emulator unit tests | 767 checks in 14 programs, all passed |
+| Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 32, 17, 87 passed |
 | Quasar build: install tests | 25 passed |
 | Quasar build: integration tests | 30 passed, including the live binfmt_misc registration |
-| Package tests (§3) | 30 passed, 0 failed, none skipped |
+| Package tests (§3) | 34 passed, 0 failed, none skipped (including `quasar list` and `quasar open` with bundles in the user's, `/usr/local` and `/usr/lib` directories) |
 | Repository tests (§5) | 27 passed, 0 failed |
 
 Lintian reports only errors of one kind, in every package: `bogus-mail-host`,

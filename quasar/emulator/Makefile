@@ -7,7 +7,7 @@
 #
 #   make                build $(OUT)/quasar
 #   make test           unit, interop, CLI, Mach-O fixture, program,
-#                       framework, SDK and install tests
+#                       application, framework, SDK and install tests
 #   make sdk            assemble the SDK in build/out/sdk
 #   make install        install quasar and the SDK under $(DESTDIR)$(PREFIX)
 #                       (install-emulator and install-sdk do one each)
@@ -33,10 +33,10 @@ NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
 LIBS := -lm
 
 SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime $(HERE)/libraries $(HERE)/graphics $(HERE)/cocoa -name '*.nc')
-UNIT_TESTS := text error_log config host macho regions memory cpu trap loader runtime frameworks sdk
+UNIT_TESTS := text error_log config host macho regions memory cpu trap loader registry runtime frameworks sdk
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: install install-emulator install-sdk install-test all test unit-test interop-test cli-test macho-test run-test framework-test sdk sdk-test repro-check clean check-ncc \
+.PHONY: install install-emulator install-sdk install-test all test unit-test interop-test cli-test macho-test run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
 	validate validate-suite coverage
 
 all: $(OUT)/quasar
@@ -86,6 +86,11 @@ macho-test: $(OUT)/quasar
 run-test: $(OUT)/quasar
 	sh $(HERE)/tests/run/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/run)
 
+# Builds .app bundles the same way and checks `quasar list` and `quasar
+# open` against them (the application registry, docs/APPLICATIONS.md).
+apps-test: $(OUT)/quasar
+	sh $(HERE)/tests/apps/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/apps)
+
 # The SDK tree (docs/SDK.md §2): headers, link stubs generated from
 # Quasar's own symbol tables, NovaC bindings, drivers, samples, documents.
 SDK_OUT := $(OUT)/sdk
@@ -130,7 +135,7 @@ sdk-test: sdk
 framework-test: $(OUT)/quasar
 	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
 
-test: unit-test interop-test cli-test macho-test run-test framework-test sdk-test install-test
+test: unit-test interop-test cli-test macho-test run-test apps-test framework-test sdk-test install-test
 
 # A scratch install under $(OUT)/install-test (tests/install/run.sh).
 install-test: $(OUT)/quasar sdk

@@ -78,10 +78,11 @@ the rest of QuasarOS.
     `docs/RUNTIME.md` and `docs/FRAMEWORKS.md` run. Quasar cannot run
     macOS applications: there is no Objective-C runtime, so no Foundation
     or AppKit class, and no window system.
-  - `quasar list` exits with status 6 (not implemented).
 - **Integration (after Phase 8):** the emulator installs with
   `make install` ([docs/INSTALL.md](docs/INSTALL.md)), and QuasarOS packages
-  it for Debian 13 (`../../docs/INTEGRATION.md`). Running applications still
+  it for Debian 13 (`../../docs/INTEGRATION.md`). `quasar list` and
+  `quasar open` list and run the installed `.app` bundles
+  ([docs/APPLICATIONS.md](docs/APPLICATIONS.md)). Running applications still
   needs the work listed in
   [docs/COMPATIBILITY_REPORT.md](docs/COMPATIBILITY_REPORT.md) §6.
 

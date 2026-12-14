@@ -38,6 +38,17 @@ int main(void) {
     check.that(config.apply_text(&mut c, "", "t.conf").is_ok(), "empty file accepted");
 
     rejects("bogus = 1", "t.conf:1: unknown key 'bogus'");
+    rejects("applications = rel/Apps", "t.conf:1: applications directory 'rel/Apps' is not an absolute path");
+    rejects("applications = /a:rel", "t.conf:1: applications directory 'rel' is not an absolute path");
+    rejects("applications = /a::/b", "t.conf:1: applications has an empty directory (check the ':' separators)");
+    rejects("applications = /a:", "t.conf:1: applications has an empty directory (check the ':' separators)");
+    rejects("applications = :/a", "t.conf:1: applications has an empty directory (check the ':' separators)");
+    rejects("applications = /a\napplications = /b", "t.conf:2: duplicate key 'applications'");
+    config.Config a = config.defaults(none, some("/h"));
+    check.that(a.applications.is_empty() && a.applications_from == config.Source.Default, "applications unset by default");
+    check.that(config.apply_text(&mut a, "applications = /x/Apps:/y", "t.conf").is_ok(), "applications accepted");
+    check.str_eq(a.applications.as_str(), "/x/Apps:/y", "applications applied");
+    check.that(a.applications_from == config.Source.File, "applications source");
     rejects("\n\nlog.level", "t.conf:3: expected 'key = value'");
     rejects("= x", "t.conf:1: missing key before '='");
     rejects("prefix =", "t.conf:1: 'prefix' has no value");
