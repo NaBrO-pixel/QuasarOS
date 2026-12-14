@@ -10,6 +10,10 @@ project.
 | [quasar/integration/](quasar/integration/) | binfmt_misc registration: x86_64 Mach-O executables start with Quasar | Integration milestone I1 |
 | [quasar/packaging/](quasar/packaging/) | Building and testing the Debian packages in Debian 13 | Integration milestone I1 |
 | [debian/](debian/) | Debian source package: `quasar-emulator`, `quasar-sdk`, `quasar-integration` | Integration milestone I1 |
+| [config/image/](config/image/), [boot/](boot/) | The disk image's definition: packages, settings, added files, boot loader configuration | Integration milestone I4 |
+| [scripts/](scripts/) | `build-image.sh` (builds the disk image) and `image-in-chroot.sh` (builds and boot-tests it in a Debian 13 chroot) | Integration milestone I4 |
+| [tests/image/](tests/image/) | Image tests: refusals, and two boots in QEMU checked from the inside | Integration milestone I4 |
+| [docs/IMAGE.md](docs/IMAGE.md) | The disk image: contents, layout, first boot, tests, reproducibility | — |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | The integration stage: milestones, packages, decisions, open owner decisions | — |
 
 The integration stage has begun ([docs/INTEGRATION.md](docs/INTEGRATION.md)).
@@ -18,14 +22,16 @@ integration for Debian 13. The packages are built, tested and installed in
 a Debian 13 system. The application registry is done: `quasar list` shows
 the installed `.app` bundles and `quasar open NAME` runs one
 ([quasar/emulator/docs/APPLICATIONS.md](quasar/emulator/docs/APPLICATIONS.md)).
+A bootable QuasarOS disk image (Debian 13 with Quasar, UEFI) is built
+reproducibly and boot-tested in QEMU ([docs/IMAGE.md](docs/IMAGE.md)).
 Not yet done:
-- publishing the APT repository (the tooling is done; the signing key and
-  location are owner decisions);
-- the system image;
+- publishing the APT repository and images (the tooling is done; the
+  signing key and location are owner decisions);
+- an installer;
 - the desktop.
 
-Their directories (`boot/`, `config/`, `desktop/`, ...) will be created when
-they first get content. QuasarOS has no licence yet. That decision, and
+Other directories of the planned layout (`desktop/`, `packages/`, `tools/`,
+...) will be created when they first get content. QuasarOS has no licence yet. That decision, and
 others, are listed in [docs/INTEGRATION.md](docs/INTEGRATION.md) §4.
 
 Quasar cannot run macOS applications yet. It runs small x86_64 Mach-O

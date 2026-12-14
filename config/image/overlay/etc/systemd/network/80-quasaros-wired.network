@@ -1,0 +1,7 @@
+# QuasarOS image: DHCP on wired interfaces (systemd-networkd).
+[Match]
+Type=ether
+Kind=!*
+
+[Network]
+DHCP=yes

@@ -13,7 +13,7 @@ programs within the documented subsets.
 | I1 Packaging foundation | `make install` for NovaC and the emulator; the `novac` package; the `quasar-emulator`, `quasar-sdk` and `quasar-integration` packages; manual pages; binfmt_misc registration through binfmt-support and systemd-binfmt; built, tested and installed in Debian 13 | Done (`quasar/packaging/README.md` §4) |
 | I2 Package repository | an APT repository with signed metadata, so QuasarOS systems install Quasar with `apt` | In progress. The tooling is done and tested with apt (`quasar/packaging/README.md` §5). Publishing needs the owner decisions in §4: the signing key and the location. |
 | I3 Application registry | where `.app` bundles are installed; `quasar list` lists them and `quasar open NAME` runs one by name or bundle identifier | Done in the emulator and tested (`quasar/emulator/docs/APPLICATIONS.md`). Applications still run only if they stay within the emulator's subsets. |
-| I4 System image | a QuasarOS installation image (`config/`, `boot/`) built with Debian's tools | Planned |
+| I4 System image | a bootable QuasarOS disk image built with Debian's tools (`config/image/`, `boot/`, `scripts/build-image.sh`) | Done and boot-tested in QEMU, reproducible (`docs/IMAGE.md`). An installer, BIOS boot and Secure Boot are planned (`docs/IMAGE.md` §9). |
 
 The desktop (the brief's §11) follows I1–I4. `quasar-desktop` belongs to
 it.
@@ -106,6 +106,13 @@ and dpkg/APT are used as Debian ships them.
   An application package ships its own, and Debian Policy keeps
   `/usr/local` for the administrator.
 
+**ID-8. How the system image is built.**
+- **Choice:** mmdebstrap plus a script that assembles a GPT disk image
+  booted by systemd-boot, without loop devices.
+- **Alternatives considered:** live-build, debos/vmdb2, and
+  debian-installer/Calamares. `docs/IMAGE.md` §8 says why each was not
+  chosen.
+
 ## 4. Owner decisions needed
 
 These are recorded, not decided:
@@ -116,8 +123,8 @@ These are recorded, not decided:
    terms of every Quasar binary.
 3. **A maintainer name and address for the packages.** Both `debian/control`
    files use `.invalid` placeholder addresses.
-4. **Where packages are published, and the key that signs the
-   repository** (I2). `make-repo.sh` takes the key as `SIGNING_KEY`, and
+4. **Where packages and images are published, and the key that signs
+   the repository and the image checksums** (I2, I4). `make-repo.sh` takes the key as `SIGNING_KEY`, and
    no key is stored in this repository. Whether `Release` should carry a
    `Valid-Until` date, which makes clients reject stale metadata, is part
    of this decision.

@@ -1,0 +1,35 @@
+# QuasarOS image (docs/IMAGE.md §4): on first boot, set the root password
+# while root is still locked. Debian ships root locked and an /etc/shadow,
+# so systemd-firstboot.service skips the root password; this unit runs
+# systemd-firstboot again for the root password only, with --force.
+#
+# It prompts on the console. Without a console, pass the password as the
+# systemd credential passwd.hashed-password.root (or
+# passwd.plaintext-password.root), for example with QEMU's -smbios type=11.
+[Unit]
+Description=QuasarOS First Boot: Root Password
+Documentation=man:systemd-firstboot(1)
+ConditionPathIsReadWrite=/etc
+ConditionFirstBoot=yes
+DefaultDependencies=no
+After=systemd-firstboot.service systemd-remount-fs.service systemd-sysusers.service systemd-tmpfiles-setup.service systemd-vconsole-setup.service
+Wants=first-boot-complete.target
+Before=first-boot-complete.target sysinit.target
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Only while the root password is locked ("*", "!" or "!...").
+ExecCondition=/bin/sh -c 'case "$(getent shadow root | cut -d: -f2)" in "*"*|"!"*) exit 0 ;; *) exit 1 ;; esac'
+ExecStart=systemd-firstboot --force --prompt-root-password
+StandardOutput=tty
+StandardInput=tty
+StandardError=tty
+ImportCredential=passwd.hashed-password.root
+ImportCredential=passwd.plaintext-password.root
+ImportCredential=passwd.shell.root
+
+[Install]
+WantedBy=sysinit.target
