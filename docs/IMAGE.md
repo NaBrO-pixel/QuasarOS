@@ -8,8 +8,9 @@ What it is not:
 - **Not an installer.** No program copies the system from live media onto
   another disk; you write the image itself to the target disk (§7).
 - **A first desktop only.** It boots to a login screen and the QuasarOS
-  Wayland session (`docs/DESKTOP.md` D2). System controls, settings and a
-  file manager are later desktop milestones.
+  Wayland session (`docs/DESKTOP.md` D2), with network and sound controls
+  (D3) and QuasarOS Settings (D4). A file manager is a later desktop
+  milestone.
 - **No change to what Quasar can run.** That is still small x86_64
   command-line Mach-O programs within the documented subsets.
 
@@ -206,31 +207,48 @@ The results come back on the second serial port.
 - system controls (`docs/DESKTOP.md` D3):
   - NetworkManager is active and connected, systemd-networkd is not, and
     systemd-resolved has the DNS server from DHCP;
-  - Super+N opens the network settings and Super+Q closes them;
+  - Super+N opens Settings on its Network page (D4), its "Advanced"
+    button (Alt+A) opens nmtui, and Super+Q closes each window;
   - a command typed into a terminal of the session shows that the user
     may control the network (polkit);
   - PipeWire, WirePlumber and `pipewire-pulse` run for the user, and the
     emulated sound card (QEMU's Intel HDA) is the default output;
   - the volume keys change the volume by 5%, and the mute key mutes and
     unmutes;
-  - Super+A opens the mixer;
+  - Super+A opens Settings on its Sound page (D4); its Mute button
+    (Alt+M) mutes and unmutes, and "Advanced" (Alt+A) opens pulsemixer;
   - the panel shows a muted output and a lost network connection;
   - a bundle copied in while the user is logged in gets an entry and a
     notification ("New application", from Quasar; mako's `makoctl list`
     shows only the summary and the sender, and the screen dump shows the
     text that names the bundle); its entry goes when it is removed, so
     the second boot installs it afresh.
+- QuasarOS Settings (`docs/DESKTOP.md` D4):
+  - `quasaros-settings --print` agrees with the system: every network
+    device NetworkManager has (and its address), every saved connection,
+    the default sound output, its volume and muting, every display the
+    kernel reports connected, the installed bundle, the system's name,
+    the package's version and the kernel;
+  - `--set-display` changes the display's mode, as `wlr-randr` then
+    reports, and back, and saves the choice; a mode the display does not
+    have is refused;
+  - Settings opens on the Applications page, and its Open button (Alt+O)
+    starts the macOS program through Quasar;
+  - Super+I opens Settings.
 
 The host takes screen dumps at the guest's request: the login screen, the
 desktop, the notification, the launcher, the application, the network and
-sound settings, the muted and offline panel, and the new-application
-notice. It checks
+sound pages of Settings, the muted and offline panel, the
+new-application notice, and Settings' Appearance and Applications pages.
+It checks
 the following pixels against `desktop/session/palette`:
 - the panel's colour (within 3 per channel);
 - the wallpaper's colour near its darkest corner (within 16);
 - the notification's background (within 3);
 - whether the panel shows text in the URGENT colour (within 24): not on
-  the normal desktop, yes when muted and when offline.
+  the normal desktop, yes when muted and when offline;
+- the Settings window's page and sidebar colours (within 3), from the
+  appearance's `settings.css`, on each of its four dumps.
 
 **How the guest drives the keyboard and the screen.** The guest prints
 `HOST type TEXT`, `HOST key KEYS`, `HOST sleep N` or `HOST screendump NAME`
@@ -241,15 +259,22 @@ shows the screen at the point where it was requested.
 
 **The first boot also checks:**
 - that the first-boot unit ran;
-- that Super+T switches the user to the light appearance and restarts the
-  panel. The host then checks the light desktop's pixels.
+- that Settings' Light button (Alt+L) switches the user to the light
+  appearance and restarts the panel. The host then checks the light
+  desktop's pixels and that the open Settings window turned light;
+- saves a display choice (a mode other than the current one) for the
+  next login.
 
 **The second also checks:**
 - that the machine ID and root password were kept, and that the first-boot
   unit was skipped;
 - that the login screen remembers the user;
 - that the session starts in the light appearance chosen on the first
-  boot.
+  boot;
+- that `quasaros-displays.service` applied the saved display choice at
+  login (then Settings sets the display's preferred mode again, for the
+  screen dumps);
+- that Super+T switches the appearance (to dark, at the end).
 
 **Verification record.** One run of `scripts/image-in-chroot.sh` on the
 tree as committed with this record, with the packages built by
@@ -260,11 +285,16 @@ without KVM, so QEMU ran in software (TCG).
 | Step | Result |
 |---|---|
 | Refusal tests | 7 passed, 0 failed |
-| Image | 3330 MiB raw GPT image, 426 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, labwc 0.8.3-1, waybar 0.12.0-1, greetd 0.10.3-4, NetworkManager 1.52.1-1, WirePlumber 0.5.8-2; quasar-emulator, quasar-integration, quasar-desktop and quasaros-session 0.1.0~dev) |
-| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797261607 identical (SHA-256 116e587f…05eee4f8) |
-| Boot 1 (guest checks) | 88 passed, 0 failed |
-| Boot 2 (guest checks) | 89 passed, 0 failed |
-| Host-side checks | 21 passed, 0 failed (both boots powered off by themselves; the panel, wallpaper and notification pixels of the dark and light dumps; the URGENT colour in the panel of the desktop, muted and offline dumps; login prompt on the serial console) |
+| Image | 3330 MiB raw GPT image, 433 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, labwc 0.8.3-1, waybar 0.12.0-1, greetd 0.10.3-4, NetworkManager 1.52.1-1, WirePlumber 0.5.8-2, GTK 4.18.6+ds-2, wlr-randr 0.4.1-1; quasar-emulator, quasar-integration, quasar-desktop and quasaros-session 0.1.0~dev) |
+| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797277869 identical (SHA-256 9ea733ca…fb612e73) |
+| Boot 1 (guest checks) | 122 passed, 0 failed |
+| Boot 2 (guest checks) | 126 passed, 0 failed |
+| Host-side checks | 39 passed, 0 failed (both boots powered off by themselves; the panel, wallpaper and notification pixels of the dark and light dumps; the URGENT colour in the panel of the desktop, muted and offline dumps; the Settings window's colours in its Appearance, Network, Sound and Applications dumps of both boots and after switching to light; login prompt on the serial console) |
+
+**Findings of the Settings checks (D4)** are listed in
+`docs/DESKTOP.md` §7. The one about the image itself: QEMU's standard
+VGA has 16 MiB of video memory, too little for the double buffers of
+its largest modes, so the test switches to a smaller mode.
 
 **Findings of the system control checks (D3)** are listed in
 `docs/DESKTOP.md` §6. The one about the image itself: systemd-networkd

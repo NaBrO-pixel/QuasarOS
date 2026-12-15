@@ -32,6 +32,7 @@ override_dh_auto_install:
 	$(MAKE) -C quasar/integration install PREFIX=/usr DESTDIR=$(CURDIR)/debian/quasar-integration
 	$(DMAKE) install-entries PREFIX=/usr DESTDIR=$(CURDIR)/debian/quasar-desktop
 	$(DMAKE) install-session PREFIX=/usr SYSCONFDIR=/etc DESTDIR=$(CURDIR)/debian/quasaros-session
+	$(DMAKE) install-settings PREFIX=/usr DESTDIR=$(CURDIR)/debian/quasaros-session
 
 # dwz 0.15 cannot read the DWARF 5 .debug_addr section in ncc's line
 # tables ("Unknown debugging section"); the debug symbols are kept

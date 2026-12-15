@@ -30,7 +30,7 @@ They are done in order. Each one ends with tests and a verification record.
 | D1 Applications in launchers | `quasar-app-entries`: a freedesktop.org desktop entry for each installed bundle Quasar can run, refreshed by systemd user units; the `quasar-desktop` package | Done (§4) |
 | D2 Wayland session | a graphical session in the image: compositor, panel with launcher and task list, notifications, terminal, original theme (dark and light) and branding; boot-tested in QEMU with screenshots | Done (§5) |
 | D3 System controls | network (NetworkManager) and audio (PipeWire) controls in the panel; notification of new applications | Done (§6) |
-| D4 Settings | a QuasarOS settings application (theme, display, network, sound, applications) | Planned |
+| D4 Settings | QuasarOS Settings, a GTK 4 application in NovaC: appearance, displays, network, sound, applications, about | Done (§7) |
 | D5 Files | a file manager; opening `.app` bundles in it runs them with Quasar | Planned |
 | Later | QuasarOS's own launcher and dock in NovaC, replacing the D2 components where that is worth it | Planned |
 
@@ -194,8 +194,8 @@ They are done in order. Each one ends with tests and a verification record.
   - **Alternatives:** nm-connection-editor (GTK 3) and pavucontrol (GTK 4,
     which nothing else in the session needs).
   - The text tools are small, and they match the terminal-based tools of
-    this stage. QuasarOS's own settings application (D4) is to take over
-    these windows.
+    this stage. Since D4, QuasarOS Settings opens instead (DD-9), and
+    nmtui and pulsemixer are behind its "Advanced" buttons.
 - **Keys:**
   - Super+N opens the network settings and Super+A the mixer.
   - The volume and mute keys work through `wpctl`.
@@ -233,13 +233,116 @@ They are done in order. Each one ends with tests and a verification record.
 - **Failure:** a notification that fails is a warning. The entries are
   still written.
 
+**DD-9. QuasarOS Settings (D4).**
+- **What:** one program, `quasaros-settings`, with six pages:
+  - Appearance;
+  - Displays (resolution and scale);
+  - Network (networking on or off, devices and addresses, saved
+    connections up or down);
+  - Sound (output, volume, mute);
+  - Applications (the bundles Quasar finds; Open; refresh the launcher);
+  - About.
+- **Toolkit options:**
+  1. GTK 4, called directly from NovaC (`extern "C"` declarations and
+     `@callconv(c)` callbacks, F-303 and F-307), with a style sheet per
+     palette.
+  2. A NovaC text interface in a foot window, like nmtui.
+  3. fuzzel's dmenu mode: one menu per setting.
+- **Chosen:** (1).
+  - A window with real controls (switches, sliders, drop-down lists)
+    is what the brief's "settings" means. The D3 text tools stay
+    available behind "Advanced".
+  - The image already has GTK 3's whole stack for waybar. GTK 4 adds five
+    packages, about 29 MB: `libgtk-4-1`, `libgtk-4-common`,
+    `libgraphene-1.0-0`, `libharfbuzz-subset0` and
+    `libcairo-script-interpreter2`.
+  - A prototype window rendered in a headless labwc before the work
+    started, so the risk was known.
+  - **Why not the others:** (2) would rebuild widgets that GTK has, and
+    could not show a slider or a drop-down list. (3) cannot show state,
+    such as the volume or the addresses.
+- **Bindings:** `desktop/settings/gtk.nc` declares the GTK 4, GObject and
+  GLib functions it uses, with their C signatures from GTK 4.18's headers.
+  - It is written by hand: NovaC's C header import cannot read GObject's
+    macros.
+  - Every unsafe call is in that module. The window code
+    (`desktop/settings/ui.nc`) calls safe wrappers.
+  - Each signal handler is a NovaC `extern "C"` function. Widgets carry
+    their data as GObject data: the connection's UUID, the output's name.
+- **No copies of the system's state:**
+  - Each page is filled from the system's own tools, and filled again
+    after a change.
+  - The window is shown first. The pages are read afterwards, one at a
+    time with GTK drawing in between, the page asked for first: reading
+    all of them runs about ten programs, which took more than eight
+    seconds in the image under QEMU without KVM.
+  - Network changes run in the background (`setsid -f nmcli ...`), and the
+    page is read again three seconds later.
+  - The tools' output is parsed by pure functions
+    (`desktop/settings/model.nc`) that the unit tests cover:
+    - `nmcli -t`, with its `\:` escapes;
+    - the "Sinks:" list of the "Audio" section of `wpctl status`;
+    - `wpctl get-volume`;
+    - `wlr-randr`'s text output (sizes listed once per refresh rate are
+      shown once);
+    - `/etc/os-release`, `/proc/cpuinfo` and `/proc/meminfo`.
+- **Displays:**
+  - "Apply" runs `wlr-randr --output O --mode WxH --scale S` and saves
+    the choice in `~/.config/quasaros/displays`, one line per output.
+  - The user unit `quasaros-displays.service`, which the session target
+    wants, applies the saved choices at each login
+    (`quasaros-settings --apply-displays`).
+  - The scales offered are 1, 1.25, 1.5, 1.75 and 2.
+  - The compositor cancels a change when the outputs changed after
+    wlr-randr read them: a change made just before, or the session still
+    starting. wlr-randr then asks to try again. Settings does so, up to
+    three times, a second apart, and otherwise shows wlr-randr's message.
+  - **Alternative:** kanshi, a daemon that applies output profiles. It
+    would be one more program in the session for what one command at
+    login does.
+- **Appearance:** "Dark" and "Light" run `quasaros-theme`. The window
+  restyles itself at once: `settings.css` is one more template filled per
+  palette, read through the user's appearance link, with GTK's dark
+  preference set for the dark appearance.
+- **One window:** a GtkApplication with the ID `org.quasaros.Settings`
+  that handles its command line. A second start (`--page sound` from the
+  panel, for example) hands its arguments to the running window over
+  D-Bus, and that window shows and rereads the page. The session has a
+  D-Bus session bus (`dbus-user-session`).
+- **Entry points:**
+  - the panel's network item, and a right click on its volume item;
+  - Super+N (Network), Super+A (Sound) and Super+I (Settings);
+  - the desktop menu's "Settings", "Network" and "Sound";
+  - the launcher (`quasaros-settings.desktop`, with an original icon).
+- **Testable without a window:**
+  - `--print PAGE` writes what a page shows as text;
+  - `--set-display` does what "Apply" does;
+  - `tests/settings.sh` runs these against stand-in tools;
+  - the image test compares them with the real system, and drives the
+    window with keys: every action has a mnemonic (Alt+letter).
+- **Package:** `quasaros-settings` is part of `quasaros-session`, which
+  now depends on `wlr-randr`; GTK 4 comes through `${shlibs:Depends}`.
+  - **Alternative:** a package of its own. The panel and the keys start
+    Settings, so the session would have to depend on it, while Settings
+    needs the session's appearance files: two packages that need each
+    other.
+- **Planned, not offered:**
+  - choosing a Wi-Fi network (QEMU has no Wi-Fi to test it with; nmtui
+    does it, behind "Advanced");
+  - display arrangement, rotation and refresh rate;
+  - volumes above 100% (the slider stops at 100%, as the panel does);
+  - input devices, date and time, users.
+
 ## 3. Code
 
 `desktop/` (`desktop/README.md`).
-- **NovaC programs:** `quasar-app-entries` (D1) and `quasaros-theme` (D2).
-  They call glibc directly for what NovaC's standard library lacks yet
-  (environment, `popen`, `mkdir`, `opendir`, `rename`, `symlink`,
-  `readlink`), as the emulator does. No C or C++ is used.
+- **NovaC programs:** `quasar-app-entries` (D1), `quasaros-theme` (D2) and
+  `quasaros-settings` (D4).
+  - They call glibc directly for what NovaC's standard library lacks yet
+    (environment, `popen`, `mkdir`, `opendir`, `rename`, `symlink`,
+    `readlink`), as the emulator does.
+  - `quasaros-settings` also calls GTK 4 directly (DD-9).
+  - No C or C++ is used.
 - **Shell:** the session's three start-up scripts are POSIX shell. They
   set the environment and `exec` programs, which NovaC cannot do yet
   (`desktop/session/README.md`).
@@ -405,3 +508,85 @@ run above:
 - nmtui keeps its own colours; it is not themed.
 - The Network and Sound windows have no icon of their own; their title
   bars show a fallback icon.
+
+## 7. D4 verification record
+
+The record below is from 2026-12-15. It covers one run of the package build
+(`quasar/packaging/README.md` §4) and one run of the image test
+(`docs/IMAGE.md` §5) on the tree as committed with this record.
+
+| Check | Result |
+|---|---|
+| `desktop/tests/test_settings.nc`: the parsers for nmcli, wpctl and wlr-randr output, the display choices and their file, mode names, the About data; malformed and empty input | 129 passed |
+| `desktop/tests/settings.sh`: `quasaros-settings` against stand-in `nmcli`, `wpctl`, `wlr-randr`, `quasar`, `quasaros-theme`, `quasar-app-entries` and `dpkg-query`: every `--print` page, `--set-display` and `--apply-displays` (including wlr-randr's "cancelled" answer and its retries), bad options and arguments, failing programs, a saved mode or output the display no longer has, an unwritable configuration directory, no window without a display | 81 passed |
+| `desktop/tests/session.sh`: the panel's, keyboard's and menu's actions now open Settings; its style sheet in both appearances; its desktop entry | 56 passed |
+| `desktop/tests/units.sh`: `quasaros-displays.service` | 35 passed |
+| Package tests: Settings' program, entry, icon, unit, style sheet, `--print about` and `--print display` in the chroot | part of 90 passed |
+| Image, boot 1 (guest checks) | 122 passed |
+| Image, boot 2 (guest checks) | 126 passed |
+| Image, host-side checks (now also the Settings window's colours) | 39 passed |
+
+**What the image test does** for D4, in both boots:
+- checks that the session has the Settings entry and that
+  `--print display` matches the kernel's view of the screen
+  (`/sys/class/drm`);
+- switches the display to a smaller mode with `--set-display`, checks it
+  with wlr-randr, switches back, and checks that the choice was saved;
+  checks that an impossible mode (7x7) is refused;
+- compares `--print network` and `--print sound` with nmcli and wpctl,
+  then opens Settings with Super+N and Super+A, uses the Mute button
+  twice, and opens nmtui and pulsemixer from the "Advanced" buttons;
+- opens Settings on its Applications page and starts the test bundle
+  with its Open button;
+- checks `--print about` against the installed package version;
+- opens Settings with Super+I and dumps the screen.
+
+In boot 1 it presses the Light button and checks that the panel and the
+open window turned light. It then saves a smaller display mode for the
+next login. Boot 2 checks that `quasaros-displays.service` applied that
+mode at login.
+
+The screen dumps were also looked at by eye. They show Settings in dark
+and light, the Appearance page with the chosen button in the accent
+colour, the panel and window turning light together with "Appearance:
+Light." in the status line, and the Applications page listing "Hello"
+as "can run".
+
+**Findings.** The first runs found the following, each fixed before the
+run above:
+- NovaC rejected `T(c ? 1 : 0)` with an internal error. It was fixed in
+  NovaC (decision D-097, with tests) and the fixed package used here.
+- `pgrep -x quasaros-settings` never matched: the kernel keeps 15
+  characters of a process name. The test uses `quasaros-settin`.
+- wlr-randr reported "failed to apply configuration" when switching to
+  1920x1080: QEMU's standard VGA has 16 MiB of video memory. The test
+  uses a smaller mode than the current one.
+- wlr-randr sometimes answers "configuration cancelled, please try
+  again" while another change is being applied. Settings now tries up to
+  three times (DD-9).
+- Under TCG, reading every page before drawing took more than eight
+  seconds. The window is now shown first, and the pages are filled one
+  at a time, the requested page first (DD-9).
+- Mute set in boot 1 carried over to boot 2, as WirePlumber keeps it.
+  The test unmutes first.
+- The volume slider was drawn in GTK's default blue. The style sheet now
+  gives it the accent colour.
+- `--print display` listed each mode once per refresh rate, and the
+  network page called a Wi-Fi device without a connection "no cable".
+- The image test's own mistakes: waiting a fixed time for the window
+  instead of for its D-Bus name.
+
+**Not tested:**
+- clicking with the mouse (the test uses the keyboard: mnemonics and
+  shortcuts);
+- several displays, and scales other than 1 in the image;
+- Wi-Fi, which Settings only shows (connecting to new Wi-Fi networks is
+  planned; nmtui does it today);
+- a real sound device and microphones.
+
+**Known limits:**
+- Settings shows only the network connections NetworkManager already
+  has; new ones are made in nmtui.
+- Display choices are kept per output name. A display moved to another
+  connector gets no saved choice.
+- Settings' text is English only.

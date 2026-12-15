@@ -67,15 +67,24 @@ contrast "$W/p.env" A B 4.5 >/dev/null && bad "contrast check accepts 1.1:1" || 
 (cd "$G/xdg/dark" && find . -type f | sort) > "$W/dark.list"
 (cd "$G/xdg/light" && find . -type f | sort) > "$W/light.list"
 cmp -s "$W/dark.list" "$W/light.list" && ok || bad "the variants have different files"
-[ "$(wc -l < "$W/dark.list")" -eq 8 ] && ok || bad "8 files per variant"
+[ "$(wc -l < "$W/dark.list")" -eq 9 ] && ok || bad "9 files per variant"
 # @DEFAULT_AUDIO_SINK@ is wpctl's name for the default output, kept as is.
 grep -rn '@[A-Z_]*@' "$G" | grep -v '@DEFAULT_AUDIO_SINK@' >/dev/null && bad "unfilled template variables" || ok
 grep -q 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle' "$G/xdg/dark/labwc/rc.xml" && ok || bad "the mute key keeps wpctl's @DEFAULT_AUDIO_SINK@"
 for v in dark light; do
-    grep -q 'foot --title Network --app-id quasaros-network -o locked-title=yes nmtui' "$G/xdg/$v/labwc/rc.xml" &&
-        grep -q 'foot --title Network --app-id quasaros-network -o locked-title=yes nmtui' "$G/xdg/$v/waybar/config.jsonc" &&
-        grep -q 'foot --title Sound --app-id quasaros-sound -o locked-title=yes pulsemixer' "$G/xdg/$v/labwc/menu.xml" &&
-        grep -q "quasaros-sound -o locked-title=yes pulsemixer" "$G/xdg/$v/waybar/config.jsonc" && ok || bad "$v: network and sound actions"
+    grep -q 'key="W-n"><action name="Execute" command="quasaros-settings --page network"' "$G/xdg/$v/labwc/rc.xml" &&
+        grep -q 'key="W-a"><action name="Execute" command="quasaros-settings --page sound"' "$G/xdg/$v/labwc/rc.xml" &&
+        grep -q 'key="W-i"><action name="Execute" command="quasaros-settings"' "$G/xdg/$v/labwc/rc.xml" &&
+        grep -q '"on-click": "quasaros-settings --page network"' "$G/xdg/$v/waybar/config.jsonc" &&
+        grep -q '"on-click-right": "quasaros-settings --page sound"' "$G/xdg/$v/waybar/config.jsonc" &&
+        grep -q 'label="Settings"><action name="Execute" command="quasaros-settings"' "$G/xdg/$v/labwc/menu.xml" &&
+        grep -q 'command="quasaros-settings --page sound"' "$G/xdg/$v/labwc/menu.xml" && ok || bad "$v: settings, network and sound actions"
+    # nmtui and pulsemixer are reached through Settings' Advanced buttons only.
+    grep -q 'nmtui\|pulsemixer' "$G/xdg/$v/labwc/rc.xml" "$G/xdg/$v/labwc/menu.xml" "$G/xdg/$v/waybar/config.jsonc" &&
+        bad "$v: a terminal tool is still bound directly" || ok
+    # The Settings style sheet uses the palette's colours.
+    bgc=$(sed -n 's/^BG=//p' "$S/palette/$v.env")
+    grep -q "background-color: $bgc;" "$G/xdg/$v/quasaros/settings.css" && ok || bad "$v: settings.css has the palette's background"
 done
 [ -f "$G/themes/QuasarOS-Dark/labwc/themerc" ] && [ -f "$G/themes/QuasarOS-Light/labwc/themerc" ] && ok || bad "window themes"
 grep -qx '    <name>QuasarOS-Light</name>' "$G/xdg/light/labwc/rc.xml" && ok || bad "light rc.xml names the light theme"
@@ -95,6 +104,7 @@ json.loads(re.sub(r"^\s*//.*$", "", t, flags=re.M))' "$1" 2>/dev/null; }
         jsoncok "$G/xdg/$v/waybar/config.jsonc" && ok || bad "$v/waybar/config.jsonc does not parse"
     done
     xmlok "$S/branding/quasaros-logo.svg" && ok || bad "the logo is not well-formed XML"
+    xmlok "$H/settings/data/quasaros-settings.svg" && ok || bad "the Settings icon is not well-formed XML"
     sed 's|@[A-Z]*@|/x|g' "$S/greetd/greetd.toml.in" > "$W/greetd.toml"
     tomlok "$W/greetd.toml" && ok || bad "greetd.toml does not parse"
     grep -q '^command = .*--cmd /x/quasaros-session' "$W/greetd.toml" && ok || bad "the greeter starts quasaros-session"
@@ -116,6 +126,8 @@ printf 'if then\n' > "$W/bad.sh"; sh -n "$W/bad.sh" 2>/dev/null && bad "sh -n ac
 sed 's|@BINDIR@|/usr/bin|g' "$S/quasaros.desktop.in" > "$W/quasaros.desktop"
 if command -v desktop-file-validate >/dev/null 2>&1; then
     desktop-file-validate "$W/quasaros.desktop" > "$W/v" 2>&1 && [ ! -s "$W/v" ] && ok || { bad "quasaros.desktop"; cat "$W/v"; }
+    desktop-file-validate "$H/settings/data/quasaros-settings.desktop" > "$W/v" 2>&1 && [ ! -s "$W/v" ] && ok ||
+        { bad "quasaros-settings.desktop"; cat "$W/v"; }
 else
     echo "note: desktop-file-validate is not installed; the session entry was not validated"
 fi

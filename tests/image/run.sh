@@ -19,8 +19,9 @@
 # "sleep N" and "screendump NAME". This script carries them out in order
 # through QEMU's monitor (sendkey, screendump) and answers each with
 # "done REQUEST" on the guest's third serial port (a pipe), which the
-# guest waits for. Afterwards it compares pixels of the "desktop-*" and
-# "notification-*" dumps with the colours in desktop/session/palette.
+# guest waits for. Afterwards it compares pixels of the "desktop-*",
+# "notification-*", alert ("muted-*", "offline-*") and Settings dumps with
+# the colours in desktop/session/palette.
 set -u
 [ $# -eq 3 ] || { echo "usage: $0 IMAGE SDKDEB WORKDIR" >&2; exit 2; }
 IMAGE=$1 SDKDEB=$2 W=$3
@@ -184,6 +185,16 @@ note() {
     p=$(pixel "$f" 1250 60) && near "$p" "$(colour "$2" SURFACE)" 3 && ok || bad "boot $1: no notification drawn (colour $p at 1250,60, want $2 $(colour "$2" SURFACE))"
 }
 
+# win N NAME VARIANT: dump NAME of boot N shows the Settings window (860x600,
+# centred below the panel) in VARIANT's colours: the page's background is
+# BG and the sidebar's SURFACE, from settings.css.
+win() {
+    f=$W/shot-$1-$2.ppm
+    [ -s "$f" ] || { bad "boot $1: no screen dump $2"; return; }
+    p=$(pixel "$f" 1000 600) && near "$p" "$(colour "$3" BG)" 3 && ok || bad "boot $1: $2: page colour $p at 1000,600, want $3 $(colour "$3" BG)"
+    p=$(pixel "$f" 260 600) && near "$p" "$(colour "$3" SURFACE)" 3 && ok || bad "boot $1: $2: sidebar colour $p at 260,600, want $3 $(colour "$3" SURFACE)"
+}
+
 boot() { # N: boot the disk, run guest-checks.sh N, check the result
     n=$1
     cat > "$W/test.service" <<EOF
@@ -242,12 +253,15 @@ note 1 dark
 alert 1 desktop dark no
 alert 1 muted dark yes
 alert 1 offline dark yes
+for d in settings network sound applications; do win 1 $d-dark dark; done
+win 1 settings-switched-light light
 boot 2
 screen 2 light
 note 2 light
 alert 2 desktop light no
 alert 2 muted light yes
 alert 2 offline light yes
+for d in settings network sound applications; do win 2 $d-light light; done
 # The serial console showed the boot menu and the login prompt.
 grep -q "quasaros login:" "$W/serial-1.txt" && ok || bad "no login prompt on the serial console"
 

@@ -28,10 +28,13 @@ Each amd64 package also gets a `-dbgsym` package.
     `greetd`, `tuigreet`), `fonts-dejavu-core`, `librsvg2-common` (SVG
     wallpaper), `dbus-user-session` and `libpam-systemd`, and on the
     sound stack the panel controls (`wireplumber`, which brings PipeWire,
-    `pipewire-pulse` and `pulsemixer`). It recommends `network-manager`:
-    the panel's network module reads the kernel's link state, so it works
-    with any network manager, but the network settings it opens (nmtui)
-    need NetworkManager.
+    `pipewire-pulse` and `pulsemixer`), and on `wlr-randr`, which
+    QuasarOS Settings uses for the displays. Settings is built with GTK 4
+    (`libgtk-4-dev` in Build-Depends), whose libraries come through
+    `${shlibs:Depends}`. It recommends `network-manager`: the panel's
+    network module reads the kernel's link state, so it works with any
+    network manager, but Settings' Network page and nmtui need
+    NetworkManager.
 - **Manual pages:** written by hand, in the emulator's `docs/man/` and in
   NovaC's `docs/ncc.1`. The install tests check that they name every
   command and option of the programs' `--help`.
@@ -96,8 +99,13 @@ checks:
 7. That `quasaros-session` installs its programs, both appearances, the
    window themes, the session entry, the login configuration (as a
    conffile) and the greetd drop-in, that its dependencies (among them
-   `wpctl`, `pulsemixer` and `pipewire-pulse`) are installed, and that the installed `quasaros-theme` finds its data and sets a
-   user's appearance.
+   `wpctl`, `pulsemixer`, `pipewire-pulse` and `wlr-randr`) are
+   installed, and that the installed `quasaros-theme` finds its data and
+   sets a user's appearance. Also that QuasarOS Settings, its launcher
+   entry, icon, style sheets and display unit are installed, that
+   `--print about` reports the package's version, and that without a
+   Wayland session `--print display` fails with status 3 and the window
+   does not open.
 8. With binfmt-support, binfmt_misc mounted:
    - the postinst registered `quasar-macho` with the right interpreter;
    - `./hello Ada` starts directly;
@@ -111,7 +119,7 @@ checks:
 
 ## 4. Verification record
 
-The record below is from 2026-12-14.
+The record below is from 2026-12-15.
 
 **Environment:** a Debian 13 (trixie) minbase chroot on an x86_64 Linux
 6.18 host, with LLVM 18.1.8, debhelper 13.24.2, lintian 2.122 and
@@ -123,14 +131,14 @@ committed with this record.
 | Step | Result |
 |---|---|
 | `novac` build: unit tests | 4479 checks passed |
-| `novac` build: test programs (sanitizers) | 514 passed, 0 failed. Skipped: aarch64 and riscv64 (no cross toolchains or QEMU in the chroot), x86_64-novaris (no LibNovaC) |
+| `novac` build: test programs (sanitizers) | 516 passed, 0 failed. Skipped: aarch64 and riscv64 (no cross toolchains or QEMU in the chroot), x86_64-novaris (no LibNovaC) |
 | `novac` build: install tests | 12 passed |
 | Quasar build: emulator unit tests | 771 checks in 14 programs, all passed |
 | Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 35, 17, 87 passed |
 | Quasar build: install tests | 25 passed |
-| Quasar build: integration tests | 30 passed, including the live binfmt_misc registration. binfmt_misc was still mounted in the chroot from an earlier run; on a fresh chroot the script mounts it only after the build, and those 3 checks are skipped (27 passed) |
-| Quasar build: desktop tests | `test_entry` 71, `test_theme` 37, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 50, `units.sh` 30 passed |
-| Package tests (§3) | 80 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package and its sound dependencies, and the live binfmt_misc registration) |
+| Quasar build: integration tests | 27 passed. binfmt_misc is not mounted in the chroot during the build, so the 3 checks of the live registration are skipped here; the package tests below make them |
+| Quasar build: desktop tests | `test_entry` 71, `test_theme` 37, `test_settings` 129, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 56, `units.sh` 35, `settings.sh` 81 passed |
+| Package tests (§3) | 90 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package with its sound dependencies and QuasarOS Settings, and the live binfmt_misc registration) |
 | Repository tests (§5) | 29 passed, 0 failed |
 
 Lintian reports only errors of one kind, in every package: `bogus-mail-host`,

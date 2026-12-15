@@ -31,13 +31,14 @@ bundles that Quasar can run appear in desktop launchers as desktop entries,
 and the image boots to a login screen and a QuasarOS Wayland session
 (compositor, panel, launcher, notifications, terminal, dark and light
 appearances, network and volume controls, a notice when an application is
-installed) built from Debian's own components.
+installed) built from Debian's own components, with QuasarOS Settings
+(written in NovaC) for appearance, displays, network, sound and
+applications.
 Not yet done:
 - publishing the APT repository and images (the tooling is done; the
   signing key and location are owner decisions);
 - an installer;
-- the rest of the desktop: a settings application and a file manager
-  (milestones D4 and D5).
+- the rest of the desktop: a file manager (milestone D5).
 
 Other directories of the planned layout (`packages/`, `tools/`,
 ...) will be created when they first get content. QuasarOS has no licence yet. That decision, and

@@ -24,16 +24,16 @@
         "format-disconnected": "Offline",
         "tooltip-format": "{ifname}: {ipaddr}/{cidr}",
         "tooltip-format-disconnected": "No network connection",
-        "on-click": "foot --title Network --app-id quasaros-network -o locked-title=yes nmtui"
+        "on-click": "quasaros-settings --page network"
     },
     "wireplumber": {
         "format": "Vol {volume}%",
         "format-muted": "Muted",
-        "tooltip-format": "{node_name}: click to mute, right click for the mixer, scroll to change",
+        "tooltip-format": "{node_name}: click to mute, right click for the sound settings, scroll to change",
         "scroll-step": 5,
         "max-volume": 100,
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-        "on-click-right": "foot --title Sound --app-id quasaros-sound -o locked-title=yes pulsemixer"
+        "on-click-right": "quasaros-settings --page sound"
     },
     "custom/theme": {
         "format": "◐",

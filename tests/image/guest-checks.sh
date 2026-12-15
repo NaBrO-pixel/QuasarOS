@@ -161,6 +161,27 @@ check "session target active" wait_for 60 uctl is-active --quiet quasaros-sessio
 for u in panel notifications wallpaper; do
     check "quasaros-$u running" wait_for 60 uctl is-active --quiet quasaros-$u.service
 done
+# us ARGS...: a command as the session's user, in the session's
+# environment (Wayland display, D-Bus).
+WD=$(cd "$RT" && ls -d wayland-[0-9] 2>/dev/null | head -1)
+us() { runuser -u "$TU" -- env HOME="$H" PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$RT" WAYLAND_DISPLAY="$WD" DBUS_SESSION_BUS_ADDRESS="unix:path=$RT/bus" "$@"; }
+# settings_up NAME: Settings runs and owns its D-Bus name, then has time to
+# draw (it shows its window first and reads the pages afterwards).
+settings_up() {
+    check "$1" wait_for 90 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT DBUS_SESSION_BUS_ADDRESS=unix:path=$RT/bus busctl --user status org.quasaros.Settings >/dev/null 2>&1"
+    host sleep 12
+}
+# The display choice saved in boot 1 (see the end) is applied at login.
+check "the display choices are applied at login" wait_for 60 sh -c "[ \"\$(runuser -u $TU -- env XDG_RUNTIME_DIR=$RT systemctl --user show -P Result quasaros-displays.service)\" = success ] && runuser -u $TU -- env XDG_RUNTIME_DIR=$RT systemctl --user show -P ExecMainStartTimestampMonotonic quasaros-displays.service | grep -qv '^0\$' || { runuser -u $TU -- env XDG_RUNTIME_DIR=$RT systemctl --user show -p Result -p ActiveState -p ExecMainStatus quasaros-displays.service | tr '\n' ' '; runuser -u $TU -- env XDG_RUNTIME_DIR=$RT journalctl -q --user -u quasaros-displays.service -n 5 --no-pager; false; }"
+if [ "$BOOT" -eq 2 ]; then
+    saved=$(sed -n 's/^\([^ #][^ ]*\) \([0-9]*x[0-9]*\) \(.*\)$/\1 \2 \3/p' "$H/.config/quasaros/displays" | head -1)
+    set -- $saved
+    check "boot 1 saved a display choice ($saved)" test -n "$saved"
+    check "the saved mode is the display's mode after login" sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT WAYLAND_DISPLAY=$WD wlr-randr | grep -q '^    $2 px.*current' || runuser -u $TU -- env XDG_RUNTIME_DIR=$RT WAYLAND_DISPLAY=$WD wlr-randr"
+    # Back to the display's preferred mode for the screen dumps that follow.
+    pref=$(us wlr-randr | sed -n 's/^    \([0-9]*x[0-9]*\) px.*preferred.*/\1/p' | head -1)
+    check "Settings restores the preferred mode ($pref)" us quasaros-settings --set-display "$1" "$pref" 1
+fi
 # Debian's own waybar and mako units are enabled for every graphical
 # session; the QuasarOS drop-in skips them here, so each program runs once.
 for u in waybar mako; do
@@ -210,13 +231,29 @@ check "NetworkManager connected" wait_for 60 sh -c "nmcli -t -f STATE general | 
 # NetworkManager gives systemd-resolved the DNS server from DHCP (QEMU's
 # user network: 10.0.2.3).
 check "DNS through systemd-resolved" wait_for 30 sh -c "resolvectl dns | grep -q '10\.0\.2\.3' || { resolvectl dns; false; }"
-# Super+N opens the network settings (nmtui in a terminal); Super+Q closes them.
+# Settings' Network page shows what NetworkManager reports.
+us quasaros-settings --print network > /tmp/qs-network 2>&1
+check "Settings reads the network" grep -qx "networking: enabled" /tmp/qs-network
+for d in $(nmcli -t -f DEVICE,TYPE device | awk -F: '$2 != "loopback" { print $1 }'); do
+    check "Settings lists device $d" grep -qx "device: $d" /tmp/qs-network
+    a=$(nmcli -g IP4.ADDRESS device show "$d" | head -1 | cut -d'|' -f1 | tr -d ' ')
+    [ -n "$a" ] && check "Settings shows $d's address $a" grep -qx "  address: $a" /tmp/qs-network
+done
+nmcli -t -f NAME,TYPE connection show | grep -v ':loopback$' | sed 's/\\:/:/g; s/:[^:]*$//' > /tmp/nm-cons
+check "Settings lists every saved connection" sh -c "n=0; while read -r c; do grep -qxF \"connection: \$c\" /tmp/qs-network || { echo \"missing \$c\"; cat /tmp/qs-network; exit 1; }; n=\$((n + 1)); done < /tmp/nm-cons; [ \$n -gt 0 ]"
+# Super+N opens Settings on the Network page; its Advanced button
+# (Alt+A) opens nmtui in a terminal. Super+Q closes each window.
 host key meta_l-n
-check "Super+N opens the network settings" wait_for 30 pgrep -u "$TU" -x nmtui
-host sleep 3
+settings_up "Super+N opens Settings"
 host screendump network-$V
+host key alt-a
+check "Settings' Advanced button opens nmtui" wait_for 30 pgrep -u "$TU" -x nmtui
+host sleep 3
 host key meta_l-q
-check "the network settings close" wait_for 30 sh -c "! pgrep -u $TU -x nmtui"
+check "nmtui closes" wait_for 30 sh -c "! pgrep -u $TU -x nmtui"
+host sleep 1
+host key meta_l-q
+check "Settings closes" wait_for 30 sh -c "! pgrep -u $TU -x quasaros-settin"
 # The session's user may change the network (polkit): asked from a
 # terminal of the session, which logind counts as the active session.
 rm -f /tmp/nm-perm
@@ -232,6 +269,7 @@ check "PipeWire runs for the user" wait_for 30 pgrep -u "$TU" -x pipewire
 check "WirePlumber runs for the user" wait_for 30 pgrep -u "$TU" -x wireplumber
 check "PipeWire's PulseAudio server runs" wait_for 30 pgrep -u "$TU" -x pipewire-pulse
 check "the sound card is the default output" wait_for 30 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl inspect @DEFAULT_AUDIO_SINK@ | grep -q 'api.alsa.pcm.card'"
+wp set-mute @DEFAULT_AUDIO_SINK@ 0
 wp set-volume @DEFAULT_AUDIO_SINK@ 0.40
 host key volumeup
 check "the volume-up key raises the volume" wait_for 10 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -qx 'Volume: 0.45'"
@@ -244,13 +282,29 @@ host sleep 3
 host screendump muted-$V
 host key audiomute
 check "the mute key unmutes" wait_for 10 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -qx 'Volume: 0.35'"
-# Super+A opens the mixer (pulsemixer in a terminal).
+# Settings' Sound page shows what WirePlumber reports.
+us quasaros-settings --print sound > /tmp/qs-sound 2>&1
+dn=$(wp inspect @DEFAULT_AUDIO_SINK@ | sed -n 's/^ *\*\{0,1\} *node.description = "\(.*\)"$/\1/p' | head -1)
+check "Settings shows the default output ($dn)" grep -qxF "output: $dn (default)" /tmp/qs-sound
+check "Settings shows the volume" grep -qx "volume: 35%" /tmp/qs-sound
+check "Settings shows the output is not muted" grep -qx "muted: no" /tmp/qs-sound
+# Super+A opens Settings on the Sound page; Alt+M mutes and unmutes;
+# Advanced (Alt+A) opens pulsemixer.
 host key meta_l-a
-check "Super+A opens the mixer" wait_for 30 pgrep -u "$TU" -f "pulsemixer"
-host sleep 3
+settings_up "Super+A opens Settings"
 host screendump sound-$V
+host key alt-m
+check "Settings' Mute button mutes" wait_for 10 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -q MUTED"
+host key alt-m
+check "Settings' Mute button unmutes" wait_for 10 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -qx 'Volume: 0.35'"
+host key alt-a
+check "Settings' Advanced button opens pulsemixer" wait_for 30 pgrep -u "$TU" -f "pulsemixer"
+host sleep 3
 host key meta_l-q
-check "the mixer closes" wait_for 30 sh -c "! pgrep -u $TU -f pulsemixer"
+check "pulsemixer closes" wait_for 30 sh -c "! pgrep -u $TU -f pulsemixer"
+host sleep 1
+host key meta_l-q
+check "Settings closes" wait_for 30 sh -c "! pgrep -u $TU -x quasaros-settin"
 # The panel shows a lost connection (the host checks the colour).
 nmcli networking off
 check "networking off" wait_for 30 sh -c "nmcli -t -f STATE general | grep -qx asleep"
@@ -274,14 +328,75 @@ nt makoctl dismiss --all >/dev/null 2>&1
 rm -r /usr/local/lib/quasar/Applications/Greeter.app
 check "the removed application loses its entry" wait_for 60 test ! -e "$H/.local/share/applications/quasar-org.quasaros.test.greeter.desktop"
 
+# ---- Settings (docs/DESKTOP.md D4)
+# (pgrep matches a process name's first 15 characters: "quasaros-settin".) ------------------------------------------------------
+check "Settings is in the launcher" test -f /usr/share/applications/quasaros-settings.desktop
+# Displays: the outputs the kernel reports connected, as wlr-randr sees them.
+us quasaros-settings --print display > /tmp/qs-display 2>&1
+for c in /sys/class/drm/card*-*; do
+    [ "$(cat "$c/status" 2>/dev/null)" = connected ] || continue
+    o=${c##*/card[0-9]-}
+    check "Settings lists display $o" grep -qx "output: $o" /tmp/qs-display
+done
+OUT=$(sed -n 's/^output: //p' /tmp/qs-display | head -1)
+ORIG_MODE=$(sed -n 's/^  mode: \(.*\) (current)$/\1/p' /tmp/qs-display | head -1)
+# A smaller mode: QEMU's standard VGA has 16 MB of video memory, too
+# little for two buffers of a larger one (1920x1080).
+OTHER=$(sed -n 's/^  mode: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' /tmp/qs-display | awk -v c="$ORIG_MODE" 'BEGIN { split(c, a, "x") } $1 * $2 < a[1] * a[2] { print $1 "x" $2; exit }')
+check "the display has a current mode ($ORIG_MODE) and another ($OTHER)" sh -c "[ -n '$ORIG_MODE' ] && [ -n '$OTHER' ] || cat /tmp/qs-display"
+if [ -n "$OTHER" ]; then
+    check "Settings changes the mode to $OTHER" us quasaros-settings --set-display "$OUT" "$OTHER" 1
+    check "the display shows $OTHER" sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT WAYLAND_DISPLAY=$WD wlr-randr | grep -q '^    $OTHER px.*current'"
+    check "Settings changes it back" us quasaros-settings --set-display "$OUT" "$ORIG_MODE" 1
+    check "the display shows $ORIG_MODE again" sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT WAYLAND_DISPLAY=$WD wlr-randr | grep -q '^    $ORIG_MODE px.*current'"
+    check "the choice is saved" grep -qx "$OUT $ORIG_MODE 1" "$H/.config/quasaros/displays"
+fi
+check "a mode the display does not have is refused" sh -c "! runuser -u $TU -- env HOME=$H XDG_RUNTIME_DIR=$RT WAYLAND_DISPLAY=$WD quasaros-settings --set-display $OUT 7x7 1 2>/dev/null"
+# Applications: the bundle installed above; Open (Alt+O) runs it.
+us quasaros-settings --print applications > /tmp/qs-apps 2>&1
+check "Settings lists the installed application" grep -qx "  identifier: org.quasaros.test.hello" /tmp/qs-apps
+us setsid -f quasaros-settings --page applications >/dev/null 2>&1
+settings_up "Settings opens on the Applications page"
+host screendump applications-$V
+pkill -u "$TU" -f "foot --hold .*quasar.* open org.quasaros.test.hello"
+host key alt-o
+check "Settings' Open button starts the application" wait_for 60 pgrep -u "$TU" -f "foot --hold .*quasar.* open org.quasaros.test.hello"
+host sleep 3
+host key meta_l-q
+host sleep 1
+host key meta_l-q
+check "Settings closes" wait_for 30 sh -c "! pgrep -u $TU -x quasaros-settin"
+# About: the system's own description of itself.
+us quasaros-settings --print about > /tmp/qs-about 2>&1
+check "About names the system" grep -qx "system: $(. /etc/os-release && echo "$PRETTY_NAME")" /tmp/qs-about
+check "About shows the desktop's version" grep -qx "desktop: $(dpkg-query -W -f '${Version}' quasaros-session)" /tmp/qs-about
+check "About shows Quasar's version" grep -q "^quasar: quasar " /tmp/qs-about
+check "About shows the kernel" grep -qx "kernel: $(uname -sr)" /tmp/qs-about
+# Appearance: Super+I opens Settings on its first page.
+host key meta_l-i
+settings_up "Super+I opens Settings"
+host screendump settings-$V
 if [ "$BOOT" -eq 1 ]; then
-    # Super+T switches to the light appearance, which the next boot keeps.
+    # Light (Alt+L) switches the session to the light appearance, which
+    # the next boot keeps.
     ppid=$(uctl show -P MainPID quasaros-panel.service)
-    host key meta_l-t
-    check "Super+T switches to light" wait_for 30 sh -c "test \"\$(readlink $H/.local/state/quasaros/xdg)\" = /usr/share/quasaros/xdg/light"
+    host key alt-l
+    check "Settings switches to light" wait_for 30 sh -c "test \"\$(readlink $H/.local/state/quasaros/xdg)\" = /usr/share/quasaros/xdg/light"
     check "the panel restarts with it" wait_for 30 sh -c "p=\$(runuser -u $TU -- env XDG_RUNTIME_DIR=$RT systemctl --user show -P MainPID quasaros-panel.service); [ -n \"\$p\" ] && [ \"\$p\" != 0 ] && [ \"\$p\" != $ppid ]"
     host sleep 8
+    host screendump settings-switched-light
+    host key meta_l-q
+    check "Settings closes" wait_for 30 sh -c "! pgrep -u $TU -x quasaros-settin"
+    host sleep 4
     host screendump desktop-light
+    # A display choice for the next login (checked at boot 2's login).
+    [ -n "$OTHER" ] && check "a display choice is saved for the next boot" us quasaros-settings --set-display "$OUT" "$OTHER" 1
+else
+    host key meta_l-q
+    check "Settings closes" wait_for 30 sh -c "! pgrep -u $TU -x quasaros-settin"
+    # Super+T still switches the appearance.
+    host key meta_l-t
+    check "Super+T switches to dark" wait_for 30 sh -c "test \"\$(readlink $H/.local/state/quasaros/xdg)\" = /usr/share/quasaros/xdg/dark"
 fi
 rm -r /usr/local/lib/quasar
 

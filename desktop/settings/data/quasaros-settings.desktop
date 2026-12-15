@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=System Settings
+Comment=Appearance, displays, network, sound, applications and system information
+Exec=quasaros-settings
+Icon=quasaros-settings
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=QuasarOS;appearance;theme;display;resolution;network;sound;volume;about;
+StartupNotify=true

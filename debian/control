@@ -4,6 +4,7 @@ Priority: optional
 Maintainer: QuasarOS developers <quasaros-maintainers@invalid>
 Build-Depends: debhelper-compat (= 13),
                novac (>= 0.3.0~dev),
+               libgtk-4-dev,
                clang-18 <!nocheck>,
                lld-18 <!nocheck>,
                desktop-file-utils <!nocheck>,
@@ -73,7 +74,7 @@ Package: quasaros-session
 Architecture: amd64
 Depends: labwc, waybar, fuzzel, mako-notifier, foot, swaybg, greetd, tuigreet,
          fonts-dejavu-core, librsvg2-common, dbus-user-session, libpam-systemd,
-         wireplumber, pipewire-pulse, pulsemixer,
+         wireplumber, pipewire-pulse, pulsemixer, wlr-randr,
          ${shlibs:Depends}, ${misc:Depends}
 Recommends: quasar-desktop, network-manager
 Description: QuasarOS Wayland desktop session and appearances
@@ -81,9 +82,13 @@ Description: QuasarOS Wayland desktop session and appearances
  compositor, a waybar panel with an application button, task list and
  clock, network and volume controls, the fuzzel application launcher,
  mako notifications, the foot terminal and a wallpaper, in QuasarOS's own
- dark and light appearance. Sound goes through PipeWire; the network
- settings are NetworkManager's nmtui, the mixer is pulsemixer.
- Logins go through greetd with the tuigreet login screen.
+ dark and light appearance. Sound goes through PipeWire and the network
+ through NetworkManager. Logins go through greetd with the tuigreet login
+ screen.
  .
- quasaros-theme switches between the dark and light appearance. Users'
- own configuration in ~/.config still takes precedence.
+ quasaros-settings (GTK 4) sets the appearance, the displays' resolution
+ and scale, the network, the sound output and volume, opens the installed
+ macOS applications Quasar can run, and shows information about the
+ system; nmtui and pulsemixer are offered for the rest. quasaros-theme
+ switches between the dark and light appearance from the command line.
+ Users' own configuration in ~/.config still takes precedence.

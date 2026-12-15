@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- QuasarOS Settings icon: original artwork for QuasarOS (desktop/settings/README.md). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="#161e30"/>
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="none" stroke="#2b3754" stroke-width="2"/>
+  <g stroke-linecap="round" stroke-width="4">
+    <line x1="16" y1="20" x2="48" y2="20" stroke="#2b3754"/>
+    <line x1="16" y1="20" x2="38" y2="20" stroke="#f2a93b"/>
+    <line x1="16" y1="32" x2="48" y2="32" stroke="#2b3754"/>
+    <line x1="16" y1="32" x2="24" y2="32" stroke="#5fc9e6"/>
+    <line x1="16" y1="44" x2="48" y2="44" stroke="#2b3754"/>
+    <line x1="16" y1="44" x2="31" y2="44" stroke="#f2a93b"/>
+  </g>
+  <circle cx="38" cy="20" r="5" fill="#ffd58a"/>
+  <circle cx="24" cy="32" r="5" fill="#e6e9f2"/>
+  <circle cx="31" cy="44" r="5" fill="#ffd58a"/>
+</svg>

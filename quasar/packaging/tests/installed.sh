@@ -139,6 +139,21 @@ th() { env -i PATH=/usr/bin:/bin HOME="$W/thome" quasaros-theme "$@"; }
 [ "$(th --ensure)" = dark ] && [ "$(readlink "$W/thome/.local/state/quasaros/xdg")" = /usr/share/quasaros/xdg/dark ] && ok || bad "installed quasaros-theme --ensure"
 [ "$(th light)" = light ] && [ "$(th)" = light ] && ok || bad "installed quasaros-theme light"
 rm -r "$W/thome"
+# Settings (desktop/settings): installed with the session, in the launcher,
+# and its display unit started with the session.
+[ -x /usr/bin/quasaros-settings ] && ok || bad "quasaros-settings missing"
+grep -qx 'Exec=quasaros-settings' /usr/share/applications/quasaros-settings.desktop && ok || bad "Settings desktop entry"
+[ -f /usr/share/icons/hicolor/scalable/apps/quasaros-settings.svg ] && ok || bad "Settings icon"
+grep -qx 'ExecStart=/usr/bin/quasaros-settings --apply-displays' /usr/lib/systemd/user/quasaros-displays.service && ok || bad "quasaros-displays.service"
+grep -q 'quasaros-displays.service' /usr/lib/systemd/user/quasaros-session.target && ok || bad "the session target wants quasaros-displays"
+[ -f /usr/share/quasaros/xdg/dark/quasaros/settings.css ] && [ -f /usr/share/quasaros/xdg/light/quasaros/settings.css ] && ok || bad "Settings style sheets"
+command -v wlr-randr >/dev/null && ok || bad "wlr-randr not installed"
+mkdir -p "$W/shome"
+sh_() { env -i PATH=/usr/bin:/bin HOME="$W/shome" quasaros-settings "$@"; }
+sh_ --print about > "$W/about" 2>&1 && grep -qx "desktop: $(dpkg-query -W -f '${Version}' quasaros-session)" "$W/about" && ok || { bad "installed quasaros-settings --print about"; cat "$W/about"; }
+sh_ --print display >/dev/null 2>&1; [ $? -eq 3 ] && ok || bad "--print display without a Wayland session is status 3"
+sh_ >/dev/null 2>&1 && bad "the window opens without a display" || ok
+rm -r "$W/shome"
 
 # Integration: binfmt_misc.
 B=/proc/sys/fs/binfmt_misc

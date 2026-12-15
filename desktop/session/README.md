@@ -8,8 +8,9 @@ Debian 13 programs, in QuasarOS's own configuration and appearance:
 | login screen | greetd with tuigreet | `greetd/greetd.toml.in`, `greetd/quasaros.conf.in` |
 | compositor, window decorations, desktop menu | labwc | `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `themes/themerc` |
 | panel: QuasarOS button, task list, tray, network, volume, appearance switch, clock | waybar | `xdg/waybar/` |
-| network connections | NetworkManager, nmtui (Super+N) | `xdg/waybar/config.jsonc`, `xdg/labwc/rc.xml` |
-| sound | PipeWire with WirePlumber; wpctl for the volume keys, pulsemixer (Super+A) | `xdg/waybar/config.jsonc`, `xdg/labwc/rc.xml` |
+| settings | QuasarOS Settings (`../settings/`; Super+I, Super+N for the network, Super+A for sound) | `xdg/waybar/config.jsonc`, `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `xdg/quasaros/settings.css` |
+| network connections | NetworkManager; nmtui behind Settings' "Advanced" | |
+| sound | PipeWire with WirePlumber; wpctl for the volume keys; pulsemixer behind Settings' "Advanced" | `xdg/labwc/rc.xml` |
 | application launcher | fuzzel | `xdg/fuzzel/fuzzel.ini` |
 | notifications | mako | `xdg/mako/config` |
 | terminal | foot | `xdg/foot/foot.ini` |

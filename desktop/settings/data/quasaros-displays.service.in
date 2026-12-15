@@ -1,0 +1,10 @@
+[Unit]
+Description=QuasarOS display choices
+Documentation=man:quasaros-settings(1)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=@BINDIR@/quasaros-settings --apply-displays

@@ -1,0 +1,155 @@
+.\" quasaros-settings(1), QuasarOS desktop milestone D4 (docs/DESKTOP.md).
+.TH QUASAROS-SETTINGS 1 2026-12-15 "QuasarOS 0.1.0-dev" "QuasarOS"
+.SH NAME
+quasaros-settings \- the QuasarOS settings: appearance, displays, network, sound, applications, about
+.SH SYNOPSIS
+.B quasaros-settings
+.RB [ \-\-page
+.IR PAGE ]
+.br
+.B quasaros-settings \-\-print
+.I PAGE
+.br
+.B quasaros-settings \-\-apply\-displays
+.br
+.B quasaros-settings \-\-set\-display
+.I OUTPUT WIDTHxHEIGHT SCALE
+.SH DESCRIPTION
+Without
+.BR \-\-print ,
+.B \-\-apply\-displays
+or
+.BR \-\-set\-display ,
+.B quasaros-settings
+opens the QuasarOS Settings window, on
+.I PAGE
+when it is given. Only one window opens: a later start shows the running
+window instead, on
+.I PAGE
+when it is given, and reads that page again. The panel's network item,
+the panel's volume item (right click), Super+N, Super+A, Super+I and the
+desktop menu start it.
+.PP
+The pages are:
+.TP
+.B appearance
+The dark or light appearance of the whole session (see
+.BR quasaros-theme (1)).
+.TP
+.B display
+The resolution and scale of each display, through
+.BR wlr-randr (1).
+.B Apply
+changes the display at once and saves the choice; the choices are applied
+again at each login (see
+.BR FILES ).
+.TP
+.B network
+NetworkManager: networking on or off, the network devices and their
+addresses, and the saved connections, which can be connected or
+disconnected.
+.B Advanced
+opens
+.BR nmtui (1)
+in a terminal, for everything else, such as joining a Wi\-Fi network,
+which this page does not offer yet.
+.TP
+.B sound
+PipeWire: the output that plays sound, its volume (0 to 100%) and
+muting, through
+.BR wpctl (1).
+.B Advanced
+opens
+.BR pulsemixer (1)
+in a terminal.
+.TP
+.B applications
+The macOS application bundles that Quasar finds
+.RB ( "quasar list" ).
+.B Open
+starts one that Quasar can run in a terminal, as its launcher entry
+does.
+.B Refresh launcher
+runs
+.BR quasar-app-entries (1).
+.TP
+.B about
+The system (os\-release), the versions of this program, of Quasar and of
+the kernel, the processor and the memory.
+.SH OPTIONS
+.TP
+.BI \-\-page " PAGE"
+Open the window on
+.IR PAGE .
+.TP
+.BI \-\-print " PAGE"
+Write what
+.I PAGE
+shows as text, one
+.RI \(dq key :\ value \(dq
+line per item (items of a list are indented under it), and open no
+window.
+.TP
+.B \-\-apply\-displays
+Apply every saved display choice whose display is connected and offers the
+mode. Choices for displays that are not connected are kept for later.
+.TP
+.BI \-\-set\-display " OUTPUT WIDTHxHEIGHT SCALE"
+Apply a mode and scale to
+.I OUTPUT
+now and save them, as the Display page's
+.B Apply
+button does.
+.I SCALE
+is one of 1, 1.25, 1.5, 1.75 and 2.
+.TP
+.BR \-h ", " \-\-help
+Print a summary of the options.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/quasaros/displays
+The saved display choices
+.RI ( ~/.config/quasaros/displays
+when
+.B XDG_CONFIG_HOME
+is not an absolute path): one
+.RI \(dq "OUTPUT WIDTHxHEIGHT SCALE" \(dq
+line per display; lines starting with # are comments. The user unit
+.B quasaros-displays.service
+applies them when the session starts.
+.TP
+.I $XDG_STATE_HOME/quasaros/xdg/quasaros/settings.css
+The window's style sheet for the active appearance (see
+.BR quasaros-theme (1)).
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+The window could not be opened (no Wayland display), a display choice
+could not be applied, or
+.B \-\-set\-display
+named a display or mode that does not exist.
+.TP
+.B 2
+Usage error, or an invalid display choice.
+.TP
+.B 3
+The program a page reads did not answer:
+.BR quasaros-theme ,
+.BR wlr-randr ,
+.BR nmcli ,
+.B wpctl
+or
+.BR quasar .
+.TP
+.B 4
+A display choice was applied but could not be saved.
+.SH SEE ALSO
+.BR quasaros-session (1),
+.BR quasaros-theme (1),
+.BR quasar-app-entries (1),
+.BR nmcli (1),
+.BR wpctl (1),
+.BR wlr-randr (1)

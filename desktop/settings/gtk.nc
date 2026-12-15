@@ -1,0 +1,441 @@
+// desktop.settings.gtk: the part of GTK 4 (and GLib) that QuasarOS
+// Settings uses, declared directly (docs/DESKTOP.md DD-9). NovaC has no
+// binding generator for C headers that use GObject's macros, so each
+// function is declared here with its C signature from GTK 4.18's headers.
+// Widgets are opaque pointers. The functions below the declarations take
+// NovaC strings and keep every unsafe call in this module.
+@mode(controlled) module desktop.settings.gtk;
+import core.ffi;
+import alloc.string.{String};
+import alloc.vec.{Vec};
+import std.heap.{Heap};
+
+public constexpr c_int VERTICAL = 1;
+public constexpr c_int HORIZONTAL = 0;
+public constexpr c_int ALIGN_START = 1;
+public constexpr c_int ALIGN_CENTER = 3;
+public constexpr c_int APPLICATION_HANDLES_COMMAND_LINE = 8;
+public constexpr c_int POLICY_NEVER = 2;
+public constexpr c_int POLICY_AUTOMATIC = 1;
+public constexpr c_uint STYLE_PRIORITY_APPLICATION = 600;
+public constexpr c_uint INVALID_LIST_POSITION = 0xffffffff;
+public constexpr c_int STACK_TRANSITION_NONE = 0;
+
+extern "C" {
+    // GLib and GObject
+    c_void* g_strdup(const c_char* s);
+    void g_free(c_void* p);
+    void g_strfreev(c_void* v);
+    void g_object_unref(c_void* obj);
+    void g_object_set_data_full(c_void* obj, const c_char* key, c_void* data, @callconv(c) void fn(c_void*) destroy);
+    c_void* g_object_get_data(c_void* obj, const c_char* key);
+    void g_object_set_data(c_void* obj, const c_char* key, c_void* data);
+    void g_object_set(c_void* obj, const c_char* name, ...);
+    // The handler is a GCallback: any C function, called with the
+    // signal's own arguments (see connect_2, connect_3, connect_cmdline).
+    c_ulong g_signal_connect_data(c_void* inst, const c_char* sig, c_void* handler, c_void* data, c_void* destroy, c_int flags);
+    c_uint g_timeout_add(c_uint ms, @callconv(c) c_int fn(c_void*) f, c_void* data);
+    c_uint g_idle_add(@callconv(c) c_int fn(c_void*) f, c_void* data);
+    c_uint g_timeout_add_seconds(c_uint interval, @callconv(c) c_int fn(c_void*) f, c_void* data);
+    c_void* g_application_command_line_get_arguments(c_void* cmdline, c_int* argc);
+    c_int g_application_run(c_void* app, c_int argc, const c_char** argv);
+    void g_application_hold(c_void* app);
+    void g_application_release(c_void* app);
+
+    // GTK
+    c_void* gtk_application_new(const c_char* id, c_int flags);
+    c_void* gtk_application_window_new(c_void* app);
+    void gtk_window_set_title(c_void* win, const c_char* title);
+    void gtk_window_set_default_size(c_void* win, c_int w, c_int h);
+    void gtk_window_set_child(c_void* win, c_void* child);
+    void gtk_window_present(c_void* win);
+    c_void* gtk_box_new(c_int orientation, c_int spacing);
+    void gtk_box_append(c_void* box, c_void* child);
+    void gtk_box_remove(c_void* box, c_void* child);
+    c_void* gtk_widget_get_first_child(c_void* w);
+    void gtk_widget_set_margin_start(c_void* w, c_int m);
+    void gtk_widget_set_margin_end(c_void* w, c_int m);
+    void gtk_widget_set_margin_top(c_void* w, c_int m);
+    void gtk_widget_set_margin_bottom(c_void* w, c_int m);
+    void gtk_widget_set_hexpand(c_void* w, c_int e);
+    void gtk_widget_set_vexpand(c_void* w, c_int e);
+    void gtk_widget_set_halign(c_void* w, c_int a);
+    void gtk_widget_set_valign(c_void* w, c_int a);
+    void gtk_widget_set_size_request(c_void* w, c_int width, c_int height);
+    void gtk_widget_add_css_class(c_void* w, const c_char* cls);
+    void gtk_widget_set_sensitive(c_void* w, c_int s);
+    c_void* gtk_label_new(const c_char* text);
+    c_void* gtk_label_new_with_mnemonic(const c_char* text);
+    void gtk_label_set_text(c_void* label, const c_char* text);
+    void gtk_label_set_xalign(c_void* label, f32 x);
+    void gtk_label_set_wrap(c_void* label, c_int wrap);
+    void gtk_label_set_selectable(c_void* label, c_int s);
+    void gtk_label_set_mnemonic_widget(c_void* label, c_void* w);
+    c_void* gtk_button_new_with_mnemonic(const c_char* text);
+    c_void* gtk_toggle_button_new_with_mnemonic(const c_char* text);
+    void gtk_toggle_button_set_group(c_void* b, c_void* group);
+    void gtk_toggle_button_set_active(c_void* b, c_int a);
+    c_int gtk_toggle_button_get_active(c_void* b);
+    c_void* gtk_switch_new();
+    void gtk_switch_set_active(c_void* s, c_int a);
+    c_int gtk_switch_get_active(c_void* s);
+    c_void* gtk_scale_new_with_range(c_int orientation, f64 min, f64 max, f64 step);
+    void gtk_scale_set_digits(c_void* s, c_int d);
+    void gtk_scale_set_draw_value(c_void* s, c_int d);
+    void gtk_range_set_value(c_void* r, f64 v);
+    f64 gtk_range_get_value(c_void* r);
+    void gtk_range_set_increments(c_void* r, f64 step, f64 page);
+    c_void* gtk_drop_down_new_from_strings(const c_char** strings);
+    c_uint gtk_drop_down_get_selected(c_void* d);
+    void gtk_drop_down_set_selected(c_void* d, c_uint pos);
+    c_void* gtk_stack_new();
+    c_void* gtk_stack_add_titled(c_void* stack, c_void* child, const c_char* name, const c_char* title);
+    void gtk_stack_set_visible_child_name(c_void* stack, const c_char* name);
+    void gtk_stack_set_transition_type(c_void* stack, c_int t);
+    c_void* gtk_stack_sidebar_new();
+    void gtk_stack_sidebar_set_stack(c_void* sidebar, c_void* stack);
+    c_void* gtk_scrolled_window_new();
+    void gtk_scrolled_window_set_child(c_void* sw, c_void* child);
+    void gtk_scrolled_window_set_policy(c_void* sw, c_int h, c_int v);
+    c_void* gtk_separator_new(c_int orientation);
+    c_void* gtk_picture_new_for_filename(const c_char* path);
+    void gtk_picture_set_can_shrink(c_void* p, c_int s);
+    c_void* gtk_css_provider_new();
+    void gtk_css_provider_load_from_path(c_void* p, const c_char* path);
+    void gtk_style_context_add_provider_for_display(c_void* display, c_void* provider, c_uint priority);
+    void gtk_style_context_remove_provider_for_display(c_void* display, c_void* provider);
+    c_void* gdk_display_get_default();
+    c_void* gtk_settings_get_default();
+}
+
+// The type of a "clicked", "toggled" or "value-changed" handler.
+public typedef @callconv(c) void fn(c_void*, c_void*) Handler2;
+// The type of a "notify::..." handler (object, property, data).
+public typedef @callconv(c) void fn(c_void*, c_void*, c_void*) Handler3;
+// The type of GApplication's "command-line" handler.
+public typedef @callconv(c) c_int fn(c_void*, c_void*, c_void*) CommandLine;
+
+public void connect_2(c_void* w, const c_char* sig, Handler2 h, c_void* data) {
+    unsafe { g_signal_connect_data(w, sig, ptr_cast::<c_void*>(h), data, null, 0); }
+}
+public void connect_3(c_void* w, const c_char* sig, Handler3 h, c_void* data) {
+    unsafe { g_signal_connect_data(w, sig, ptr_cast::<c_void*>(h), data, null, 0); }
+}
+public void connect_cmdline(c_void* app, CommandLine h) {
+    unsafe { g_signal_connect_data(app, c"command-line", ptr_cast::<c_void*>(h), null, null, 0); }
+}
+
+constexpr usize TEXT_MAX = 8192;
+
+// A NUL-terminated copy of s in buf: s up to its first NUL byte, cut at
+// TEXT_MAX - 1 bytes. GTK copies the text it is given.
+const c_char* cstr(str s, u8[TEXT_MAX]& buf) {
+    usize n = s.len < TEXT_MAX - 1 ? s.len : TEXT_MAX - 1;
+    for (usize i = 0; i < n; i++) {
+        if (s[i] == 0) { n = i; break; }
+        (*buf)[i] = s[i];
+    }
+    (*buf)[n] = 0;
+    return ptr_cast::<const c_char*>(&(*buf)[0]);
+}
+
+public c_void* label(str text) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* l = gtk_label_new(cstr(text, &mut b));
+        gtk_label_set_xalign(l, 0.0);
+        gtk_label_set_wrap(l, 1);
+        return l;
+    }
+}
+
+// A label whose underlined letter (after '_') focuses or activates w.
+public c_void* mnemonic_label(str text, c_void* w) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* l = gtk_label_new_with_mnemonic(cstr(text, &mut b));
+        gtk_label_set_xalign(l, 0.0);
+        gtk_label_set_mnemonic_widget(l, w);
+        return l;
+    }
+}
+
+public void set_text(c_void* l, str text) {
+    u8[TEXT_MAX] b = {};
+    unsafe { gtk_label_set_text(l, cstr(text, &mut b)); }
+}
+
+public c_void* button(str mnemonic, Handler2 h, c_void* data) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* w = gtk_button_new_with_mnemonic(cstr(mnemonic, &mut b));
+        connect_2(w, c"clicked", h, data);
+        return w;
+    }
+}
+
+public c_void* toggle(str mnemonic) {
+    u8[TEXT_MAX] b = {};
+    unsafe { return gtk_toggle_button_new_with_mnemonic(cstr(mnemonic, &mut b)); }
+}
+
+public void on_toggled(c_void* w, Handler2 h) { connect_2(w, c"toggled", h, null); }
+public void on_value_changed(c_void* w, Handler2 h) { connect_2(w, c"value-changed", h, null); }
+public void on_notify(c_void* w, str property, Handler3 h) {
+    String<Heap> sig = String::<Heap>.from("notify::", Heap.new());
+    sig.push_str(property);
+    u8[TEXT_MAX] b = {};
+    connect_3(w, cstr(sig.as_str(), &mut b), h, null);
+}
+
+// Attaches text to w under key (freed with w).
+public void set_tag(c_void* w, str key, str text) {
+    u8[TEXT_MAX] k = {};
+    u8[TEXT_MAX] b = {};
+    unsafe { g_object_set_data_full(w, cstr(key, &mut k), g_strdup(cstr(text, &mut b)), g_free); }
+}
+
+// Attaches the object p to w under key (not owned: p must outlive w).
+public void set_ptr(c_void* w, str key, c_void* p) {
+    u8[TEXT_MAX] k = {};
+    unsafe { g_object_set_data(w, cstr(key, &mut k), p); }
+}
+
+// The object attached to w under key, or null.
+public c_void* ptr(c_void* w, str key) {
+    u8[TEXT_MAX] k = {};
+    unsafe { return g_object_get_data(w, cstr(key, &mut k)); }
+}
+
+// The text attached to w under key, or "".
+public str<'static> tag(c_void* w, str key) {
+    u8[TEXT_MAX] k = {};
+    unsafe {
+        c_void* p = g_object_get_data(w, cstr(key, &mut k));
+        if (p == null) return "";
+        return ffi.to_str(ptr_cast::<const c_char*>(p));
+    }
+}
+
+public c_void* vbox(c_int spacing) { unsafe { return gtk_box_new(VERTICAL, spacing); } }
+public c_void* hbox(c_int spacing) { unsafe { return gtk_box_new(HORIZONTAL, spacing); } }
+public void append(c_void* box, c_void* child) { unsafe { gtk_box_append(box, child); } }
+
+// Removes every child of box.
+public void clear(c_void* box) {
+    unsafe {
+        c_void* c = gtk_widget_get_first_child(box);
+        while (c != null) {
+            gtk_box_remove(box, c);
+            c = gtk_widget_get_first_child(box);
+        }
+    }
+}
+
+public void css_class(c_void* w, str cls) {
+    u8[TEXT_MAX] b = {};
+    unsafe { gtk_widget_add_css_class(w, cstr(cls, &mut b)); }
+}
+
+public void margins(c_void* w, c_int m) {
+    unsafe {
+        gtk_widget_set_margin_start(w, m);
+        gtk_widget_set_margin_end(w, m);
+        gtk_widget_set_margin_top(w, m);
+        gtk_widget_set_margin_bottom(w, m);
+    }
+}
+
+public void sensitive(c_void* w, bool s) { unsafe { gtk_widget_set_sensitive(w, s ? 1 : 0); } }
+
+// A drop-down list of items (at most 63).
+public c_void* drop_down(const Vec<String<Heap>, Heap>& items) {
+    // GTK wants a NULL-terminated array of C strings; it copies them.
+    c_void*[64] ptrs = {};
+    usize count = items->len() < 63 ? items->len() : 63;
+    for (usize i = 0; i < count; i++) {
+        u8[TEXT_MAX] b = {};
+        unsafe { ptrs[i] = g_strdup(cstr(items->at(i)->as_str(), &mut b)); }
+    }
+    ptrs[count] = null;
+    unsafe {
+        c_void* d = gtk_drop_down_new_from_strings(ptr_cast::<const c_char**>(&mut ptrs[0]));
+        for (usize i = 0; i < count; i++) g_free(ptrs[i]);
+        return d;
+    }
+}
+
+public c_void* stack_page(c_void* stack, c_void* child, str name, str title) {
+    u8[TEXT_MAX] n = {};
+    u8[TEXT_MAX] t = {};
+    unsafe { return gtk_stack_add_titled(stack, child, cstr(name, &mut n), cstr(title, &mut t)); }
+}
+
+public void show_page(c_void* stack, str name) {
+    u8[TEXT_MAX] n = {};
+    unsafe { gtk_stack_set_visible_child_name(stack, cstr(name, &mut n)); }
+}
+
+public c_void* picture(str path) {
+    u8[TEXT_MAX] b = {};
+    unsafe { return gtk_picture_new_for_filename(cstr(path, &mut b)); }
+}
+
+// Replaces the application's style sheet with the one at path (none when
+// path is ""), and asks GTK for its dark or light widget style.
+static c_void* PROVIDER = null;
+public void style(str path, bool dark) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* display = gdk_display_get_default();
+        if (display == null) return;
+        if (PROVIDER != null) {
+            gtk_style_context_remove_provider_for_display(display, PROVIDER);
+            g_object_unref(PROVIDER);
+            PROVIDER = null;
+        }
+        c_void* end = null;
+        g_object_set(gtk_settings_get_default(), c"gtk-application-prefer-dark-theme", c_int(dark ? 1 : 0), end);
+        if (path.len == 0) return;
+        PROVIDER = gtk_css_provider_new();
+        gtk_css_provider_load_from_path(PROVIDER, cstr(path, &mut b));
+        gtk_style_context_add_provider_for_display(display, PROVIDER, STYLE_PRIORITY_APPLICATION);
+    }
+}
+
+// Runs app with args as its command line (args[0] is the program name):
+// GApplication passes them to the "command-line" handler of the first
+// instance, in this process or in the one already running.
+public i32 run_app(c_void* app, const Vec<String<Heap>, Heap>& args) {
+    c_void*[64] ptrs = {};
+    usize count = args->len() < 63 ? args->len() : 63;
+    for (usize i = 0; i < count; i++) {
+        u8[TEXT_MAX] b = {};
+        unsafe { ptrs[i] = g_strdup(cstr(args->at(i)->as_str(), &mut b)); }
+    }
+    ptrs[count] = null;
+    unsafe {
+        c_int st = g_application_run(app, c_int(count), ptr_cast::<const c_char**>(&mut ptrs[0]));
+        for (usize i = 0; i < count; i++) g_free(ptrs[i]);
+        return i32(st);
+    }
+}
+
+// The arguments of a GApplicationCommandLine, args[0] included.
+public void command_line_args(c_void* cmdline, Vec<String<Heap>, Heap>& out) {
+    out->clear();
+    c_int argc = 0;
+    unsafe {
+        c_void* v = g_application_command_line_get_arguments(cmdline, &mut argc);
+        if (v == null) return;
+        c_char** a = ptr_cast::<c_char**>(v);
+        for (c_int i = 0; i < argc; i++) {
+            out->push(String::<Heap>.from(ffi.to_str(*(a + usize(i))), Heap.new()));
+        }
+        g_strfreev(v);
+    }
+}
+
+// ---- Thin wrappers, so that the user interface needs no unsafe code -----
+
+// The type of a GSourceFunc: returns 0 to run once.
+public typedef @callconv(c) c_int fn(c_void*) Source;
+
+public void idle(Source f) { unsafe { g_idle_add(f, null); } }
+public void after_ms(u32 ms, Source f) { unsafe { g_timeout_add(c_uint(ms), f, null); } }
+public void after_seconds(u32 seconds, Source f) { unsafe { g_timeout_add_seconds(c_uint(seconds), f, null); } }
+public void unref(c_void* obj) { unsafe { g_object_unref(obj); } }
+
+public c_void* application(str id, c_int flags) {
+    u8[TEXT_MAX] b = {};
+    unsafe { return gtk_application_new(cstr(id, &mut b), flags); }
+}
+
+public c_void* window(c_void* app, str title, c_int w, c_int h) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* win = gtk_application_window_new(app);
+        gtk_window_set_title(win, cstr(title, &mut b));
+        gtk_window_set_default_size(win, w, h);
+        return win;
+    }
+}
+public void set_child(c_void* win, c_void* child) { unsafe { gtk_window_set_child(win, child); } }
+public void present(c_void* win) { unsafe { gtk_window_present(win); } }
+
+public c_void* stack() {
+    unsafe {
+        c_void* s = gtk_stack_new();
+        gtk_stack_set_transition_type(s, STACK_TRANSITION_NONE);
+        gtk_widget_set_hexpand(s, 1);
+        gtk_widget_set_vexpand(s, 1);
+        return s;
+    }
+}
+public c_void* sidebar(c_void* stack) {
+    unsafe {
+        c_void* sb = gtk_stack_sidebar_new();
+        gtk_stack_sidebar_set_stack(sb, stack);
+        gtk_widget_set_size_request(sb, 180, -1);
+        return sb;
+    }
+}
+// child in a vertically scrolling area.
+public c_void* scrolled(c_void* child) {
+    unsafe {
+        c_void* sw = gtk_scrolled_window_new();
+        gtk_scrolled_window_set_policy(sw, POLICY_NEVER, POLICY_AUTOMATIC);
+        gtk_scrolled_window_set_child(sw, child);
+        return sw;
+    }
+}
+public c_void* separator(c_int orientation) { unsafe { return gtk_separator_new(orientation); } }
+
+public void hexpand(c_void* w) { unsafe { gtk_widget_set_hexpand(w, 1); } }
+public void align_start(c_void* w) { unsafe { gtk_widget_set_halign(w, ALIGN_START); } }
+public void center_vertically(c_void* w) { unsafe { gtk_widget_set_valign(w, ALIGN_CENTER); } }
+public void width(c_void* w, c_int px) { unsafe { gtk_widget_set_size_request(w, px, -1); } }
+public void selectable(c_void* label) { unsafe { gtk_label_set_selectable(label, 1); } }
+
+public c_void* switch_(bool active) {
+    unsafe {
+        c_void* s = gtk_switch_new();
+        gtk_switch_set_active(s, active ? 1 : 0);
+        gtk_widget_set_valign(s, ALIGN_CENTER);
+        return s;
+    }
+}
+public bool switch_active(c_void* s) { unsafe { return gtk_switch_get_active(s) != 0; } }
+
+public bool toggle_active(c_void* b) { unsafe { return gtk_toggle_button_get_active(b) != 0; } }
+public void set_toggle_active(c_void* b, bool a) { unsafe { gtk_toggle_button_set_active(b, a ? 1 : 0); } }
+// b joins group's radio group: one button of the group is active.
+public void toggle_group(c_void* b, c_void* group) { unsafe { gtk_toggle_button_set_group(b, group); } }
+
+// A horizontal scale from 0 to max in steps of 1, without its value drawn.
+public c_void* scale(u32 max, u32 value) {
+    unsafe {
+        c_void* s = gtk_scale_new_with_range(HORIZONTAL, 0.0, f64(max), 1.0);
+        gtk_scale_set_digits(s, 0);
+        gtk_scale_set_draw_value(s, 0);
+        gtk_range_set_increments(s, 1.0, 10.0);
+        gtk_range_set_value(s, f64(value));
+        gtk_widget_set_hexpand(s, 1);
+        return s;
+    }
+}
+public u32 scale_value(c_void* s) {
+    unsafe {
+        f64 v = gtk_range_get_value(s);
+        if (v < 0.0) return 0;
+        return u32(v + 0.5);
+    }
+}
+
+public usize selected(c_void* d) {
+    unsafe {
+        c_uint s = gtk_drop_down_get_selected(d);
+        return s == INVALID_LIST_POSITION ? 0 : usize(s);
+    }
+}
+public void select(c_void* d, usize i) { unsafe { gtk_drop_down_set_selected(d, c_uint(i)); } }

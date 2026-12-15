@@ -5,8 +5,9 @@
     <item label="Applications"><action name="Execute" command="fuzzel" /></item>
     <item label="Terminal"><action name="Execute" command="foot" /></item>
     <separator />
-    <item label="Network"><action name="Execute" command="foot --title Network --app-id quasaros-network -o locked-title=yes nmtui" /></item>
-    <item label="Sound"><action name="Execute" command="foot --title Sound --app-id quasaros-sound -o locked-title=yes pulsemixer" /></item>
+    <item label="Settings"><action name="Execute" command="quasaros-settings" /></item>
+    <item label="Network"><action name="Execute" command="quasaros-settings --page network" /></item>
+    <item label="Sound"><action name="Execute" command="quasaros-settings --page sound" /></item>
     <menu id="quasaros-appearance" label="Appearance">
       <item label="Dark"><action name="Execute" command="quasaros-theme dark" /></item>
       <item label="Light"><action name="Execute" command="quasaros-theme light" /></item>

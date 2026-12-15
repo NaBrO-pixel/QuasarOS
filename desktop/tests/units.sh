@@ -74,7 +74,16 @@ for u in panel notifications wallpaper; do
     grep -qx 'PartOf=graphical-session.target' "$W/units/quasaros-$u.service" && ok || bad "quasaros-$u ends with the session"
     grep -q "quasaros-$u.service" "$W/units/quasaros-session.target" && ok || bad "the session target wants quasaros-$u"
 done
-m=$(verify ./quasaros-session.target ./quasaros-panel.service ./quasaros-notifications.service ./quasaros-wallpaper.service)
+# The unit that applies the saved display choices (quasaros-settings), with
+# a stand-in program.
+printf '#!/bin/sh\n' > "$W/libexec/quasaros-settings" && chmod +x "$W/libexec/quasaros-settings"
+sed "s|@BINDIR@|$W/libexec|g" "$1/settings/data/quasaros-displays.service.in" > "$W/units/quasaros-displays.service"
+grep -q '@[A-Z_]*@' "$W/units/quasaros-displays.service" && bad "quasaros-displays: unfilled template variable" || ok
+grep -qx "ExecStart=$W/libexec/quasaros-settings --apply-displays" "$W/units/quasaros-displays.service" && ok || bad "quasaros-displays ExecStart"
+grep -qx 'Type=oneshot' "$W/units/quasaros-displays.service" && ok || bad "quasaros-displays runs once"
+grep -qx 'PartOf=graphical-session.target' "$W/units/quasaros-displays.service" && ok || bad "quasaros-displays ends with the session"
+grep -q "quasaros-displays.service" "$W/units/quasaros-session.target" && ok || bad "the session target wants quasaros-displays"
+m=$(verify ./quasaros-session.target ./quasaros-panel.service ./quasaros-notifications.service ./quasaros-wallpaper.service ./quasaros-displays.service)
 if [ -z "$m" ]; then ok; else bad "systemd-analyze verify (session units) reports:"; echo "$m"; fi
 grep -qx 'BindsTo=graphical-session.target' "$W/units/quasaros-session.target" && ok || bad "the session target binds graphical-session.target"
 

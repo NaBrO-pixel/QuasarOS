@@ -1,0 +1,61 @@
+/* QuasarOS Settings, @VARIANT@ variant (quasaros-settings(1)). Loaded over
+   GTK's own style; only colours and a few sizes are changed. */
+window {
+    background-color: @BG@;
+    color: @TEXT@;
+}
+stacksidebar, stacksidebar list {
+    background-color: @SURFACE@;
+    color: @TEXT@;
+}
+stacksidebar row {
+    padding: 6px 12px;
+}
+stacksidebar row:selected {
+    background-color: @SURFACE_ALT@;
+    color: @TEXT@;
+    box-shadow: inset 3px 0 @JET@;
+}
+separator {
+    background-color: @BORDER@;
+}
+.qs-heading {
+    font-size: 20px;
+    font-weight: bold;
+    color: @TEXT@;
+}
+.qs-subheading {
+    margin-top: 12px;
+    font-weight: bold;
+    color: @ACCENT@;
+}
+.dim-label, .qs-status {
+    color: @MUTED@;
+    opacity: 1;
+}
+button, dropdown > button {
+    background-image: none;
+    background-color: @SURFACE_ALT@;
+    color: @TEXT@;
+    border: 1px solid @BORDER@;
+}
+button:hover {
+    border-color: @JET@;
+}
+button:checked {
+    background-color: @ACCENT@;
+    color: @ACCENT_TEXT@;
+    border-color: @ACCENT@;
+}
+switch:checked {
+    background-color: @ACCENT@;
+}
+scale trough highlight {
+    background-image: none;
+    background-color: @ACCENT@;
+    border-color: @ACCENT@;
+}
+popover > contents {
+    background-color: @SURFACE@;
+    color: @TEXT@;
+}

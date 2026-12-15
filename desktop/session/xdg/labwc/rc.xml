@@ -24,9 +24,10 @@
     <keybind key="W-Return"><action name="Execute" command="foot" /></keybind>
     <keybind key="W-q"><action name="Close" /></keybind>
     <keybind key="W-Up"><action name="ToggleMaximize" /></keybind>
+    <keybind key="W-i"><action name="Execute" command="quasaros-settings" /></keybind>
     <keybind key="W-t"><action name="Execute" command="quasaros-theme toggle" /></keybind>
-    <keybind key="W-n"><action name="Execute" command="foot --title Network --app-id quasaros-network -o locked-title=yes nmtui" /></keybind>
-    <keybind key="W-a"><action name="Execute" command="foot --title Sound --app-id quasaros-sound -o locked-title=yes pulsemixer" /></keybind>
+    <keybind key="W-n"><action name="Execute" command="quasaros-settings --page network" /></keybind>
+    <keybind key="W-a"><action name="Execute" command="quasaros-settings --page sound" /></keybind>
     <keybind key="XF86AudioRaiseVolume"><action name="Execute" command="wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" /></keybind>
     <keybind key="XF86AudioLowerVolume"><action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" /></keybind>
     <keybind key="XF86AudioMute"><action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" /></keybind>

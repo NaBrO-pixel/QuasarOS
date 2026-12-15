@@ -1,5 +1,5 @@
 .\" quasaros-session(1), QuasarOS desktop milestone D2 (docs/DESKTOP.md).
-.TH QUASAROS-SESSION 1 2026-12-14 "QuasarOS 0.1.0-dev" "QuasarOS"
+.TH QUASAROS-SESSION 1 2026-12-15 "QuasarOS 0.1.0-dev" "QuasarOS"
 .SH NAME
 quasaros-session \- the QuasarOS Wayland desktop session
 .SH SYNOPSIS
@@ -61,11 +61,15 @@ Close the window.
 .B Super+Up
 Maximize or restore the window.
 .TP
+.B Super+I
+Settings
+.RB ( quasaros-settings (1)).
+.TP
 .B Super+N
-Network connections (nmtui in a terminal).
+Settings, on the Network page.
 .TP
 .B Super+A
-Sound devices and volume (pulsemixer in a terminal).
+Settings, on the Sound page.
 .TP
 .B Volume Up, Volume Down, Mute
 Change the volume of the default output by 5% or mute it (wpctl).
@@ -74,8 +78,9 @@ labwc's own default bindings (for example Alt+Tab) also apply. A right
 click on the desktop opens the QuasarOS menu.
 .PP
 The panel shows the network state and the volume. A click on the network
-opens nmtui; a click on the volume mutes or unmutes it, a right click
-opens pulsemixer and the scroll wheel changes the volume.
+opens Settings on its Network page; a click on the volume mutes or unmutes
+it, a right click opens Settings on its Sound page and the scroll wheel
+changes the volume.
 .SH FILES
 .TP
 .I /usr/share/quasaros/xdg/{dark,light}
@@ -89,6 +94,7 @@ The login screen's configuration, used by greetd through the drop-in
 .IR /usr/lib/systemd/system/greetd.service.d/quasaros.conf .
 .SH SEE ALSO
 .BR quasaros-theme (1),
+.BR quasaros-settings (1),
 .BR labwc (1),
 .BR waybar (5),
 .BR fuzzel (1),
