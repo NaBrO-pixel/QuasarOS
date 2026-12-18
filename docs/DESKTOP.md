@@ -567,6 +567,39 @@ They are done in order. Each one ends with tests and a verification record.
     toplevel manager), with a test client run under headless labwc that
     lists, activates and closes windows; negative cases (no such
     protocol, a window that goes away during a request).
+    **Done (2026-12-18):** the protocol is
+    wlr-foreign-toplevel-management-unstable-v1, version 3 (labwc 0.8.3
+    offers it). Its XML was taken from Debian's `wlroots` 0.18.2 source
+    (checksum checked against the `.dsc` from the same mirror; the
+    `.dsc`'s signature was not checked). Its licence is a permissive
+    HPND-style notice (copyright 2018 Ilia Bozhinov), kept in full in
+    `desktop/wayland/proto.nc`. `ext-foreign-toplevel-list-v1` was not
+    used: it lists windows but cannot activate or close them. The
+    protocol tables (`wl_interface`, `wl_message`) are built at start-up
+    from the XML's names and signatures, option (a), with the core
+    interfaces they refer to (`wl_seat`, `wl_surface`, `wl_output`)
+    taken from libwayland-client with `dlsym`; no generated C. Requests
+    go through `wl_proxy_marshal_array_flags`, so no variadic calls.
+    Modules: `toplevels.nc` (the window list, pure: state bits, titles,
+    app IDs, matching by number or whole app ID), `proto.nc`,
+    `client.nc` (registry, listeners, event loop with `poll`, requests,
+    protocol errors). Test client `quasaros-windows` (built, not
+    installed): `--list`, `--watch`, `--activate`, `--close`, with
+    exit statuses for no match (1), usage (2), no display or no
+    protocol (3), several matches (4) and a lost connection (5). New
+    build dependency: `libwayland-dev`. Tests: `test_toplevels.nc` 35;
+    `windows.sh` 46 (`make test-windows`; its own headless labwc and two
+    to four foot windows with set app IDs): lists with app IDs and
+    states, activates each window and sees the state move, closes one
+    and sees foot exit, sees windows come and go with `--watch`, two
+    windows with one app ID refused, a partial app ID not matched, no
+    display, a window killed during `--activate` (1, "closed before it
+    could be activated") and during `--close` (0), and labwc killed
+    during `--watch` (5). The rest of the desktop suite passed
+    unchanged. Run against `/bin/true` and `/bin/false` in its place,
+    `windows.sh` failed 37 and 40 checks. Not tested end to end: a
+    compositor without the protocol (the client's check is unit-tested
+    on the global list only; no such compositor is in the chroot).
   - D7b: the dock model (pinned plus running, merging, order) with unit
     tests; the window; harness screenshots.
   - D7c: session wiring, panel change, packaging, image test (pinned
@@ -592,6 +625,8 @@ They are done in order. Each one ends with tests and a verification record.
     call GTK 4, GLib and GIO directly, through one shared module,
     `desktop/gtk/gtk.nc` (DD-9, DD-10); the launcher also calls
     gtk4-layer-shell (`desktop/gtk/layer.nc`, DD-11).
+  - `desktop/wayland/` calls libwayland-client directly, with the
+    toplevel protocol's tables built at start-up (DD-11, D7a).
   - No C or C++ is used.
 - **Shell:** the session's three start-up scripts are POSIX shell. They
   set the environment and `exec` programs, which NovaC cannot do yet

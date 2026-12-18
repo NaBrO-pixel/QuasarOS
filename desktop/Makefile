@@ -15,6 +15,10 @@
 #                   tests/files.sh and tests/launcher.sh
 #                   (QUASAR defaults to the emulator's build,
 #                   ../quasar/emulator/build/out/quasar)
+#   make test-windows
+#                   test_toplevels and tests/windows.sh, which runs
+#                   quasaros-windows under its own headless labwc
+#                   (needs labwc and foot)
 #   make install    install-entries, install-session, install-settings,
 #                   install-files and install-launcher under $(DESTDIR)$(PREFIX)
 #   make clean
@@ -53,6 +57,7 @@ THEME := $(wildcard $(HERE)/theme/*.nc) $(COMMON)
 GTK := $(wildcard $(HERE)/gtk/*.nc)
 SETTINGS := $(wildcard $(HERE)/settings/*.nc) $(GTK) $(HERE)/entries/entry.nc $(HERE)/theme/theme.nc $(COMMON)
 FILES := $(wildcard $(HERE)/files/*.nc) $(GTK) $(HERE)/theme/theme.nc $(COMMON)
+WAYLAND := $(wildcard $(HERE)/wayland/*.nc)
 LAUNCHER := $(wildcard $(HERE)/launcher/*.nc) $(GTK) $(HERE)/entries/entry.nc $(HERE)/files/system.nc \
 	$(HERE)/files/model.nc $(HERE)/theme/theme.nc $(COMMON)
 # quasaros-settings and quasaros-files call GTK 4 directly (gtk/gtk.nc,
@@ -61,6 +66,9 @@ GTK_LIBS ?= -lgtk-4 -lgobject-2.0 -lgio-2.0 -lglib-2.0
 # quasaros-launcher also uses gtk4-layer-shell (gtk/layer.nc, DD-11),
 # linked before GTK so that it is loaded before libwayland-client.
 LAYER_LIBS ?= -lgtk4-layer-shell
+# desktop/wayland speaks wlr-foreign-toplevel-management through
+# libwayland-client (DD-11).
+WAYLAND_LIBS ?= -lwayland-client
 
 # The session's appearance: every template in session/xdg is filled once
 # per palette in session/palette (NAME=#rrggbb gives @NAME@ and, without
@@ -72,9 +80,9 @@ TEMPLATES := labwc/rc.xml labwc/menu.xml waybar/config.jsonc waybar/style.css ma
 GEN := $(OUT)/session
 UNITS := quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service
 
-.PHONY: all test install install-entries install-session install-settings install-files install-launcher clean check-ncc
+.PHONY: all test test-windows install install-entries install-session install-settings install-files install-launcher clean check-ncc
 
-all: $(OUT)/quasar-app-entries $(OUT)/quasaros-theme $(OUT)/quasaros-settings $(OUT)/quasaros-files $(OUT)/quasaros-launcher $(GEN)/stamp
+all: $(OUT)/quasar-app-entries $(OUT)/quasaros-theme $(OUT)/quasaros-settings $(OUT)/quasaros-files $(OUT)/quasaros-launcher $(OUT)/quasaros-windows $(GEN)/stamp
 
 check-ncc:
 	@command -v $(NCC) >/dev/null 2>&1 || { echo "error: '$(NCC)' not found; build NovaC and set NCC=/path/to/ncc" >&2; exit 1; }
@@ -103,6 +111,16 @@ $(OUT)/test_files: $(HERE)/tests/test_files.nc $(FILES) | check-ncc
 $(OUT)/quasaros-launcher: $(LAUNCHER) | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $(HERE)/launcher/main.nc $(LAYER_LIBS) $(GTK_LIBS) -o $@
+
+# quasaros-windows (D7a): the compositor's window list on the command
+# line, to test desktop/wayland; built and tested, not installed.
+$(OUT)/quasaros-windows: $(WAYLAND) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $(HERE)/wayland/main.nc $(WAYLAND_LIBS) -o $@
+
+$(OUT)/test_toplevels: $(HERE)/tests/test_toplevels.nc $(WAYLAND) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@
 
 $(OUT)/test_launcher: $(HERE)/tests/test_launcher.nc $(LAUNCHER) | check-ncc
 	@mkdir -p $(OUT)
@@ -139,12 +157,13 @@ $(GEN)/stamp: $(addprefix $(S)/xdg/,$(TEMPLATES)) $(S)/themes/themerc $(wildcard
 	@if grep -rn '@[A-Z_]*@' $(GEN) | grep -v '@DEFAULT_AUDIO_SINK@'; then echo "error: unfilled template variables (above)" >&2; exit 1; fi
 	touch $@
 
-test: all $(OUT)/test_entry $(OUT)/test_theme $(OUT)/test_settings $(OUT)/test_files $(OUT)/test_launcher
+test: all $(OUT)/test_entry $(OUT)/test_theme $(OUT)/test_settings $(OUT)/test_files $(OUT)/test_launcher $(OUT)/test_toplevels
 	$(OUT)/test_entry
 	$(OUT)/test_theme
 	$(OUT)/test_settings
 	$(OUT)/test_files
 	$(OUT)/test_launcher
+	$(OUT)/test_toplevels
 	@test -x "$(QUASAR)" || { echo "error: no quasar at $(QUASAR); build the emulator or set QUASAR" >&2; exit 2; }
 	sh $(HERE)/tests/run.sh $(OUT)/quasar-app-entries $(abspath $(QUASAR)) $(abspath $(OUT))/entries-test
 	sh $(HERE)/tests/theme.sh $(OUT)/quasaros-theme $(abspath $(GEN)) $(abspath $(OUT))/theme-test
@@ -153,6 +172,12 @@ test: all $(OUT)/test_entry $(OUT)/test_theme $(OUT)/test_settings $(OUT)/test_f
 	sh $(HERE)/tests/settings.sh $(OUT)/quasaros-settings $(abspath $(OUT))/settings-test
 	sh $(HERE)/tests/files.sh $(OUT)/quasaros-files $(abspath $(OUT))/files-test
 	sh $(HERE)/tests/launcher.sh $(OUT)/quasaros-launcher $(abspath $(OUT))/launcher-test
+
+# desktop/wayland against labwc (needs labwc and foot, which are not build
+# dependencies).
+test-windows: $(OUT)/quasaros-windows $(OUT)/test_toplevels
+	$(OUT)/test_toplevels
+	sh $(HERE)/tests/windows.sh $(OUT)/quasaros-windows $(abspath $(OUT))/windows-test
 
 install: install-entries install-session install-settings install-files install-launcher
 

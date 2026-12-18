@@ -12,11 +12,12 @@ desktop stack and replace none of it.
 | `settings/` | `quasaros-settings`: QuasarOS Settings, a GTK 4 window (NovaC; see below) | D4 |
 | `files/` | `quasaros-files`: QuasarOS Files, a GTK 4 file manager (NovaC; see below) | D5 |
 | `launcher/` | `quasaros-launcher`: QuasarOS Launcher, a GTK 4 search window over the applications (NovaC; built and tested, installed from D6c; see below) | D6 |
+| `wayland/` | a Wayland client for the compositor's window list (wlr-foreign-toplevel-management v3, tables built at start-up) and `quasaros-windows`, its test client (NovaC; built and tested, not installed; see below) | D7 |
 | `gtk/` | the GTK 4, GLib and GIO bindings Settings, Files and Launcher share (`gtk.nc`), and gtk4-layer-shell's for Launcher (`layer.nc`) | D4, D5, D6 |
 | `session/` | the QuasarOS Wayland session: configuration, palettes, window themes, artwork, login screen (`session/README.md`) | D2 |
 | `common/` | glibc declarations shared by the programs (`sys.nc`) | D1, D2 |
 | `man/` | manual pages | D1, D2 |
-| `tests/` | unit tests (`test_entry.nc`, `test_theme.nc`, `test_settings.nc`, `test_files.nc`, `test_launcher.nc`), command tests (`run.sh`, `theme.sh`, `settings.sh`, `files.sh`, `launcher.sh`), session files (`session.sh`), unit-file checks (`units.sh`) | D1, D2, D4, D5, D6 |
+| `tests/` | unit tests (`test_entry.nc`, `test_theme.nc`, `test_settings.nc`, `test_files.nc`, `test_launcher.nc`, `test_toplevels.nc`), command tests (`run.sh`, `theme.sh`, `settings.sh`, `files.sh`, `launcher.sh`), window-list tests under labwc (`windows.sh`), session files (`session.sh`), unit-file checks (`units.sh`) | D1, D2, D4, D5, D6, D7 |
 
 ## Build, test, install
 
@@ -34,7 +35,8 @@ make -C desktop NCC=/path/to/ncc install PREFIX=/usr/local
 
 Building `quasaros-settings`, `quasaros-files` and `quasaros-launcher`
 needs GTK 4's development files (Debian: `libgtk-4-dev`); the launcher
-also needs gtk4-layer-shell's (`libgtk4-layer-shell-dev`). The tests need a built `quasar` (default: the emulator's
+also needs gtk4-layer-shell's (`libgtk4-layer-shell-dev`);
+`quasaros-windows` needs libwayland's (`libwayland-dev`). The tests need a built `quasar` (default: the emulator's
 build directory).
 `desktop-file-validate` (Debian package `desktop-file-utils`) and
 `systemd-analyze` are used when installed; without them those checks are
@@ -219,3 +221,33 @@ D6c; until then the program is built and tested but not installed.
 | `launcher/main.nc` | the options |
 | `launcher/quasaros-launcher.1` | the manual page |
 | `gtk/layer.nc` | gtk4-layer-shell 1.0 (MIT): the window as an overlay |
+
+## quasaros-windows (test client)
+
+`quasaros-windows` lists the compositor's windows and activates or
+closes one, through wlr-foreign-toplevel-management-unstable-v1
+(version 3; labwc offers it). It is the test client for
+`desktop/wayland/`, which the dock (D7b) will use; it is built but not
+installed.
+
+```bash
+quasaros-windows --list
+quasaros-windows --watch 10
+quasaros-windows --activate quasar.org.quasaros.test.hello
+quasaros-windows --close 2 --wait 5
+```
+
+`--list` prints one line per window: number, app ID, states
+(`activated`, `maximized`, `minimized`, `fullscreen`, or `-`) and title,
+separated by tabs. A target is a window number or a whole app ID.
+`--after SECONDS` waits before the request; `--wait SECONDS` (with
+`--close`) waits for the window to go. Exit status: 0 done, 1 no such
+window or it went away, 2 usage, 3 no Wayland display or no such
+protocol, 4 several windows match, 5 the connection failed.
+
+`make test-windows` runs `test_toplevels` and `tests/windows.sh`, which
+starts its own headless labwc and foot windows; it needs `labwc` and
+`foot` installed and is not part of `make test`.
+
+The protocol's XML comes from Debian's `wlroots` 0.18.2 source; its
+permissive licence notice is kept in `wayland/proto.nc`.
