@@ -7,9 +7,11 @@
 //   - macOS bundles from `quasar list --tsv` (desktop.launcher.model.join);
 //   - usage counts from $XDG_STATE_HOME/quasaros/launcher-uses (default
 //     ~/.local/state/quasaros/launcher-uses).
-// A desktop entry is started with g_app_info_launch; a bundle without an
-// entry runs in foot with `quasar run`, as Files starts bundles
-// (desktop.files.system.bundle_command).
+// A native application is started with g_app_info_launch. A macOS
+// application, with or without an entry, runs in foot with `quasar run
+// BUNDLE` under its own app ID, as Files starts bundles
+// (desktop.files.system.bundle_command): through its entry it would get
+// whatever app ID the terminal GIO picks gives it.
 // Every unsafe call of this module is a GIO call or reads GIO's data.
 @mode(controlled) module desktop.launcher.system;
 import core.ffi;
@@ -179,10 +181,7 @@ public i32 launch(const model.App& a, String<Heap>& message) {
         return 1;
     }
     str id = a->id.as_str();
-    str pre = model.bundle_prefix();
-    if (id.len > pre.len && id.sub(0, pre.len) == pre) {
-        return files.run_bundle(a->bundle.as_str(), message);
-    }
+    if (model.macos(a)) return files.run_bundle_as(a->bundle.as_str(), a->identifier.as_str(), message);
     u8[TEXT_MAX] b = {};
     unsafe {
         c_void* info = g_desktop_app_info_new(cstr(id, &mut b));

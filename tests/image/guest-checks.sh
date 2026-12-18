@@ -360,7 +360,7 @@ settings_up "Settings opens on the Applications page"
 host screendump applications-$V
 pkill -u "$TU" -f "foot --hold .*quasar.* open org.quasaros.test.hello"
 host key alt-o
-check "Settings' Open button starts the application" wait_for 60 pgrep -u "$TU" -f "foot --hold .*quasar.* open org.quasaros.test.hello"
+check "Settings' Open button starts the application under its app ID" wait_for 60 pgrep -u "$TU" -f "foot --title Hello --app-id quasar.org.quasaros.test.hello --hold quasar open org.quasaros.test.hello"
 host sleep 3
 host key meta_l-q
 host sleep 1
@@ -407,7 +407,7 @@ host sleep 2
 host key ret
 host sleep 2
 host key ret
-check "Files starts the bundle with Quasar" wait_for 60 pgrep -u "$TU" -f "foot --title Hello .*--hold quasar run /usr/local/lib/quasar/Applications/Hello.app"
+check "Files starts the bundle with Quasar under its app ID" wait_for 60 pgrep -u "$TU" -f "foot --title Hello --app-id quasar.org.quasaros.test.hello --hold quasar run /usr/local/lib/quasar/Applications/Hello.app"
 host sleep 3
 pkill -u "$TU" -f "foot --title Hello .*--hold quasar run"
 host sleep 2

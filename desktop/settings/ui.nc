@@ -446,7 +446,7 @@ void fill_sound(c_void* box) {
 
 extern "C" void on_open(c_void* button, c_void* data) {
     String<Heap> m = owned("");
-    if (system.open_application(gtk.tag(button, "id")) != 0) {
+    if (system.open_application(gtk.tag(button, "id"), gtk.tag(button, "name")) != 0) {
         fmt.write_to(&mut m, "{} could not be opened.", gtk.tag(button, "name"));
     } else {
         fmt.write_to(&mut m, "Opening {}…", gtk.tag(button, "name"));

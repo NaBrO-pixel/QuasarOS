@@ -85,6 +85,21 @@ int main(void) {
     String<Heap> id5 = entry.file_id(&dots);
     str_eq(id5.as_str(), "quasar-.._...desktop", "no path separator survives");
 
+    // app_id and terminal
+    String<Heap> a1 = entry.app_id("org.example.hello", "Hello");
+    str_eq(a1.as_str(), "quasar.org.example.hello", "app ID from the identifier");
+    String<Heap> a2 = entry.app_id("", "Plain Tool");
+    str_eq(a2.as_str(), "quasar.app-Plain_Tool", "app ID from the name");
+    String<Heap> a3 = entry.app_id("a/b c$", "x");
+    str_eq(a3.as_str(), "quasar.a_b_c_", "app ID bytes outside [A-Za-z0-9._-]");
+    String<Heap> a4 = entry.app_id("", "");
+    str_eq(a4.as_str(), "quasar.app-", "app ID of nothing");
+    Vec<String<Heap>, Heap> tv = Vec::<String<Heap>, Heap>.with(Heap.new());
+    entry.terminal("org.example.hello", "Hello", &mut tv);
+    String<Heap> tj = String::<Heap>.from("", Heap.new());
+    for (usize i = 0; i < tv.len(); i++) { if (i > 0) tj.push(' '); tj.push_str(tv.at(i)->as_str()); }
+    str_eq(tj.as_str(), "foot --title Hello --app-id quasar.org.example.hello --hold", "terminal");
+
     // push_exec_arg
     exec_arg("quasar", "\"quasar\"", "plain");
     exec_arg("a b", "\"a b\"", "space stays inside quotes");
@@ -97,12 +112,12 @@ int main(void) {
     // render
     String<Heap> text = entry.render(&r, "/usr/bin/quasar");
     str_eq(text.as_str(),
-           "[Desktop Entry]\nType=Application\nVersion=1.5\nName=Hello\nComment=macOS command-line application, run by Quasar\nExec=\"/usr/bin/quasar\" open \"org.example.hello\"\nTryExec=/usr/bin/quasar\nTerminal=true\nIcon=application-x-executable\nCategories=Utility;X-Quasar;\nX-Quasar-Bundle=/a/Hello.app\nX-Quasar-Version=1.0\nX-Quasar-Generated=true\n",
+           "[Desktop Entry]\nType=Application\nVersion=1.5\nName=Hello\nComment=macOS command-line application, run by Quasar\nExec=\"/usr/bin/quasar\" open \"org.example.hello\"\nTryExec=/usr/bin/quasar\nTerminal=true\nIcon=application-x-executable\nStartupWMClass=quasar.org.example.hello\nCategories=Utility;X-Quasar;\nX-Quasar-Bundle=/a/Hello.app\nX-Quasar-Version=1.0\nX-Quasar-Generated=true\n",
            "the whole entry");
     entry.Row nov = row(" Lead\\ing\t\t\tx86_64\t/a/ Lead\\ing.app\t/a/x");
     String<Heap> t2 = entry.render(&nov, "quasar");
     str_eq(t2.as_str(),
-           "[Desktop Entry]\nType=Application\nVersion=1.5\nName=\\sLead\\\\ing\nComment=macOS command-line application, run by Quasar\nExec=\"quasar\" open \" Lead\\\\\\\\ing\"\nTryExec=quasar\nTerminal=true\nIcon=application-x-executable\nCategories=Utility;X-Quasar;\nX-Quasar-Bundle=/a/ Lead\\\\ing.app\nX-Quasar-Generated=true\n",
+           "[Desktop Entry]\nType=Application\nVersion=1.5\nName=\\sLead\\\\ing\nComment=macOS command-line application, run by Quasar\nExec=\"quasar\" open \" Lead\\\\\\\\ing\"\nTryExec=quasar\nTerminal=true\nIcon=application-x-executable\nStartupWMClass=quasar.app-_Lead_ing\nCategories=Utility;X-Quasar;\nX-Quasar-Bundle=/a/ Lead\\\\ing.app\nX-Quasar-Generated=true\n",
            "escaping, no identifier, no version");
     that(entry.generated(text.as_str()), "a rendered entry is generated");
 

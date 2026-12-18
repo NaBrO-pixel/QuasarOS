@@ -274,10 +274,19 @@ public i32 applications(Vec<entry.Row, Heap>& out) {
     return 0;
 }
 
-// Opens application id the way its launcher entry does (DD-4).
-public i32 open_application(str id) {
-    String<Heap> c = owned("foot --hold quasar open ");
-    model.push_shell_quoted(&mut c, id);
+// Opens the application with identifier id (or, when it has none, name)
+// the way its launcher entry does (DD-4), in foot under its app ID (DD-11).
+public i32 open_application(str id, str name) {
+    Vec<String<Heap>, Heap> argv = Vec::<String<Heap>, Heap>.with(Heap.new());
+    entry.terminal(id, name, &mut argv);
+    argv.push(owned("quasar"));
+    argv.push(owned("open"));
+    argv.push(owned(id.len > 0 ? id : name));
+    String<Heap> c = owned("");
+    for (usize i = 0; i < argv.len(); i++) {
+        if (i > 0) c.push(' ');
+        model.push_shell_quoted(&mut c, argv.at(i)->as_str());
+    }
     return spawn(c.as_str());
 }
 

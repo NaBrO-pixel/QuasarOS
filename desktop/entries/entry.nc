@@ -3,6 +3,7 @@
 // functions, so the unit tests cover every rule.
 @mode(controlled) module desktop.entries.entry;
 import alloc.string.{String};
+import alloc.vec.{Vec};
 import std.heap.{Heap};
 
 // The line that marks an entry this tool wrote.
@@ -83,6 +84,34 @@ public String<Heap> file_id(const Row& r) {
     return s;
 }
 
+// The Wayland app ID a macOS application's window gets when QuasarOS's own
+// programs start it (docs/DESKTOP.md DD-11): "quasar." and the bundle
+// identifier, or "quasar.app-" and the name when there is none, with every
+// byte outside [A-Za-z0-9._-] replaced by '_'. The entry's StartupWMClass
+// names it, so that a dock can match the window to the entry.
+public String<Heap> app_id(str identifier, str name) {
+    String<Heap> s = owned("quasar.");
+    str base = identifier;
+    if (base.len == 0) {
+        s.push_str("app-");
+        base = name;
+    }
+    for (usize i = 0; i < base.len; i++) s.push(id_byte(base[i]) ? base[i] : '_');
+    return s;
+}
+
+// How QuasarOS's own programs run a macOS application: in foot, titled
+// with its name, under its app ID, kept open when it ends. The arguments
+// for quasar follow.
+public void terminal(str identifier, str name, Vec<String<Heap>, Heap>& out) {
+    out->push(owned("foot"));
+    out->push(owned("--title"));
+    out->push(owned(name));
+    out->push(owned("--app-id"));
+    out->push(app_id(identifier, name));
+    out->push(owned("--hold"));
+}
+
 // A value of type string or localestring: backslash, and a leading space,
 // escaped (spec §4; control characters are refused before this).
 void push_value(String<Heap>& out, str v) {
@@ -118,7 +147,10 @@ public String<Heap> render(const Row& r, str quasar) {
     push_exec_arg(&mut s, r->id.len() > 0 ? r->id.as_str() : r->name.as_str());
     s.push_str("\nTryExec=");
     push_value(&mut s, quasar);
-    s.push_str("\nTerminal=true\nIcon=application-x-executable\nCategories=Utility;X-Quasar;\nX-Quasar-Bundle=");
+    s.push_str("\nTerminal=true\nIcon=application-x-executable\nStartupWMClass=");
+    String<Heap> a = app_id(r->id.as_str(), r->name.as_str());
+    push_value(&mut s, a.as_str());
+    s.push_str("\nCategories=Utility;X-Quasar;\nX-Quasar-Bundle=");
     push_value(&mut s, r->bundle.as_str());
     if (r->version.len() > 0) {
         s.push_str("\nX-Quasar-Version=");

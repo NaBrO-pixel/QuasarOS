@@ -161,7 +161,23 @@ expect "open without default" 1 err "No application is set to open files of type
 expect "open application" 0 out "Started Hello with Quasar." -- --open "$D/Hello.app"
 sleep 1
 has "application runs in foot with quasar" calls \
-    "foot --title Hello --app-id quasaros-application --hold quasar run $D/Hello.app [in $D]"
+    "foot --title Hello --app-id quasar.app-Hello --hold quasar run $D/Hello.app [in $D]"
+has "Quasar was asked for the bundle's identifier" calls "quasar list --tsv"
+# When Quasar lists the bundle, its identifier gives the app ID.
+mv "$W/bin/quasar" "$W/quasar-recorder"
+T=$(printf '\t')
+cat > "$W/bin/quasar" <<EOF
+#!/bin/sh
+"$W/quasar-recorder" "\$@"
+[ "\$*" = "list --tsv" ] && echo "Hello${T}org.example.hello${T}1.0${T}x86_64${T}$D/Hello.app${T}$D/Hello.app/Contents/MacOS/hello"
+exit 0
+EOF
+chmod +x "$W/bin/quasar"
+expect "open a listed application" 0 out "Started Hello with Quasar." -- --open "$D/Hello.app"
+sleep 1
+has "a listed application runs under its identifier's app ID" calls \
+    "foot --title Hello --app-id quasar.org.example.hello --hold quasar run $D/Hello.app [in $D]"
+mv "$W/quasar-recorder" "$W/bin/quasar"
 cd "$D" && { expect "open relative" 0 out "Started Hello with Quasar." -- --open Hello.app; cd "$W"; }
 stand "$W/nobin" foot
 BIN=$W/nobin expect "open without quasar" 1 err "Quasar is not installed (package quasar-emulator)." -- --open "$D/Hello.app"

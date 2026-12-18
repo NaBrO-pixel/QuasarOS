@@ -10,7 +10,8 @@
 //   - copies and moves run cp and mv from coreutils (GSubprocess), so that
 //     folders, links and permissions are handled as the shell does;
 //   - a macOS application is started in a foot terminal with
-//     `quasar run BUNDLE`.
+//     `quasar run BUNDLE`, under the app ID of its identifier as
+//     `quasar list` reports it (docs/DESKTOP.md DD-11).
 // Every unsafe call of this module is a GIO call or reads a GError.
 @mode(controlled) module desktop.files.system;
 import core.ffi;
@@ -19,6 +20,7 @@ import alloc.vec.{Vec};
 import std.heap.{Heap};
 import desktop.common.sys;
 import desktop.files.model;
+import desktop.entries.entry;
 
 String<Heap> owned(str s) { return String::<Heap>.from(s, Heap.new()); }
 
@@ -250,19 +252,32 @@ c_void* spawn(const Vec<String<Heap>, Heap>& argv, str cwd, c_int flags, String<
 }
 
 // The command that runs the bundle at path in a terminal that stays open
-// after the program ends, so that its output can be read.
-public Vec<String<Heap>, Heap> bundle_command(str path) {
+// after the program ends, so that its output can be read, under the app ID
+// of the bundle's identifier (desktop.entries.entry.terminal).
+public Vec<String<Heap>, Heap> bundle_command(str path, str identifier) {
     Vec<String<Heap>, Heap> a = Vec::<String<Heap>, Heap>.with(Heap.new());
-    a.push(owned("foot"));
-    a.push(owned("--title"));
-    a.push(owned(model.app_title(model.base(path))));
-    a.push(owned("--app-id"));
-    a.push(owned("quasaros-application"));
-    a.push(owned("--hold"));
+    entry.terminal(identifier, model.app_title(model.base(path)), &mut a);
     a.push(owned("quasar"));
     a.push(owned("run"));
     a.push(owned(path));
     return a;
+}
+
+// The identifier `quasar list --tsv` gives the bundle at path, or "" when
+// Quasar does not list it (a bundle outside its applications folders) or
+// has none.
+public String<Heap> identifier_of(str path) {
+    String<Heap> t = owned("");
+    if (sys.run("quasar list --tsv 2>/dev/null", &mut t) != 0) return owned("");
+    str all = t.as_str();
+    usize start = 0;
+    for (usize i = 0; i <= all.len; i++) {
+        if (i < all.len && all[i] != '\n') continue;
+        entry.Row r = entry.empty_row();
+        if (entry.parse_row(all.sub(start, i), &mut r) && r.bundle.as_str() == path) return owned(r.id.as_str());
+        start = i + 1;
+    }
+    return owned("");
 }
 
 // Starts the macOS application at path with Quasar. 0, or 1 (message
@@ -273,11 +288,22 @@ public i32 run_bundle(str path, String<Heap>& message) {
         message->push_str("Quasar is not installed (package quasar-emulator).");
         return 1;
     }
+    String<Heap> id = identifier_of(path);
+    return run_bundle_as(path, id.as_str(), message);
+}
+
+// run_bundle, when the bundle's identifier is known already.
+public i32 run_bundle_as(str path, str identifier, String<Heap>& message) {
+    message->clear();
+    if (!installed("quasar")) {
+        message->push_str("Quasar is not installed (package quasar-emulator).");
+        return 1;
+    }
     if (!installed("foot")) {
         message->push_str("The terminal, foot, is not installed.");
         return 1;
     }
-    Vec<String<Heap>, Heap> a = bundle_command(path);
+    Vec<String<Heap>, Heap> a = bundle_command(path, identifier);
     String<Heap> why = start(&a, model.parent(path));
     if (why.len() > 0) {
         message->push_str("Quasar could not be started: ");

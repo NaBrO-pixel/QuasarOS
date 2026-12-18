@@ -173,10 +173,11 @@ first=$(head -2 "$W/out" | cut -f1,5 | tr '\n' ' ')
 [ "$first" = "editor.desktop${TAB}2 terminal.desktop${TAB}1 " ] && ok || bad "order after starts: $first"
 expect "search after starts" 0 out "" -- --search e
 [ "$(head -1 "$W/out" | cut -f1)" = "editor.desktop" ] && ok || bad "search e: $(head -1 "$W/out")"
-expect "launch a bundle's entry" 0 out "Started Hello." -- --launch quasar-org.example.hello.desktop
-called "the bundle's entry ran" "rec quasar-org.example.hello"
+expect "launch a bundle's entry" 0 out "Started Hello with Quasar." -- --launch quasar-org.example.hello.desktop
+called "a bundle's entry runs in foot under the identifier's app ID" "foot --title Hello --app-id quasar.org.example.hello --hold quasar run $W/apps/Hello.app [in $W/apps]"
+hasnt "not through the entry's Exec" "$W/calls" "rec quasar-org.example.hello"
 expect "launch a bundle without an entry" 0 out "Started Tool with Quasar." -- --launch "quasar:$W/apps/Tool.app"
-called "the bundle runs in foot with quasar" "foot --title Tool --app-id quasaros-application --hold quasar run $W/apps/Tool.app [in $W/apps]"
+called "the bundle runs in foot with quasar" "foot --title Tool --app-id quasar.org.example.tool --hold quasar run $W/apps/Tool.app [in $W/apps]"
 has "its start was counted" "$W/home/.local/state/quasaros/launcher-uses" "1${TAB}quasar:$W/apps/Tool.app"
 expect "launch what cannot run" 1 err "Quasar cannot run it: arm64 (not supported)." -- --launch "quasar:$W/apps/Phone.app"
 expect "launch a shadowed bundle" 1 err "Another application with the same name or identifier is used instead." -- --launch "quasar:$W/other/Hello.app"
