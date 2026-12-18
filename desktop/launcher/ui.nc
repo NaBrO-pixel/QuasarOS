@@ -19,12 +19,11 @@ import core.fmt;
 import alloc.string.{String};
 import alloc.vec.{Vec};
 import std.heap.{Heap};
-import desktop.common.sys;
 import desktop.gtk.gtk;
 import desktop.gtk.layer;
+import desktop.gtk.appearance;
 import desktop.launcher.model;
 import desktop.launcher.system;
-import desktop.theme.theme;
 
 public str<'static> app_id() { return "org.quasaros.Launcher"; }
 
@@ -68,33 +67,6 @@ void close() {
         WINDOW = null;
         if (APP != null) gtk.quit(APP);
     }
-}
-
-// ---- Appearance ---------------------------------------------------------------
-
-// The style sheet of the active appearance, shared with Settings and
-// Files: $XDG_STATE_HOME/quasaros/xdg/quasaros/settings.css (the link
-// quasaros-theme maintains), or "" when it cannot be found.
-String<Heap> style_path() {
-    String<Heap> st = owned("");
-    str xs = "";
-    str home = "";
-    if (sys.env("XDG_STATE_HOME") is some(x)) xs = x;
-    if (sys.env("HOME") is some(h)) home = h;
-    if (!theme.state_dir(xs, home, &mut st)) return owned("");
-    String<Heap> p = theme.link_path(st.as_str());
-    p.push_str("/quasaros/settings.css");
-    if (!sys.exists(p.as_str())) return owned("");
-    return p;
-}
-
-void restyle() {
-    String<Heap> out = owned("");
-    sys.run("quasaros-theme 2>/dev/null", &mut out);
-    str v = out.as_str();
-    usize n = v.len;
-    while (n > 0 && (v[n - 1] == '\n' || v[n - 1] == ' ')) n--;
-    gtk.style(style_path().as_str(), v.sub(0, n) != "light");
 }
 
 // ---- The list -------------------------------------------------------------------
@@ -272,7 +244,7 @@ void build(c_void* app) {
         LIST = lb;
         STATUS = st;
     }
-    restyle();
+    appearance.restyle();
     refill();
     if (warning.len() > 0) {
         warning.push('.');

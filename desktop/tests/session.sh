@@ -153,6 +153,13 @@ if command -v desktop-file-validate >/dev/null 2>&1; then
 else
     echo "note: desktop-file-validate is not installed; the session entry was not validated"
 fi
+# The entries name the app IDs the programs' windows have (their
+# GApplication IDs), so that the dock matches windows to them (DD-11).
+for p in files:Files settings:Settings; do
+    d=${p%%:*} n=${p#*:}
+    grep -qx "StartupWMClass=org.quasaros.$n" "$H/$d/data/quasaros-$d.desktop" &&
+        grep -q "return \"org.quasaros.$n\";" "$H/$d/ui.nc" && ok || bad "quasaros-$d.desktop: StartupWMClass is the window's app ID"
+done
 # The component wrapper refuses an unknown component.
 sh "$S/bin/component.in" bogus /x >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "component refuses an unknown name"
 sh "$S/bin/component.in" >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "component needs two arguments"

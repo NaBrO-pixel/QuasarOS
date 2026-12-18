@@ -9,3 +9,4 @@ Terminal=false
 Categories=Settings;DesktopSettings;
 Keywords=QuasarOS;appearance;theme;display;resolution;network;sound;volume;about;
 StartupNotify=true
+StartupWMClass=org.quasaros.Settings

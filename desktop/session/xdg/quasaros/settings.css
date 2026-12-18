@@ -1,5 +1,6 @@
-/* QuasarOS Settings, Files and Launcher, @VARIANT@ variant
-   (quasaros-settings(1), quasaros-files(1), quasaros-launcher(1)). Loaded over GTK's own style; only colours and a few
+/* QuasarOS Settings, Files, Launcher and Dock, @VARIANT@ variant
+   (quasaros-settings(1), quasaros-files(1), quasaros-launcher(1),
+   quasaros-dock(1)). Loaded over GTK's own style; only colours and a few
    sizes are changed. */
 window {
     background-color: @BG@;
@@ -113,4 +114,41 @@ list.qs-launcher row:selected {
 }
 .qs-launcher-name {
     font-weight: bold;
+}
+/* QuasarOS Dock: a rounded bar on a transparent window; a dot under each
+   application with windows; the active application's button lit. */
+window.qs-dock {
+    background-color: transparent;
+}
+box.qs-dock {
+    background-color: @SURFACE@;
+    border: 1px solid @BORDER@;
+    border-radius: 14px;
+    padding: 4px 6px;
+}
+button.qs-dock-item {
+    padding: 4px 6px 2px 6px;
+    border-radius: 10px;
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+button.qs-dock-item:hover {
+    background-color: @SURFACE_ALT@;
+}
+button.qs-dock-item.qs-dock-active {
+    background-color: @SURFACE_ALT@;
+    border-color: @BORDER@;
+}
+box.qs-dock-dot {
+    min-width: 5px;
+    min-height: 5px;
+    border-radius: 3px;
+}
+box.qs-dock-dot.qs-dock-running {
+    background-color: @JET@;
+}
+separator.qs-dock {
+    background-color: @BORDER@;
+    margin: 6px 4px;
 }

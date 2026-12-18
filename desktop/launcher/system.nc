@@ -40,6 +40,7 @@ extern "C" {
     c_void* g_desktop_app_info_get_string(c_void* info, const c_char* key);
     c_void* g_desktop_app_info_new(const c_char* desktop_id);
     c_void* g_app_info_get_icon(c_void* info);
+    const c_char* g_desktop_app_info_get_startup_wm_class(c_void* info);
     c_void* g_icon_to_string(c_void* icon);
     c_int g_app_info_launch(c_void* info, c_void* files, c_void* context, c_void** error);
 }
@@ -92,6 +93,7 @@ public void entries(Vec<model.App, Heap>& out) {
                 }
                 model.App a = model.app(text(g_app_info_get_id(info)), text(g_app_info_get_name(info)),
                                         text(g_desktop_app_info_get_generic_name(info)), kw.as_str(), bundle.as_str());
+                a.wm_class.push_str(text(g_desktop_app_info_get_startup_wm_class(info)));
                 c_void* icon = g_app_info_get_icon(info);  // owned by info
                 if (icon != null) {
                     c_void* t = g_icon_to_string(icon);

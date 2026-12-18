@@ -162,6 +162,23 @@ extern "C" {
     void gtk_event_controller_set_propagation_phase(c_void* c, c_int phase);
     void gtk_viewport_scroll_to(c_void* viewport, c_void* w, c_void* scroll);
     void gtk_entry_set_placeholder_text(c_void* e, const c_char* text);
+
+    // Used by QuasarOS Dock
+    c_void* gtk_button_new();
+    void gtk_button_set_child(c_void* b, c_void* child);
+    c_void* gtk_gesture_click_new();
+    void gtk_gesture_single_set_button(c_void* g, c_uint button);
+    c_void* gtk_event_controller_get_widget(c_void* c);
+    c_void* gtk_popover_new();
+    void gtk_popover_set_child(c_void* p, c_void* child);
+    void gtk_popover_set_position(c_void* p, c_int pos);
+    void gtk_popover_popup(c_void* p);
+    void gtk_popover_popdown(c_void* p);
+    void gtk_widget_set_parent(c_void* w, c_void* parent);
+    void gtk_widget_unparent(c_void* w);
+    void gtk_widget_remove_css_class(c_void* w, const c_char* cls);
+    c_uint g_unix_fd_add(c_int fd, c_int condition, @callconv(c) c_int fn(c_int, c_int, c_void*) f, c_void* data);
+    c_void* g_app_info_monitor_get();
 }
 
 // The type of a "clicked", "toggled" or "value-changed" handler.
@@ -514,6 +531,7 @@ public void tooltip(c_void* w, str text) {
 }
 public void vexpand(c_void* w) { unsafe { gtk_widget_set_vexpand(w, 1); } }
 public void right_align(c_void* w) { unsafe { gtk_widget_set_halign(w, ALIGN_END); } }
+public void center_horizontally(c_void* w) { unsafe { gtk_widget_set_halign(w, ALIGN_CENTER); } }
 
 // A one-line label that is shortened with "…" (in the middle when middle)
 // when it does not fit.
@@ -714,4 +732,70 @@ public void key(c_void* w, str keys, Shortcut f) {
 public void placeholder(c_void* e, str text) {
     u8[TEXT_MAX] b = {};
     unsafe { gtk_entry_set_placeholder_text(e, cstr(text, &mut b)); }
+}
+
+// ---- Used by QuasarOS Dock ---------------------------------------------------------
+
+public constexpr c_int POS_TOP = 2;
+// GIOCondition: G_IO_IN | G_IO_ERR | G_IO_HUP.
+public constexpr c_int FD_READABLE = 1 | 8 | 16;
+
+// A button showing child, with no frame.
+public c_void* plain_button(c_void* child) {
+    unsafe {
+        c_void* b = gtk_button_new();
+        gtk_button_set_child(b, child);
+        gtk_widget_add_css_class(b, c"flat");
+        return b;
+    }
+}
+
+// The type of GtkGestureClick's "pressed" handler (gesture, presses, x, y,
+// data).
+public typedef @callconv(c) void fn(c_void*, c_int, f64, f64, c_void*) Pressed;
+
+// Calls h when mouse button (2 middle, 3 right) is pressed on w.
+public void on_press(c_void* w, u32 button, Pressed h) {
+    unsafe {
+        c_void* g = gtk_gesture_click_new();
+        gtk_gesture_single_set_button(g, c_uint(button));
+        g_signal_connect_data(g, c"pressed", ptr_cast::<c_void*>(h), null, null, 0);
+        gtk_widget_add_controller(w, g);
+    }
+}
+
+// The widget a gesture (as "pressed" passes it) is attached to.
+public c_void* gesture_widget(c_void* g) { unsafe { return gtk_event_controller_get_widget(g); } }
+
+// A popover above w showing child. The caller removes it with
+// remove_popover before w goes.
+public c_void* popover(c_void* w, c_void* child) {
+    unsafe {
+        c_void* p = gtk_popover_new();
+        gtk_popover_set_child(p, child);
+        gtk_popover_set_position(p, POS_TOP);
+        gtk_widget_set_parent(p, w);
+        return p;
+    }
+}
+public void popup(c_void* p) { unsafe { gtk_popover_popup(p); } }
+public void popdown(c_void* p) { unsafe { gtk_popover_popdown(p); } }
+public void remove_popover(c_void* p) { unsafe { gtk_widget_unparent(p); } }
+
+public void remove_css_class(c_void* w, str cls) {
+    u8[TEXT_MAX] b = {};
+    unsafe { gtk_widget_remove_css_class(w, cstr(cls, &mut b)); }
+}
+
+// The type of a GUnixFDSourceFunc (fd, condition, data): returns 0 to stop
+// watching.
+public typedef @callconv(c) c_int fn(c_int, c_int, c_void*) FdReady;
+
+// Calls f from the main loop whenever fd can be read or is closed.
+public void watch_fd(i32 fd, FdReady f) { unsafe { g_unix_fd_add(c_int(fd), FD_READABLE, f, null); } }
+
+// Calls h (monitor, data) when the installed applications change. GIO
+// sends it only after the list has been read once (g_app_info_get_all).
+public void on_apps_changed(Handler2 h) {
+    unsafe { g_signal_connect_data(g_app_info_monitor_get(), c"changed", ptr_cast::<c_void*>(h), null, null, 0); }
 }

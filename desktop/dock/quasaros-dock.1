@@ -1,0 +1,166 @@
+.\" quasaros-dock(1), QuasarOS desktop milestone D7 (docs/DESKTOP.md).
+.TH QUASAROS-DOCK 1 2026-12-18 "QuasarOS 0.1.0-dev" "QuasarOS"
+.SH NAME
+quasaros-dock \- the QuasarOS dock
+.SH SYNOPSIS
+.B quasaros-dock
+.br
+.B quasaros-dock \-\-items
+.br
+.B quasaros-dock \-\-click
+.I TARGET
+.RB [ \-\-middle ]
+.br
+.B quasaros-dock \-\-pins
+.br
+.B quasaros-dock \-\-pin
+.I ID
+.br
+.B quasaros-dock \-\-unpin
+.I ID
+.SH DESCRIPTION
+Without an option,
+.B quasaros-dock
+shows the dock: a bar at the bottom of the screen with a button for each
+pinned application, in the pinned list's order, then, after a line, one
+for each other application that has windows open. A dot under a button
+marks an application with windows; the button of the application whose
+window is active is lit. Started again while the dock runs, it changes
+nothing.
+.PP
+On a Wayland compositor that offers the wlr\-layer\-shell protocol
+(labwc does), the dock stays above other windows and maximised windows
+leave room for it. The windows come from the compositor through the
+wlr\-foreign\-toplevel\-management protocol; without it the dock shows the
+pinned applications only.
+.PP
+The applications are those
+.BR quasaros\-launcher (1)
+lists: desktop entries and the macOS applications Quasar finds. A window
+belongs to the application whose desktop entry names its Wayland
+application ID in
+.BR StartupWMClass ,
+or whose desktop file ID is that application ID followed by
+.BR .desktop ,
+ignoring the case of ASCII letters. A macOS application started by
+QuasarOS runs in
+.BR foot (1)
+with the application ID
+.BI quasar. IDENTIFIER\fR,
+which its entry names. Windows no application stands for get a button of
+their own, shared by the windows with the same application ID.
+.SH MOUSE
+.TP
+click
+start the application when it has no window; activate its window when
+another application is active (the window that was active most
+recently, shown again if it is minimised); with the application active,
+minimise its window, or activate its next window when it has several
+.TP
+middle click
+start the application again (a new window)
+.TP
+right click
+a menu:
+.B Open
+or
+.BR "New Window" ,
+.B Keep in Dock
+or
+.BR "Remove from Dock" ,
+and
+.B Close Window
+or
+.B Close Windows
+.SH OPTIONS
+.TP
+.B \-\-items
+Write the dock's items, one line each, separated by tabs: the position
+(from 1), the application's ID ("\-" when no application stands for the
+windows), the application ID its windows have, the flags
+.BR pinned ,
+.BR running ,
+.B active
+(comma\-separated, or "\-"), the IDs of its windows (as
+.B \-\-click
+reports them; comma\-separated, or "\-"), and the name.
+.TP
+.BI \-\-click " TARGET"
+Do what a click on the item does, and write what was done:
+.B start
+and the application's ID, or
+.B activate
+or
+.B minimize
+and the window's ID, application ID, states and title (tab\-separated).
+Window IDs hold for one connection only. With
+.BR \-\-middle ,
+do what a middle click does.
+.I TARGET
+is a position, an application's ID or an application ID.
+.TP
+.B \-\-pins
+Write the pinned list.
+.TP
+.BI \-\-pin " ID"
+Pin the application with desktop file ID
+.I ID
+(or
+.BI quasar: PATH
+for a bundle without an entry) at the end of the pinned list. A running
+dock shows it at once.
+.TP
+.BI \-\-unpin " ID"
+Remove it from the pinned list.
+.TP
+.BR \-h ", " \-\-help
+Print a summary of the usage.
+.SH EXIT STATUS
+.TP
+.B 0
+success
+.TP
+.B 1
+no item or application matches, there is nothing to do, the
+application could not be started, the window has gone, or the pinned
+list could not be written; the reason is on standard error
+.TP
+.B 2
+wrong usage
+.TP
+.B 3
+no Wayland display, or the compositor does not offer
+wlr\-foreign\-toplevel\-management
+.TP
+.B 5
+the connection to the compositor failed
+.SH ENVIRONMENT
+.TP
+.B WAYLAND_DISPLAY
+the compositor to connect to
+.TP
+.BR XDG_CONFIG_HOME ", " XDG_CONFIG_DIRS
+where the pinned lists are (absolute paths; by default
+.I ~/.config
+and
+.IR /etc/xdg )
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/quasaros/dock
+the user's pinned list: one ID per line; blank lines and lines starting
+with
+.B #
+are skipped
+.TP
+.I $XDG_CONFIG_DIRS/quasaros/dock
+the system's pinned list, used while the user has none; the first one
+found counts
+.SH NOTES
+Not done yet: reordering by dragging, window previews, and a dock on a
+chosen screen. The dock takes the session's appearance when it starts.
+.SH SEE ALSO
+.BR foot (1),
+.BR quasar (1),
+.BR quasar\-app\-entries (1),
+.BR quasaros\-launcher (1),
+.BR quasaros\-session (1)

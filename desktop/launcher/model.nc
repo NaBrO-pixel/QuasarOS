@@ -29,12 +29,13 @@ public struct App {
     public String<Heap> status;      // Quasar's status ("x86_64", "shadowed", a reason), or ""
     public u32 uses;                 // times started from the launcher
     public String<Heap> icon;        // the entry's icon (g_icon_to_string), or ""
+    public String<Heap> wm_class;    // the entry's StartupWMClass, or ""
 }
 
 public App app(str id, str name, str generic, str keywords, str bundle) {
     return App{.id = owned(id), .name = owned(name), .generic = owned(generic), .keywords = owned(keywords),
                .bundle = owned(bundle), .identifier = owned(""), .status = owned(""), .uses = 0,
-               .icon = owned("")};
+               .icon = owned(""), .wm_class = owned("")};
 }
 
 // Whether a is a macOS application.

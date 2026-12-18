@@ -10,3 +10,4 @@ Categories=System;FileTools;FileManager;
 MimeType=inode/directory;
 Keywords=QuasarOS;files;folders;file manager;trash;applications;
 StartupNotify=true
+StartupWMClass=org.quasaros.Files

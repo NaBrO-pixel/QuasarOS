@@ -11,13 +11,14 @@ desktop stack and replace none of it.
 | `theme/` | `quasaros-theme`: shows and sets the appearance, dark or light (NovaC) | D2 |
 | `settings/` | `quasaros-settings`: QuasarOS Settings, a GTK 4 window (NovaC; see below) | D4 |
 | `files/` | `quasaros-files`: QuasarOS Files, a GTK 4 file manager (NovaC; see below) | D5 |
-| `launcher/` | `quasaros-launcher`: QuasarOS Launcher, a GTK 4 search window over the applications (NovaC; built and tested, installed from D6c; see below) | D6 |
+| `launcher/` | `quasaros-launcher`: QuasarOS Launcher, a GTK 4 search window over the applications (NovaC; see below) | D6 |
 | `wayland/` | a Wayland client for the compositor's window list (wlr-foreign-toplevel-management v3, tables built at start-up) and `quasaros-windows`, its test client (NovaC; built and tested, not installed; see below) | D7 |
-| `gtk/` | the GTK 4, GLib and GIO bindings Settings, Files and Launcher share (`gtk.nc`), and gtk4-layer-shell's for Launcher (`layer.nc`) | D4, D5, D6 |
+| `dock/` | `quasaros-dock`: QuasarOS Dock, pinned applications and those with windows, at the bottom of the screen (NovaC; built and tested, installed from D7c; see below) | D7 |
+| `gtk/` | the GTK 4, GLib and GIO bindings Settings, Files, Launcher and Dock share (`gtk.nc`), gtk4-layer-shell's for Launcher and Dock (`layer.nc`), and the active appearance for both (`appearance.nc`) | D4, D5, D6, D7 |
 | `session/` | the QuasarOS Wayland session: configuration, palettes, window themes, artwork, login screen (`session/README.md`) | D2 |
 | `common/` | glibc declarations shared by the programs (`sys.nc`) | D1, D2 |
 | `man/` | manual pages | D1, D2 |
-| `tests/` | unit tests (`test_entry.nc`, `test_theme.nc`, `test_settings.nc`, `test_files.nc`, `test_launcher.nc`, `test_toplevels.nc`), command tests (`run.sh`, `theme.sh`, `settings.sh`, `files.sh`, `launcher.sh`), window-list tests under labwc (`windows.sh`), session files (`session.sh`), unit-file checks (`units.sh`) | D1, D2, D4, D5, D6, D7 |
+| `tests/` | unit tests (`test_entry.nc`, `test_theme.nc`, `test_settings.nc`, `test_files.nc`, `test_launcher.nc`, `test_toplevels.nc`, `test_dock.nc`), command tests (`run.sh`, `theme.sh`, `settings.sh`, `files.sh`, `launcher.sh`), window-list and dock tests under labwc (`windows.sh`, `dock.sh`), session files (`session.sh`), unit-file checks (`units.sh`) | D1, D2, D4, D5, D6, D7 |
 
 ## Build, test, install
 
@@ -36,7 +37,8 @@ make -C desktop NCC=/path/to/ncc install PREFIX=/usr/local
 Building `quasaros-settings`, `quasaros-files` and `quasaros-launcher`
 needs GTK 4's development files (Debian: `libgtk-4-dev`); the launcher
 also needs gtk4-layer-shell's (`libgtk4-layer-shell-dev`);
-`quasaros-windows` needs libwayland's (`libwayland-dev`). The tests need a built `quasar` (default: the emulator's
+`quasaros-windows` and `quasaros-dock` need libwayland's
+(`libwayland-dev`). The tests need a built `quasar` (default: the emulator's
 build directory).
 `desktop-file-validate` (Debian package `desktop-file-utils`) and
 `systemd-analyze` are used when installed; without them those checks are
@@ -178,7 +180,7 @@ default for folders through `session/xdg/quasaros-mimeapps.list`.
 - Bundles show a generic application icon; `.icns` icons are not read.
 - The appearance is read when Files starts.
 
-## quasaros-launcher (in progress)
+## quasaros-launcher
 
 ```bash
 quasaros-launcher
@@ -210,8 +212,8 @@ Desktop entries from `quasar-app-entries` name the same ID in
 `native` or `macos`, `runs` or the reason, starts from the launcher.
 `--launch` starts one and counts the start.
 
-The session's key (Super+Space), the panel button and the package come in
-D6c; until then the program is built and tested but not installed.
+The session opens it with Super+Space and the panel's button; it is in
+the `quasaros-session` package (D6c).
 
 | File | What |
 | --- | --- |
@@ -227,8 +229,7 @@ D6c; until then the program is built and tested but not installed.
 `quasaros-windows` lists the compositor's windows and activates or
 closes one, through wlr-foreign-toplevel-management-unstable-v1
 (version 3; labwc offers it). It is the test client for
-`desktop/wayland/`, which the dock (D7b) will use; it is built but not
-installed.
+`desktop/wayland/`, which the dock uses; it is built but not installed.
 
 ```bash
 quasaros-windows --list
@@ -245,9 +246,57 @@ separated by tabs. A target is a window number or a whole app ID.
 window or it went away, 2 usage, 3 no Wayland display or no such
 protocol, 4 several windows match, 5 the connection failed.
 
-`make test-windows` runs `test_toplevels` and `tests/windows.sh`, which
-starts its own headless labwc and foot windows; it needs `labwc` and
-`foot` installed and is not part of `make test`.
+`make test-windows` runs `test_toplevels`, `test_dock`,
+`tests/windows.sh` and `tests/dock.sh`, which start their own headless
+labwc and foot windows; it needs `labwc`, `foot` and `dbus-run-session`
+installed and is not part of `make test`.
 
 The protocol's XML comes from Debian's `wlroots` 0.18.2 source; its
 permissive licence notice is kept in `wayland/proto.nc`.
+
+## quasaros-dock (in progress)
+
+```bash
+quasaros-dock
+quasaros-dock --items
+quasaros-dock --click TARGET [--middle]
+quasaros-dock --pins
+quasaros-dock --pin ID
+quasaros-dock --unpin ID
+```
+
+QuasarOS Dock (`docs/DESKTOP.md` D7, DD-11; `quasaros-dock(1)`). Without
+an option it shows a bar at the bottom of the screen (wlr-layer-shell,
+above other windows, kept clear by maximised ones): the pinned
+applications, then, after a line, the other applications with windows.
+A dot marks an application with windows; the active one is lit.
+
+Windows come from the compositor through `desktop/wayland/`, on the
+dock's own connection, and join an application by app ID: the entry's
+`StartupWMClass`, or its file ID without `.desktop`, ignoring ASCII case
+(Files and Settings name their GTK application IDs, `org.quasaros.Files`
+and `org.quasaros.Settings`; Quasar's entries name `quasar.<identifier>`).
+A click starts the application, activates its most recent window (shown
+again if minimised), or, when it is active, minimises its window or
+moves to its next one; a middle click starts it again; a right click
+offers Open or New Window, Keep in Dock or Remove from Dock, and Close.
+
+The pinned list is `~/.config/quasaros/dock` (one desktop file ID per
+line), or `/etc/xdg/quasaros/dock` while the user has none. The dock
+follows changes to the file and to the installed applications.
+`--items` writes the items (position, ID, app ID, flags, window IDs,
+name); `--click` does what a click does and says what; `--pin` and
+`--unpin` edit the list.
+
+The session wiring (a user unit), the system's pinned list, the panel
+without its task list, and the package come in D7c; until then the
+program is built and tested but not installed.
+
+| File | What |
+| --- | --- |
+| `dock/model.nc` | pure: the pinned list, matching windows to applications, the items and their order, what a click does |
+| `dock/system.nc` | the pinned list's files, the launcher's applications, carrying out a click |
+| `dock/ui.nc` | the bar, its buttons and menu, the compositor's connection in GTK's main loop |
+| `dock/main.nc` | the options |
+| `dock/quasaros-dock.1` | the manual page |
+| `gtk/appearance.nc` | the active appearance's style sheet (shared with the launcher) |

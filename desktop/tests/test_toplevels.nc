@@ -131,6 +131,27 @@ int main(void) {
     toplevels.remove_global(&mut g, 42);
     that(g.len() == 1, "removing an unknown global");
 
+    // ---- when each window was last active
+    toplevels.List t = toplevels.empty();
+    toplevels.add(&mut t, 1);
+    toplevels.add(&mut t, 2);
+    toplevels.done(&mut t, 1);
+    toplevels.done(&mut t, 2);
+    that(t.windows.at(0)->active_at == 0 && t.windows.at(1)->active_at == 0, "never active: 0");
+    toplevels.set_state(&mut t, 2, toplevels.ACTIVATED);
+    toplevels.done(&mut t, 2);
+    toplevels.set_state(&mut t, 2, 0);
+    toplevels.done(&mut t, 2);
+    toplevels.set_state(&mut t, 1, toplevels.ACTIVATED);
+    toplevels.done(&mut t, 1);
+    that(t.windows.at(1)->active_at == 1 && t.windows.at(0)->active_at == 2, "each activation counts on");
+    toplevels.set_title(&mut t, 1, "still active");
+    toplevels.done(&mut t, 1);
+    that(t.windows.at(0)->active_at == 2, "staying active does not count again");
+    toplevels.set_state(&mut t, 2, toplevels.MINIMIZED);
+    toplevels.done(&mut t, 2);
+    that(t.windows.at(1)->active_at == 1, "other states do not count");
+
     unsafe {
         io.println("test_toplevels: {} passed, {} failed", PASSED, FAILED);
         return FAILED == 0 ? 0 : 1;

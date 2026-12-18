@@ -58,6 +58,8 @@ public struct Session {
     // or "closed\t" + its ID and app ID. The caller clears it.
     public Vec<String<Heap>, Heap> events;
     public bool finished;      // the compositor stopped sending the list
+    // Set when a window was listed, changed or closed; the caller clears it.
+    public bool changed;
     c_void* display;
     c_void* registry;
     c_void* manager;
@@ -67,7 +69,7 @@ public struct Session {
 
 public Session session() {
     return Session{.list = toplevels.empty(), .globals = Vec::<toplevels.Global, Heap>.with(Heap.new()),
-                   .events = Vec::<String<Heap>, Heap>.with(Heap.new()), .finished = false, .display = null,
+                   .events = Vec::<String<Heap>, Heap>.with(Heap.new()), .finished = false, .changed = false, .display = null,
                    .registry = null, .manager = null, .seat = null, .own = false};
 }
 
@@ -134,6 +136,7 @@ extern "C" void on_state(c_void* data, c_void* h, c_void* array) {
 extern "C" void on_done(c_void* data, c_void* h) {
     unsafe {
         Session& s = &mut *sess(data);
+        s->changed = true;
         if (toplevels.done(&mut s->list, at(h))) {
             usize i = toplevels.at(&s->list, at(h));
             String<Heap> e = toplevels.owned("new\t");
@@ -152,6 +155,7 @@ extern "C" void on_closed(c_void* data, c_void* h) {
             s->events.push(e);
         }
         toplevels.closed(&mut s->list, at(h));
+        s->changed = true;
         // The handle is inert now; the protocol asks the client to destroy it.
         wl_proxy_marshal_array_flags(h, proto.DESTROY, null, wl_proxy_get_version(h), MARSHAL_DESTROY, ARGS);
     }
@@ -293,6 +297,22 @@ public bool activate(Session& s, usize h) {
     }
     return true;
 }
+
+// Asks the compositor to minimise window h, or to show it again when
+// minimise is false. False when the window is gone.
+public bool minimize(Session& s, usize h, bool minimise) {
+    if (!listed(s, h)) return false;
+    unsafe {
+        c_void* p = proxy(h);
+        wl_proxy_marshal_array_flags(p, minimise ? proto.SET_MINIMIZED : proto.UNSET_MINIMIZED, null,
+                                     wl_proxy_get_version(p), 0, ARGS);
+        wl_display_flush(s->display);
+    }
+    return true;
+}
+
+// The file descriptor of the connection, for a main loop to watch.
+public i32 fd(const Session& s) { unsafe { return i32(wl_display_get_fd(s->display)); } }
 
 // Asks the compositor to close window h (the application may ask first).
 // False when the window is gone.

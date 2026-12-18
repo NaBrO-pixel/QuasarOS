@@ -33,7 +33,7 @@ They are done in order. Each one ends with tests and a verification record.
 | D4 Settings | QuasarOS Settings, a GTK 4 application in NovaC: appearance, displays, network, sound, applications, about | Done (§7) |
 | D5 Files | QuasarOS Files, a GTK 4 file manager in NovaC; opening a `.app` bundle in it runs it with Quasar | Done (§8) |
 | D6 Launcher | `quasaros-launcher`, a GTK 4 launcher in NovaC replacing fuzzel: search, macOS applications marked with what Quasar reports, keyboard first (DD-11) | Done (§9) |
-| D7 Dock | `quasaros-dock`, a GTK 4 dock in NovaC: pinned and running applications, from the compositor's window list (DD-11) | Planned |
+| D7 Dock | `quasaros-dock`, a GTK 4 dock in NovaC: pinned and running applications, from the compositor's window list (DD-11) | In progress (D7a, D7b done) |
 
 ## 2. Decisions
 
@@ -413,7 +413,7 @@ They are done in order. Each one ends with tests and a verification record.
   - icons for bundles from their own `.icns` files;
   - changing appearance while open: the style is read at each start.
 
-**DD-11. QuasarOS launcher and dock (D6, D7). Plan; D6a done.**
+**DD-11. QuasarOS launcher and dock (D6, D7). D6, D7a and D7b done.**
 - **Why replace parts that work:** fuzzel and waybar's task list show
   every application the same way. Quasar knows more about a bundle than a
   desktop entry can say (runs, does not run and why, version, where it is
@@ -602,6 +602,62 @@ They are done in order. Each one ends with tests and a verification record.
     on the global list only; no such compositor is in the chroot).
   - D7b: the dock model (pinned plus running, merging, order) with unit
     tests; the window; harness screenshots.
+    **Done (2026-12-18):** `desktop/dock/` (`model.nc` pure,
+    `system.nc`, `ui.nc`, `main.nc`, `quasaros-dock.1`), built by `make`
+    but not yet installed or packaged. Items: the pinned applications in
+    the list's order (an ID no application has is left out, and kept in
+    the file), then the other applications with windows, in the order of
+    their first window still open. A window joins an application whose
+    `StartupWMClass`, or whose file ID without `.desktop`, is its app ID,
+    ignoring ASCII case; a bundle without an entry by `quasar.<identifier>`.
+    Windows no application stands for share an item per app ID; a window
+    without an app ID has its own. A click starts the application; else
+    activates the window that was active most recently (shown again if
+    minimised; the window list now records when each window became
+    active); with the application active, minimises its only window or
+    activates the next of several. A middle click starts it again. The
+    pinned list is `$XDG_CONFIG_HOME/quasaros/dock`, else the first
+    `quasaros/dock` in `$XDG_CONFIG_DIRS` (the system's default, shipped
+    in D7c); `--pin`, `--unpin` and the menu write the user's file. The
+    window is a layer-shell bar (top layer, bottom edge, auto exclusive
+    zone, no keyboard); a right click opens a popover with Open or New
+    Window, Keep in Dock or Remove from Dock, and Close Window(s). The
+    dock follows the pinned list's folder (GFileMonitor) and the
+    installed applications (GAppInfoMonitor). It takes the appearance
+    when it starts; a running dock is restarted by `quasaros-theme` once
+    it is a session unit (D7c). **Changes from the plan:** the dock reads
+    the compositor on a connection of its own, watched with
+    `g_unix_fd_add`, not on GDK's: the D7a client is used unchanged, and
+    nothing depends on how GDK dispatches its queue. Pinning from the
+    launcher and reordering by dragging are not done (planned). Also:
+    Files' and Settings' entries name their windows' app IDs
+    (`StartupWMClass=org.quasaros.Files`, `org.quasaros.Settings`;
+    `session.sh` checks them against the programs); the launcher's
+    application list carries each entry's `StartupWMClass`; the
+    appearance code the launcher had moved to `desktop/gtk/appearance.nc`
+    for both. Tests: `test_dock.nc` 69, `test_toplevels.nc` 39 (4 new),
+    `dock.sh` 65 (`make test-windows`; its own labwc, test entries only):
+    the pinned list (default, pin, unpin, refused IDs, skipped lines), the
+    items (by `StartupWMClass`, by file ID in another case, unknown app
+    IDs after the pinned), clicks (start, activate, minimise, show again,
+    the window active last, the next window, middle click, nothing to
+    start for unknown windows), the window (starts under labwc, is not one
+    of the compositor's windows, follows `--unpin`, a second start leaves
+    it), and failures (usage, no display, no such item). Run against
+    `/bin/true` and `/bin/false` in its place, `dock.sh` failed 54 and 57
+    checks. The rest of the desktop suite passed (`session.sh` 75).
+    **Harness (headless labwc 0.8.3, the image test's Hello.app):** the
+    bar showed Files, Foot, Settings and Hello pinned; Files' window
+    joined its item by `StartupWMClass`; `--click` on Hello started it in
+    foot as `quasar.org.quasaros.test.hello`, joined to its item; a foot
+    window with an unknown app ID came after a separator with a generic
+    icon; Files was activated (lit) and minimised by clicks; dark and
+    light were both looked at; `--unpin` removed Foot from the running
+    dock. A first look showed every button framed, so the active one did
+    not stand out; dock buttons are now transparent unless active or
+    hovered. Not tried in the harness: clicks and the right-click menu
+    with a pointer (no pointer tool; `--click` runs the same model and
+    requests), tooltips, and several screens.
   - D7c: session wiring, panel change, packaging, image test (pinned
     bundle starts from the dock; a running window shows and is activated
     and minimised), records.
@@ -616,8 +672,8 @@ They are done in order. Each one ends with tests and a verification record.
 
 `desktop/` (`desktop/README.md`).
 - **NovaC programs:** `quasar-app-entries` (D1), `quasaros-theme` (D2),
-  `quasaros-settings` (D4), `quasaros-files` (D5) and
-  `quasaros-launcher` (D6).
+  `quasaros-settings` (D4), `quasaros-files` (D5),
+  `quasaros-launcher` (D6) and `quasaros-dock` (D7, not installed yet).
   - They call glibc directly for what NovaC's standard library lacks yet
     (environment, `popen`, `mkdir`, `opendir`, `rename`, `symlink`,
     `readlink`), as the emulator does.
@@ -626,7 +682,8 @@ They are done in order. Each one ends with tests and a verification record.
     `desktop/gtk/gtk.nc` (DD-9, DD-10); the launcher also calls
     gtk4-layer-shell (`desktop/gtk/layer.nc`, DD-11).
   - `desktop/wayland/` calls libwayland-client directly, with the
-    toplevel protocol's tables built at start-up (DD-11, D7a).
+    toplevel protocol's tables built at start-up (DD-11, D7a);
+    `quasaros-dock` (D7) uses it, GTK 4 and gtk4-layer-shell.
   - No C or C++ is used.
 - **Shell:** the session's three start-up scripts are POSIX shell. They
   set the environment and `exec` programs, which NovaC cannot do yet

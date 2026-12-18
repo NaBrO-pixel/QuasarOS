@@ -26,6 +26,7 @@ public struct Window {
     public String<Heap> app_id;
     public u32 state;           // MAXIMIZED | MINIMIZED | ACTIVATED | FULLSCREEN
     public bool ready;          // its first "done" has come
+    public u64 active_at;       // when it last became the active window (List.clock), 0 never
     String<Heap> next_title;    // what the next "done" applies
     String<Heap> next_app_id;
     u32 next_state;
@@ -34,9 +35,10 @@ public struct Window {
 public struct List {
     public Vec<Window, Heap> windows;
     u32 last_id;
+    u64 clock;                  // counts activations, for Window.active_at
 }
 
-public List empty() { return List{.windows = Vec::<Window, Heap>.with(Heap.new()), .last_id = 0}; }
+public List empty() { return List{.windows = Vec::<Window, Heap>.with(Heap.new()), .last_id = 0, .clock = 0}; }
 
 // The index of the window with handle h, or the list's length.
 public usize at(const List& l, usize h) {
@@ -50,7 +52,7 @@ public void add(List& l, usize h) {
     if (at(l, h) < l->windows.len()) return;
     l->last_id = l->last_id + 1;
     l->windows.push(Window{.id = l->last_id, .handle = h, .title = owned(""), .app_id = owned(""), .state = 0,
-                           .ready = false, .next_title = owned(""), .next_app_id = owned(""), .next_state = 0});
+                           .ready = false, .active_at = 0, .next_title = owned(""), .next_app_id = owned(""), .next_state = 0});
 }
 
 // Text from the compositor, made safe for one line of tab-separated
@@ -94,13 +96,19 @@ public void set_state(List& l, usize h, u32 bits) {
 }
 
 // Applies what came since the last "done". Returns whether the window was
-// not listed before (its first "done").
+// not listed before (its first "done"). A window that becomes activated
+// gets the next active_at, so the most recently active window of an
+// application can be found.
 public bool done(List& l, usize h) {
     usize i = at(l, h);
     if (i >= l->windows.len()) return false;
     Window& w = l->windows.at_mut(i);
     w->title = owned(w->next_title.as_str());
     w->app_id = owned(w->next_app_id.as_str());
+    if ((w->next_state & ACTIVATED) != 0 && (w->state & ACTIVATED) == 0) {
+        l->clock = l->clock + 1;
+        w->active_at = l->clock;
+    }
     w->state = w->next_state;
     bool first = !w->ready;
     w->ready = true;

@@ -49,6 +49,8 @@ extern "C" {
 public constexpr u32 VERSION = 3;
 
 // Opcodes of zwlr_foreign_toplevel_handle_v1's requests.
+public constexpr u32 SET_MINIMIZED = 2;
+public constexpr u32 UNSET_MINIMIZED = 3;
 public constexpr u32 ACTIVATE = 4;
 public constexpr u32 CLOSE = 5;
 public constexpr u32 DESTROY = 7;
