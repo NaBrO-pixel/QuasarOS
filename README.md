@@ -26,7 +26,7 @@ the installed `.app` bundles and `quasar open NAME` runs one
 ([quasar/emulator/docs/APPLICATIONS.md](quasar/emulator/docs/APPLICATIONS.md)).
 A bootable QuasarOS disk image (Debian 13 with Quasar, UEFI) is built
 reproducibly and boot-tested in QEMU ([docs/IMAGE.md](docs/IMAGE.md)).
-The desktop stage has begun ([docs/DESKTOP.md](docs/DESKTOP.md)): installed
+The desktop stage is done ([docs/DESKTOP.md](docs/DESKTOP.md), D1–D7): installed
 bundles that Quasar can run appear in desktop launchers as desktop entries,
 and the image boots to a login screen and a QuasarOS Wayland session
 (compositor, panel, notifications, terminal, dark and light appearances,

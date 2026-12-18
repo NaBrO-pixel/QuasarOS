@@ -232,10 +232,13 @@ test as working.
 ## 6. Status of the project
 
 - The emulator, its SDK and this validation are complete for Phases 0–8.
-- The QuasarOS integration has begun (`../../../docs/INTEGRATION.md`):
+- The QuasarOS integration (`../../../docs/INTEGRATION.md`):
   installation, Debian packages, binfmt registration, an APT repository
-  tool, and the application registry (`quasar list`, `quasar open`,
-  APPLICATIONS.md). The distribution image and the desktop have not.
+  tool (publishing waits on owner decisions), the application registry
+  (`quasar list`, `quasar open`, APPLICATIONS.md), a reproducible,
+  boot-tested system image (`../../../docs/IMAGE.md`), and the desktop's
+  milestones D1–D7 (`../../../docs/DESKTOP.md`). Not done: an installer,
+  and publishing.
 - **Before applications can run:**
   1. an Objective-C runtime (OBJC_RUNTIME.md);
   2. Foundation classes;
