@@ -2,15 +2,17 @@
 # `make -C desktop`.
 #
 # Needs: GNU make, NovaC's `ncc`, glibc, sed and, for quasaros-settings and
-# quasaros-files, GTK 4 (Debian: libgtk-4-dev). Everything is written under $(OUT).
+# quasaros-files, GTK 4 (Debian: libgtk-4-dev; quasaros-launcher needs its
+# GIO). Everything is written under $(OUT).
 #
 #   make            build quasar-app-entries, quasaros-theme, quasaros-settings,
-#                   quasaros-files and the two appearance variants of the
+#                   quasaros-files, quasaros-launcher (D6a: no window yet, not
+#                   installed) and the two appearance variants of the
 #                   session (session/)
 #   make test QUASAR=path/to/quasar
 #                   unit tests, tests/run.sh, tests/theme.sh,
-#                   tests/session.sh, tests/units.sh, tests/settings.sh and
-#                   tests/files.sh
+#                   tests/session.sh, tests/units.sh, tests/settings.sh,
+#                   tests/files.sh and tests/launcher.sh
 #                   (QUASAR defaults to the emulator's build,
 #                   ../quasar/emulator/build/out/quasar)
 #   make install    install-entries, install-session, install-settings and
@@ -52,6 +54,9 @@ THEME := $(wildcard $(HERE)/theme/*.nc) $(COMMON)
 GTK := $(wildcard $(HERE)/gtk/*.nc)
 SETTINGS := $(wildcard $(HERE)/settings/*.nc) $(GTK) $(HERE)/entries/entry.nc $(HERE)/theme/theme.nc $(COMMON)
 FILES := $(wildcard $(HERE)/files/*.nc) $(GTK) $(HERE)/theme/theme.nc $(COMMON)
+LAUNCHER := $(wildcard $(HERE)/launcher/*.nc) $(HERE)/entries/entry.nc $(HERE)/files/system.nc \
+	$(HERE)/files/model.nc $(COMMON)
+GIO_LIBS ?= -lgio-2.0 -lgobject-2.0 -lglib-2.0
 # quasaros-settings and quasaros-files call GTK 4 directly (gtk/gtk.nc,
 # DD-9, DD-10).
 GTK_LIBS ?= -lgtk-4 -lgobject-2.0 -lgio-2.0 -lglib-2.0
@@ -68,7 +73,7 @@ UNITS := quasaros-panel.service quasaros-notifications.service quasaros-wallpape
 
 .PHONY: all test install install-entries install-session install-settings install-files clean check-ncc
 
-all: $(OUT)/quasar-app-entries $(OUT)/quasaros-theme $(OUT)/quasaros-settings $(OUT)/quasaros-files $(GEN)/stamp
+all: $(OUT)/quasar-app-entries $(OUT)/quasaros-theme $(OUT)/quasaros-settings $(OUT)/quasaros-files $(OUT)/quasaros-launcher $(GEN)/stamp
 
 check-ncc:
 	@command -v $(NCC) >/dev/null 2>&1 || { echo "error: '$(NCC)' not found; build NovaC and set NCC=/path/to/ncc" >&2; exit 1; }
@@ -90,6 +95,15 @@ $(OUT)/quasaros-files: $(FILES) | check-ncc
 	$(NC) $(HERE)/files/main.nc $(GTK_LIBS) -o $@
 
 $(OUT)/test_files: $(HERE)/tests/test_files.nc $(FILES) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@
+
+# quasaros-launcher (D6); D6a has the command-line modes, GIO only.
+$(OUT)/quasaros-launcher: $(LAUNCHER) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $(HERE)/launcher/main.nc $(GIO_LIBS) -o $@
+
+$(OUT)/test_launcher: $(HERE)/tests/test_launcher.nc $(LAUNCHER) | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $< -o $@
 
@@ -124,11 +138,12 @@ $(GEN)/stamp: $(addprefix $(S)/xdg/,$(TEMPLATES)) $(S)/themes/themerc $(wildcard
 	@if grep -rn '@[A-Z_]*@' $(GEN) | grep -v '@DEFAULT_AUDIO_SINK@'; then echo "error: unfilled template variables (above)" >&2; exit 1; fi
 	touch $@
 
-test: all $(OUT)/test_entry $(OUT)/test_theme $(OUT)/test_settings $(OUT)/test_files
+test: all $(OUT)/test_entry $(OUT)/test_theme $(OUT)/test_settings $(OUT)/test_files $(OUT)/test_launcher
 	$(OUT)/test_entry
 	$(OUT)/test_theme
 	$(OUT)/test_settings
 	$(OUT)/test_files
+	$(OUT)/test_launcher
 	@test -x "$(QUASAR)" || { echo "error: no quasar at $(QUASAR); build the emulator or set QUASAR" >&2; exit 2; }
 	sh $(HERE)/tests/run.sh $(OUT)/quasar-app-entries $(abspath $(QUASAR)) $(abspath $(OUT))/entries-test
 	sh $(HERE)/tests/theme.sh $(OUT)/quasaros-theme $(abspath $(GEN)) $(abspath $(OUT))/theme-test
@@ -136,6 +151,7 @@ test: all $(OUT)/test_entry $(OUT)/test_theme $(OUT)/test_settings $(OUT)/test_f
 	sh $(HERE)/tests/units.sh $(HERE) $(OUT)/quasar-app-entries $(abspath $(QUASAR))
 	sh $(HERE)/tests/settings.sh $(OUT)/quasaros-settings $(abspath $(OUT))/settings-test
 	sh $(HERE)/tests/files.sh $(OUT)/quasaros-files $(abspath $(OUT))/files-test
+	sh $(HERE)/tests/launcher.sh $(OUT)/quasaros-launcher $(abspath $(OUT))/launcher-test
 
 install: install-entries install-session install-settings install-files
 

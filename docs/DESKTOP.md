@@ -32,7 +32,7 @@ They are done in order. Each one ends with tests and a verification record.
 | D3 System controls | network (NetworkManager) and audio (PipeWire) controls in the panel; notification of new applications | Done (§6) |
 | D4 Settings | QuasarOS Settings, a GTK 4 application in NovaC: appearance, displays, network, sound, applications, about | Done (§7) |
 | D5 Files | QuasarOS Files, a GTK 4 file manager in NovaC; opening a `.app` bundle in it runs it with Quasar | Done (§8) |
-| D6 Launcher | `quasaros-launcher`, a GTK 4 launcher in NovaC replacing fuzzel: search, macOS applications marked with what Quasar reports, keyboard first (DD-11) | Planned |
+| D6 Launcher | `quasaros-launcher`, a GTK 4 launcher in NovaC replacing fuzzel: search, macOS applications marked with what Quasar reports, keyboard first (DD-11) | In progress: D6a done |
 | D7 Dock | `quasaros-dock`, a GTK 4 dock in NovaC: pinned and running applications, from the compositor's window list (DD-11) | Planned |
 
 ## 2. Decisions
@@ -413,7 +413,7 @@ They are done in order. Each one ends with tests and a verification record.
   - icons for bundles from their own `.icns` files;
   - changing appearance while open: the style is read at each start.
 
-**DD-11. QuasarOS launcher and dock (D6, D7). Plan, not started.**
+**DD-11. QuasarOS launcher and dock (D6, D7). Plan; D6a done.**
 - **Why replace parts that work:** fuzzel and waybar's task list show
   every application the same way. Quasar knows more about a bundle than a
   desktop entry can say (runs, does not run and why, version, where it is
@@ -499,6 +499,23 @@ They are done in order. Each one ends with tests and a verification record.
   - D6a: application list model (GIO entries joined with `quasar list`;
     search, ranking, usage counts) as pure NovaC with unit tests;
     `--list` and `--search` modes testable without a window.
+    **Done (2026-12-18):** `desktop/launcher/` (`model.nc` pure,
+    `system.nc` GIO and Quasar, `main.nc`), built by `make` but not yet
+    installed or packaged. `quasaros-launcher --list`, `--search WORD...`
+    and `--launch ID`; without an option it prints its usage (status 2)
+    until the window exists. Search scores: name start 100, start of a
+    later word in the name 80, inside the name 60, generic name 40 (start
+    of a word) or 20, keyword start 30, bundle identifier 10; every word
+    must match and the scores add up. Ties go to applications that can
+    run, then the most started, then the name. Matching ignores ASCII
+    case only. Usage counts are lines "COUNT<TAB>ID" in
+    `$XDG_STATE_HOME/quasaros/launcher-uses`, capped at a million,
+    rewritten through a temporary file. A bundle without a desktop entry
+    starts as Files starts it (app ID `quasaros-application` until D6b).
+    Tests: `tests/test_launcher.nc` 60 passed; `tests/launcher.sh` 70
+    passed (against stand-in `quasar` and `foot` and entries GIO must hide;
+    23 and 12 pass against `/bin/true` and `/bin/false`). The package and
+    image tests come with D6c.
   - D6b: the window, layer-shell bindings, keys; app IDs for Quasar's
     programs; harness screenshots.
   - D6c: session wiring (Super+Space, panel button), package (new

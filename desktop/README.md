@@ -11,11 +11,12 @@ desktop stack and replace none of it.
 | `theme/` | `quasaros-theme`: shows and sets the appearance, dark or light (NovaC) | D2 |
 | `settings/` | `quasaros-settings`: QuasarOS Settings, a GTK 4 window (NovaC; see below) | D4 |
 | `files/` | `quasaros-files`: QuasarOS Files, a GTK 4 file manager (NovaC; see below) | D5 |
+| `launcher/` | `quasaros-launcher`: the application list and search of QuasarOS Launcher (NovaC; command line only so far, D6a; see below) | D6 |
 | `gtk/` | the GTK 4, GLib and GIO bindings Settings and Files share (`gtk.nc`) | D4, D5 |
 | `session/` | the QuasarOS Wayland session: configuration, palettes, window themes, artwork, login screen (`session/README.md`) | D2 |
 | `common/` | glibc declarations shared by the programs (`sys.nc`) | D1, D2 |
 | `man/` | manual pages | D1, D2 |
-| `tests/` | unit tests (`test_entry.nc`, `test_theme.nc`, `test_settings.nc`, `test_files.nc`), command tests (`run.sh`, `theme.sh`, `settings.sh`, `files.sh`), session files (`session.sh`), unit-file checks (`units.sh`) | D1, D2, D4, D5 |
+| `tests/` | unit tests (`test_entry.nc`, `test_theme.nc`, `test_settings.nc`, `test_files.nc`, `test_launcher.nc`), command tests (`run.sh`, `theme.sh`, `settings.sh`, `files.sh`, `launcher.sh`), session files (`session.sh`), unit-file checks (`units.sh`) | D1, D2, D4, D5, D6 |
 
 ## Build, test, install
 
@@ -173,3 +174,28 @@ default for folders through `session/xdg/quasaros-mimeapps.list`.
   inside Files only, not through the system clipboard.
 - Bundles show a generic application icon; `.icns` icons are not read.
 - The appearance is read when Files starts.
+
+## quasaros-launcher (in progress)
+
+```bash
+quasaros-launcher --list
+quasaros-launcher --search WORD...
+quasaros-launcher --launch ID
+```
+
+The application list of QuasarOS Launcher (`docs/DESKTOP.md` D6,
+DD-11): the desktop entries GIO would show, joined with `quasar list
+--tsv` so that macOS applications carry Quasar's status, and bundles
+without an entry (including those Quasar cannot run, with the reason).
+Each output line: ID, name, `native` or `macos`, `runs` or the reason,
+starts from the launcher. `--launch` starts an application and counts
+the start in `~/.local/state/quasaros/launcher-uses`.
+
+The window, the session's keys and the package come in D6b and D6c; until
+then the program is built and tested but not installed.
+
+| File | What |
+| --- | --- |
+| `launcher/model.nc` | pure: joining entries and bundles, reasons, search scores and order, the usage file |
+| `launcher/system.nc` | GIO's desktop entries, `quasar list --tsv`, the usage file, starting an application |
+| `launcher/main.nc` | the options |
