@@ -160,6 +160,26 @@ for p in files:Files settings:Settings; do
     grep -qx "StartupWMClass=org.quasaros.$n" "$H/$d/data/quasaros-$d.desktop" &&
         grep -q "return \"org.quasaros.$n\";" "$H/$d/ui.nc" && ok || bad "quasaros-$d.desktop: StartupWMClass is the window's app ID"
 done
+# The dock (D7) replaces the panel's task list: one place for windows.
+for v in dark light; do
+    grep -q 'taskbar' "$G/xdg/$v/waybar/config.jsonc" "$G/xdg/$v/waybar/style.css" &&
+        bad "$v: the panel still has a task list" || ok
+done
+# The system's pinned list: IDs only, each an entry QuasarOS installs or
+# foot's.
+P=$H/dock/data/dock
+n=0
+while IFS= read -r l; do
+    case $l in ''|'#'*) continue ;; esac
+    n=$((n + 1))
+    case $l in
+        foot.desktop) ok ;;
+        quasaros-*.desktop) f=${l#quasaros-}; f=${f%.desktop}
+            [ -f "$H/$f/data/$l" ] && ok || bad "the pinned $l is not an entry QuasarOS installs" ;;
+        *) bad "the pinned list has an unexpected line: $l" ;;
+    esac
+done < "$P"
+[ "$n" -eq 3 ] && ok || bad "the system's pinned list has $n applications, want 3"
 # The component wrapper refuses an unknown component.
 sh "$S/bin/component.in" bogus /x >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "component refuses an unknown name"
 sh "$S/bin/component.in" >/dev/null 2>&1; [ $? -eq 2 ] && ok || bad "component needs two arguments"

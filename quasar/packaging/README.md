@@ -116,7 +116,12 @@ checks:
    Launcher and its manual page are installed, that the package depends
    on `libgtk4-layer-shell0` and no longer on `fuzzel`, that `--list`
    and `--search` find the installed Settings and Files entries, and that
-   the window does not open without a display.
+   the window does not open without a display. And that QuasarOS Dock,
+   its manual page, its user unit (wanted by the session target) and the
+   system's pinned list (a conffile) are installed, that the package
+   depends on `libwayland-client0`, that the panel has no task list, that
+   `--pins` reads the system's list, `--pin` and `--unpin` write the
+   user's, and that `--items` fails with status 3 without a display.
 8. With binfmt-support, binfmt_misc mounted:
    - the postinst registered `quasar-macho` with the right interpreter;
    - `./hello Ada` starts directly;

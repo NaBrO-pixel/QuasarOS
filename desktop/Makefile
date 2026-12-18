@@ -23,7 +23,8 @@
 #                   quasaros-dock under their own headless labwc
 #                   (needs labwc, foot and dbus-run-session)
 #   make install    install-entries, install-session, install-settings,
-#                   install-files and install-launcher under $(DESTDIR)$(PREFIX)
+#                   install-files, install-launcher and install-dock under
+#                   $(DESTDIR)$(PREFIX)
 #   make clean
 
 NCC ?= ncc
@@ -84,7 +85,7 @@ TEMPLATES := labwc/rc.xml labwc/menu.xml waybar/config.jsonc waybar/style.css ma
 GEN := $(OUT)/session
 UNITS := quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service
 
-.PHONY: all test test-windows install install-entries install-session install-settings install-files install-launcher clean check-ncc
+.PHONY: all test test-windows install install-entries install-session install-settings install-files install-launcher install-dock clean check-ncc
 
 all: $(OUT)/quasar-app-entries $(OUT)/quasaros-theme $(OUT)/quasaros-settings $(OUT)/quasaros-files $(OUT)/quasaros-launcher $(OUT)/quasaros-windows $(OUT)/quasaros-dock $(GEN)/stamp
 
@@ -195,7 +196,7 @@ test-windows: $(OUT)/quasaros-windows $(OUT)/quasaros-dock $(OUT)/test_toplevels
 	sh $(HERE)/tests/windows.sh $(OUT)/quasaros-windows $(abspath $(OUT))/windows-test
 	sh $(HERE)/tests/dock.sh $(abspath $(OUT))/quasaros-dock $(abspath $(OUT))/quasaros-windows $(abspath $(OUT))/dock-test
 
-install: install-entries install-session install-settings install-files install-launcher
+install: install-entries install-session install-settings install-files install-launcher install-dock
 
 # quasar-desktop: desktop entries for Quasar's applications (D1).
 install-entries: $(OUT)/quasar-app-entries
@@ -258,6 +259,17 @@ install-launcher: $(OUT)/quasaros-launcher
 	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1
 	install -m 0755 $(OUT)/quasaros-launcher $(DESTDIR)$(BINDIR)/quasaros-launcher
 	install -m 0644 $(HERE)/launcher/quasaros-launcher.1 $(DESTDIR)$(MANDIR)/man1/quasaros-launcher.1
+
+# quasaros-dock (D7); in the quasaros-session package: the program, its
+# user unit (wanted by quasaros-session.target) and the system's pinned
+# list in $(SYSCONFDIR)/xdg/quasaros/dock.
+install-dock: $(OUT)/quasaros-dock
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1 $(DESTDIR)$(USERUNITDIR) $(DESTDIR)$(SYSCONFDIR)/xdg/quasaros
+	install -m 0755 $(OUT)/quasaros-dock $(DESTDIR)$(BINDIR)/quasaros-dock
+	install -m 0644 $(HERE)/dock/quasaros-dock.1 $(DESTDIR)$(MANDIR)/man1/quasaros-dock.1
+	$(SUBST) $(HERE)/dock/data/quasaros-dock.service.in > $(DESTDIR)$(USERUNITDIR)/quasaros-dock.service
+	chmod 0644 $(DESTDIR)$(USERUNITDIR)/quasaros-dock.service
+	install -m 0644 $(HERE)/dock/data/dock $(DESTDIR)$(SYSCONFDIR)/xdg/quasaros/dock
 
 clean:
 	rm -rf $(OUT)

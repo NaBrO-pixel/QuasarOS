@@ -13,7 +13,7 @@
 //
 // --items writes the dock's items: position, application ID ("-" when no
 // application stands for the windows), app ID, flags (pinned, running,
-// active), the IDs of its windows, name (tab-separated). --click does
+// active, minimized), the IDs of its windows, name (tab-separated). --click does
 // what a click on an item would (a middle click with --middle) and
 // writes what it did: "start" and the application's ID, or "activate" or
 // "minimize" and the window's line as quasaros-windows --list writes it

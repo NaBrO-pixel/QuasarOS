@@ -156,12 +156,13 @@ public struct Item {
     public usize app;
     public Vec<usize, Heap> windows;   // indices into the window list, in its order
     public bool active;             // one of its windows is the active window
+    public bool minimized;          // it has windows, and every one is minimised
 }
 
 Item item_for(const launcher.App& a, usize index, bool pinned) {
     return Item{.id = owned(a->id.as_str()), .name = owned(a->name.as_str()), .icon = owned(a->icon.as_str()),
                 .class_ = window_class(a), .pinned = pinned, .has_app = true, .app = index,
-                .windows = Vec::<usize, Heap>.with(Heap.new()), .active = false};
+                .windows = Vec::<usize, Heap>.with(Heap.new()), .active = false, .minimized = false};
 }
 
 Item item_without_app(const toplevels.Window& w) {
@@ -169,7 +170,7 @@ Item item_without_app(const toplevels.Window& w) {
     if (name.len == 0) name = "Window";
     return Item{.id = owned(""), .name = owned(name), .icon = owned(""), .class_ = owned(w->app_id.as_str()),
                 .pinned = false, .has_app = false, .app = 0, .windows = Vec::<usize, Heap>.with(Heap.new()),
-                .active = false};
+                .active = false, .minimized = false};
 }
 
 // The index of the item a window with app_id joins, or items' length.
@@ -204,8 +205,11 @@ public void build(const Vec<launcher.App, Heap>& apps, const Vec<String<Heap>, H
             out->push(a < apps->len() ? item_for(apps->at(a), a, false) : item_without_app(win));
         }
         Item& it = out->at_mut(k);
+        bool first = it->windows.len() == 0;
         it->windows.push(w);
         if ((win->state & toplevels.ACTIVATED) != 0) it->active = true;
+        bool mini = (win->state & toplevels.MINIMIZED) != 0;
+        it->minimized = first ? mini : it->minimized && mini;
     }
 }
 
@@ -225,7 +229,7 @@ public usize find(const Vec<Item, Heap>& items, str target) {
     return items->len();
 }
 
-// "pinned,running,active", or "-".
+// "pinned,running,active,minimized", or "-".
 public String<Heap> flags(const Item& it) {
     String<Heap> s = owned("");
     if (it->pinned) s.push_str("pinned");
@@ -236,6 +240,10 @@ public String<Heap> flags(const Item& it) {
     if (it->active) {
         if (s.len() > 0) s.push(',');
         s.push_str("active");
+    }
+    if (it->minimized) {
+        if (s.len() > 0) s.push(',');
+        s.push_str("minimized");
     }
     if (s.len() == 0) s.push('-');
     return s;

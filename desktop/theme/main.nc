@@ -6,8 +6,9 @@
 // Without an argument it prints the active variant. With one it points the
 // user's link at that variant and, inside a running session, makes the
 // session reread it: labwc --reconfigure, and a restart of the panel,
-// notification and wallpaper user units. --ensure creates the link with the
-// default variant when it is missing or broken, and changes nothing else.
+// notification, wallpaper and dock user units. --ensure creates the link
+// with the default variant when it is missing or broken, and changes
+// nothing else.
 //
 // Exit status: 0; 2 usage; 4 the link could not be read or written; 5 the
 // variant is not installed; 6 the link exists but is not a symbolic link.
@@ -196,7 +197,7 @@ i32 run() {
     // The running session, if any, rereads its configuration.
     if (sys.env("LABWC_PID").is_some()) reload("labwc --reconfigure", quiet);
     if (sys.env("XDG_RUNTIME_DIR").is_some()) {
-        reload("systemctl --user try-restart quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service", quiet);
+        reload("systemctl --user try-restart quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service quasaros-dock.service", quiet);
     }
     return 0;
 }

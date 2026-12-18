@@ -28,12 +28,15 @@ add to the QuasarOS ones;
 once labwc is ready, passes the session's environment to the user's
 systemd and D-Bus and starts
 .BR quasaros-session.target ,
-which starts the panel (waybar), the notification daemon (mako) and the
-wallpaper (swaybg) as the user units
+which starts the panel (waybar), the notification daemon (mako), the
+wallpaper (swaybg) and the dock
+.RB ( quasaros-dock (1))
+as the user units
 .BR quasaros-panel.service ,
-.B quasaros-notifications.service
+.BR quasaros-notifications.service ,
+.B quasaros-wallpaper.service
 and
-.BR quasaros-wallpaper.service ;
+.BR quasaros-dock.service ;
 .IP 5. 4
 when labwc exits (Log Out in the desktop menu), stops them.
 .PP
@@ -110,5 +113,6 @@ The login screen's configuration, used by greetd through the drop-in
 .BR labwc (1),
 .BR waybar (5),
 .BR quasaros-launcher (1),
+.BR quasaros-dock (1),
 .BR mako (1),
 .BR greetd (1)

@@ -232,6 +232,60 @@ check "the start is counted ($BOOT)" grep -qx "$BOOT	quasar-org.quasaros.test.he
 host sleep 4
 host screendump application-$V
 
+# ---- The dock (docs/DESKTOP.md D7) ---------------------------------------------------------
+# quasaros-dock replaces the panel's task list. The bundle is pinned next
+# to the system's pins (Files, Foot, Settings); its window, started by the
+# launcher above, is the active one. The host clicks the dock with the
+# USB tablet: its last button is at 727,761 on the 1280x800 screen
+# (tests/image/run.sh checks the dump's colours there).
+check "quasaros-dock running" wait_for 60 uctl is-active --quiet quasaros-dock.service
+check "the panel has no task list" sh -c "! grep -q 'wlr/taskbar' /etc/xdg/waybar/config.jsonc /usr/share/quasaros/xdg/*/waybar/config.jsonc 2>/dev/null"
+if [ "$BOOT" -eq 1 ]; then
+    check "the bundle is pinned" us quasaros-dock --pin quasar-org.quasaros.test.hello.desktop
+else
+    check "the pin is kept" sh -c "runuser -u $TU -- env HOME=$H PATH=/usr/bin:/bin quasaros-dock --pin quasar-org.quasaros.test.hello.desktop 2>&1 | grep -q 'already pinned'"
+fi
+# items FLAGS: the dock lists the system's pins, then the bundle with FLAGS
+# (its window "Hello" running, or none).
+HELLO_ITEM="4	quasar-org.quasaros.test.hello.desktop	quasar.org.quasaros.test.hello	"
+items() {
+    us quasaros-dock --items > /tmp/qd-items 2>&1 &&
+        grep -qx "1	quasaros-files.desktop	org.quasaros.Files	pinned	-	Files" /tmp/qd-items &&
+        grep -qx "2	foot.desktop	foot	pinned	-	Foot" /tmp/qd-items &&
+        grep -qx "3	quasaros-settings.desktop	org.quasaros.Settings	pinned	-	Settings" /tmp/qd-items &&
+        grep -q "^$HELLO_ITEM$1	" /tmp/qd-items && test "$(wc -l < /tmp/qd-items)" -eq 4
+}
+dock_shows() { # NAME FLAGS
+    if wait_for 30 items "$2"; then ok "$1"; else bad "$1" "$(tr '\t\n' ' |' < /tmp/qd-items)"; fi
+}
+dock_shows "the dock shows the pins and the running bundle, active" pinned,running,active
+host sleep 3
+host screendump dock-$V
+host click 727 761 left
+dock_shows "a click on the active bundle minimises its window" pinned,running,minimized
+host click 727 761 left
+dock_shows "a second click shows it again, active" pinned,running,active
+pkill -u "$TU" -f "^foot --title Hello --app-id quasar.org.quasaros.test.hello "
+dock_shows "the dock sees the window close" pinned
+host click 727 761 left
+check "a click on the pinned bundle starts it as the launcher does" wait_for 60 pgrep -u "$TU" -f "^foot --title Hello --app-id quasar.org.quasaros.test.hello --hold quasar run /usr/local/lib/quasar/Applications/Hello.app\$"
+dock_shows "its window shows in the dock" pinned,running,active
+pkill -u "$TU" -f "^foot --title Hello --app-id quasar.org.quasaros.test.hello "
+dock_shows "the dock sees it close" pinned
+# The menu (right click) on Files: its first entry, Open, starts Files.
+host click 553 761 right
+host sleep 2
+host screendump dock-menu-$V
+host click 553 661 left
+files_running() { runuser -u "$TU" -- env XDG_RUNTIME_DIR="$RT" DBUS_SESSION_BUS_ADDRESS="unix:path=$RT/bus" busctl --user status org.quasaros.Files >/dev/null 2>&1; }
+check "Open in the Files button's menu starts Files" wait_for 60 files_running
+host sleep 5
+host key meta_l-q
+check "Files closes" wait_for 30 sh -c "! pgrep -u $TU -x quasaros-files"
+pkill -u "$TU" -x quasaros-files
+# The pointer out of the way of later screen dumps.
+host click 1279 400
+
 # ---- System controls (docs/DESKTOP.md D3) ------------------------------------------------
 # Network: NetworkManager, not systemd-networkd, manages the wired link.
 check "NetworkManager active" systemctl is-active --quiet NetworkManager.service

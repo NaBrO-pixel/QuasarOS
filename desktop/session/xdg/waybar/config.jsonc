@@ -4,18 +4,12 @@
     "position": "top",
     "height": 30,
     "spacing": 6,
-    "modules-left": ["custom/launcher", "wlr/taskbar"],
+    "modules-left": ["custom/launcher"],
     "modules-right": ["tray", "network", "wireplumber", "custom/theme", "clock"],
     "custom/launcher": {
         "format": "QuasarOS",
         "tooltip-format": "Applications (Super+Space)",
         "on-click": "quasaros-launcher"
-    },
-    "wlr/taskbar": {
-        "format": "{title}",
-        "tooltip-format": "{title}",
-        "on-click": "activate",
-        "on-click-middle": "close"
     },
     "network": {
         "format-ethernet": "Wired",

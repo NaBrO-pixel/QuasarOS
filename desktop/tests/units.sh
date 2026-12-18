@@ -83,7 +83,15 @@ grep -qx "ExecStart=$W/libexec/quasaros-settings --apply-displays" "$W/units/qua
 grep -qx 'Type=oneshot' "$W/units/quasaros-displays.service" && ok || bad "quasaros-displays runs once"
 grep -qx 'PartOf=graphical-session.target' "$W/units/quasaros-displays.service" && ok || bad "quasaros-displays ends with the session"
 grep -q "quasaros-displays.service" "$W/units/quasaros-session.target" && ok || bad "the session target wants quasaros-displays"
-m=$(verify ./quasaros-session.target ./quasaros-panel.service ./quasaros-notifications.service ./quasaros-wallpaper.service ./quasaros-displays.service)
+# QuasarOS Dock's unit (D7), with a stand-in program.
+printf '#!/bin/sh\n' > "$W/libexec/quasaros-dock" && chmod +x "$W/libexec/quasaros-dock"
+sed "s|@BINDIR@|$W/libexec|g" "$1/dock/data/quasaros-dock.service.in" > "$W/units/quasaros-dock.service"
+grep -q '@[A-Z_]*@' "$W/units/quasaros-dock.service" && bad "quasaros-dock: unfilled template variable" || ok
+grep -qx "ExecStart=$W/libexec/quasaros-dock" "$W/units/quasaros-dock.service" && ok || bad "quasaros-dock ExecStart"
+grep -qx 'PartOf=graphical-session.target' "$W/units/quasaros-dock.service" && ok || bad "quasaros-dock ends with the session"
+grep -qx 'Restart=on-failure' "$W/units/quasaros-dock.service" && ok || bad "quasaros-dock restarts after a failure"
+grep -q "quasaros-dock.service" "$W/units/quasaros-session.target" && ok || bad "the session target wants quasaros-dock"
+m=$(verify ./quasaros-session.target ./quasaros-panel.service ./quasaros-notifications.service ./quasaros-wallpaper.service ./quasaros-displays.service ./quasaros-dock.service)
 if [ -z "$m" ]; then ok; else bad "systemd-analyze verify (session units) reports:"; echo "$m"; fi
 grep -qx 'BindsTo=graphical-session.target' "$W/units/quasaros-session.target" && ok || bad "the session target binds graphical-session.target"
 

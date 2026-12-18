@@ -81,9 +81,9 @@ Depends: labwc, waybar, mako-notifier, foot, swaybg, greetd, tuigreet,
 Recommends: quasar-desktop, network-manager
 Description: QuasarOS Wayland desktop session and appearances
  The QuasarOS desktop, built from Debian's Wayland components: the labwc
- compositor, a waybar panel with an application button, task list and
- clock, network and volume controls, mako notifications, the foot
- terminal and a wallpaper, in QuasarOS's own dark and light appearance.
+ compositor, a waybar panel with an application button, clock, network
+ and volume controls, mako notifications, the foot terminal and a
+ wallpaper, in QuasarOS's own dark and light appearance.
  Sound goes through PipeWire and the network through NetworkManager.
  Logins go through greetd with the tuigreet login screen.
  .
@@ -96,6 +96,8 @@ Description: QuasarOS Wayland desktop session and appearances
  terminal. quasaros-launcher (GTK 4) is the application launcher
  (Super+Space): it searches the desktop's applications and the macOS
  applications Quasar finds, says why Quasar cannot run one, and starts
- the rest. quasaros-theme switches between the dark and light
- appearance from the command line.
+ the rest. quasaros-dock (GTK 4) is the dock at the bottom of the
+ screen: pinned applications and those with windows open, which it
+ starts, activates and minimises. quasaros-theme switches between the
+ dark and light appearance from the command line.
  Users' own configuration in ~/.config still takes precedence.

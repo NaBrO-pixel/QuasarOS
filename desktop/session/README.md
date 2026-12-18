@@ -7,7 +7,8 @@ Debian 13 programs, in QuasarOS's own configuration and appearance:
 | --- | --- | --- |
 | login screen | greetd with tuigreet | `greetd/greetd.toml.in`, `greetd/quasaros.conf.in` |
 | compositor, window decorations, desktop menu | labwc | `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `themes/themerc` |
-| panel: QuasarOS button, task list, tray, network, volume, appearance switch, clock | waybar | `xdg/waybar/` |
+| panel: QuasarOS button, tray, network, volume, appearance switch, clock | waybar | `xdg/waybar/` |
+| dock: pinned applications and those with windows | QuasarOS Dock (`../dock/`) | `../dock/data/dock` (the system's pinned list), `xdg/quasaros/settings.css` |
 | settings | QuasarOS Settings (`../settings/`; Super+I, Super+N for the network, Super+A for sound) | `xdg/waybar/config.jsonc`, `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `xdg/quasaros/settings.css` |
 | files | QuasarOS Files (`../files/`; Super+E, the desktop menu, and the default for folders in this session) | `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `xdg/quasaros-mimeapps.list`, `xdg/quasaros/settings.css` |
 | network connections | NetworkManager; nmtui behind Settings' "Advanced" | |

@@ -73,7 +73,7 @@ ls -A "$W/home/.local/state/quasaros" | grep -qv '^xdg$' && bad "temporary files
 # ---- reloading a session ------------------------------------------------------------------
 
 RUNTIME=1 LABWC=1 expect "in a session" 0 out "light" -- light
-if grep -qx "labwc --reconfigure" calls && grep -qx "systemctl --user try-restart quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service" calls; then ok; else
+if grep -qx "labwc --reconfigure" calls && grep -qx "systemctl --user try-restart quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service quasaros-dock.service" calls; then ok; else
     bad "session reloads"; cat calls; fi
 RUNTIME=1 LABWC=1 expect "--no-reload" 0 out "dark" -- --no-reload dark
 [ ! -s calls ] && ok || bad "--no-reload reloads nothing"

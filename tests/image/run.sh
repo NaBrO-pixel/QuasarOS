@@ -16,12 +16,13 @@
 #
 # The desktop checks need a keyboard and a screen. The guest asks for them
 # with "HOST ..." lines on the check port: "type TEXT", "key KEYS",
-# "sleep N" and "screendump NAME". This script carries them out in order
-# through QEMU's monitor (sendkey, screendump) and answers each with
+# "sleep N", "screendump NAME" and "click X Y [BUTTON]". This script carries
+# them out in order through QEMU's monitor (sendkey, screendump) and its
+# QMP socket (a USB tablet's absolute pointer events) and answers each with
 # "done REQUEST" on the guest's third serial port (a pipe), which the
 # guest waits for. Afterwards it compares pixels of the "desktop-*",
-# "notification-*", alert ("muted-*", "offline-*"), Settings, Files and
-# Launcher dumps with the colours in desktop/session/palette.
+# "notification-*", alert ("muted-*", "offline-*"), Settings, Files,
+# Launcher and Dock dumps with the colours in desktop/session/palette.
 set -u
 [ $# -eq 3 ] || { echo "usage: $0 IMAGE SDKDEB WORKDIR" >&2; exit 2; }
 IMAGE=$1 SDKDEB=$2 W=$3
@@ -88,6 +89,11 @@ cred() { echo "type=11,value=io.systemd.credential.binary:$1=$(base64 -w0 "$2")"
 
 # mon COMMAND: a QEMU monitor command (fd 3 is the monitor's input).
 mon() { echo "$1" >&3; }
+# qmp JSON: a QMP command (fd 5 is the QMP pipe's input).
+qmp() { echo "$1" >&5; }
+# ev EVENTS: one input-send-event with the given events (JSON objects).
+ev() { qmp "{\"execute\": \"input-send-event\", \"arguments\": {\"events\": [$1]}}"; }
+SCREEN_W=1280 SCREEN_H=800
 # act N VERB ARGS: carry out one "HOST" request of boot N.
 act() {
     n=$1 verb=$2
@@ -105,6 +111,17 @@ act() {
         done ;;
     key) mon "sendkey $1"; sleep 0.5 ;;
     sleep) sleep "$1" ;;
+    click)
+        # The tablet's axes run from 0 to 32767 across the screen.
+        x=$(( ($1 * 32767 + SCREEN_W / 2) / SCREEN_W )) y=$(( ($2 * 32767 + SCREEN_H / 2) / SCREEN_H ))
+        ev "{\"type\": \"abs\", \"data\": {\"axis\": \"x\", \"value\": $x}}, {\"type\": \"abs\", \"data\": {\"axis\": \"y\", \"value\": $y}}"
+        sleep 0.5
+        if [ -n "${3:-}" ]; then
+            ev "{\"type\": \"btn\", \"data\": {\"down\": true, \"button\": \"$3\"}}"
+            sleep 0.1
+            ev "{\"type\": \"btn\", \"data\": {\"down\": false, \"button\": \"$3\"}}"
+            sleep 0.5
+        fi ;;
     screendump)
         mon "screendump $W/shot-$n-$1.ppm"
         sleep 2 ;;
@@ -206,15 +223,27 @@ fwin() {
 
 # lwin N VARIANT: dump launcher-VARIANT of boot N shows the launcher (560x440,
 # a layer-shell overlay centred on the 1280x800 screen, or on the part
-# below the 30-pixel panel: its first row spans y 236-282 or 251-297) with
-# one row, selected:
+# between the 30-pixel panel and the dock's exclusive zone, or below the
+# panel: its first row spans y 236-282, 251-297 or 221-267 or so) with one
+# row, selected:
 # the empty part of its list has VARIANT's BG (list.qs-launcher), and the
 # screen outside it does not.
 lwin() {
     f=$W/shot-$1-launcher-$2.ppm
     [ -s "$f" ] || { bad "boot $1: no screen dump launcher-$2"; return; }
     p=$(pixel "$f" 640 520) && near "$p" "$(colour "$2" BG)" 3 && ok || bad "boot $1: launcher list colour $p at 640,520, want $2 $(colour "$2" BG)"
-    p=$(pixel "$f" 640 270) && ! near "$p" "$(colour "$2" BG)" 3 && ok || bad "boot $1: no selected row at 640,270 (colour $p is the list's background)"
+    p=$(pixel "$f" 640 258) && ! near "$p" "$(colour "$2" BG)" 3 && ok || bad "boot $1: no selected row at 640,258 (colour $p is the list's background)"
+}
+
+# dock N VARIANT: dump dock-VARIANT of boot N shows the dock (a layer-shell
+# bar at the bottom, 6 pixels up, with four buttons: x 519-760, y 729-793)
+# with its last button (Hello, centred at 727,761) active: the bar has
+# VARIANT's SURFACE and the active button SURFACE_ALT (settings.css).
+dock() {
+    f=$W/shot-$1-dock-$2.ppm
+    [ -s "$f" ] || { bad "boot $1: no screen dump dock-$2"; return; }
+    p=$(pixel "$f" 521 761) && near "$p" "$(colour "$2" SURFACE)" 3 && ok || bad "boot $1: dock colour $p at 521,761, want $2 $(colour "$2" SURFACE)"
+    p=$(pixel "$f" 703 761) && near "$p" "$(colour "$2" SURFACE_ALT)" 3 && ok || bad "boot $1: active button colour $p at 703,761, want $2 $(colour "$2" SURFACE_ALT)"
 }
 
 boot() { # N: boot the disk, run guest-checks.sh N, check the result
@@ -230,8 +259,8 @@ ExecStart=/bin/sh -c 'mkdir -p /run/quasaros-test && mount -o ro LABEL=QUASARTES
 EOF
     printf '[Unit]\nWants=quasaros-image-test.service\n' > "$W/dropin.conf"
     printf '%s' "$PASSWORD" > "$W/password"
-    rm -f "$W/mon.in" "$W/mon.out" "$W/ack.in" "$W/ack.out"
-    mkfifo "$W/mon.in" "$W/mon.out" "$W/ack.in" "$W/ack.out"
+    rm -f "$W/mon.in" "$W/mon.out" "$W/ack.in" "$W/ack.out" "$W/qmp.in" "$W/qmp.out"
+    mkfifo "$W/mon.in" "$W/mon.out" "$W/ack.in" "$W/ack.out" "$W/qmp.in" "$W/qmp.out"
     : > "$W/checks-$n.log"
     timeout "$QEMU_TIMEOUT" qemu-system-x86_64 -machine q35 -m 2048 -smp 2 -vga std \
         -drive if=pflash,format=raw,unit=0,readonly=on,file=$OVMF_CODE \
@@ -242,7 +271,8 @@ EOF
         -smbios "$(cred systemd.unit-dropin.multi-user.target "$W/dropin.conf")" \
         -smbios "$(cred passwd.plaintext-password.root "$W/password")" \
         -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
-        -display none -monitor pipe:"$W/mon" -serial file:"$W/serial-$n.log" -serial file:"$W/checks-$n.log" \
+        -device qemu-xhci -device usb-tablet \
+        -display none -monitor pipe:"$W/mon" -qmp pipe:"$W/qmp" -serial file:"$W/serial-$n.log" -serial file:"$W/checks-$n.log" \
         -serial pipe:"$W/ack" \
         -audiodev none,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0 -no-reboot &
     qpid=$!
@@ -250,10 +280,13 @@ EOF
     exec 3>"$W/mon.in"
     cat "$W/ack.out" > /dev/null &
     exec 4>"$W/ack.in"
+    cat "$W/qmp.out" > "$W/qmp-$n.log" &
+    exec 5>"$W/qmp.in"
+    qmp '{"execute": "qmp_capabilities"}'
     serve "$n" "$qpid"
     wait "$qpid"
     st=$?
-    exec 3>&- 4>&-
+    exec 3>&- 4>&- 5>&-
     sed 's/\x1b\[[0-9;?!]*[a-zA-Z]//g' "$W/serial-$n.log" | tr -d '\r' > "$W/serial-$n.txt"
     tr -d '\r' < "$W/checks-$n.log" > "$W/checks-$n.txt"
     [ $st -eq 0 ] && ok || bad "boot $n: qemu status $st (124 is a timeout)"
@@ -279,6 +312,7 @@ for d in settings network sound applications; do win 1 $d-dark dark; done
 win 1 settings-switched-light light
 fwin 1 files-dark dark
 lwin 1 dark
+dock 1 dark
 boot 2
 screen 2 light
 note 2 light
@@ -288,6 +322,7 @@ alert 2 offline light yes
 for d in settings network sound applications; do win 2 $d-light light; done
 fwin 2 files-light light
 lwin 2 light
+dock 2 light
 # The serial console showed the boot menu and the login prompt.
 grep -q "quasaros login:" "$W/serial-1.txt" && ok || bad "no login prompt on the serial console"
 

@@ -17,19 +17,6 @@ window#waybar {
     font-weight: bold;
     padding: 0 14px;
 }
-#taskbar button {
-    color: @MUTED@;
-    padding: 0 10px;
-    border-bottom: 2px solid transparent;
-}
-#taskbar button.active {
-    color: @TEXT@;
-    background-color: @SURFACE_ALT@;
-    border-bottom: 2px solid @JET@;
-}
-#taskbar button:hover {
-    background-color: @SURFACE_ALT@;
-}
 #network, #wireplumber {
     padding: 0 10px;
     color: @TEXT@;

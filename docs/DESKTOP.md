@@ -33,7 +33,7 @@ They are done in order. Each one ends with tests and a verification record.
 | D4 Settings | QuasarOS Settings, a GTK 4 application in NovaC: appearance, displays, network, sound, applications, about | Done (§7) |
 | D5 Files | QuasarOS Files, a GTK 4 file manager in NovaC; opening a `.app` bundle in it runs it with Quasar | Done (§8) |
 | D6 Launcher | `quasaros-launcher`, a GTK 4 launcher in NovaC replacing fuzzel: search, macOS applications marked with what Quasar reports, keyboard first (DD-11) | Done (§9) |
-| D7 Dock | `quasaros-dock`, a GTK 4 dock in NovaC: pinned and running applications, from the compositor's window list (DD-11) | In progress (D7a, D7b done) |
+| D7 Dock | `quasaros-dock`, a GTK 4 dock in NovaC: pinned and running applications, from the compositor's window list (DD-11) | In progress (D7a, D7b done; D7c implemented, record pending) |
 
 ## 2. Decisions
 
@@ -661,6 +661,23 @@ They are done in order. Each one ends with tests and a verification record.
   - D7c: session wiring, panel change, packaging, image test (pinned
     bundle starts from the dock; a running window shows and is activated
     and minimised), records.
+    **Implemented (2026-12-18; the record is pending):** the user unit
+    `quasaros-dock.service` (`PartOf`, `After` and `Requisite`
+    `graphical-session.target`, restarted on failure), wanted by
+    `quasaros-session.target` and restarted by `quasaros-theme` with the
+    panel; the panel's `wlr/taskbar` module and its style are gone; the
+    system's pinned list `/etc/xdg/quasaros/dock` (Files, Foot, Settings)
+    is a conffile of `quasaros-session`, which installs the program, its
+    manual page and the unit (`make install-dock`). An item now also says
+    `minimized` when every window it has is minimised (`--items`; the
+    button's state for the image test). The image test gained a pointer:
+    a USB tablet driven through QMP (`HOST click X Y [BUTTON]`), with
+    which it minimises, shows and starts the pinned bundle from the dock
+    and opens Files from the dock's menu. Tests: `test_dock.nc` 71,
+    `units.sh` 40 (the unit), `session.sh` 81 (no task list, the
+    system's pinned list names entries that exist), and the package test
+    (the dock's files, the conffile, the dependency, the pinned list from
+    a clean environment, `--pin`, `--unpin`, no display).
 - **Tests that prove it:** as for D4 and D5: unit tests for the models,
   command-line modes against stand-ins, harness screenshots in the
   chroot, and the QEMU image test driven by keys with pixel checks.

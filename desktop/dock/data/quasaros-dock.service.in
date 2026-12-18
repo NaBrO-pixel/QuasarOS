@@ -1,0 +1,11 @@
+[Unit]
+Description=QuasarOS Dock
+Documentation=man:quasaros-dock(1)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+ExecStart=@BINDIR@/quasaros-dock
+Restart=on-failure
+RestartSec=1

@@ -208,6 +208,17 @@ The results come back on the second serial port.
     launcher closes, and the start is counted (once per boot); the
     launcher's dump shows its list in the appearance's colours with the
     found row selected.
+- QuasarOS Dock (`docs/DESKTOP.md` D7):
+  - `quasaros-dock.service` is active and the panel has no task list;
+  - the test bundle is pinned (boot 1) and the pin is kept (boot 2), and
+    `quasaros-dock --items` lists Files, Foot and Settings (the system's
+    pins) and Hello, running and active;
+  - clicks with the pointer on Hello's button minimise its window and
+    show it again (active); once its window is closed, a click starts it
+    as the launcher does (`quasar run` in foot under its app ID), and the
+    dock follows the window;
+  - a right click on Files' button opens its menu, and a click on Open
+    starts Files.
 - system controls (`docs/DESKTOP.md` D3):
   - NetworkManager is active and connected, systemd-networkd is not, and
     systemd-resolved has the DNS server from DHCP;
@@ -255,8 +266,8 @@ The results come back on the second serial port.
 The host takes screen dumps at the guest's request: the login screen, the
 desktop, the notification, the launcher, the application, the network and
 sound pages of Settings, the muted and offline panel, the
-new-application notice, Settings' Appearance and Applications pages, and
-Files at the home folder.
+new-application notice, Settings' Appearance and Applications pages,
+Files at the home folder, and the dock and its menu.
 It checks
 the following pixels against `desktop/session/palette`:
 - the panel's colour (within 3 per channel);
@@ -268,12 +279,17 @@ the following pixels against `desktop/session/palette`:
   appearance's `settings.css`, on each of its four dumps;
 - the background of the Files list (within 3), from the same style sheet.
 - the launcher's list (within 3), from the same style sheet, and that its
-  selected row is not the list's colour.
+  selected row is not the list's colour;
+- the dock's bar and its active button (within 3), from the same style
+  sheet.
 
 **How the guest drives the keyboard and the screen.** The guest prints
-`HOST type TEXT`, `HOST key KEYS`, `HOST sleep N` or `HOST screendump NAME`
-on its check port. `run.sh` carries the request out through QEMU's monitor
-(`sendkey`, `screendump`). It then answers `done REQUEST` on the guest's
+`HOST type TEXT`, `HOST key KEYS`, `HOST sleep N`, `HOST screendump NAME`
+or `HOST click X Y [BUTTON]` on its check port. `run.sh` carries the
+request out through QEMU's monitor (`sendkey`, `screendump`) or, for
+clicks, its QMP pipe (`input-send-event`: a USB tablet's absolute
+position, scaled from the 1280x800 screen to 0-32767, then the button
+down and up). It then answers `done REQUEST` on the guest's
 third serial port, a pipe. The guest waits for that answer, so each dump
 shows the screen at the point where it was requested.
 

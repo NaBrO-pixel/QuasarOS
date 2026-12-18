@@ -19,7 +19,9 @@
 #     user units are installed and enabled for every user;
 #   - quasaros-session installs with its Debian dependencies; the installed
 #     quasaros-theme finds its data and switches a user's appearance; the
-#     login configuration and the greetd drop-in are in place;
+#     login configuration and the greetd drop-in are in place; Settings,
+#     Files, Launcher and Dock are installed, and the dock's pinned list
+#     is a conffile;
 #   - with binfmt-support and binfmt_misc mounted, configuring
 #     quasar-integration registers the rule, a Mach-O program starts
 #     directly; where systemd is installed, systemd-binfmt registers the
@@ -203,6 +205,26 @@ printf '%s\n' "$out" | grep -q "^quasaros-settings.desktop	Settings	native	runs	
 la --search file 2>&1 | head -1 | grep -q "^quasaros-files.desktop	" && ok || bad "installed quasaros-launcher --search file"
 la >/dev/null 2>&1; [ $? -eq 1 ] && ok || bad "the launcher window without a display is not status 1"
 rm -r "$W/lhome"
+# Dock (desktop/dock): installed with the session as a user unit the
+# session target wants, with the system's pinned list as a conffile, and
+# the panel without its task list.
+[ -x /usr/bin/quasaros-dock ] && ok || bad "quasaros-dock missing"
+[ -f /usr/share/man/man1/quasaros-dock.1.gz ] && ok || bad "quasaros-dock(1) missing"
+grep -qx 'ExecStart=/usr/bin/quasaros-dock' /usr/lib/systemd/user/quasaros-dock.service && ok || bad "quasaros-dock.service"
+grep -q 'quasaros-dock.service' /usr/lib/systemd/user/quasaros-session.target && ok || bad "the session target wants quasaros-dock"
+grep -qx '/etc/xdg/quasaros/dock' /var/lib/dpkg/info/quasaros-session.conffiles && ok || bad "the pinned list is not a conffile"
+case ", $dep," in *", libwayland-client0 "*|*", libwayland-client0,"*) ok ;; *) bad "quasaros-session does not depend on libwayland-client0: $dep" ;; esac
+grep -q taskbar /usr/share/quasaros/xdg/dark/waybar/config.jsonc /usr/share/quasaros/xdg/light/waybar/config.jsonc &&
+    bad "the panel still has a task list" || ok
+mkdir -p "$W/dhome"
+dk() { env -i PATH=/usr/bin:/bin HOME="$W/dhome" quasaros-dock "$@"; }
+out=$(dk --pins 2>&1)
+[ "$(printf '%s\n' "$out" | tr '\n' ' ')" = "quasaros-files.desktop foot.desktop quasaros-settings.desktop " ] && ok ||
+    { bad "installed quasaros-dock --pins"; echo "$out"; }
+dk --pin quasaros-settings.desktop >/dev/null 2>&1 && dk --unpin foot.desktop >/dev/null 2>&1 &&
+    [ "$(dk --pins | tr '\n' ' ')" = "quasaros-files.desktop quasaros-settings.desktop " ] && ok || bad "installed quasaros-dock --pin and --unpin"
+dk --items >/dev/null 2>&1; [ $? -eq 3 ] && ok || bad "quasaros-dock --items without a display is not status 3"
+rm -r "$W/dhome"
 
 # Integration: binfmt_misc.
 B=/proc/sys/fs/binfmt_misc
@@ -243,6 +265,7 @@ for f in /usr/bin/quasar /usr/bin/quasar-cc /usr/bin/quasar-ncc /usr/lib/quasar 
          /etc/systemd/user/default.target.wants/quasar-app-entries.path /usr/bin/quasaros-session /usr/bin/quasaros-theme \
          /usr/bin/quasaros-settings /usr/bin/quasaros-files /usr/share/applications/quasaros-files.desktop \
          /usr/bin/quasaros-launcher /usr/share/man/man1/quasaros-launcher.1.gz \
+         /usr/bin/quasaros-dock /usr/lib/systemd/user/quasaros-dock.service /etc/xdg/quasaros \
          /usr/share/icons/hicolor/scalable/apps/quasaros-files.svg \
          /usr/libexec/quasaros /usr/share/quasaros /usr/share/themes/QuasarOS-Dark /etc/quasaros \
          /usr/lib/systemd/system/greetd.service.d/quasaros.conf /usr/share/wayland-sessions/quasaros.desktop \

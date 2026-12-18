@@ -1,0 +1,6 @@
+# QuasarOS Dock: the pinned applications for users who have not changed
+# theirs (quasaros-dock(1)), one desktop file ID per line. A user's own
+# list is ~/.config/quasaros/dock.
+quasaros-files.desktop
+foot.desktop
+quasaros-settings.desktop

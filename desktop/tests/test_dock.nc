@@ -223,6 +223,12 @@ int main(void) {
     c = model.click(it.at(s), &l);
     str_eq(kind(c), "activate", "minimised: activate");
     that(c.restore, "with restore");
+    str_eq(model.flags(it.at(s)).as_str(), "running,minimized", "its only window minimised: the flag");
+    window(&mut l, 30, "quasaros-settings", "Settings 2", 0);
+    model.build(&a, &pins, &l, &mut it);
+    s = model.find(&it, "quasaros-settings.desktop");
+    str_eq(model.flags(it.at(s)).as_str(), "running", "one of two windows minimised: no flag");
+    toplevels.closed(&mut l, 30);
 
     // ---- clicks: never active, the first window
     toplevels.List fresh = toplevels.empty();
@@ -240,7 +246,8 @@ int main(void) {
     str_eq(kind(model.middle_click(it.at(u))), "nothing", "but nothing can start it");
     model.Item empty_item = model.Item{.id = model.owned(""), .name = model.owned("x"), .icon = model.owned(""),
                                        .class_ = model.owned("x"), .pinned = false, .has_app = false, .app = 0,
-                                       .windows = Vec::<usize, Heap>.with(Heap.new()), .active = false};
+                                       .windows = Vec::<usize, Heap>.with(Heap.new()), .active = false,
+                                       .minimized = false};
     str_eq(kind(model.click(&empty_item, &fresh)), "nothing", "no application and no window: nothing");
 
     // ---- names in lines are one line

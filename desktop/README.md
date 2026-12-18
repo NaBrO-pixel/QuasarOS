@@ -13,7 +13,7 @@ desktop stack and replace none of it.
 | `files/` | `quasaros-files`: QuasarOS Files, a GTK 4 file manager (NovaC; see below) | D5 |
 | `launcher/` | `quasaros-launcher`: QuasarOS Launcher, a GTK 4 search window over the applications (NovaC; see below) | D6 |
 | `wayland/` | a Wayland client for the compositor's window list (wlr-foreign-toplevel-management v3, tables built at start-up) and `quasaros-windows`, its test client (NovaC; built and tested, not installed; see below) | D7 |
-| `dock/` | `quasaros-dock`: QuasarOS Dock, pinned applications and those with windows, at the bottom of the screen (NovaC; built and tested, installed from D7c; see below) | D7 |
+| `dock/` | `quasaros-dock`: QuasarOS Dock, pinned applications and those with windows, at the bottom of the screen (NovaC; a session unit, see below) | D7 |
 | `gtk/` | the GTK 4, GLib and GIO bindings Settings, Files, Launcher and Dock share (`gtk.nc`), gtk4-layer-shell's for Launcher and Dock (`layer.nc`), and the active appearance for both (`appearance.nc`) | D4, D5, D6, D7 |
 | `session/` | the QuasarOS Wayland session: configuration, palettes, window themes, artwork, login screen (`session/README.md`) | D2 |
 | `common/` | glibc declarations shared by the programs (`sys.nc`) | D1, D2 |
@@ -44,9 +44,10 @@ build directory).
 `systemd-analyze` are used when installed; without them those checks are
 reported as not run. The Debian packages are `quasar-desktop` (the
 entries) and `quasaros-session` (the session, `quasaros-theme` and
-`quasaros-settings`, `quasaros-files`), in `debian/`. `make install`
-installs all four parts; `install-entries`, `install-session`,
-`install-settings` and `install-files` install one.
+`quasaros-settings`, `quasaros-files`, `quasaros-launcher`,
+`quasaros-dock`), in `debian/`. `make install` installs every part;
+`install-entries`, `install-session`, `install-settings`,
+`install-files`, `install-launcher` and `install-dock` install one.
 
 ## quasar-app-entries
 
@@ -254,7 +255,7 @@ installed and is not part of `make test`.
 The protocol's XML comes from Debian's `wlroots` 0.18.2 source; its
 permissive licence notice is kept in `wayland/proto.nc`.
 
-## quasaros-dock (in progress)
+## quasaros-dock
 
 ```bash
 quasaros-dock
@@ -288,9 +289,12 @@ follows changes to the file and to the installed applications.
 name); `--click` does what a click does and says what; `--pin` and
 `--unpin` edit the list.
 
-The session wiring (a user unit), the system's pinned list, the panel
-without its task list, and the package come in D7c; until then the
-program is built and tested but not installed.
+In the session it runs as the user unit `quasaros-dock.service`
+(wanted by `quasaros-session.target`, restarted by `quasaros-theme`);
+the panel has no task list since. The system's pinned list
+(`/etc/xdg/quasaros/dock`, a conffile of `quasaros-session`) holds Files,
+Foot and Settings. `make install-dock` installs the program, its manual
+page, the unit and the list.
 
 | File | What |
 | --- | --- |
