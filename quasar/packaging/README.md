@@ -152,9 +152,9 @@ committed with this record.
 | Quasar build: emulator unit tests | 771 checks in 14 programs, all passed |
 | Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 35, 17, 87 passed |
 | Quasar build: install tests | 25 passed |
-| Quasar build: integration tests | 30 passed, including the 3 checks of the live registration (binfmt_misc was mounted in this chroot; where it is not, they are skipped here and the package tests below make them) |
-| Quasar build: desktop tests | `test_entry` 76, `test_theme` 37, `test_settings` 129, `test_files` 113, `test_launcher` 75, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 73, `units.sh` 35, `settings.sh` 81, `files.sh` 98, `launcher.sh` 71 passed |
-| Package tests (§3) | 115 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package with its sound dependencies, QuasarOS Settings, QuasarOS Files with GLib's folder default, QuasarOS Launcher, and the live binfmt_misc registration) |
+| Quasar build: integration tests | 27 passed; the 3 checks of the live registration were skipped (binfmt_misc's register file was not writable in this run's chroot); the package tests below make them |
+| Quasar build: desktop tests | `test_entry` 76, `test_theme` 37, `test_settings` 129, `test_files` 113, `test_launcher` 75, `test_toplevels` 39, `test_dock` 71, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 81, `units.sh` 40, `settings.sh` 81, `files.sh` 98, `launcher.sh` 71 passed |
+| Package tests (§3) | 128 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package with its sound dependencies, QuasarOS Settings, QuasarOS Files with GLib's folder default, QuasarOS Launcher, QuasarOS Dock, and the live binfmt_misc registration) |
 | Repository tests (§5) | 29 passed, 0 failed |
 
 Lintian reports only errors of one kind, in every package: `bogus-mail-host`,

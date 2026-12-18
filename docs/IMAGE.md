@@ -322,10 +322,14 @@ without KVM, so QEMU ran in software (TCG).
 |---|---|
 | Refusal tests | 7 passed, 0 failed |
 | Image | 3330 MiB raw GPT image, 433 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, labwc 0.8.3-1, waybar 0.12.0-1, greetd 0.10.3-4, NetworkManager 1.52.1-1, WirePlumber 0.5.8-2, GTK 4.18.6+ds-2, gtk4-layer-shell 1.0.4-2, wlr-randr 0.4.1-1, no fuzzel; quasar-emulator, quasar-integration, quasar-desktop and quasaros-session 0.1.0~dev) |
-| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797607426 identical (SHA-256 e729834c…a53c0f) |
-| Boot 1 (guest checks) | 140 passed, 0 failed |
-| Boot 2 (guest checks) | 144 passed, 0 failed |
-| Host-side checks | 45 passed, 0 failed (both boots powered off by themselves; the panel, wallpaper and notification pixels of the dark and light dumps; the URGENT colour in the panel of the desktop, muted and offline dumps; the Settings window's colours in its Appearance, Network, Sound and Applications dumps of both boots and after switching to light; the Files list's colour in both appearances; the launcher's list and selected row in both appearances; login prompt on the serial console) |
+| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797628781 identical (SHA-256 e5cc6b3e…0ec0d5) |
+| Boot 1 (guest checks) | 152 passed, 0 failed |
+| Boot 2 (guest checks) | 156 passed, 0 failed |
+| Host-side checks | 49 passed, 0 failed (both boots powered off by themselves; the panel, wallpaper and notification pixels of the dark and light dumps; the URGENT colour in the panel of the desktop, muted and offline dumps; the Settings window's colours in its Appearance, Network, Sound and Applications dumps of both boots and after switching to light; the Files list's colour in both appearances; the launcher's list and selected row in both appearances; the dock's bar and active button in both appearances; login prompt on the serial console) |
+
+**Findings of the Dock checks (D7)** are listed in `docs/DESKTOP.md`
+§10. The one about the image test itself: it had no pointer; QEMU now
+gives the guest a USB tablet, driven through QMP.
 
 **Findings of the Launcher checks (D6)** are listed in `docs/DESKTOP.md`
 §9. None was about the image itself.

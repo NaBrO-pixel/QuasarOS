@@ -33,7 +33,7 @@ They are done in order. Each one ends with tests and a verification record.
 | D4 Settings | QuasarOS Settings, a GTK 4 application in NovaC: appearance, displays, network, sound, applications, about | Done (§7) |
 | D5 Files | QuasarOS Files, a GTK 4 file manager in NovaC; opening a `.app` bundle in it runs it with Quasar | Done (§8) |
 | D6 Launcher | `quasaros-launcher`, a GTK 4 launcher in NovaC replacing fuzzel: search, macOS applications marked with what Quasar reports, keyboard first (DD-11) | Done (§9) |
-| D7 Dock | `quasaros-dock`, a GTK 4 dock in NovaC: pinned and running applications, from the compositor's window list (DD-11) | In progress (D7a, D7b done; D7c implemented, record pending) |
+| D7 Dock | `quasaros-dock`, a GTK 4 dock in NovaC: pinned and running applications, from the compositor's window list (DD-11) | Done (§10) |
 
 ## 2. Decisions
 
@@ -413,7 +413,7 @@ They are done in order. Each one ends with tests and a verification record.
   - icons for bundles from their own `.icns` files;
   - changing appearance while open: the style is read at each start.
 
-**DD-11. QuasarOS launcher and dock (D6, D7). D6, D7a and D7b done.**
+**DD-11. QuasarOS launcher and dock (D6, D7). Done.**
 - **Why replace parts that work:** fuzzel and waybar's task list show
   every application the same way. Quasar knows more about a bundle than a
   desktop entry can say (runs, does not run and why, version, where it is
@@ -661,7 +661,7 @@ They are done in order. Each one ends with tests and a verification record.
   - D7c: session wiring, panel change, packaging, image test (pinned
     bundle starts from the dock; a running window shows and is activated
     and minimised), records.
-    **Implemented (2026-12-18; the record is pending):** the user unit
+    **Done (2026-12-18; record in §10):** the user unit
     `quasaros-dock.service` (`PartOf`, `After` and `Requisite`
     `graphical-session.target`, restarted on failure), wanted by
     `quasaros-session.target` and restarted by `quasaros-theme` with the
@@ -690,7 +690,7 @@ They are done in order. Each one ends with tests and a verification record.
 `desktop/` (`desktop/README.md`).
 - **NovaC programs:** `quasar-app-entries` (D1), `quasaros-theme` (D2),
   `quasaros-settings` (D4), `quasaros-files` (D5),
-  `quasaros-launcher` (D6) and `quasaros-dock` (D7, not installed yet).
+  `quasaros-launcher` (D6) and `quasaros-dock` (D7).
   - They call glibc directly for what NovaC's standard library lacks yet
     (environment, `popen`, `mkdir`, `opendir`, `rename`, `symlink`,
     `readlink`), as the emulator does.
@@ -1079,3 +1079,64 @@ wlr-layer-shell.
 
 **Known limits:** no categories (search replaces them), no pinning (D7),
 English only.
+
+## 10. D7 verification record
+
+The record below is from 2026-12-18. It covers one run of the package build
+(`quasar/packaging/README.md` §4) and one run of the image test
+(`docs/IMAGE.md` §5) on the tree as committed with this record (4c52a40;
+the record itself was added afterwards). The chroot was D6's; the harness
+programs installed for D7's screenshots and pointer tests (labwc, grim,
+wtype, foot, wlrctl and their dependencies) were purged before the run.
+`make test-windows` (`test_toplevels`, `test_dock`, `windows.sh`,
+`dock.sh`; it needs labwc and foot) ran in the chroot before the purge,
+on the same code: 39, 71, 46 and 65 passed.
+
+| Check | Result |
+|---|---|
+| `desktop/tests/test_dock.nc`: the pinned list, matching windows to applications, the items, their flags (now `minimized`), clicks | 71 passed |
+| `desktop/tests/test_toplevels.nc` | 39 passed |
+| `desktop/tests/units.sh`: the dock's unit (program, `PartOf`, `Restart`, wanted by the session target, `systemd-analyze verify`) | 40 passed |
+| `desktop/tests/session.sh`: no task list in either appearance's panel; the system's pinned list names three entries that exist | 81 passed |
+| `desktop/tests/theme.sh`: `quasaros-theme` restarts the dock with the panel | 45 passed |
+| Package tests: the dock, its manual page, unit and pinned list (a conffile), the `libwayland-client0` dependency, no task list, `--pins` from a clean environment, `--pin` and `--unpin`, status 3 without a display | part of 128 passed |
+| Image, boot 1 (guest checks) | 152 passed |
+| Image, boot 2 (guest checks) | 156 passed |
+| Image, host-side checks (now also the dock's bar and active button) | 49 passed |
+
+**What the image test does** for D7, in both boots, after the launcher
+has started Hello: checks that `quasaros-dock.service` is active and the
+panel has no task list; pins the bundle with `quasaros-dock --pin`
+(boot 2: it is already pinned); checks with `--items` that the dock
+lists Files, Foot, Settings and Hello, running and active; dumps the
+screen; clicks Hello's button with the pointer (a USB tablet driven
+through QMP) and checks that its window is minimised, clicks again and
+checks that it is active; closes the window, checks that the dock sees
+it go, clicks the pinned button and checks that foot runs `foot --title
+Hello --app-id quasar.org.quasaros.test.hello --hold quasar run
+/usr/local/lib/quasar/Applications/Hello.app`, as from the launcher;
+right-clicks Files' button, dumps the menu, clicks Open and checks that
+Files starts.
+
+The dock's screen dumps were also looked at by eye. In dark (boot 1) and
+light (boot 2) they show the bar centred at the bottom with Files, Foot,
+Settings and Hello, Hello lit with a dot under it, and Hello's window
+ending above the bar; the menu dumps show Files' menu (Open, Remove from
+Dock) above its button, with the pointer on it.
+
+**Findings.** The recorded run found nothing. During D7c: the dock had no
+way to tell a minimised application's state, which the image test needs;
+items now carry `minimized`. The image test had no pointer; it now has a
+USB tablet, which also leaves a cursor on later dumps, so the test moves
+it to the right edge, away from the checked pixels.
+
+**Not checked:** the menu's other entries with a pointer (Remove from
+Dock, New Window and Close Windows were only shown in the harness; what
+the first two do is checked through `--unpin` and `--click --middle`
+in `dock.sh`; closing all of an application's windows is not checked),
+tooltips,
+several screens, and a compositor without wlr-layer-shell or the
+foreign-toplevel protocol.
+
+**Known limits:** no reordering by dragging, no pinning from the
+launcher (both planned), no window previews (not planned), English only.
