@@ -39,7 +39,8 @@ Not yet done:
 - publishing the APT repository and images (the tooling is done; the
   signing key and location are owner decisions);
 - an installer;
-- QuasarOS's own launcher and dock (planned after D5).
+- QuasarOS's own launcher (D6) and dock (D7), planned in
+  [docs/DESKTOP.md](docs/DESKTOP.md) DD-11.
 
 Other directories of the planned layout (`packages/`, `tools/`,
 ...) will be created when they first get content. QuasarOS has no licence yet. That decision, and

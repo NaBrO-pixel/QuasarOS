@@ -32,7 +32,8 @@ They are done in order. Each one ends with tests and a verification record.
 | D3 System controls | network (NetworkManager) and audio (PipeWire) controls in the panel; notification of new applications | Done (§6) |
 | D4 Settings | QuasarOS Settings, a GTK 4 application in NovaC: appearance, displays, network, sound, applications, about | Done (§7) |
 | D5 Files | QuasarOS Files, a GTK 4 file manager in NovaC; opening a `.app` bundle in it runs it with Quasar | Done (§8) |
-| Later | QuasarOS's own launcher and dock in NovaC, replacing the D2 components where that is worth it | Planned |
+| D6 Launcher | `quasaros-launcher`, a GTK 4 launcher in NovaC replacing fuzzel: search, macOS applications marked with what Quasar reports, keyboard first (DD-11) | Planned |
+| D7 Dock | `quasaros-dock`, a GTK 4 dock in NovaC: pinned and running applications, from the compositor's window list (DD-11) | Planned |
 
 ## 2. Decisions
 
@@ -411,6 +412,115 @@ They are done in order. Each one ends with tests and a verification record.
   - search, thumbnails, and progress for a single large copy;
   - icons for bundles from their own `.icns` files;
   - changing appearance while open: the style is read at each start.
+
+**DD-11. QuasarOS launcher and dock (D6, D7). Plan, not started.**
+- **Why replace parts that work:** fuzzel and waybar's task list show
+  every application the same way. Quasar knows more about a bundle than a
+  desktop entry can say (runs, does not run and why, version, where it is
+  installed), and the brief asks for an original desktop. These are the
+  places where QuasarOS-written code adds something (DD-1).
+- **What exists in Debian 13:**
+  - launchers: fuzzel (today), wofi, tofi, rofi;
+  - docks: none for wlroots compositors; a second waybar or yambar
+    instance with a task list can stand in;
+  - building blocks: `libgtk4-layer-shell0` 1.0.4 (62 KB; GTK 4 windows
+    as layer-shell surfaces: panels, docks, overlays) and
+    `libwayland-client0`, already installed with GTK;
+  - labwc 0.8.3 offers `zwlr_layer_shell_v1`,
+    `zwlr_foreign_toplevel_manager_v1` (list, activate, minimise and
+    close windows) and `ext_foreign_toplevel_list_v1` (list only), read
+    from the binary's protocol names.
+- **Launcher options:**
+  1. Keep fuzzel, themed (today).
+  2. Another Debian launcher (wofi, tofi): same limits as (1).
+  3. `quasaros-launcher`, GTK 4 in NovaC, on the shared bindings
+     (`desktop/gtk/gtk.nc`), shown as a layer-shell overlay.
+- **Recommended for D6:** (3).
+  - Applications come from GIO (`g_app_info_get_all`, the same entries
+    fuzzel reads), so nothing is lost. Quasar's bundles are joined with
+    `quasar list --tsv` and marked "macOS", with their status; bundles
+    Quasar cannot run are listed greyed with the reason, instead of being
+    left out.
+  - Search over name, generic name, keywords and the bundle identifier;
+    the most used first (counts kept in `~/.local/state/quasaros`).
+  - Opened by Super+Space and the panel's QuasarOS button; Escape or
+    clicking elsewhere closes it. One instance (GtkApplication), so a
+    second Super+Space closes it.
+  - **Cost:** a new package dependency, `libgtk4-layer-shell0`. Without
+    it the launcher would be an ordinary window that labwc places and
+    decorates. A window rule (`<windowRule identifier=...>` without
+    decorations, centred) is the fallback if layer shell misbehaves.
+  - fuzzel stays installed until D6's image tests pass, then leaves
+    `quasaros-session`'s Depends.
+- **Dock options:**
+  1. Keep the task list in the top panel (today).
+  2. A second waybar at the bottom with `wlr/taskbar` and launcher
+     buttons: configuration only, but no pinning, and pinned and running
+     applications cannot be merged.
+  3. `quasaros-dock`, GTK 4 in NovaC with gtk4-layer-shell for its place
+     and `zwlr_foreign_toplevel_manager_v1` for the windows.
+- **Recommended for D7:** (3).
+  - Pinned applications (a list in `~/.config/quasaros/dock`, edited by
+    dragging and by "Pin"/"Unpin" in the launcher, added in D7) and running windows
+    are merged by application ID. A click starts, activates or minimises;
+    a dot marks running ones; a middle click opens a new window.
+  - The top panel keeps its task list until the dock passes its tests;
+    then the panel drops it (one place for windows).
+  - **Wayland in NovaC:** GTK has no API for other clients' windows, so
+    the dock speaks the protocol itself through `libwayland-client` on
+    GDK's own connection (`gdk_wayland_display_get_wl_display`):
+    `wl_proxy_marshal_flags` (variadic, scalar arguments: supported by
+    F-303) and `wl_proxy_add_listener` with `extern "C"` callbacks.
+  - **Finding from a probe (2026-12-18):** libwayland needs each
+    protocol described as `wl_interface` and `wl_message` tables that
+    point at one another. NovaC rejects the address of a static inside a
+    static's initialiser (E4082), so the tables cannot be static data
+    as wayland-scanner writes them in C. Options:
+    a. fill the tables in mutable statics at start-up (unsafe, in one
+       module, `desktop/wayland/`), from the protocol's XML transcribed
+       by hand — works today;
+    b. extend NovaC so that addresses of statics are constant
+       expressions (a compiler change with its own decision and tests);
+    c. let wayland-scanner generate the C tables and link them — a
+       non-NovaC fallback, which the brief allows only when documented.
+    **Recommended:** (a) now, (b) proposed to NovaC as a later
+    improvement; (c) is not needed.
+  - The protocol XML (`wlr-foreign-toplevel-management-unstable-v1`,
+    from wlr-protocols; not packaged in Debian 13) has its own copyright
+    notice. Its licence is inspected before anything is transcribed, and
+    the notice kept with the tables.
+- **Application IDs for Quasar's programs:** today every bundle runs in
+  foot with the app ID `foot` (launcher entries, `Terminal=true`) or
+  `quasaros-application` (Files). The dock could not tell them apart or
+  match them to pinned entries. D6 gives each its own
+  (`foot --app-id quasar.<identifier>`, the entry's `StartupWMClass`
+  likewise), in `quasar-app-entries`, Files and Settings alike.
+- **Steps, each ending with tests:**
+  - D6a: application list model (GIO entries joined with `quasar list`;
+    search, ranking, usage counts) as pure NovaC with unit tests;
+    `--list` and `--search` modes testable without a window.
+  - D6b: the window, layer-shell bindings, keys; app IDs for Quasar's
+    programs; harness screenshots.
+  - D6c: session wiring (Super+Space, panel button), package (new
+    dependency), package tests, image test (open, type, start the test
+    bundle; its foot runs with `--app-id quasar.<identifier>`, checked
+    on the process; D7 checks it again in the compositor's window list),
+    records. fuzzel removed.
+  - D7a: `desktop/wayland/` (protocol tables built at start-up, the
+    toplevel manager), with a test client run under headless labwc that
+    lists, activates and closes windows; negative cases (no such
+    protocol, a window that goes away during a request).
+  - D7b: the dock model (pinned plus running, merging, order) with unit
+    tests; the window; harness screenshots.
+  - D7c: session wiring, panel change, packaging, image test (pinned
+    bundle starts from the dock; a running window shows and is activated
+    and minimised), records.
+- **Tests that prove it:** as for D4 and D5: unit tests for the models,
+  command-line modes against stand-ins, harness screenshots in the
+  chroot, and the QEMU image test driven by keys with pixel checks.
+- **Not planned:** a menu of categories (search replaces it), window
+  previews in the dock (screencopy), workspaces, notifications or a
+  clock in the dock (the panel keeps them).
 
 ## 3. Code
 
