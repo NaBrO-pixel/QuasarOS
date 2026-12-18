@@ -31,7 +31,9 @@ Each amd64 package also gets a `-dbgsym` package.
     `pipewire-pulse` and `pulsemixer`), and on `wlr-randr`, which
     QuasarOS Settings uses for the displays. Settings is built with GTK 4
     (`libgtk-4-dev` in Build-Depends), whose libraries come through
-    `${shlibs:Depends}`. It recommends `network-manager`: the panel's
+    `${shlibs:Depends}`, as is QuasarOS Files. Files starts bundles
+    with `quasar-emulator`, which comes with the recommended
+    `quasar-desktop`; without it, Files says so. It recommends `network-manager`: the panel's
     network module reads the kernel's link state, so it works with any
     network manager, but Settings' Network page and nmtui need
     NetworkManager.
@@ -75,7 +77,7 @@ Then these were installed in it:
 - `binfmt-support`
 - `systemd` (for `systemd-binfmt`; it is not booted)
 - `apt-utils`
-- `gnupg`
+- `gnupg` and `gpgv` (Debian 13's apt verifies with `sqv`, so `gpgv` is not pulled in)
 
 ## 3. Package tests
 
@@ -105,7 +107,12 @@ checks:
    entry, icon, style sheets and display unit are installed, that
    `--print about` reports the package's version, and that without a
    Wayland session `--print display` fails with status 3 and the window
-   does not open.
+   does not open. And that QuasarOS Files, its launcher entry, icons and
+   the folder default in both appearances are installed, that GLib (where
+   `gio` is installed) opens folders with Files in the session's
+   environment and that a user's own choice in `~/.config/mimeapps.list`
+   wins, that `--list` lists a folder, and that
+   the window does not open without a display.
 8. With binfmt-support, binfmt_misc mounted:
    - the postinst registered `quasar-macho` with the right interpreter;
    - `./hello Ada` starts directly;
@@ -119,7 +126,7 @@ checks:
 
 ## 4. Verification record
 
-The record below is from 2026-12-15.
+The record below is from 2026-12-18.
 
 **Environment:** a Debian 13 (trixie) minbase chroot on an x86_64 Linux
 6.18 host, with LLVM 18.1.8, debhelper 13.24.2, lintian 2.122 and
@@ -136,9 +143,9 @@ committed with this record.
 | Quasar build: emulator unit tests | 771 checks in 14 programs, all passed |
 | Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 35, 17, 87 passed |
 | Quasar build: install tests | 25 passed |
-| Quasar build: integration tests | 27 passed. binfmt_misc is not mounted in the chroot during the build, so the 3 checks of the live registration are skipped here; the package tests below make them |
-| Quasar build: desktop tests | `test_entry` 71, `test_theme` 37, `test_settings` 129, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 56, `units.sh` 35, `settings.sh` 81 passed |
-| Package tests (§3) | 90 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package with its sound dependencies and QuasarOS Settings, and the live binfmt_misc registration) |
+| Quasar build: integration tests | 30 passed, including the 3 checks of the live registration (binfmt_misc was mounted in this chroot; where it is not, they are skipped here and the package tests below make them) |
+| Quasar build: desktop tests | `test_entry` 71, `test_theme` 37, `test_settings` 129, `test_files` 113, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 67, `units.sh` 35, `settings.sh` 81, `files.sh` 95 passed |
+| Package tests (§3) | 106 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package with its sound dependencies, QuasarOS Settings and QuasarOS Files with GLib's folder default, and the live binfmt_misc registration) |
 | Repository tests (§5) | 29 passed, 0 failed |
 
 Lintian reports only errors of one kind, in every package: `bogus-mail-host`,

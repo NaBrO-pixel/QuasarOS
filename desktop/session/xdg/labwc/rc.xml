@@ -25,6 +25,7 @@
     <keybind key="W-q"><action name="Close" /></keybind>
     <keybind key="W-Up"><action name="ToggleMaximize" /></keybind>
     <keybind key="W-i"><action name="Execute" command="quasaros-settings" /></keybind>
+    <keybind key="W-e"><action name="Execute" command="quasaros-files" /></keybind>
     <keybind key="W-t"><action name="Execute" command="quasaros-theme toggle" /></keybind>
     <keybind key="W-n"><action name="Execute" command="quasaros-settings --page network" /></keybind>
     <keybind key="W-a"><action name="Execute" command="quasaros-settings --page sound" /></keybind>

@@ -1,6 +1,6 @@
 // desktop.common.sys: the host calls the desktop programs need that NovaC's
 // standard library does not have yet (environment, running a command,
-// directories, rename, symbolic links), made directly to glibc as the emulator's system/
+// directories, rename, symbolic links, file status, local time), made directly to glibc as the emulator's system/
 // layer does. Every call checks its result; errors carry errno.
 @mode(controlled) module desktop.common.sys;
 import core.ffi;
@@ -22,6 +22,11 @@ extern "C" {
     c_int* __errno_location();
     c_int symlink(const c_char* target, const c_char* path);
     isize readlink(const c_char* path, u8* buf, usize size);
+    c_int stat(const c_char* path, u8* buf);
+    c_char* getcwd(u8* buf, usize size);
+    c_int lstat(const c_char* path, u8* buf);
+    c_void* localtime_r(const i64* t, u8* tm);
+    usize strftime(u8* out, usize max, const c_char* format, const u8* tm);
 }
 
 public i32 errno() { unsafe { return i32(*__errno_location()); } }
@@ -167,4 +172,94 @@ public i32 link_target(str path, String<Heap>& out) {
         return 0;
     }
     return -22;
+}
+
+// What stat(2) says about a file.
+public struct Info {
+    public u32 mode;   // st_mode: type and permissions
+    public u64 size;   // st_size
+    public i64 mtime;  // st_mtime, seconds since 1970
+}
+
+public constexpr u32 S_IFMT = 0o170000;
+public constexpr u32 S_IFDIR = 0o040000;
+public constexpr u32 S_IFREG = 0o100000;
+public constexpr u32 S_IFLNK = 0o120000;
+
+public bool is_dir(u32 mode) { return (mode & S_IFMT) == S_IFDIR; }
+public bool is_file(u32 mode) { return (mode & S_IFMT) == S_IFREG; }
+public bool is_link(u32 mode) { return (mode & S_IFMT) == S_IFLNK; }
+
+// stat(2), or lstat(2) when follow is false (a symbolic link is then
+// described itself). 0, or -errno.
+public i32 file_info(str path, bool follow, Info& out) {
+    u8[4096] a = {};
+    // Linux x86_64 struct stat: 144 bytes; st_mode at 24, st_size at 48,
+    // st_mtim.tv_sec at 88.
+    u8[144] st = {};
+    if (ffi.to_cstr(path, &mut a) is some(cp)) {
+        c_int r = 0;
+        unsafe { r = follow ? stat(cp, &mut st[0]) : lstat(cp, &mut st[0]); }
+        if (r != 0) return -errno();
+        u32 mode = 0;
+        u64 size = 0;
+        u64 mt = 0;
+        for (usize i = 0; i < 4; i++) mode = mode | (u32(st[24 + i]) << u32(8 * i));
+        for (usize i = 0; i < 8; i++) size = size | (u64(st[48 + i]) << u64(8 * i));
+        for (usize i = 0; i < 8; i++) mt = mt | (u64(st[88 + i]) << u64(8 * i));
+        out->mode = mode;
+        out->size = size;
+        out->mtime = i64(mt);
+        return 0;
+    }
+    return -22;
+}
+
+// Whether something (a file, a folder, a link, even a broken one) is at path.
+public bool exists(str path) {
+    Info i = Info{.mode = 0, .size = 0, .mtime = 0};
+    return file_info(path, false, &mut i) == 0;
+}
+
+// mkdir(2) with mode 0755 (less the umask). 0, or -errno (-17, EEXIST,
+// when something is there).
+public i32 make_dir(str path) {
+    u8[4096] a = {};
+    if (ffi.to_cstr(path, &mut a) is some(cp)) {
+        c_int r = 0;
+        unsafe { r = mkdir(cp, 0o755); }
+        return r == 0 ? 0 : -errno();
+    }
+    return -22;
+}
+
+// The local time t as strftime(3) format writes it (at most 63 bytes).
+public String<Heap> local_time(i64 t, str format) {
+    u8[256] f = {};
+    u8[64] tm = {};    // struct tm is 56 bytes on Linux x86_64
+    u8[64] out = {};
+    String<Heap> s = String::<Heap>.from("", Heap.new());
+    if (ffi.to_cstr(format, &mut f) is some(cf)) {
+        usize n = 0;
+        unsafe {
+            if (localtime_r(&t, &mut tm[0]) == null) return s;
+            n = strftime(&mut out[0], 64, cf, &tm[0]);
+        }
+        str all = &out;
+        s.push_str(all.sub(0, n));
+    }
+    return s;
+}
+
+// The current directory, or "/" when it cannot be read.
+public String<Heap> cwd() {
+    u8[4096] b = {};
+    String<Heap> s = String::<Heap>.from("/", Heap.new());
+    unsafe {
+        c_char* r = getcwd(&mut b[0], 4096);
+        if (r == null) return s;
+        s.clear();
+        s.push_str(ffi.to_str(r));
+    }
+    return s;
 }

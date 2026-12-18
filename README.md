@@ -33,12 +33,13 @@ and the image boots to a login screen and a QuasarOS Wayland session
 appearances, network and volume controls, a notice when an application is
 installed) built from Debian's own components, with QuasarOS Settings
 (written in NovaC) for appearance, displays, network, sound and
-applications.
+applications, and QuasarOS Files (NovaC), a file manager that starts
+`.app` bundles with Quasar.
 Not yet done:
 - publishing the APT repository and images (the tooling is done; the
   signing key and location are owner decisions);
 - an installer;
-- the rest of the desktop: a file manager (milestone D5).
+- QuasarOS's own launcher and dock (planned after D5).
 
 Other directories of the planned layout (`packages/`, `tools/`,
 ...) will be created when they first get content. QuasarOS has no licence yet. That decision, and

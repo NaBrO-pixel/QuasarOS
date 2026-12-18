@@ -10,10 +10,12 @@ desktop stack and replace none of it.
 | `systemd/` | user units that run it at login and when an applications directory changes; the session's units | D1, D2 |
 | `theme/` | `quasaros-theme`: shows and sets the appearance, dark or light (NovaC) | D2 |
 | `settings/` | `quasaros-settings`: QuasarOS Settings, a GTK 4 window (NovaC; see below) | D4 |
+| `files/` | `quasaros-files`: QuasarOS Files, a GTK 4 file manager (NovaC; see below) | D5 |
+| `gtk/` | the GTK 4, GLib and GIO bindings Settings and Files share (`gtk.nc`) | D4, D5 |
 | `session/` | the QuasarOS Wayland session: configuration, palettes, window themes, artwork, login screen (`session/README.md`) | D2 |
 | `common/` | glibc declarations shared by the programs (`sys.nc`) | D1, D2 |
 | `man/` | manual pages | D1, D2 |
-| `tests/` | unit tests (`test_entry.nc`, `test_theme.nc`, `test_settings.nc`), command tests (`run.sh`, `theme.sh`, `settings.sh`), session files (`session.sh`), unit-file checks (`units.sh`) | D1, D2, D4 |
+| `tests/` | unit tests (`test_entry.nc`, `test_theme.nc`, `test_settings.nc`, `test_files.nc`), command tests (`run.sh`, `theme.sh`, `settings.sh`, `files.sh`), session files (`session.sh`), unit-file checks (`units.sh`) | D1, D2, D4, D5 |
 
 ## Build, test, install
 
@@ -29,16 +31,16 @@ make -C desktop NCC=/path/to/ncc test QUASAR=quasar/emulator/build/out/quasar
 make -C desktop NCC=/path/to/ncc install PREFIX=/usr/local
 ```
 
-Building `quasaros-settings` needs GTK 4's development files (Debian:
+Building `quasaros-settings` and `quasaros-files` needs GTK 4's development files (Debian:
 `libgtk-4-dev`). The tests need a built `quasar` (default: the emulator's
 build directory).
 `desktop-file-validate` (Debian package `desktop-file-utils`) and
 `systemd-analyze` are used when installed; without them those checks are
 reported as not run. The Debian packages are `quasar-desktop` (the
 entries) and `quasaros-session` (the session, `quasaros-theme` and
-`quasaros-settings`), in `debian/`. `make install` installs all three
-parts; `install-entries`, `install-session` and `install-settings` install
-one.
+`quasaros-settings`, `quasaros-files`), in `debian/`. `make install`
+installs all four parts; `install-entries`, `install-session`,
+`install-settings` and `install-files` install one.
 
 ## quasar-app-entries
 
@@ -115,7 +117,7 @@ has the details.
 | --- | --- |
 | `settings/model.nc` | pure parsers and formatters for what `nmcli -t`, `wpctl`, `wlr-randr` and `/proc` print, and for the saved display choices |
 | `settings/system.nc` | runs those tools and reads those files; starts the slow changes in the background |
-| `settings/gtk.nc` | the GTK 4, GObject and GLib functions used, declared by hand, and safe wrappers; all unsafe code |
+| `gtk/gtk.nc` (shared with Files) | the GTK 4, GObject, GLib and GIO functions used, declared by hand, and safe wrappers; all unsafe code |
 | `settings/ui.nc` | the window: sidebar, six pages, handlers, the single-instance command line |
 | `settings/main.nc` | options, `--print`, `--apply-displays`, `--set-display` |
 | `settings/data/` | the launcher entry, the icon (original artwork) and the user unit that applies the display choices at login |
@@ -133,3 +135,41 @@ palette like the session's other files.
 - The pages are read when the window opens, when a page is asked for by
   name, and after a change made in the window; a change made elsewhere
   while the window is open shows the next time.
+
+## quasaros-files
+
+```bash
+quasaros-files [FOLDER]
+quasaros-files --list [--all] FOLDER
+quasaros-files --open PATH
+quasaros-files --copy SOURCE... FOLDER
+quasaros-files --move SOURCE... FOLDER
+quasaros-files --trash PATH...
+quasaros-files --new-folder FOLDER NAME
+quasaros-files --rename PATH NAME
+```
+
+The QuasarOS file manager (`docs/DESKTOP.md` DD-10). It lists, opens,
+copies, moves, renames and trashes files, and starts a `.app` bundle with
+`quasar run` in a terminal. The options do what the window does, without
+a window. `man quasaros-files` has the details and the keys.
+
+| File | What |
+| --- | --- |
+| `files/model.nc` | pure: sorting, sizes, kinds, name checks, free names for copies, paths, the paste plan |
+| `files/system.nc` | reads folders (`lstat`, `stat`), asks GIO for types, default applications and the trash, runs `cp`, `mv`, `foot` and `quasar` |
+| `files/ui.nc` | the window: places, the list, the name bar, clipboard and paste, keys, the single-instance command line |
+| `files/main.nc` | options and the commands without a window |
+| `files/data/` | the launcher entry and the icons (original artwork) |
+| `files/quasaros-files.1` | the manual page |
+
+The window shares Settings' style sheet. The session makes Files the
+default for folders through `session/xdg/quasaros-mimeapps.list`.
+
+### Limits
+
+- The trash cannot be browsed, restored or emptied in Files yet.
+- No context menu, drag and drop, search or thumbnails; cut and copy work
+  inside Files only, not through the system clipboard.
+- Bundles show a generic application icon; `.icns` icons are not read.
+- The appearance is read when Files starts.

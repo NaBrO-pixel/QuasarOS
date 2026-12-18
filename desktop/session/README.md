@@ -1,6 +1,6 @@
 # The QuasarOS session
 
-The QuasarOS Wayland desktop (`docs/DESKTOP.md` D2, D3). It is made of stock
+The QuasarOS Wayland desktop (`docs/DESKTOP.md` D2–D5). It is made of stock
 Debian 13 programs, in QuasarOS's own configuration and appearance:
 
 | Part | Program | Configured in |
@@ -9,6 +9,7 @@ Debian 13 programs, in QuasarOS's own configuration and appearance:
 | compositor, window decorations, desktop menu | labwc | `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `themes/themerc` |
 | panel: QuasarOS button, task list, tray, network, volume, appearance switch, clock | waybar | `xdg/waybar/` |
 | settings | QuasarOS Settings (`../settings/`; Super+I, Super+N for the network, Super+A for sound) | `xdg/waybar/config.jsonc`, `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `xdg/quasaros/settings.css` |
+| files | QuasarOS Files (`../files/`; Super+E, the desktop menu, and the default for folders in this session) | `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `xdg/quasaros-mimeapps.list`, `xdg/quasaros/settings.css` |
 | network connections | NetworkManager; nmtui behind Settings' "Advanced" | |
 | sound | PipeWire with WirePlumber; wpctl for the volume keys; pulsemixer behind Settings' "Advanced" | `xdg/labwc/rc.xml` |
 | application launcher | fuzzel | `xdg/fuzzel/fuzzel.ini` |

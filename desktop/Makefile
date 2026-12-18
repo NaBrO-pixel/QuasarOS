@@ -1,17 +1,20 @@
 # QuasarOS desktop components (README.md). Run from this directory or with
 # `make -C desktop`.
 #
-# Needs: GNU make, NovaC's `ncc`, glibc, sed and, for quasaros-settings,
-# GTK 4 (Debian: libgtk-4-dev). Everything is written under $(OUT).
+# Needs: GNU make, NovaC's `ncc`, glibc, sed and, for quasaros-settings and
+# quasaros-files, GTK 4 (Debian: libgtk-4-dev). Everything is written under $(OUT).
 #
-#   make            build quasar-app-entries, quasaros-theme, quasaros-settings
-#                   and the two appearance variants of the session (session/)
+#   make            build quasar-app-entries, quasaros-theme, quasaros-settings,
+#                   quasaros-files and the two appearance variants of the
+#                   session (session/)
 #   make test QUASAR=path/to/quasar
 #                   unit tests, tests/run.sh, tests/theme.sh,
-#                   tests/session.sh, tests/units.sh and tests/settings.sh
+#                   tests/session.sh, tests/units.sh, tests/settings.sh and
+#                   tests/files.sh
 #                   (QUASAR defaults to the emulator's build,
 #                   ../quasar/emulator/build/out/quasar)
-#   make install    install-entries, install-session and install-settings
+#   make install    install-entries, install-session, install-settings and
+#                   install-files
 #                   under $(DESTDIR)$(PREFIX)
 #   make clean
 
@@ -46,8 +49,11 @@ SUBST = sed -e 's|@BINDIR@|$(BINDIR)|g' -e 's|@SBINDIR@|$(SBINDIR)|g' -e 's|@LIB
 COMMON := $(wildcard $(HERE)/common/*.nc)
 ENTRIES := $(wildcard $(HERE)/entries/*.nc) $(COMMON)
 THEME := $(wildcard $(HERE)/theme/*.nc) $(COMMON)
-SETTINGS := $(wildcard $(HERE)/settings/*.nc) $(HERE)/entries/entry.nc $(HERE)/theme/theme.nc $(COMMON)
-# quasaros-settings calls GTK 4 directly (settings/gtk.nc, DD-9).
+GTK := $(wildcard $(HERE)/gtk/*.nc)
+SETTINGS := $(wildcard $(HERE)/settings/*.nc) $(GTK) $(HERE)/entries/entry.nc $(HERE)/theme/theme.nc $(COMMON)
+FILES := $(wildcard $(HERE)/files/*.nc) $(GTK) $(HERE)/theme/theme.nc $(COMMON)
+# quasaros-settings and quasaros-files call GTK 4 directly (gtk/gtk.nc,
+# DD-9, DD-10).
 GTK_LIBS ?= -lgtk-4 -lgobject-2.0 -lgio-2.0 -lglib-2.0
 
 # The session's appearance: every template in session/xdg is filled once
@@ -56,13 +62,13 @@ GTK_LIBS ?= -lgtk-4 -lgobject-2.0 -lgio-2.0 -lglib-2.0
 S := $(HERE)/session
 VARIANTS := dark light
 TEMPLATES := labwc/rc.xml labwc/menu.xml waybar/config.jsonc waybar/style.css mako/config \
-	fuzzel/fuzzel.ini foot/foot.ini quasaros/wallpaper.svg quasaros/settings.css
+	fuzzel/fuzzel.ini foot/foot.ini quasaros/wallpaper.svg quasaros/settings.css quasaros-mimeapps.list
 GEN := $(OUT)/session
 UNITS := quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service
 
-.PHONY: all test install install-entries install-session install-settings clean check-ncc
+.PHONY: all test install install-entries install-session install-settings install-files clean check-ncc
 
-all: $(OUT)/quasar-app-entries $(OUT)/quasaros-theme $(OUT)/quasaros-settings $(GEN)/stamp
+all: $(OUT)/quasar-app-entries $(OUT)/quasaros-theme $(OUT)/quasaros-settings $(OUT)/quasaros-files $(GEN)/stamp
 
 check-ncc:
 	@command -v $(NCC) >/dev/null 2>&1 || { echo "error: '$(NCC)' not found; build NovaC and set NCC=/path/to/ncc" >&2; exit 1; }
@@ -78,6 +84,14 @@ $(OUT)/quasaros-theme: $(THEME) | check-ncc
 $(OUT)/quasaros-settings: $(SETTINGS) | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $(HERE)/settings/main.nc $(GTK_LIBS) -o $@
+
+$(OUT)/quasaros-files: $(FILES) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $(HERE)/files/main.nc $(GTK_LIBS) -o $@
+
+$(OUT)/test_files: $(HERE)/tests/test_files.nc $(FILES) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@
 
 $(OUT)/test_settings: $(HERE)/tests/test_settings.nc $(SETTINGS) | check-ncc
 	@mkdir -p $(OUT)
@@ -110,18 +124,20 @@ $(GEN)/stamp: $(addprefix $(S)/xdg/,$(TEMPLATES)) $(S)/themes/themerc $(wildcard
 	@if grep -rn '@[A-Z_]*@' $(GEN) | grep -v '@DEFAULT_AUDIO_SINK@'; then echo "error: unfilled template variables (above)" >&2; exit 1; fi
 	touch $@
 
-test: all $(OUT)/test_entry $(OUT)/test_theme $(OUT)/test_settings
+test: all $(OUT)/test_entry $(OUT)/test_theme $(OUT)/test_settings $(OUT)/test_files
 	$(OUT)/test_entry
 	$(OUT)/test_theme
 	$(OUT)/test_settings
+	$(OUT)/test_files
 	@test -x "$(QUASAR)" || { echo "error: no quasar at $(QUASAR); build the emulator or set QUASAR" >&2; exit 2; }
 	sh $(HERE)/tests/run.sh $(OUT)/quasar-app-entries $(abspath $(QUASAR)) $(abspath $(OUT))/entries-test
 	sh $(HERE)/tests/theme.sh $(OUT)/quasaros-theme $(abspath $(GEN)) $(abspath $(OUT))/theme-test
 	sh $(HERE)/tests/session.sh $(HERE) $(abspath $(GEN))
 	sh $(HERE)/tests/units.sh $(HERE) $(OUT)/quasar-app-entries $(abspath $(QUASAR))
 	sh $(HERE)/tests/settings.sh $(OUT)/quasaros-settings $(abspath $(OUT))/settings-test
+	sh $(HERE)/tests/files.sh $(OUT)/quasaros-files $(abspath $(OUT))/files-test
 
-install: install-entries install-session install-settings
+install: install-entries install-session install-settings install-files
 
 # quasar-desktop: desktop entries for Quasar's applications (D1).
 install-entries: $(OUT)/quasar-app-entries
@@ -166,6 +182,17 @@ install-settings: $(OUT)/quasaros-settings
 	install -m 0644 $(HERE)/settings/data/quasaros-settings.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/quasaros-settings.svg
 	$(SUBST) $(HERE)/settings/data/quasaros-displays.service.in > $(DESTDIR)$(USERUNITDIR)/quasaros-displays.service
 	chmod 0644 $(DESTDIR)$(USERUNITDIR)/quasaros-displays.service
+
+# quasaros-files (D5); in the quasaros-session package.
+install-files: $(OUT)/quasaros-files
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1 $(DESTDIR)$(DATADIR)/applications \
+	    $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps $(DESTDIR)$(DATADIR)/quasaros/files
+	install -m 0755 $(OUT)/quasaros-files $(DESTDIR)$(BINDIR)/quasaros-files
+	install -m 0644 $(HERE)/files/quasaros-files.1 $(DESTDIR)$(MANDIR)/man1/quasaros-files.1
+	install -m 0644 $(HERE)/files/data/quasaros-files.desktop $(DESTDIR)$(DATADIR)/applications/quasaros-files.desktop
+	install -m 0644 $(HERE)/files/data/quasaros-files.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/quasaros-files.svg
+	install -m 0644 $(HERE)/files/data/folder.svg $(HERE)/files/data/file.svg $(HERE)/files/data/application.svg \
+	    $(DESTDIR)$(DATADIR)/quasaros/files/
 
 clean:
 	rm -rf $(OUT)

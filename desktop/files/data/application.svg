@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- QuasarOS Files: a macOS application that Quasar runs. Original artwork for QuasarOS (docs/DESKTOP.md DD-10). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <rect x="3" y="3" width="26" height="26" rx="6" fill="#161e30" stroke="#2b3754" stroke-width="1.5"/>
+  <ellipse cx="16" cy="16" rx="11" ry="4" fill="none" stroke="#5fc9e6" stroke-width="1.5" transform="rotate(-25 16 16)"/>
+  <circle cx="16" cy="16" r="4.5" fill="#f2a93b"/>
+  <circle cx="16" cy="16" r="2" fill="#ffd58a"/>
+</svg>

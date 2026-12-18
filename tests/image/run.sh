@@ -195,6 +195,15 @@ win() {
     p=$(pixel "$f" 260 600) && near "$p" "$(colour "$3" SURFACE)" 3 && ok || bad "boot $1: $2: sidebar colour $p at 260,600, want $3 $(colour "$3" SURFACE)"
 }
 
+# fwin N NAME VARIANT: dump NAME of boot N shows the Files window (960x620,
+# centred below the panel): the empty part of its list has VARIANT's BG
+# (list.qs-files in settings.css), not the darker wallpaper.
+fwin() {
+    f=$W/shot-$1-$2.ppm
+    [ -s "$f" ] || { bad "boot $1: no screen dump $2"; return; }
+    p=$(pixel "$f" 900 450) && near "$p" "$(colour "$3" BG)" 3 && ok || bad "boot $1: $2: list colour $p at 900,450, want $3 $(colour "$3" BG)"
+}
+
 boot() { # N: boot the disk, run guest-checks.sh N, check the result
     n=$1
     cat > "$W/test.service" <<EOF
@@ -255,6 +264,7 @@ alert 1 muted dark yes
 alert 1 offline dark yes
 for d in settings network sound applications; do win 1 $d-dark dark; done
 win 1 settings-switched-light light
+fwin 1 files-dark dark
 boot 2
 screen 2 light
 note 2 light
@@ -262,6 +272,7 @@ alert 2 desktop light no
 alert 2 muted light yes
 alert 2 offline light yes
 for d in settings network sound applications; do win 2 $d-light light; done
+fwin 2 files-light light
 # The serial console showed the boot menu and the login prompt.
 grep -q "quasaros login:" "$W/serial-1.txt" && ok || bad "no login prompt on the serial console"
 

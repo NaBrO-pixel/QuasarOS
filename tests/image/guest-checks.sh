@@ -366,6 +366,55 @@ host key meta_l-q
 host sleep 1
 host key meta_l-q
 check "Settings closes" wait_for 30 sh -c "! pgrep -u $TU -x quasaros-settin"
+# ---- Files (docs/DESKTOP.md D5) -------------------------------------------------------------
+check "Files is in the launcher" test -f /usr/share/applications/quasaros-files.desktop
+# GLib opens folders with the application that <desktop>-mimeapps.list in
+# XDG_CONFIG_DIRS names; the session sets both (the image has no gio
+# command, so the files are checked; tests/installed.sh asks GLib).
+uctl show-environment > /tmp/qs-senv
+check "the session names its desktop QuasarOS" grep -qx "XDG_CURRENT_DESKTOP=QuasarOS:wlroots" /tmp/qs-senv
+xd=$(sed -n 's/^XDG_CONFIG_DIRS=\([^:]*\).*/\1/p' /tmp/qs-senv)
+check "the session's first configuration folder ($xd) opens folders with Files" grep -qx "inode/directory=quasaros-files.desktop" "$xd/quasaros-mimeapps.list"
+# files_up NAME: Files runs and owns its D-Bus name, then has time to draw.
+files_up() {
+    check "$1" wait_for 90 sh -c "runuser -u $TU -- env XDG_RUNTIME_DIR=$RT DBUS_SESSION_BUS_ADDRESS=unix:path=$RT/bus busctl --user status org.quasaros.Files >/dev/null 2>&1"
+    host sleep 8
+}
+# The command line: list, copy into the user's applications folder (the
+# launcher entries follow it), move to the trash.
+UA=$H/.local/share/quasar/Applications
+us quasaros-files --list /usr/local/lib/quasar/Applications > /tmp/qf-list 2>&1
+check "Files lists the bundle as a macOS application" sh -c "grep -q '^application	Hello.app		.*	macOS application\$' /tmp/qf-list || cat /tmp/qf-list"
+us mkdir -p "$UA"
+check "Files copies the bundle into the user's applications" us quasaros-files --copy /usr/local/lib/quasar/Applications/Hello.app "$UA"
+check "the copy is complete" cmp /usr/local/lib/quasar/Applications/Hello.app/Contents/MacOS/hello "$UA/Hello.app/Contents/MacOS/hello"
+check "Quasar finds the user's copy" wait_for 30 sh -c "runuser -u $TU -- env HOME=$H quasar list --tsv | grep -qF '$UA/Hello.app'"
+check "a second copy gets a free name, not the first's" sh -c "runuser -u $TU -- env HOME=$H PATH=/usr/bin:/bin quasaros-files --copy /usr/local/lib/quasar/Applications/Hello.app $UA && test -d '$UA/Hello (copy).app' && cmp -s /usr/local/lib/quasar/Applications/Hello.app/Contents/MacOS/hello $UA/Hello.app/Contents/MacOS/hello"
+check "Files moves both to the trash" us quasaros-files --trash "$UA/Hello.app" "$UA/Hello (copy).app"
+check "the trash holds them" sh -c "test -d $H/.local/share/Trash/files/Hello.app && test -f $H/.local/share/Trash/info/Hello.app.trashinfo && test -z \"\$(ls -A $UA)\""
+check "the launcher entry stays (the system's copy)" wait_for 60 test -f "$H/.local/share/applications/quasar-org.quasaros.test.hello.desktop"
+rm -r "$H/.local/share/Trash"
+# The window: Super+E opens it at home; Ctrl+L goes to a typed folder,
+# Enter opens the folder in the first row (Applications) and then the
+# bundle in it, which Quasar runs in a terminal.
+host key meta_l-e
+files_up "Super+E opens Files"
+host screendump files-$V
+host key ctrl-l
+host type /usr/local/lib/quasar
+host key ret
+host sleep 2
+host key ret
+host sleep 2
+host key ret
+check "Files starts the bundle with Quasar" wait_for 60 pgrep -u "$TU" -f "foot --title Hello .*--hold quasar run /usr/local/lib/quasar/Applications/Hello.app"
+host sleep 3
+pkill -u "$TU" -f "foot --title Hello .*--hold quasar run"
+host sleep 2
+host key meta_l-q
+check "Files closes" wait_for 30 sh -c "! pgrep -u $TU -x quasaros-files"
+pkill -u "$TU" -x quasaros-files
+
 # About: the system's own description of itself.
 us quasaros-settings --print about > /tmp/qs-about 2>&1
 check "About names the system" grep -qx "system: $(. /etc/os-release && echo "$PRETTY_NAME")" /tmp/qs-about

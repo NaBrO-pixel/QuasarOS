@@ -1,10 +1,10 @@
-// desktop.settings.gtk: the part of GTK 4 (and GLib) that QuasarOS
-// Settings uses, declared directly (docs/DESKTOP.md DD-9). NovaC has no
+// desktop.gtk.gtk: the part of GTK 4, GLib and GIO that QuasarOS Settings
+// and Files use, declared directly (docs/DESKTOP.md DD-9, DD-10). NovaC has no
 // binding generator for C headers that use GObject's macros, so each
 // function is declared here with its C signature from GTK 4.18's headers.
 // Widgets are opaque pointers. The functions below the declarations take
 // NovaC strings and keep every unsafe call in this module.
-@mode(controlled) module desktop.settings.gtk;
+@mode(controlled) module desktop.gtk.gtk;
 import core.ffi;
 import alloc.string.{String};
 import alloc.vec.{Vec};
@@ -20,6 +20,10 @@ public constexpr c_int POLICY_AUTOMATIC = 1;
 public constexpr c_uint STYLE_PRIORITY_APPLICATION = 600;
 public constexpr c_uint INVALID_LIST_POSITION = 0xffffffff;
 public constexpr c_int STACK_TRANSITION_NONE = 0;
+public constexpr c_int SELECTION_MULTIPLE = 3;
+public constexpr c_int ELLIPSIZE_MIDDLE = 2;
+public constexpr c_int ELLIPSIZE_END = 3;
+public constexpr c_int ALIGN_END = 2;
 
 extern "C" {
     // GLib and GObject
@@ -106,6 +110,42 @@ extern "C" {
     void gtk_style_context_remove_provider_for_display(c_void* display, c_void* provider);
     c_void* gdk_display_get_default();
     c_void* gtk_settings_get_default();
+
+    // Used by QuasarOS Files
+    c_void* gtk_widget_get_parent(c_void* w);
+    void gtk_widget_set_visible(c_void* w, c_int v);
+    c_int gtk_widget_grab_focus(c_void* w);
+    void gtk_widget_add_controller(c_void* w, c_void* controller);
+    void gtk_widget_set_tooltip_text(c_void* w, const c_char* text);
+    void gtk_label_set_ellipsize(c_void* label, c_int mode);
+    c_void* gtk_button_get_child(c_void* b);
+    c_void* gtk_list_box_new();
+    void gtk_list_box_set_selection_mode(c_void* lb, c_int mode);
+    void gtk_list_box_set_activate_on_single_click(c_void* lb, c_int single);
+    void gtk_list_box_append(c_void* lb, c_void* child);
+    void gtk_list_box_remove_all(c_void* lb);
+    c_void* gtk_list_box_get_row_at_index(c_void* lb, c_int i);
+    void gtk_list_box_select_row(c_void* lb, c_void* row);
+    void gtk_list_box_unselect_all(c_void* lb);
+    c_void* gtk_list_box_get_selected_rows(c_void* lb);
+    c_void* gtk_list_box_row_get_child(c_void* row);
+    void g_list_free(c_void* list);
+    c_void* gtk_entry_new();
+    const c_char* gtk_editable_get_text(c_void* e);
+    void gtk_editable_set_text(c_void* e, const c_char* text);
+    void gtk_editable_select_region(c_void* e, c_int start, c_int end);
+    void gtk_editable_set_position(c_void* e, c_int pos);
+    c_void* gtk_image_new_from_file(const c_char* path);
+    void gtk_image_set_pixel_size(c_void* image, c_int size);
+    c_void* gtk_shortcut_controller_new();
+    void gtk_shortcut_controller_add_shortcut(c_void* c, c_void* shortcut);
+    c_void* gtk_shortcut_trigger_parse_string(const c_char* s);
+    c_void* gtk_callback_action_new(@callconv(c) c_int fn(c_void*, c_void*, c_void*) cb, c_void* data, c_void* destroy);
+    c_void* gtk_shortcut_new(c_void* trigger, c_void* action);
+    c_void* g_file_new_for_path(const c_char* path);
+    c_void* g_file_monitor_directory(c_void* file, c_int flags, c_void* cancellable, c_void** error);
+    c_int g_file_monitor_cancel(c_void* monitor);
+    void g_error_free(c_void* err);
 }
 
 // The type of a "clicked", "toggled" or "value-changed" handler.
@@ -439,3 +479,146 @@ public usize selected(c_void* d) {
     }
 }
 public void select(c_void* d, usize i) { unsafe { gtk_drop_down_set_selected(d, c_uint(i)); } }
+
+// ---- Used by QuasarOS Files (docs/DESKTOP.md DD-10) -------------------------
+
+// Puts the label of button b at its left edge.
+public void button_text_left(c_void* b) {
+    unsafe {
+        c_void* l = gtk_button_get_child(b);
+        if (l != null) gtk_label_set_xalign(l, 0.0);
+    }
+}
+public c_void* parent(c_void* w) { unsafe { return gtk_widget_get_parent(w); } }
+public void visible(c_void* w, bool v) { unsafe { gtk_widget_set_visible(w, v ? 1 : 0); } }
+public void focus(c_void* w) { unsafe { gtk_widget_grab_focus(w); } }
+public void tooltip(c_void* w, str text) {
+    u8[TEXT_MAX] b = {};
+    unsafe { gtk_widget_set_tooltip_text(w, cstr(text, &mut b)); }
+}
+public void vexpand(c_void* w) { unsafe { gtk_widget_set_vexpand(w, 1); } }
+public void right_align(c_void* w) { unsafe { gtk_widget_set_halign(w, ALIGN_END); } }
+
+// A one-line label that is shortened with "…" (in the middle when middle)
+// when it does not fit.
+public c_void* short_label(str text, bool middle) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* l = gtk_label_new(cstr(text, &mut b));
+        gtk_label_set_xalign(l, 0.0);
+        gtk_label_set_ellipsize(l, middle ? ELLIPSIZE_MIDDLE : ELLIPSIZE_END);
+        return l;
+    }
+}
+
+// A list whose rows are activated by a double click or Enter, and of which
+// several rows can be selected.
+public c_void* list_box() {
+    unsafe {
+        c_void* lb = gtk_list_box_new();
+        gtk_list_box_set_selection_mode(lb, SELECTION_MULTIPLE);
+        gtk_list_box_set_activate_on_single_click(lb, 0);
+        gtk_widget_set_vexpand(lb, 1);
+        return lb;
+    }
+}
+public void list_append(c_void* lb, c_void* child) { unsafe { gtk_list_box_append(lb, child); } }
+public void list_clear(c_void* lb) { unsafe { gtk_list_box_remove_all(lb); } }
+public c_void* list_row(c_void* lb, usize i) { unsafe { return gtk_list_box_get_row_at_index(lb, c_int(i)); } }
+public void list_select(c_void* lb, c_void* row) { unsafe { gtk_list_box_select_row(lb, row); } }
+public void list_unselect_all(c_void* lb) { unsafe { gtk_list_box_unselect_all(lb); } }
+// The child that list_append added in row.
+public c_void* row_child(c_void* row) { unsafe { return gtk_list_box_row_get_child(row); } }
+
+// The children (as list_append added them) of the selected rows, in the
+// list's order.
+public void selected_rows(c_void* lb, Vec<c_void*, Heap>& out) {
+    out->clear();
+    unsafe {
+        c_void* first = gtk_list_box_get_selected_rows(lb);
+        c_void* l = first;
+        // struct GList { gpointer data; GList* next; GList* prev; }
+        while (l != null) {
+            c_void** data = ptr_from_addr::<c_void*>(addr(l));
+            c_void** next = ptr_from_addr::<c_void*>(addr(l) + 8);
+            out->push(gtk_list_box_row_get_child(*data));
+            l = *next;
+        }
+        g_list_free(first);
+    }
+}
+
+public c_void* entry() { unsafe { return gtk_entry_new(); } }
+public str<'static> entry_text(c_void* e) { unsafe { return ffi.to_str(gtk_editable_get_text(e)); } }
+public void set_entry_text(c_void* e, str text) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        gtk_editable_set_text(e, cstr(text, &mut b));
+        gtk_editable_set_position(e, -1);
+    }
+}
+// Selects the bytes [start, end) of e's text: GTK counts characters, so
+// the caller passes character positions.
+public void entry_select(c_void* e, usize start, usize end) {
+    unsafe { gtk_editable_select_region(e, c_int(start), c_int(end)); }
+}
+
+public c_void* image(str path, c_int size) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* i = gtk_image_new_from_file(cstr(path, &mut b));
+        gtk_image_set_pixel_size(i, size);
+        return i;
+    }
+}
+
+// The type of a shortcut's function (GtkShortcutFunc: widget, arguments,
+// data): returns 1 when it handled the key.
+public typedef @callconv(c) c_int fn(c_void*, c_void*, c_void*) Shortcut;
+
+// Calls f when keys (GTK's syntax: "<Control>c", "F2", "<Alt>Up") are
+// pressed in w, unless the focused widget used them (a text field keeps
+// its Delete and <Control>c).
+public void shortcut(c_void* w, str keys, Shortcut f) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* c = gtk_shortcut_controller_new();
+        c_void* t = gtk_shortcut_trigger_parse_string(cstr(keys, &mut b));
+        if (t == null) return;
+        gtk_shortcut_controller_add_shortcut(c, gtk_shortcut_new(t, gtk_callback_action_new(f, null, null)));
+        gtk_widget_add_controller(w, c);
+    }
+}
+
+// The type of a GFileMonitor "changed" handler (monitor, file, other file,
+// event, data).
+public typedef @callconv(c) void fn(c_void*, c_void*, c_void*, c_int, c_void*) Changed;
+
+// A monitor that calls h when something in folder path changes, or null.
+public c_void* watch_folder(str path, Changed h) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* f = g_file_new_for_path(cstr(path, &mut b));
+        c_void* err = null;
+        c_void* m = g_file_monitor_directory(f, 0, null, &mut err);
+        g_object_unref(f);
+        if (m == null) {
+            if (err != null) g_error_free(err);
+            return null;
+        }
+        g_signal_connect_data(m, c"changed", ptr_cast::<c_void*>(h), null, null, 0);
+        return m;
+    }
+}
+public void unwatch(c_void* m) {
+    if (m == null) return;
+    unsafe {
+        g_file_monitor_cancel(m);
+        g_object_unref(m);
+    }
+}
+
+public void set_title(c_void* win, str title) {
+    u8[TEXT_MAX] b = {};
+    unsafe { gtk_window_set_title(win, cstr(title, &mut b)); }
+}

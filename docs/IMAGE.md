@@ -9,8 +9,7 @@ What it is not:
   another disk; you write the image itself to the target disk (§7).
 - **A first desktop only.** It boots to a login screen and the QuasarOS
   Wayland session (`docs/DESKTOP.md` D2), with network and sound controls
-  (D3) and QuasarOS Settings (D4). A file manager is a later desktop
-  milestone.
+  (D3), QuasarOS Settings (D4) and QuasarOS Files (D5).
 - **No change to what Quasar can run.** That is still small x86_64
   command-line Mach-O programs within the documented subsets.
 
@@ -235,11 +234,24 @@ The results come back on the second serial port.
   - Settings opens on the Applications page, and its Open button (Alt+O)
     starts the macOS program through Quasar;
   - Super+I opens Settings.
+- QuasarOS Files (`docs/DESKTOP.md` D5):
+  - the session names its desktop `QuasarOS`, and the first folder of its
+    `XDG_CONFIG_DIRS` makes Files the default for folders (the image has
+    no `gio` command; the package test asks GLib itself);
+  - `quasaros-files --list` shows the test bundle as a macOS
+    application; `--copy` copies it into the user's applications folder,
+    where Quasar finds it, and a second copy gets a free name; `--trash`
+    moves both to the freedesktop.org trash, and the launcher entry stays
+    for the system's copy;
+  - Super+E opens Files; Ctrl+L, a typed folder and Enter go there,
+    Enter opens the Applications folder in its first row, and Enter on
+    the bundle starts it with `quasar run` in foot.
 
 The host takes screen dumps at the guest's request: the login screen, the
 desktop, the notification, the launcher, the application, the network and
 sound pages of Settings, the muted and offline panel, the
-new-application notice, and Settings' Appearance and Applications pages.
+new-application notice, Settings' Appearance and Applications pages, and
+Files at the home folder.
 It checks
 the following pixels against `desktop/session/palette`:
 - the panel's colour (within 3 per channel);
@@ -248,7 +260,8 @@ the following pixels against `desktop/session/palette`:
 - whether the panel shows text in the URGENT colour (within 24): not on
   the normal desktop, yes when muted and when offline;
 - the Settings window's page and sidebar colours (within 3), from the
-  appearance's `settings.css`, on each of its four dumps.
+  appearance's `settings.css`, on each of its four dumps;
+- the background of the Files list (within 3), from the same style sheet.
 
 **How the guest drives the keyboard and the screen.** The guest prints
 `HOST type TEXT`, `HOST key KEYS`, `HOST sleep N` or `HOST screendump NAME`
@@ -286,10 +299,13 @@ without KVM, so QEMU ran in software (TCG).
 |---|---|
 | Refusal tests | 7 passed, 0 failed |
 | Image | 3330 MiB raw GPT image, 433 packages (Debian 13 kernel 6.12.117-1, systemd 257.13-1~deb13u1, labwc 0.8.3-1, waybar 0.12.0-1, greetd 0.10.3-4, NetworkManager 1.52.1-1, WirePlumber 0.5.8-2, GTK 4.18.6+ds-2, wlr-randr 0.4.1-1; quasar-emulator, quasar-integration, quasar-desktop and quasaros-session 0.1.0~dev) |
-| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797277869 identical (SHA-256 9ea733ca…fb612e73) |
-| Boot 1 (guest checks) | 122 passed, 0 failed |
-| Boot 2 (guest checks) | 126 passed, 0 failed |
-| Host-side checks | 39 passed, 0 failed (both boots powered off by themselves; the panel, wallpaper and notification pixels of the dark and light dumps; the URGENT colour in the panel of the desktop, muted and offline dumps; the Settings window's colours in its Appearance, Network, Sound and Applications dumps of both boots and after switching to light; login prompt on the serial console) |
+| Reproducibility | two builds with SOURCE_DATE_EPOCH=1797324908 identical (SHA-256 e666bfc4…e8fc2ca6) |
+| Boot 1 (guest checks) | 136 passed, 0 failed |
+| Boot 2 (guest checks) | 140 passed, 0 failed |
+| Host-side checks | 41 passed, 0 failed (both boots powered off by themselves; the panel, wallpaper and notification pixels of the dark and light dumps; the URGENT colour in the panel of the desktop, muted and offline dumps; the Settings window's colours in its Appearance, Network, Sound and Applications dumps of both boots and after switching to light; the Files list's colour in both appearances; login prompt on the serial console) |
+
+**Findings of the Files checks (D5)** are listed in `docs/DESKTOP.md` §8.
+None was about the image itself.
 
 **Findings of the Settings checks (D4)** are listed in
 `docs/DESKTOP.md` §7. The one about the image itself: QEMU's standard

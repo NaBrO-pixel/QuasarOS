@@ -1,0 +1,5 @@
+# QuasarOS default applications, @VARIANT@ variant (docs/DESKTOP.md DD-10).
+# GLib reads this file because the session's desktop is QuasarOS
+# (XDG_CURRENT_DESKTOP); the user's own ~/.config/mimeapps.list comes first.
+[Default Applications]
+inode/directory=quasaros-files.desktop

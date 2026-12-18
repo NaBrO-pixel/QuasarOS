@@ -89,6 +89,9 @@ Description: QuasarOS Wayland desktop session and appearances
  quasaros-settings (GTK 4) sets the appearance, the displays' resolution
  and scale, the network, the sound output and volume, opens the installed
  macOS applications Quasar can run, and shows information about the
- system; nmtui and pulsemixer are offered for the rest. quasaros-theme
- switches between the dark and light appearance from the command line.
+ system; nmtui and pulsemixer are offered for the rest. quasaros-files
+ (GTK 4) is the file manager: it browses, opens, copies, moves, renames
+ and trashes files, and starts macOS application bundles with Quasar in a
+ terminal. quasaros-theme switches between the dark and light
+ appearance from the command line.
  Users' own configuration in ~/.config still takes precedence.

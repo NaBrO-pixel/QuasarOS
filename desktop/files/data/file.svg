@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- QuasarOS Files: file. Original artwork for QuasarOS (docs/DESKTOP.md DD-10). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <path d="M7 3h12l7 7v17a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="#e6e9f2" stroke="#8b94aa" stroke-width="1.5"/>
+  <path d="M19 3v5a2 2 0 0 0 2 2h5" fill="#c9d3e6" stroke="#8b94aa" stroke-width="1.5" stroke-linejoin="round"/>
+  <g stroke="#8b94aa" stroke-width="1.5" stroke-linecap="round">
+    <line x1="10" y1="16" x2="21" y2="16"/>
+    <line x1="10" y1="20" x2="21" y2="20"/>
+    <line x1="10" y1="24" x2="17" y2="24"/>
+  </g>
+</svg>

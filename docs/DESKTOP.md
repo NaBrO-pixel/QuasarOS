@@ -31,7 +31,7 @@ They are done in order. Each one ends with tests and a verification record.
 | D2 Wayland session | a graphical session in the image: compositor, panel with launcher and task list, notifications, terminal, original theme (dark and light) and branding; boot-tested in QEMU with screenshots | Done (§5) |
 | D3 System controls | network (NetworkManager) and audio (PipeWire) controls in the panel; notification of new applications | Done (§6) |
 | D4 Settings | QuasarOS Settings, a GTK 4 application in NovaC: appearance, displays, network, sound, applications, about | Done (§7) |
-| D5 Files | a file manager; opening `.app` bundles in it runs them with Quasar | Planned |
+| D5 Files | QuasarOS Files, a GTK 4 file manager in NovaC; opening a `.app` bundle in it runs it with Quasar | Done (§8) |
 | Later | QuasarOS's own launcher and dock in NovaC, replacing the D2 components where that is worth it | Planned |
 
 ## 2. Decisions
@@ -261,8 +261,9 @@ They are done in order. Each one ends with tests and a verification record.
   - **Why not the others:** (2) would rebuild widgets that GTK has, and
     could not show a slider or a drop-down list. (3) cannot show state,
     such as the volume or the addresses.
-- **Bindings:** `desktop/settings/gtk.nc` declares the GTK 4, GObject and
-  GLib functions it uses, with their C signatures from GTK 4.18's headers.
+- **Bindings:** `desktop/gtk/gtk.nc` (in `desktop/settings/` until D5)
+  declares the GTK 4, GObject and GLib functions it uses, with their C
+  signatures from GTK 4.18's headers.
   - It is written by hand: NovaC's C header import cannot read GObject's
     macros.
   - Every unsafe call is in that module. The window code
@@ -333,15 +334,95 @@ They are done in order. Each one ends with tests and a verification record.
   - volumes above 100% (the slider stops at 100%, as the panel does);
   - input devices, date and time, users.
 
+**DD-10. QuasarOS Files (D5).**
+- **What:** `quasaros-files`, a file manager:
+  - a window that lists a folder (name, kind, size, modified), with
+    places (Home, Documents, Downloads, Applications, Computer), Back,
+    Up, a location entry and a status line;
+  - it opens files with the application GLib names for their type, and
+    folders in itself;
+  - it starts a `.app` bundle (a folder with `Contents/Info.plist`) with
+    `quasar run` in a foot window, as the launcher entries do (DD-4);
+  - it copies, cuts and pastes, renames, makes folders, moves items to
+    the trash, shows hidden files and opens a terminal in the folder.
+- **Options:**
+  1. A QuasarOS file manager in NovaC on GTK 4, sharing Settings' GTK
+     bindings and style sheet (DD-9).
+  2. Thunar, Nautilus or PCManFM-Qt from Debian, themed, with a custom
+     action for bundles.
+  3. A text file manager (such as `mc`) in foot.
+- **Chosen:** (1).
+  - To every file manager in (2) a `.app` bundle is a folder: double-click
+    enters it. Running it instead needs the file manager's own extension
+    mechanism (Thunar's custom actions give a menu item, not the default
+    action; Nautilus offers scripts in a menu, or extensions in Python),
+    and the MIME type
+    `inode/directory` cannot tell a bundle from a folder.
+  - Nautilus would pull in much of GNOME; Thunar would bring XFCE's
+    configuration store (`xfconf`) and GTK 3 theming of its own. (1) adds no
+    package: GTK 4 and GIO are already in the image (DD-9).
+  - (3) cannot show a bundle's icon or be the session's folder handler
+    for other applications.
+  - **Cost:** a smaller feature set than (2) (see "Planned" below).
+- **Structure:**
+  - `desktop/gtk/gtk.nc` (moved from `desktop/settings/`) is the one
+    module of unsafe GTK, GLib and GIO calls, shared by Settings and Files.
+  - `desktop/files/model.nc` is pure and unit-tested: sorting (folders
+    first, then names without regard to ASCII case), sizes ("1.5 kB", SI
+    units), name checks, free names for copies ("a (copy).txt",
+    "a (copy 2).txt"), paths (`~`, `..`), and the paste plan, which
+    refuses to put a folder into itself.
+  - `desktop/files/system.nc` reads folders with glibc (`lstat`, `stat`),
+    asks GIO for types, descriptions, default applications and the trash
+    (`g_file_trash`, the freedesktop.org trash), and runs `cp -a -n` and
+    `mv -n` through `GSubprocess`, in the background for the window.
+    Copies and moves never overwrite: the window and the command line
+    pick a free name instead, and rename refuses a taken name.
+  - `desktop/files/ui.nc` is the window: a GtkApplication with the ID
+    `org.quasaros.Files`; a second start hands its folder to the running
+    window. A GFileMonitor rereads the folder after changes (debounced by
+    300 ms).
+- **Folders open in Files:** the session's appearance folder (DD-6)
+  holds `quasaros-mimeapps.list` with `inode/directory=quasaros-files.desktop`.
+  GLib reads `<desktop>-mimeapps.list` from `XDG_CONFIG_DIRS` for each name
+  in `XDG_CURRENT_DESKTOP`, which the session sets to `QuasarOS:wlroots`.
+  Outside the session nothing changes. A user's own `~/.config/mimeapps.list`
+  still takes precedence.
+- **Entry points:** Super+E, the desktop menu's "Files", the launcher
+  (`quasaros-files.desktop`, with an original icon), and any application
+  that asks GLib to open a folder.
+- **Testable without a window:** `--list`, `--open`, `--copy`, `--move`,
+  `--trash`, `--new-folder` and `--rename` do what the window does
+  (quasaros-files(1)). `tests/files.sh` runs them against stand-in `foot`,
+  `quasar` and viewer programs; the image test drives the window with keys.
+- **Keys:** every button has a mnemonic. Shortcuts are Ctrl+C, Ctrl+X,
+  Ctrl+V, Delete, F2, Alt+Left, Alt+Up, Backspace, Alt+Home, F5, Ctrl+L,
+  Ctrl+H and Escape. New folder is Alt+F. Ctrl+Shift+N, the usual key,
+  is not offered: under the headless test compositor no shortcut with
+  two modifiers reached GTK, and whether wtype or GTK was at fault was
+  not settled.
+- **Package:** part of `quasaros-session`, like Settings (DD-9), for the
+  same reason: it needs the session's style sheet and the session needs
+  it for folders.
+- **Planned, not offered:**
+  - browsing, restoring and emptying the trash;
+  - a context menu, drag and drop, and the system clipboard (cut and
+    copy are inside Files only);
+  - search, thumbnails, and progress for a single large copy;
+  - icons for bundles from their own `.icns` files;
+  - changing appearance while open: the style is read at each start.
+
 ## 3. Code
 
 `desktop/` (`desktop/README.md`).
-- **NovaC programs:** `quasar-app-entries` (D1), `quasaros-theme` (D2) and
-  `quasaros-settings` (D4).
+- **NovaC programs:** `quasar-app-entries` (D1), `quasaros-theme` (D2),
+  `quasaros-settings` (D4) and `quasaros-files` (D5).
   - They call glibc directly for what NovaC's standard library lacks yet
     (environment, `popen`, `mkdir`, `opendir`, `rename`, `symlink`,
     `readlink`), as the emulator does.
-  - `quasaros-settings` also calls GTK 4 directly (DD-9).
+  - `quasaros-settings` and `quasaros-files` also call GTK 4, GLib and GIO
+    directly, through one shared module, `desktop/gtk/gtk.nc` (DD-9,
+    DD-10).
   - No C or C++ is used.
 - **Shell:** the session's three start-up scripts are POSIX shell. They
   set the environment and `exec` programs, which NovaC cannot do yet
@@ -590,3 +671,75 @@ run above:
 - Display choices are kept per output name. A display moved to another
   connector gets no saved choice.
 - Settings' text is English only.
+
+## 8. D5 verification record
+
+The record below is from 2026-12-18. It covers one run of the package build
+(`quasar/packaging/README.md` §4) and one run of the image test
+(`docs/IMAGE.md` §5) on the tree as committed with this record. The Debian
+13 chroot they ran in was built afresh for this milestone.
+
+| Check | Result |
+|---|---|
+| `desktop/tests/test_files.nc`: sorting, sizes, kinds, hidden names, bundle names, name checks (empty, `.`, `..`, `/`, NUL, too long), free names for copies, paths (`~`, `.`, `..`, relative), `user-dirs.dirs`, the paste plan (into itself, moves within one folder, taken names) | 113 passed |
+| `desktop/tests/files.sh`: `quasaros-files` without a window, with stand-in `foot`, `quasar` and viewer programs and its own `mimeapps.list`: `--list` (sizes, dates, kinds, links, broken links, bundles, hidden files), `--open` (a file with and without a default application, a bundle with and without Quasar or foot), `--copy` and `--move` (free names, into itself, missing sources), `--trash`, `--new-folder` and `--rename` (taken and bad names), bad options and arguments, no window without a display | 95 passed (22 when run against `/bin/true`, so the checks tell a working program from a broken one) |
+| `desktop/tests/session.sh`: Super+E and the menu's "Files", the folder default in both appearances, the Files list's colours, the icons' XML, the desktop entry | 67 passed |
+| Package tests: Files' program, entry, icons, folder default; GLib's answer for `inode/directory` in the session's environment, and a user's own choice winning; `--list`; no window without a display | part of 106 passed |
+| Image, boot 1 (guest checks) | 136 passed |
+| Image, boot 2 (guest checks) | 140 passed |
+| Image, host-side checks (now also the Files list's colour) | 41 passed |
+
+**What the image test does** for D5, in both boots:
+- checks that the session names its desktop `QuasarOS` and that the
+  first folder of its `XDG_CONFIG_DIRS` makes Files the default for
+  folders;
+- lists the test bundle with `--list`, copies it into the user's
+  applications folder (Quasar finds the copy), copies it again (the copy
+  gets a free name), moves both to the trash and checks the trash, and
+  checks that the launcher entry stays for the system's copy;
+- opens Files with Super+E and dumps the screen, then goes to a folder
+  typed after Ctrl+L, opens the Applications folder with Enter and the
+  bundle with Enter, and checks that foot runs `quasar run` on it;
+- closes Files with Super+Q.
+
+The screen dumps were also looked at by eye. They show Files at the
+empty home folder in dark and light, with the places, the column headings,
+the buttons and "This folder is empty." in the status line. The harness
+screenshots taken during development (headless labwc in the chroot) also
+showed a pasted copy selected, the rename bar with the name's stem
+selected, hidden files, and the status messages for opening a file
+without an application.
+
+**Findings.** The work found the following, each fixed or settled before
+the run above:
+- Debian 13's apt verifies repositories with `sqv`, so `gpgv` was missing
+  from the rebuilt chroot and the repository tests failed. The chroot's
+  package list now names it (`quasar/packaging/README.md`).
+- GtkListBox does not take keyboard focus itself; the window now focuses
+  the first selected row, else the first row, after each change of
+  folder, so the keys work at once.
+- Rereading the folder after a paste kept the previous selection; the
+  pasted items are now selected.
+- The list was drawn in GTK's default grey and the places as heavy
+  buttons; `settings.css` now styles both.
+- Ctrl+Shift+N never reached the window under the headless test
+  compositor, also with GTK's alternative trigger syntax; Alt+F is the
+  key instead (DD-10).
+- The first package test assumed GLib finds no default for folders
+  outside the session. Once installed, Files is registered for
+  `inode/directory`, so GLib falls back to it; the test now checks that a
+  user's own choice wins instead.
+- `files.sh` wrote some expected-output files to the wrong folder after a
+  `cd`; the paths are absolute now.
+
+**Not tested:**
+- the mouse (the test uses keys);
+- copies of large files in the window (the image test copies a bundle
+  of a few kilobytes);
+- another application asking GLib to open a folder in the image (the
+  image has no `gio` command; the package test asks GLib directly);
+- folders on other file systems, where `g_file_trash` may refuse and
+  Files reports GIO's message.
+
+**Known limits:** the ones under "Planned, not offered" in DD-10. Files'
+text is English only.

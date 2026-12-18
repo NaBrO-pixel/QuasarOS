@@ -1,5 +1,5 @@
 // desktop.settings.ui: the QuasarOS Settings window (docs/DESKTOP.md D4,
-// DD-9), in GTK 4 through desktop.settings.gtk.
+// DD-9), in GTK 4 through desktop.gtk.gtk.
 //
 // One window with a sidebar of pages. Each page is a box that is filled
 // from desktop.settings.system when the window opens, and filled again
@@ -11,7 +11,7 @@ import alloc.string.{String};
 import alloc.vec.{Vec};
 import std.heap.{Heap};
 import desktop.common.sys;
-import desktop.settings.gtk;
+import desktop.gtk.gtk;
 import desktop.settings.model;
 import desktop.settings.system;
 import desktop.entries.entry;

@@ -1,0 +1,172 @@
+.\" quasaros-files(1), QuasarOS desktop milestone D5 (docs/DESKTOP.md).
+.TH QUASAROS-FILES 1 2026-12-18 "QuasarOS 0.1.0-dev" "QuasarOS"
+.SH NAME
+quasaros-files \- the QuasarOS file manager
+.SH SYNOPSIS
+.B quasaros-files
+.RI [ FOLDER ]
+.br
+.B quasaros-files \-\-list
+.RB [ \-\-all ]
+.I FOLDER
+.br
+.B quasaros-files \-\-open
+.I PATH
+.br
+.BR "quasaros-files \-\-copy" " | " \-\-move
+.IR SOURCE ... " FOLDER"
+.br
+.B quasaros-files \-\-trash
+.IR PATH ...
+.br
+.B quasaros-files \-\-new\-folder
+.I FOLDER NAME
+.br
+.B quasaros-files \-\-rename
+.I PATH NAME
+.SH DESCRIPTION
+Without an option,
+.B quasaros-files
+opens the QuasarOS Files window on
+.IR FOLDER ,
+by default the home folder. Only one window opens: a later start shows
+the running window instead, on
+.I FOLDER
+when it is given. The launcher, Super+E and the desktop menu start it,
+and it is the session's default application for folders.
+.PP
+The window lists a folder's contents: folders first, then the rest by
+name, with each entry's kind, size and time of last change. On the left
+are the places: the home folder, Documents and Downloads (where they
+exist), Applications and the whole computer.
+.PP
+Opening an entry (a double click, or Enter) does what its kind asks:
+.TP
+.B folder
+shows it.
+.TP
+.B macOS application
+A folder named
+.IB NAME .app
+with
+.I Contents/Info.plist
+is a bundle. It runs with
+.B quasar run
+in a terminal
+.RB ( foot (1))
+that stays open after the program ends. Quasar runs only some
+command\-line programs; when it cannot run one, the terminal says why.
+.TP
+.B file
+opens in the default application for its type, as the desktop entries'
+.B MimeType
+lines and
+.BR mimeapps.list
+choose it (the freedesktop.org rules). When no application is set for
+the type, the status line says so.
+.PP
+.B Applications
+is the user's own Quasar applications folder,
+.IR ~/.local/share/quasar/Applications .
+A bundle copied there appears in the application launcher
+.RB ( quasar-app-entries (1)).
+.SH KEYS
+.TP
+.B Enter
+open the selected entry
+.TP
+.BR Ctrl+C ", " Ctrl+X ", " Ctrl+V
+copy, cut, paste. A pasted item whose name is taken gets a copy name,
+such as
+.IR "notes (copy).txt" ;
+nothing is overwritten. Pasting a folder into itself is refused.
+.TP
+.B Delete
+move the selected entries to the trash
+.TP
+.B F2
+rename the selected entry
+.TP
+.B Alt+F
+make a new folder
+.TP
+.B Ctrl+H
+show or hide hidden files (names that start with a dot)
+.TP
+.BR Alt+Left ", " Alt+Up " or " Backspace ", " Alt+Home
+back, up, home
+.TP
+.B Ctrl+L
+type a path (\(ti is the home folder)
+.TP
+.BR F5 ", " Ctrl+R
+read the folder again (Files also does this by itself when the folder
+changes)
+.PP
+Each button also has an Alt+letter shortcut: the underlined letter.
+.SH OPTIONS
+The options do what the window's actions do, without a window.
+.TP
+.BI \-\-list " FOLDER"
+Write what the window shows for
+.IR FOLDER ,
+one tab\-separated line per entry: kind
+.RB ( folder ", " application ", " file ", " broken\-link
+or
+.BR other ),
+name, size, time of last change and description. With
+.BR \-\-all ,
+hidden entries too.
+.TP
+.BI \-\-open " PATH"
+Open
+.I PATH
+as a double click does.
+.TP
+.BI \-\-copy " SOURCE... FOLDER" "\fR, \fP\-\-move" " SOURCE... FOLDER"
+Copy or move into
+.I FOLDER
+as Paste does, with
+.BR cp (1)
+and
+.BR mv (1).
+.TP
+.BI \-\-trash " PATH..."
+Move to the trash (the freedesktop.org trash,
+.IR ~/.local/share/Trash ).
+.TP
+.BI \-\-new\-folder " FOLDER NAME" "\fR, \fP\-\-rename" " PATH NAME"
+Make a folder, or rename an entry in its folder. An existing entry is
+never replaced.
+.TP
+.BR \-h ", " \-\-help
+Print a summary of the usage.
+.SH EXIT STATUS
+.TP
+.B 0
+success
+.TP
+.B 1
+an action failed; the reason is on standard error
+.TP
+.B 2
+wrong usage
+.SH FILES
+.TP
+.I ~/.config/user\-dirs.dirs
+where Documents and Downloads are
+.TP
+.I ~/.local/share/quasar/Applications
+the Applications place
+.TP
+.I /usr/share/quasaros/files
+the icons of the list
+.SH NOTES
+Not done yet: browsing and emptying the trash, a menu on the right mouse
+button, dragging, the clipboard of other applications, searching, and
+thumbnails. Files takes the session's appearance when it starts.
+.SH SEE ALSO
+.BR quasar (1),
+.BR quasar-app-entries (1),
+.BR quasaros-session (1),
+.BR quasaros-settings (1)

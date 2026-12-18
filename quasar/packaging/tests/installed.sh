@@ -154,6 +154,39 @@ sh_ --print about > "$W/about" 2>&1 && grep -qx "desktop: $(dpkg-query -W -f '${
 sh_ --print display >/dev/null 2>&1; [ $? -eq 3 ] && ok || bad "--print display without a Wayland session is status 3"
 sh_ >/dev/null 2>&1 && bad "the window opens without a display" || ok
 rm -r "$W/shome"
+# Files (desktop/files): installed with the session, in the launcher, and
+# the session's default for folders.
+[ -x /usr/bin/quasaros-files ] && ok || bad "quasaros-files missing"
+grep -qx 'Exec=quasaros-files %f' /usr/share/applications/quasaros-files.desktop && ok || bad "Files desktop entry"
+[ -f /usr/share/icons/hicolor/scalable/apps/quasaros-files.svg ] && ok || bad "Files icon"
+for i in folder application file; do
+    [ -f /usr/share/quasaros/files/$i.svg ] && ok || bad "Files icon $i.svg"
+done
+for v in dark light; do
+    grep -qx 'inode/directory=quasaros-files.desktop' /usr/share/quasaros/xdg/$v/quasaros-mimeapps.list && ok || bad "$v quasaros-mimeapps.list"
+done
+if command -v gio >/dev/null 2>&1; then
+    # GLib reads <desktop>-mimeapps.list from XDG_CONFIG_DIRS, as the
+    # session sets them. (Outside the session GLib may still pick Files, as
+    # the only registered handler; that is not checked.) A user's own
+    # choice in ~/.config/mimeapps.list wins over the session's.
+    gm() { env -i PATH=/usr/bin:/bin HOME="$W/fhome" XDG_CURRENT_DESKTOP=QuasarOS:wlroots \
+        XDG_CONFIG_DIRS=/usr/share/quasaros/xdg/dark:/etc/xdg gio mime inode/directory 2>&1 | head -1; }
+    mkdir -p "$W/fhome/.config" "$W/fhome/.local/share/applications"
+    case $(gm) in *": quasaros-files.desktop") ok ;; *) bad "GLib does not open folders with Files in the session: $(gm)" ;; esac
+    printf '[Desktop Entry]\nType=Application\nName=Other\nExec=true %%f\nMimeType=inode/directory;\n' \
+        > "$W/fhome/.local/share/applications/other-files.desktop"
+    printf '[Default Applications]\ninode/directory=other-files.desktop\n' > "$W/fhome/.config/mimeapps.list"
+    case $(gm) in *": other-files.desktop") ok ;; *) bad "the user's own folder handler does not win: $(gm)" ;; esac
+else
+    echo "SKIP: gio (libglib2.0-bin) not installed; the folder default was not resolved by GLib"
+fi
+mkdir -p "$W/fhome/d/sub" && printf abc > "$W/fhome/d/a.txt"
+fl() { env -i PATH=/usr/bin:/bin HOME="$W/fhome" TZ=UTC quasaros-files "$@"; }
+out=$(fl --list "$W/fhome/d" 2>&1)
+printf '%s\n' "$out" | grep -q "^folder	sub	" && printf '%s\n' "$out" | grep -q "	a.txt	3 bytes	" && ok || { bad "installed quasaros-files --list"; echo "$out"; }
+fl "$W/fhome/d" >/dev/null 2>&1 && bad "the Files window opens without a display" || ok
+rm -r "$W/fhome"
 
 # Integration: binfmt_misc.
 B=/proc/sys/fs/binfmt_misc
@@ -192,6 +225,8 @@ for f in /usr/bin/quasar /usr/bin/quasar-cc /usr/bin/quasar-ncc /usr/lib/quasar 
          /usr/share/doc/quasar-emulator /usr/bin/quasar-app-entries /usr/lib/systemd/user/quasar-app-entries.service \
          /usr/lib/systemd/user/quasar-app-entries.path /etc/systemd/user/default.target.wants/quasar-app-entries.service \
          /etc/systemd/user/default.target.wants/quasar-app-entries.path /usr/bin/quasaros-session /usr/bin/quasaros-theme \
+         /usr/bin/quasaros-settings /usr/bin/quasaros-files /usr/share/applications/quasaros-files.desktop \
+         /usr/share/icons/hicolor/scalable/apps/quasaros-files.svg \
          /usr/libexec/quasaros /usr/share/quasaros /usr/share/themes/QuasarOS-Dark /etc/quasaros \
          /usr/lib/systemd/system/greetd.service.d/quasaros.conf /usr/share/wayland-sessions/quasaros.desktop \
          /usr/lib/systemd/user/waybar.service.d /usr/lib/systemd/user/mako.service.d; do
