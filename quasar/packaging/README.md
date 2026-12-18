@@ -112,6 +112,10 @@ checks:
    `gio` is installed) opens folders with Files in the session's
    environment and that a user's own choice in `~/.config/mimeapps.list`
    wins, that `--list` lists a folder, and that
+   the window does not open without a display. And that QuasarOS
+   Launcher and its manual page are installed, that the package depends
+   on `libgtk4-layer-shell0` and no longer on `fuzzel`, that `--list`
+   and `--search` find the installed Settings and Files entries, and that
    the window does not open without a display.
 8. With binfmt-support, binfmt_misc mounted:
    - the postinst registered `quasar-macho` with the right interpreter;
@@ -144,8 +148,8 @@ committed with this record.
 | Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 35, 17, 87 passed |
 | Quasar build: install tests | 25 passed |
 | Quasar build: integration tests | 30 passed, including the 3 checks of the live registration (binfmt_misc was mounted in this chroot; where it is not, they are skipped here and the package tests below make them) |
-| Quasar build: desktop tests | `test_entry` 71, `test_theme` 37, `test_settings` 129, `test_files` 113, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 67, `units.sh` 35, `settings.sh` 81, `files.sh` 95 passed |
-| Package tests (§3) | 106 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package with its sound dependencies, QuasarOS Settings and QuasarOS Files with GLib's folder default, and the live binfmt_misc registration) |
+| Quasar build: desktop tests | `test_entry` 76, `test_theme` 37, `test_settings` 129, `test_files` 113, `test_launcher` 75, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 73, `units.sh` 35, `settings.sh` 81, `files.sh` 98, `launcher.sh` 71 passed |
+| Package tests (§3) | 115 passed, 0 failed, none skipped (including the registry and desktop entries with bundles in the user's, `/usr/local` and `/usr/lib` directories, the session package with its sound dependencies, QuasarOS Settings, QuasarOS Files with GLib's folder default, QuasarOS Launcher, and the live binfmt_misc registration) |
 | Repository tests (§5) | 29 passed, 0 failed |
 
 Lintian reports only errors of one kind, in every package: `bogus-mail-host`,

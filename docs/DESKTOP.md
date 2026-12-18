@@ -32,7 +32,7 @@ They are done in order. Each one ends with tests and a verification record.
 | D3 System controls | network (NetworkManager) and audio (PipeWire) controls in the panel; notification of new applications | Done (§6) |
 | D4 Settings | QuasarOS Settings, a GTK 4 application in NovaC: appearance, displays, network, sound, applications, about | Done (§7) |
 | D5 Files | QuasarOS Files, a GTK 4 file manager in NovaC; opening a `.app` bundle in it runs it with Quasar | Done (§8) |
-| D6 Launcher | `quasaros-launcher`, a GTK 4 launcher in NovaC replacing fuzzel: search, macOS applications marked with what Quasar reports, keyboard first (DD-11) | In progress: D6a done |
+| D6 Launcher | `quasaros-launcher`, a GTK 4 launcher in NovaC replacing fuzzel: search, macOS applications marked with what Quasar reports, keyboard first (DD-11) | Done (§9) |
 | D7 Dock | `quasaros-dock`, a GTK 4 dock in NovaC: pinned and running applications, from the compositor's window list (DD-11) | Planned |
 
 ## 2. Decisions
@@ -562,6 +562,7 @@ They are done in order. Each one ends with tests and a verification record.
     bundle; its foot runs with `--app-id quasar.<identifier>`, checked
     on the process; D7 checks it again in the compositor's window list),
     records. fuzzel removed.
+    **Done (2026-12-18):** record in §9.
   - D7a: `desktop/wayland/` (protocol tables built at start-up, the
     toplevel manager), with a test client run under headless labwc that
     lists, activates and closes windows; negative cases (no such
@@ -911,3 +912,61 @@ the run above:
 
 **Known limits:** the ones under "Planned, not offered" in DD-10. Files'
 text is English only.
+
+## 9. D6 verification record
+
+The record below is from 2026-12-18. It covers one run of the package build
+(`quasar/packaging/README.md` §4) and one run of the image test
+(`docs/IMAGE.md` §5) on the tree as committed with this record (c5667da;
+the record itself was added afterwards). The chroot was D5's, with
+`libgtk4-layer-shell-dev` added; the harness programs installed for
+D6b's screenshots (labwc, grim, wtype, foot and their dependencies) were
+purged before the run.
+
+| Check | Result |
+|---|---|
+| `desktop/tests/test_launcher.nc`: joining entries and bundles, reasons, search scores and order, the usage file, a row's icon and detail line, moving the selection | 75 passed |
+| `desktop/tests/launcher.sh`: `quasaros-launcher` without a window, with stand-in `quasar` and `foot` and entries GIO must hide: `--list`, `--search`, `--launch` (native and macOS, with app IDs; applications that cannot run; unknown and hidden IDs; without foot), usage counts (corrupt file, unwritable state), bad options, no window without a display | 71 passed |
+| `desktop/tests/test_entry.nc`, `run.sh`, `files.sh` (app IDs, `StartupWMClass`, Files' identifier lookup) | 76, 62, 98 passed |
+| `desktop/tests/session.sh`: Super+Space, the panel's button and the menu's "Applications" start the launcher, nothing names fuzzel, the launcher list's colours | 73 passed |
+| Package tests: the launcher, its manual page, the `libgtk4-layer-shell0` dependency and no `fuzzel`, `--list` and `--search` against the installed entries, no window without a display | part of 115 passed |
+| Image, boot 1 (guest checks) | 140 passed |
+| Image, boot 2 (guest checks) | 144 passed |
+| Image, host-side checks (now also the launcher's list and selected row) | 45 passed |
+
+**What the image test does** for D6, in both boots: checks that fuzzel is
+not installed; opens the launcher with Super+Space, closes it with a
+second Super+Space and opens it again; types `hello`, dumps the screen
+and presses Enter; checks that foot runs `foot --title Hello --app-id
+quasar.org.quasaros.test.hello --hold quasar run
+/usr/local/lib/quasar/Applications/Hello.app`, that the launcher has
+closed, and that the start was counted (1 after boot 1, 2 after boot 2).
+Settings' Open button and Files are checked to start the bundle under the
+same app ID.
+
+The launcher's screen dumps were also looked at by eye. They show it
+centred below the panel, in dark (boot 1) and light (boot 2), with
+`hello` in the search field and one row, Hello, selected, marked
+"macOS", with the bundle's icon. The development screenshots in headless
+labwc (D6b) also showed the full list, a search with several matches and
+the program's output in foot after Enter.
+
+**Findings.** The work found the following, each fixed before the run
+above:
+- Settings' Open button ran `quasar open ''` for a bundle without an
+  identifier; it now opens the bundle by name.
+- Bundles started from Files, Settings and the launcher all ran in foot
+  with the same app ID; each now has its own (`quasar.<identifier>`).
+- The tests of `files.sh` and `launcher.sh` that run without foot failed
+  wherever foot is installed in `/usr/bin`, which their `PATH` keeps;
+  they are now skipped there, and say so.
+- The first package build gave a new lintian warning: a line of
+  `quasaros-session`'s description was longer than 80 characters.
+
+**Not checked:** closing the launcher by clicking elsewhere (no pointer
+in the tests), the app ID as the compositor reports it (D7a lists the
+compositor's windows), and the launcher on a compositor without
+wlr-layer-shell.
+
+**Known limits:** no categories (search replaces them), no pinning (D7),
+English only.
