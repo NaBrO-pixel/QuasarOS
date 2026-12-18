@@ -11,8 +11,8 @@ desktop stack and replace none of it.
 | `theme/` | `quasaros-theme`: shows and sets the appearance, dark or light (NovaC) | D2 |
 | `settings/` | `quasaros-settings`: QuasarOS Settings, a GTK 4 window (NovaC; see below) | D4 |
 | `files/` | `quasaros-files`: QuasarOS Files, a GTK 4 file manager (NovaC; see below) | D5 |
-| `launcher/` | `quasaros-launcher`: the application list and search of QuasarOS Launcher (NovaC; command line only so far, D6a; see below) | D6 |
-| `gtk/` | the GTK 4, GLib and GIO bindings Settings and Files share (`gtk.nc`) | D4, D5 |
+| `launcher/` | `quasaros-launcher`: QuasarOS Launcher, a GTK 4 search window over the applications (NovaC; built and tested, installed from D6c; see below) | D6 |
+| `gtk/` | the GTK 4, GLib and GIO bindings Settings, Files and Launcher share (`gtk.nc`), and gtk4-layer-shell's for Launcher (`layer.nc`) | D4, D5, D6 |
 | `session/` | the QuasarOS Wayland session: configuration, palettes, window themes, artwork, login screen (`session/README.md`) | D2 |
 | `common/` | glibc declarations shared by the programs (`sys.nc`) | D1, D2 |
 | `man/` | manual pages | D1, D2 |
@@ -32,8 +32,9 @@ make -C desktop NCC=/path/to/ncc test QUASAR=quasar/emulator/build/out/quasar
 make -C desktop NCC=/path/to/ncc install PREFIX=/usr/local
 ```
 
-Building `quasaros-settings` and `quasaros-files` needs GTK 4's development files (Debian:
-`libgtk-4-dev`). The tests need a built `quasar` (default: the emulator's
+Building `quasaros-settings`, `quasaros-files` and `quasaros-launcher`
+needs GTK 4's development files (Debian: `libgtk-4-dev`); the launcher
+also needs gtk4-layer-shell's (`libgtk4-layer-shell-dev`). The tests need a built `quasar` (default: the emulator's
 build directory).
 `desktop-file-validate` (Debian package `desktop-file-utils`) and
 `systemd-analyze` are used when installed; without them those checks are
@@ -178,24 +179,43 @@ default for folders through `session/xdg/quasaros-mimeapps.list`.
 ## quasaros-launcher (in progress)
 
 ```bash
+quasaros-launcher
 quasaros-launcher --list
 quasaros-launcher --search WORD...
 quasaros-launcher --launch ID
 ```
 
-The application list of QuasarOS Launcher (`docs/DESKTOP.md` D6,
-DD-11): the desktop entries GIO would show, joined with `quasar list
---tsv` so that macOS applications carry Quasar's status, and bundles
-without an entry (including those Quasar cannot run, with the reason).
-Each output line: ID, name, `native` or `macos`, `runs` or the reason,
-starts from the launcher. `--launch` starts an application and counts
-the start in `~/.local/state/quasaros/launcher-uses`.
+QuasarOS Launcher (`docs/DESKTOP.md` D6, DD-11; `quasaros-launcher(1)`).
+Without an option it opens a search window over the applications, or
+closes it when it is open. On labwc (wlr-layer-shell) the window is an
+overlay in the middle of the screen; elsewhere an ordinary window.
 
-The window, the session's keys and the package come in D6b and D6c; until
-then the program is built and tested but not installed.
+The applications are the desktop entries GIO would show, joined with
+`quasar list --tsv` so that macOS applications carry Quasar's status,
+and bundles without an entry (including those Quasar cannot run, listed
+dimmed with the reason). Typing searches; Up, Down and Page Up/Down move;
+Enter or a click starts; Escape, or another window becoming active,
+closes. Each start is counted in `~/.local/state/quasaros/launcher-uses`
+and the most started come first.
+
+A macOS application runs in foot with `quasar run BUNDLE` and the app ID
+`quasar.<identifier>` (`quasar.app-<name>` without one), as Files and
+Settings start it, so that a dock (D7) can tell Quasar's programs apart.
+Desktop entries from `quasar-app-entries` name the same ID in
+`StartupWMClass`.
+
+`--list` and `--search` write one line per application: ID, name,
+`native` or `macos`, `runs` or the reason, starts from the launcher.
+`--launch` starts one and counts the start.
+
+The session's key (Super+Space), the panel button and the package come in
+D6c; until then the program is built and tested but not installed.
 
 | File | What |
 | --- | --- |
-| `launcher/model.nc` | pure: joining entries and bundles, reasons, search scores and order, the usage file |
-| `launcher/system.nc` | GIO's desktop entries, `quasar list --tsv`, the usage file, starting an application |
+| `launcher/model.nc` | pure: joining entries and bundles, reasons, search scores and order, the usage file, what a row shows |
+| `launcher/system.nc` | GIO's desktop entries and icons, `quasar list --tsv`, the usage file, starting an application |
+| `launcher/ui.nc` | the window and its keys |
 | `launcher/main.nc` | the options |
+| `launcher/quasaros-launcher.1` | the manual page |
+| `gtk/layer.nc` | gtk4-layer-shell 1.0 (MIT): the window as an overlay |

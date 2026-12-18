@@ -103,9 +103,9 @@ called() {
 
 # ---- usage ----------------------------------------------------------------------------
 
-expect "help" 0 out "usage: quasaros-launcher --list" -- --help
+expect "help" 0 out "Without an option it opens the launcher window" -- --help
 expect "-h" 0 out "--search WORD..." -- -h
-expect "no option (no window yet)" 2 out "usage: quasaros-launcher --list" --
+expect "no option, no display" 1 err "Failed to open display" --
 expect "unknown option" 2 err "unknown option: --bogus" -- --bogus
 expect "--list with an argument" 2 err "--list takes no arguments" -- --list x
 expect "--search alone" 2 err "--search needs WORD..." -- --search
@@ -187,7 +187,13 @@ hasnt "failed starts are not counted" "$W/home/.local/state/quasaros/launcher-us
 expect "launch an unknown ID" 1 err "no application has the ID nothing.desktop" -- --launch nothing.desktop
 expect "launch a hidden entry" 1 err "no application has the ID hidden.desktop" -- --launch hidden.desktop
 rm "$W/bin/foot"
-expect "launch a bundle without foot" 1 err "The terminal, foot, is not installed." -- --launch "quasar:$W/apps/Tool.app"
+# PATH keeps /usr/bin and /bin, so this case needs a system without foot
+# there (the build chroot; not a machine with the session).
+if [ -x /usr/bin/foot ] || [ -x /bin/foot ]; then
+    echo "skipped: launch a bundle without foot (foot is installed in /usr/bin)"
+else
+    expect "launch a bundle without foot" 1 err "The terminal, foot, is not installed." -- --launch "quasar:$W/apps/Tool.app"
+fi
 printf '#!/bin/sh\necho "foot $* [in $(pwd)]" >> "%s/calls"\n' "$W" > "$W/bin/foot" && chmod +x "$W/bin/foot"
 
 # A corrupt usage file is read as far as it is good, and rewritten.

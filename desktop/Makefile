@@ -2,12 +2,13 @@
 # `make -C desktop`.
 #
 # Needs: GNU make, NovaC's `ncc`, glibc, sed and, for quasaros-settings and
-# quasaros-files, GTK 4 (Debian: libgtk-4-dev; quasaros-launcher needs its
-# GIO). Everything is written under $(OUT).
+# quasaros-files, GTK 4 (Debian: libgtk-4-dev), and for quasaros-launcher
+# also gtk4-layer-shell (libgtk4-layer-shell-dev). Everything is written
+# under $(OUT).
 #
 #   make            build quasar-app-entries, quasaros-theme, quasaros-settings,
-#                   quasaros-files, quasaros-launcher (D6a: no window yet, not
-#                   installed) and the two appearance variants of the
+#                   quasaros-files, quasaros-launcher (D6b: not installed
+#                   yet) and the two appearance variants of the
 #                   session (session/)
 #   make test QUASAR=path/to/quasar
 #                   unit tests, tests/run.sh, tests/theme.sh,
@@ -54,12 +55,14 @@ THEME := $(wildcard $(HERE)/theme/*.nc) $(COMMON)
 GTK := $(wildcard $(HERE)/gtk/*.nc)
 SETTINGS := $(wildcard $(HERE)/settings/*.nc) $(GTK) $(HERE)/entries/entry.nc $(HERE)/theme/theme.nc $(COMMON)
 FILES := $(wildcard $(HERE)/files/*.nc) $(GTK) $(HERE)/theme/theme.nc $(COMMON)
-LAUNCHER := $(wildcard $(HERE)/launcher/*.nc) $(HERE)/entries/entry.nc $(HERE)/files/system.nc \
-	$(HERE)/files/model.nc $(COMMON)
-GIO_LIBS ?= -lgio-2.0 -lgobject-2.0 -lglib-2.0
+LAUNCHER := $(wildcard $(HERE)/launcher/*.nc) $(GTK) $(HERE)/entries/entry.nc $(HERE)/files/system.nc \
+	$(HERE)/files/model.nc $(HERE)/theme/theme.nc $(COMMON)
 # quasaros-settings and quasaros-files call GTK 4 directly (gtk/gtk.nc,
 # DD-9, DD-10).
 GTK_LIBS ?= -lgtk-4 -lgobject-2.0 -lgio-2.0 -lglib-2.0
+# quasaros-launcher also uses gtk4-layer-shell (gtk/layer.nc, DD-11),
+# linked before GTK so that it is loaded before libwayland-client.
+LAYER_LIBS ?= -lgtk4-layer-shell
 
 # The session's appearance: every template in session/xdg is filled once
 # per palette in session/palette (NAME=#rrggbb gives @NAME@ and, without
@@ -98,10 +101,10 @@ $(OUT)/test_files: $(HERE)/tests/test_files.nc $(FILES) | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $< -o $@
 
-# quasaros-launcher (D6); D6a has the command-line modes, GIO only.
+# quasaros-launcher (D6): the window and the command-line modes.
 $(OUT)/quasaros-launcher: $(LAUNCHER) | check-ncc
 	@mkdir -p $(OUT)
-	$(NC) $(HERE)/launcher/main.nc $(GIO_LIBS) -o $@
+	$(NC) $(HERE)/launcher/main.nc $(LAYER_LIBS) $(GTK_LIBS) -o $@
 
 $(OUT)/test_launcher: $(HERE)/tests/test_launcher.nc $(LAUNCHER) | check-ncc
 	@mkdir -p $(OUT)

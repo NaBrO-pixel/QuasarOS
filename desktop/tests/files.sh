@@ -183,7 +183,13 @@ stand "$W/nobin" foot
 BIN=$W/nobin expect "open without quasar" 1 err "Quasar is not installed (package quasar-emulator)." -- --open "$D/Hello.app"
 rm "$W/nobin/foot"
 stand "$W/nobin" quasar
-BIN=$W/nobin expect "open without foot" 1 err "The terminal, foot, is not installed." -- --open "$D/Hello.app"
+# PATH keeps /usr/bin and /bin for cp and mv, so this case needs a system
+# without foot there (the build chroot; not a machine with the session).
+if [ -x /usr/bin/foot ] || [ -x /bin/foot ]; then
+    echo "skipped: open without foot (foot is installed in /usr/bin)"
+else
+    BIN=$W/nobin expect "open without foot" 1 err "The terminal, foot, is not installed." -- --open "$D/Hello.app"
+fi
 rm "$W/nobin/quasar"
 expect "open broken link" 1 err "No such file or directory" -- --open "$D/broken"
 expect "open special file" 1 err "not a file, folder or application" -- --open "$D/pipe"

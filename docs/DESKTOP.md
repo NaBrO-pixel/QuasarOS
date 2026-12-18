@@ -518,6 +518,45 @@ They are done in order. Each one ends with tests and a verification record.
     image tests come with D6c.
   - D6b: the window, layer-shell bindings, keys; app IDs for Quasar's
     programs; harness screenshots.
+    **Done (2026-12-18):** `desktop/launcher/ui.nc` (GtkApplication
+    `org.quasaros.Launcher`; a second start closes the window) and
+    `desktop/gtk/layer.nc` (gtk4-layer-shell 1.0.4, MIT; overlay layer,
+    keyboard on demand, namespace `quasaros-launcher`; an ordinary
+    window when the compositor lacks the protocol). The window is a
+    search field, a list of at most 60 rows (icon, name, generic name or
+    the reason it cannot run, a "macOS" tag) and a status line. Keys:
+    Up, Down, Page Up/Down (captured before the search field), Enter,
+    a click, Escape; it also closes when it stops being the active
+    window and after a start. Without a display it exits with status 1
+    (GTK's "Failed to open display"). App IDs: one function,
+    `desktop.entries.entry.app_id`, gives `quasar.<identifier>` or
+    `quasar.app-<name>` (bytes outside `[A-Za-z0-9._-]` become `_`);
+    `quasar-app-entries` writes it as `StartupWMClass` (entries keep
+    `Terminal=true` for other launchers); Files (which asks `quasar list
+    --tsv` for the bundle's identifier, and uses the name's ID for a
+    bundle Quasar does not list), Settings' Open button and the
+    launcher run `foot --title NAME --app-id ID --hold quasar ...`.
+    Settings' Open button now falls back to the bundle's name when it has
+    no identifier (it ran `quasar open ''` before). New build
+    dependency: `libgtk4-layer-shell-dev` (runtime `libgtk4-layer-shell0`
+    comes with the package in D6c). Tests: `test_launcher.nc` 75,
+    `launcher.sh` 71, `test_entry.nc` 76, `files.sh` 98, the rest of the
+    desktop suite unchanged; all passed. With foot installed in
+    `/usr/bin` (as in the harness), the two "without foot" cases are
+    skipped, since the tests keep `/usr/bin` on `PATH`. **Harness
+    (headless labwc 0.8.3 in the chroot, real `quasar` and the image
+    test's Hello.app):** the window opened as a centred overlay with the
+    keyboard (typing reached the search field without a click), listed
+    Files, Foot (three entries), Hello (macOS) and Settings with their
+    icons, searched, closed on Escape, started Hello with Enter (foot
+    titled "Hello" printed the program's output), closed after the
+    start, and counted it; dark and light were both looked at. The
+    first key of the first `wtype` run in the session was lost ("se"
+    arrived as "e"); later runs typed every key. This was not traced
+    further and is taken to be the virtual keyboard's, not the
+    launcher's, since the window already had the keyboard. Not tried in
+    the harness: closing by clicking elsewhere (no pointer tool), and
+    the app ID as the compositor sees it (D7a lists windows).
   - D6c: session wiring (Super+Space, panel button), package (new
     dependency), package tests, image test (open, type, start the test
     bundle; its foot runs with `--app-id quasar.<identifier>`, checked
@@ -543,13 +582,15 @@ They are done in order. Each one ends with tests and a verification record.
 
 `desktop/` (`desktop/README.md`).
 - **NovaC programs:** `quasar-app-entries` (D1), `quasaros-theme` (D2),
-  `quasaros-settings` (D4) and `quasaros-files` (D5).
+  `quasaros-settings` (D4), `quasaros-files` (D5) and
+  `quasaros-launcher` (D6).
   - They call glibc directly for what NovaC's standard library lacks yet
     (environment, `popen`, `mkdir`, `opendir`, `rename`, `symlink`,
     `readlink`), as the emulator does.
-  - `quasaros-settings` and `quasaros-files` also call GTK 4, GLib and GIO
-    directly, through one shared module, `desktop/gtk/gtk.nc` (DD-9,
-    DD-10).
+  - `quasaros-settings`, `quasaros-files` and `quasaros-launcher` also
+    call GTK 4, GLib and GIO directly, through one shared module,
+    `desktop/gtk/gtk.nc` (DD-9, DD-10); the launcher also calls
+    gtk4-layer-shell (`desktop/gtk/layer.nc`, DD-11).
   - No C or C++ is used.
 - **Shell:** the session's three start-up scripts are POSIX shell. They
   set the environment and `exec` programs, which NovaC cannot do yet

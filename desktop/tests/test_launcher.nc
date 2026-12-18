@@ -162,6 +162,30 @@ int main(void) {
     model.parse_uses(ctls, &mut empty);
     that(empty.len() == 0, "an ID with a control character");
 
+    // ---- what the window shows
+    model.App plain = model.app("x.desktop", "X", "", "", "");
+    str_eq(model.icon_name(&plain), "application-x-executable", "default icon");
+    plain.icon = model.owned("org.example.X");
+    str_eq(model.icon_name(&plain), "org.example.X", "the entry's icon");
+    str_eq(model.detail(&plain).as_str(), "", "no generic name");
+    plain.generic = model.owned("Viewer");
+    str_eq(model.detail(&plain).as_str(), "Viewer", "generic name");
+    model.App mac = model.app("quasar:/A.app", "A", "", "", "/A.app");
+    mac.status = model.owned("x86_64");
+    str_eq(model.detail(&mac).as_str(), "macOS application", "a bundle without a generic name");
+    mac.generic = model.owned("Game");
+    str_eq(model.detail(&mac).as_str(), "Game", "a bundle's generic name");
+    mac.status = model.owned("arm64 only");
+    str_eq(model.detail(&mac).as_str(), "Quasar cannot run it: arm64 only.", "the reason comes first");
+    that(model.move_selection(0, 5, 1) == 1, "down");
+    that(model.move_selection(4, 5, 1) == 4, "down stops at the end");
+    that(model.move_selection(0, 5, -1) == 0, "up stops at the start");
+    that(model.move_selection(3, 5, -1) == 2, "up");
+    that(model.move_selection(1, 5, 10) == 4, "page down");
+    that(model.move_selection(3, 5, -10) == 0, "page up");
+    that(model.move_selection(9, 5, 0) == 4, "a row past the end");
+    that(model.move_selection(0, 0, 1) == 0, "empty list");
+
     unsafe {
         io.println("test_launcher: {} passed, {} failed", PASSED, FAILED);
         return FAILED == 0 ? 0 : 1;

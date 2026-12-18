@@ -1,0 +1,140 @@
+.\" quasaros-launcher(1), QuasarOS desktop milestone D6 (docs/DESKTOP.md).
+.TH QUASAROS-LAUNCHER 1 2026-12-18 "QuasarOS 0.1.0-dev" "QuasarOS"
+.SH NAME
+quasaros-launcher \- the QuasarOS application launcher
+.SH SYNOPSIS
+.B quasaros-launcher
+.br
+.B quasaros-launcher \-\-list
+.br
+.B quasaros-launcher \-\-search
+.IR WORD ...
+.br
+.B quasaros-launcher \-\-launch
+.I ID
+.SH DESCRIPTION
+Without an option,
+.B quasaros-launcher
+opens the launcher window: a search field over the applications, best
+match first. Started again while the window is open, it closes the
+window, so one key binding opens and closes it.
+.PP
+On a Wayland compositor that offers the wlr\-layer\-shell protocol
+(labwc does), the window is drawn above the other windows in the middle
+of the screen, without a border from the compositor. Elsewhere it is an
+ordinary window.
+.PP
+The applications are the desktop entries other freedesktop.org launchers
+show (the same rules for
+.BR NoDisplay ,
+.BR Hidden ,
+.BR OnlyShowIn ,
+.B NotShowIn
+and
+.BR TryExec ),
+and the macOS applications (.app bundles) that
+.B quasar list
+finds. A bundle with an entry from
+.BR quasar\-app\-entries (1)
+is listed once. macOS applications are marked
+.BR macOS .
+One that Quasar cannot run is listed dimmed with the reason, and is not
+started.
+.PP
+A search matches the name, the generic name ("Terminal"), the keywords
+and a bundle's identifier; every word must match, ignoring the case of
+ASCII letters. With an empty search the list holds every application.
+Applications that can run come before those that cannot, then those
+started most often from the launcher, then the rest by name.
+.PP
+A macOS application runs with
+.B quasar run
+in a terminal,
+.BR foot (1),
+whose Wayland application ID is
+.BI quasar. IDENTIFIER
+(the bundle identifier; without one,
+.BI quasar.app\- NAME\fR).
+Other applications start as their desktop entry says.
+.SH KEYS
+.TP
+typing
+searches
+.TP
+.BR Up ", " Down ", " "Page Up" ", " "Page Down"
+move the selection
+.TP
+.B Enter
+start the selected application (a click starts the one clicked)
+.TP
+.B Escape
+close the window
+.PP
+The window also closes when another window becomes active, and after it
+has started an application.
+.SH OPTIONS
+.TP
+.B \-\-list
+Write every application, in the order of an empty search, and open no
+window. Each line holds, separated by tabs: the ID (the desktop file ID,
+or
+.BI quasar: PATH
+for a bundle without an entry), the name,
+.B native
+or
+.BR macos ,
+.B runs
+or the reason it cannot, and the number of starts from the launcher.
+.TP
+.BI \-\-search " WORD" ...
+Write the applications matching every
+.IR WORD ,
+best first, as
+.B \-\-list
+does.
+.TP
+.BI \-\-launch " ID"
+Start the application with
+.I ID
+and count the start.
+.TP
+.BR \-h ", " \-\-help
+Print a summary of the usage.
+.SH EXIT STATUS
+.TP
+.B 0
+success
+.TP
+.B 1
+the window could not be opened (no display), the application could not
+be started, or no application has that ID; the reason is on standard
+error
+.TP
+.B 2
+wrong usage
+.SH ENVIRONMENT
+.TP
+.B XDG_CURRENT_DESKTOP
+the desktop names for
+.B OnlyShowIn
+and
+.B NotShowIn
+.TP
+.B XDG_STATE_HOME
+where the start counts are kept (an absolute path; by default
+.IR ~/.local/state )
+.SH FILES
+.TP
+.I $XDG_STATE_HOME/quasaros/launcher\-uses
+how often each application was started from the launcher: one line per
+application, its count (at most a million), a tab and its ID
+.SH NOTES
+Not done yet: categories (the search replaces them), pinning to a dock,
+and opening the window on a chosen screen. The launcher takes the
+session's appearance when it starts.
+.SH SEE ALSO
+.BR foot (1),
+.BR quasar (1),
+.BR quasar\-app\-entries (1),
+.BR quasaros\-files (1),
+.BR quasaros\-session (1)

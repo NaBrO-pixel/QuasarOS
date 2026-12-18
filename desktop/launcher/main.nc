@@ -1,6 +1,7 @@
 // desktop.launcher.main: quasaros-launcher, the QuasarOS application
 // launcher (docs/DESKTOP.md D6, DD-11).
 //
+//     quasaros-launcher
 //     quasaros-launcher --list
 //     quasaros-launcher --search WORD...
 //     quasaros-launcher --launch ID
@@ -11,11 +12,11 @@
 // times started from the launcher (tab-separated). --launch starts the
 // application with that ID and counts the start.
 //
-// The window (D6b) is not written yet: without an option the program
-// prints its usage and exits with status 2.
+// Without an option it opens the launcher window (desktop.launcher.ui);
+// started again while the window is open, it closes the window.
 //
-// Exit status: 0; 1 the application could not be started, or no
-// application has that ID; 2 usage.
+// Exit status: 0; 1 the window could not be opened, the application could
+// not be started, or no application has that ID; 2 usage.
 @mode(controlled) module desktop.launcher.main;
 import std.env;
 import std.io;
@@ -24,17 +25,21 @@ import alloc.vec.{Vec};
 import std.heap.{Heap};
 import desktop.launcher.model;
 import desktop.launcher.system;
+import desktop.launcher.ui;
 
 constexpr i32 FAILED = 1;
 constexpr i32 USAGE = 2;
 
 void usage() {
-    io.println("usage: quasaros-launcher --list");
+    io.println("usage: quasaros-launcher");
+    io.println("       quasaros-launcher --list");
     io.println("       quasaros-launcher --search WORD...");
     io.println("       quasaros-launcher --launch ID");
     io.println("");
     io.println("The applications QuasarOS Launcher offers: desktop entries, and the macOS");
     io.println("applications Quasar finds, with whether Quasar can run them.");
+    io.println("");
+    io.println("Without an option it opens the launcher window, or closes it when it is open.");
     io.println("");
     io.println("  --list            every application, in the launcher's order");
     io.println("  --search WORD...  the applications matching every WORD, best first");
@@ -92,7 +97,11 @@ i32 launch(str id) {
 
 int main(void) {
     usize n = env.args_len();
-    if (n < 2) { usage(); return USAGE; }
+    if (n < 2) {
+        Vec<String<Heap>, Heap> args = Vec::<String<Heap>, Heap>.with(Heap.new());
+        args.push(model.owned(env.arg(0).unwrap()));
+        return ui.run(&args) == 0 ? 0 : FAILED;
+    }
     str<'static> opt = env.arg(1).unwrap();
     if (opt == "-h" || opt == "--help") {
         if (n > 2) return bad_usage("--help takes no arguments");

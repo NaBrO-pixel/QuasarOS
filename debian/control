@@ -5,6 +5,7 @@ Maintainer: QuasarOS developers <quasaros-maintainers@invalid>
 Build-Depends: debhelper-compat (= 13),
                novac (>= 0.3.0~dev),
                libgtk-4-dev,
+               libgtk4-layer-shell-dev,
                clang-18 <!nocheck>,
                lld-18 <!nocheck>,
                desktop-file-utils <!nocheck>,

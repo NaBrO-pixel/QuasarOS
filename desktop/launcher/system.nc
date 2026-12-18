@@ -39,6 +39,8 @@ extern "C" {
     const c_char** g_desktop_app_info_get_keywords(c_void* info);
     c_void* g_desktop_app_info_get_string(c_void* info, const c_char* key);
     c_void* g_desktop_app_info_new(const c_char* desktop_id);
+    c_void* g_app_info_get_icon(c_void* info);
+    c_void* g_icon_to_string(c_void* icon);
     c_int g_app_info_launch(c_void* info, c_void* files, c_void* context, c_void** error);
 }
 
@@ -88,8 +90,17 @@ public void entries(Vec<model.App, Heap>& out) {
                     bundle.push_str(ffi.to_str(ptr_cast::<const c_char*>(b)));
                     g_free(b);
                 }
-                out->push(model.app(text(g_app_info_get_id(info)), text(g_app_info_get_name(info)),
-                                    text(g_desktop_app_info_get_generic_name(info)), kw.as_str(), bundle.as_str()));
+                model.App a = model.app(text(g_app_info_get_id(info)), text(g_app_info_get_name(info)),
+                                        text(g_desktop_app_info_get_generic_name(info)), kw.as_str(), bundle.as_str());
+                c_void* icon = g_app_info_get_icon(info);  // owned by info
+                if (icon != null) {
+                    c_void* t = g_icon_to_string(icon);
+                    if (t != null) {
+                        a.icon.push_str(ffi.to_str(ptr_cast::<const c_char*>(t)));
+                        g_free(t);
+                    }
+                }
+                out->push(a);
             }
             g_object_unref(info);
         }

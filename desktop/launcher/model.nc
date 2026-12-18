@@ -28,11 +28,13 @@ public struct App {
     public String<Heap> identifier;  // its CFBundleIdentifier, or ""
     public String<Heap> status;      // Quasar's status ("x86_64", "shadowed", a reason), or ""
     public u32 uses;                 // times started from the launcher
+    public String<Heap> icon;        // the entry's icon (g_icon_to_string), or ""
 }
 
 public App app(str id, str name, str generic, str keywords, str bundle) {
     return App{.id = owned(id), .name = owned(name), .generic = owned(generic), .keywords = owned(keywords),
-               .bundle = owned(bundle), .identifier = owned(""), .status = owned(""), .uses = 0};
+               .bundle = owned(bundle), .identifier = owned(""), .status = owned(""), .uses = 0,
+               .icon = owned("")};
 }
 
 // Whether a is a macOS application.
@@ -53,6 +55,35 @@ public String<Heap> reason(const App& a) {
     r.push_str(s);
     r.push('.');
     return r;
+}
+
+// ---- How the window shows an application --------------------------------------
+
+// The icon the window shows: the entry's, else a generic program icon.
+public str icon_name(const App& a) {
+    return a->icon.len() > 0 ? a->icon.as_str() : "application-x-executable";
+}
+
+// The line under the name: why a cannot be started; else its generic name
+// ("Terminal"), or "macOS application" for a bundle without one; else "".
+public String<Heap> detail(const App& a) {
+    if (!runnable(a)) return reason(a);
+    if (a->generic.len() > 0) return owned(a->generic.as_str());
+    return owned(macos(a) ? "macOS application" : "");
+}
+
+// The row selected after moving by delta (Up -1, Down +1, Page Up/Down
+// more) from row current in a list of n rows; it stops at either end.
+// n == 0 gives 0.
+public usize move_selection(usize current, usize n, i32 delta) {
+    if (n == 0) return 0;
+    usize c = current < n ? current : n - 1;
+    if (delta < 0) {
+        usize d = usize(-delta);
+        return d > c ? 0 : c - d;
+    }
+    usize d = usize(delta);
+    return d >= n - c ? n - 1 : c + d;
 }
 
 // ---- Joining with Quasar's list ---------------------------------------------

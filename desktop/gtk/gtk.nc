@@ -24,6 +24,8 @@ public constexpr c_int SELECTION_MULTIPLE = 3;
 public constexpr c_int ELLIPSIZE_MIDDLE = 2;
 public constexpr c_int ELLIPSIZE_END = 3;
 public constexpr c_int ALIGN_END = 2;
+public constexpr c_int SELECTION_SINGLE = 1;
+public constexpr c_int PHASE_CAPTURE = 1;
 
 extern "C" {
     // GLib and GObject
@@ -146,6 +148,20 @@ extern "C" {
     c_void* g_file_monitor_directory(c_void* file, c_int flags, c_void* cancellable, c_void** error);
     c_int g_file_monitor_cancel(c_void* monitor);
     void g_error_free(c_void* err);
+
+    // Used by QuasarOS Launcher
+    void g_application_quit(c_void* app);
+    void gtk_window_destroy(c_void* win);
+    void gtk_window_set_resizable(c_void* win, c_int r);
+    c_int gtk_window_is_active(c_void* win);
+    c_void* g_icon_new_for_string(const c_char* s, c_void** error);
+    c_void* gtk_image_new_from_gicon(c_void* icon);
+    c_void* gtk_image_new_from_icon_name(const c_char* name);
+    c_void* gtk_list_box_get_selected_row(c_void* lb);
+    c_int gtk_list_box_row_get_index(c_void* row);
+    void gtk_event_controller_set_propagation_phase(c_void* c, c_int phase);
+    void gtk_viewport_scroll_to(c_void* viewport, c_void* w, c_void* scroll);
+    void gtk_entry_set_placeholder_text(c_void* e, const c_char* text);
 }
 
 // The type of a "clicked", "toggled" or "value-changed" handler.
@@ -621,4 +637,81 @@ public void unwatch(c_void* m) {
 public void set_title(c_void* win, str title) {
     u8[TEXT_MAX] b = {};
     unsafe { gtk_window_set_title(win, cstr(title, &mut b)); }
+}
+
+// ---- Used by QuasarOS Launcher -------------------------------------------------
+
+public void quit(c_void* app) { unsafe { g_application_quit(app); } }
+public void destroy(c_void* win) { unsafe { gtk_window_destroy(win); } }
+public void fixed_size(c_void* win) { unsafe { gtk_window_set_resizable(win, 0); } }
+public bool is_active(c_void* win) { unsafe { return gtk_window_is_active(win) != 0; } }
+
+// An image of size pixels of the icon g_icon_to_string described (a theme
+// icon name or a file's path); the generic program icon when it cannot be
+// read.
+public c_void* icon(str description, c_int size) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* err = null;
+        c_void* g = g_icon_new_for_string(cstr(description, &mut b), &mut err);
+        c_void* i = null;
+        if (g == null) {
+            if (err != null) g_error_free(err);
+            i = gtk_image_new_from_icon_name(c"application-x-executable");
+        } else {
+            i = gtk_image_new_from_gicon(g);
+            g_object_unref(g);
+        }
+        gtk_image_set_pixel_size(i, size);
+        return i;
+    }
+}
+
+// A list of which one row is selected, activated by a click or Enter.
+public c_void* single_list_box() {
+    unsafe {
+        c_void* lb = gtk_list_box_new();
+        gtk_list_box_set_selection_mode(lb, SELECTION_SINGLE);
+        gtk_list_box_set_activate_on_single_click(lb, 1);
+        gtk_widget_set_vexpand(lb, 1);
+        return lb;
+    }
+}
+
+// The index of the selected row, or -1.
+public i32 selected_index(c_void* lb) {
+    unsafe {
+        c_void* r = gtk_list_box_get_selected_row(lb);
+        return r == null ? -1 : i32(gtk_list_box_row_get_index(r));
+    }
+}
+
+// The index of a row (a GtkListBoxRow, as "row-activated" passes it).
+public i32 row_index(c_void* row) { unsafe { return i32(gtk_list_box_row_get_index(row)); } }
+
+// Scrolls the list in a scrolled() window so that row is visible.
+public void scroll_to(c_void* lb, c_void* row) {
+    unsafe {
+        c_void* vp = gtk_widget_get_parent(lb);
+        if (vp != null && row != null) gtk_viewport_scroll_to(vp, row, null);
+    }
+}
+
+// Like shortcut, but before the focused widget sees the keys: the search
+// field would use Up, Down and Page Up/Down otherwise.
+public void key(c_void* w, str keys, Shortcut f) {
+    u8[TEXT_MAX] b = {};
+    unsafe {
+        c_void* c = gtk_shortcut_controller_new();
+        gtk_event_controller_set_propagation_phase(c, PHASE_CAPTURE);
+        c_void* t = gtk_shortcut_trigger_parse_string(cstr(keys, &mut b));
+        if (t == null) return;
+        gtk_shortcut_controller_add_shortcut(c, gtk_shortcut_new(t, gtk_callback_action_new(f, null, null)));
+        gtk_widget_add_controller(w, c);
+    }
+}
+
+public void placeholder(c_void* e, str text) {
+    u8[TEXT_MAX] b = {};
+    unsafe { gtk_entry_set_placeholder_text(e, cstr(text, &mut b)); }
 }
