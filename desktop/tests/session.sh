@@ -67,11 +67,12 @@ contrast "$W/p.env" A B 4.5 >/dev/null && bad "contrast check accepts 1.1:1" || 
 (cd "$G/xdg/dark" && find . -type f | sort) > "$W/dark.list"
 (cd "$G/xdg/light" && find . -type f | sort) > "$W/light.list"
 cmp -s "$W/dark.list" "$W/light.list" && ok || bad "the variants have different files"
-[ "$(wc -l < "$W/dark.list")" -eq 10 ] && ok || bad "10 files per variant"
+[ "$(wc -l < "$W/dark.list")" -eq 9 ] && ok || bad "9 files per variant"
 # @DEFAULT_AUDIO_SINK@ is wpctl's name for the default output, kept as is.
 grep -rn '@[A-Z_]*@' "$G" | grep -v '@DEFAULT_AUDIO_SINK@' >/dev/null && bad "unfilled template variables" || ok
 grep -q 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle' "$G/xdg/dark/labwc/rc.xml" && ok || bad "the mute key keeps wpctl's @DEFAULT_AUDIO_SINK@"
 for v in dark light; do
+    bgc=$(sed -n 's/^BG=//p' "$S/palette/$v.env")
     grep -q 'key="W-n"><action name="Execute" command="quasaros-settings --page network"' "$G/xdg/$v/labwc/rc.xml" &&
         grep -q 'key="W-a"><action name="Execute" command="quasaros-settings --page sound"' "$G/xdg/$v/labwc/rc.xml" &&
         grep -q 'key="W-i"><action name="Execute" command="quasaros-settings"' "$G/xdg/$v/labwc/rc.xml" &&
@@ -85,11 +86,19 @@ for v in dark light; do
     grep -q 'key="W-e"><action name="Execute" command="quasaros-files"' "$G/xdg/$v/labwc/rc.xml" &&
         grep -q 'label="Files"><action name="Execute" command="quasaros-files"' "$G/xdg/$v/labwc/menu.xml" &&
         ok || bad "$v: Super+E and the menu open Files"
+    # QuasarOS Launcher replaced fuzzel (D6): Super+Space, the panel's
+    # button and the menu's Applications start it, and nothing names fuzzel.
+    grep -q 'key="W-space"><action name="Execute" command="quasaros-launcher"' "$G/xdg/$v/labwc/rc.xml" &&
+        grep -q 'label="Applications"><action name="Execute" command="quasaros-launcher"' "$G/xdg/$v/labwc/menu.xml" &&
+        grep -q '"on-click": "quasaros-launcher"' "$G/xdg/$v/waybar/config.jsonc" &&
+        ok || bad "$v: Super+Space, the panel and the menu open the launcher"
+    grep -rq fuzzel "$G/xdg/$v" && bad "$v: fuzzel is still named" || ok
+    grep -A2 'list.qs-launcher, list.qs-launcher row' "$G/xdg/$v/quasaros/settings.css" | grep -q "background-color: $bgc;" &&
+        ok || bad "$v: the launcher list has the palette's background"
     # Folders open in Files: GLib reads <desktop>-mimeapps.list in XDG_CONFIG_DIRS.
     grep -qx 'inode/directory=quasaros-files.desktop' "$G/xdg/$v/quasaros-mimeapps.list" &&
         grep -qx '\[Default Applications\]' "$G/xdg/$v/quasaros-mimeapps.list" && ok || bad "$v: folders open in Files"
     # The Settings style sheet, which Files shares, uses the palette's colours.
-    bgc=$(sed -n 's/^BG=//p' "$S/palette/$v.env")
     grep -q "background-color: $bgc;" "$G/xdg/$v/quasaros/settings.css" && ok || bad "$v: settings.css has the palette's background"
     grep -A2 'list.qs-files, list.qs-files row' "$G/xdg/$v/quasaros/settings.css" | grep -q "background-color: $bgc;" &&
         ok || bad "$v: the Files list has the palette's background"

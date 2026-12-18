@@ -30,7 +30,7 @@ packages:
   (`docs/DESKTOP.md` DD-7);
 - the packages `quasar-emulator`, `quasar-integration`, `quasar-desktop`
   and `quasaros-session` (`docs/DESKTOP.md` D1, D2). `quasaros-session`
-  brings in its Debian dependencies: labwc, waybar, fuzzel, mako, foot,
+  brings in its Debian dependencies: labwc, waybar, mako, foot,
   swaybg, greetd and tuigreet, with Mesa, GTK 3 and Xwayland through their
   own dependencies.
 
@@ -198,11 +198,16 @@ The results come back on the second serial port.
     session, and one panel and one notification daemon run;
   - labwc's `XDG_CONFIG_DIRS` starts with the user's appearance link, and
     the link points to the expected appearance;
-  - foot and fuzzel accept their configuration;
+  - foot accepts its configuration, and fuzzel is not installed (QuasarOS
+    Launcher replaced it in D6);
   - the bundle's entry is in the user's launcher entries;
   - a notification sent over D-Bus is accepted and shown by mako;
-  - Super+Space opens the launcher, and typing `hello` and Enter starts
-    the macOS program through Quasar in a terminal.
+  - Super+Space opens QuasarOS Launcher and a second Super+Space closes
+    it; typing `hello` and Enter starts the macOS program with `quasar
+    run` in foot under the app ID `quasar.org.quasaros.test.hello`, the
+    launcher closes, and the start is counted (once per boot); the
+    launcher's dump shows its list in the appearance's colours with the
+    found row selected.
 - system controls (`docs/DESKTOP.md` D3):
   - NetworkManager is active and connected, systemd-networkd is not, and
     systemd-resolved has the DNS server from DHCP;
@@ -262,6 +267,8 @@ the following pixels against `desktop/session/palette`:
 - the Settings window's page and sidebar colours (within 3), from the
   appearance's `settings.css`, on each of its four dumps;
 - the background of the Files list (within 3), from the same style sheet.
+- the launcher's list (within 3), from the same style sheet, and that its
+  selected row is not the list's colour.
 
 **How the guest drives the keyboard and the screen.** The guest prints
 `HOST type TEXT`, `HOST key KEYS`, `HOST sleep N` or `HOST screendump NAME`

@@ -20,7 +20,7 @@
   </theme>
   <keyboard>
     <default />
-    <keybind key="W-space"><action name="Execute" command="fuzzel" /></keybind>
+    <keybind key="W-space"><action name="Execute" command="quasaros-launcher" /></keybind>
     <keybind key="W-Return"><action name="Execute" command="foot" /></keybind>
     <keybind key="W-q"><action name="Close" /></keybind>
     <keybind key="W-Up"><action name="ToggleMaximize" /></keybind>

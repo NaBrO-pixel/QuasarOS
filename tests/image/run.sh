@@ -20,8 +20,8 @@
 # through QEMU's monitor (sendkey, screendump) and answers each with
 # "done REQUEST" on the guest's third serial port (a pipe), which the
 # guest waits for. Afterwards it compares pixels of the "desktop-*",
-# "notification-*", alert ("muted-*", "offline-*") and Settings dumps with
-# the colours in desktop/session/palette.
+# "notification-*", alert ("muted-*", "offline-*"), Settings, Files and
+# Launcher dumps with the colours in desktop/session/palette.
 set -u
 [ $# -eq 3 ] || { echo "usage: $0 IMAGE SDKDEB WORKDIR" >&2; exit 2; }
 IMAGE=$1 SDKDEB=$2 W=$3
@@ -204,6 +204,19 @@ fwin() {
     p=$(pixel "$f" 900 450) && near "$p" "$(colour "$3" BG)" 3 && ok || bad "boot $1: $2: list colour $p at 900,450, want $3 $(colour "$3" BG)"
 }
 
+# lwin N VARIANT: dump launcher-VARIANT of boot N shows the launcher (560x440,
+# a layer-shell overlay centred on the 1280x800 screen, or on the part
+# below the 30-pixel panel: its first row spans y 236-282 or 251-297) with
+# one row, selected:
+# the empty part of its list has VARIANT's BG (list.qs-launcher), and the
+# screen outside it does not.
+lwin() {
+    f=$W/shot-$1-launcher-$2.ppm
+    [ -s "$f" ] || { bad "boot $1: no screen dump launcher-$2"; return; }
+    p=$(pixel "$f" 640 520) && near "$p" "$(colour "$2" BG)" 3 && ok || bad "boot $1: launcher list colour $p at 640,520, want $2 $(colour "$2" BG)"
+    p=$(pixel "$f" 640 270) && ! near "$p" "$(colour "$2" BG)" 3 && ok || bad "boot $1: no selected row at 640,270 (colour $p is the list's background)"
+}
+
 boot() { # N: boot the disk, run guest-checks.sh N, check the result
     n=$1
     cat > "$W/test.service" <<EOF
@@ -265,6 +278,7 @@ alert 1 offline dark yes
 for d in settings network sound applications; do win 1 $d-dark dark; done
 win 1 settings-switched-light light
 fwin 1 files-dark dark
+lwin 1 dark
 boot 2
 screen 2 light
 note 2 light
@@ -273,6 +287,7 @@ alert 2 muted light yes
 alert 2 offline light yes
 for d in settings network sound applications; do win 2 $d-light light; done
 fwin 2 files-light light
+lwin 2 light
 # The serial console showed the boot menu and the login prompt.
 grep -q "quasaros login:" "$W/serial-1.txt" && ok || bad "no login prompt on the serial console"
 

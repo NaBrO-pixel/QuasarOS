@@ -9,7 +9,7 @@
     "custom/launcher": {
         "format": "QuasarOS",
         "tooltip-format": "Applications (Super+Space)",
-        "on-click": "fuzzel"
+        "on-click": "quasaros-launcher"
     },
     "wlr/taskbar": {
         "format": "{title}",

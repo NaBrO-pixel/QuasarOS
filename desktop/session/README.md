@@ -12,7 +12,7 @@ Debian 13 programs, in QuasarOS's own configuration and appearance:
 | files | QuasarOS Files (`../files/`; Super+E, the desktop menu, and the default for folders in this session) | `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `xdg/quasaros-mimeapps.list`, `xdg/quasaros/settings.css` |
 | network connections | NetworkManager; nmtui behind Settings' "Advanced" | |
 | sound | PipeWire with WirePlumber; wpctl for the volume keys; pulsemixer behind Settings' "Advanced" | `xdg/labwc/rc.xml` |
-| application launcher | fuzzel | `xdg/fuzzel/fuzzel.ini` |
+| application launcher | QuasarOS Launcher (`../launcher/`; Super+Space, the panel's QuasarOS button and the desktop menu's Applications) | `xdg/labwc/rc.xml`, `xdg/labwc/menu.xml`, `xdg/waybar/config.jsonc`, `xdg/quasaros/settings.css` |
 | notifications | mako | `xdg/mako/config` |
 | terminal | foot | `xdg/foot/foot.ini` |
 | wallpaper | swaybg | `xdg/quasaros/wallpaper.svg` |
@@ -30,8 +30,8 @@ fills every file in `xdg/` and `themes/themerc` once per palette
 
 Each user's choice is one symbolic link, `~/.local/state/quasaros/xdg`,
 set by `quasaros-theme` (NovaC, `../theme/`, `man/quasaros-theme.1`). The
-session puts it first in `XDG_CONFIG_DIRS`, where labwc, fuzzel and foot
-look; waybar and mako are given the files explicitly
+session puts it first in `XDG_CONFIG_DIRS`, where labwc, foot and the
+GTK programs look; waybar and mako are given the files explicitly
 (`bin/component.in`), because they do not search `XDG_CONFIG_DIRS`.
 Files in `~/.config` still win for every program.
 

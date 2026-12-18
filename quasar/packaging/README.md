@@ -24,7 +24,7 @@ Each amd64 package also gets a `-dbgsym` package.
   - `quasar-sdk` depends on `clang-18` and `lld-18`.
   - `quasar-ncc` also needs `novac`, which is suggested, not required.
   - `quasaros-session` depends on the Debian programs it configures
-    (`labwc`, `waybar`, `fuzzel`, `mako-notifier`, `foot`, `swaybg`,
+    (`labwc`, `waybar`, `mako-notifier`, `foot`, `swaybg`,
     `greetd`, `tuigreet`), `fonts-dejavu-core`, `librsvg2-common` (SVG
     wallpaper), `dbus-user-session` and `libpam-systemd`, and on the
     sound stack the panel controls (`wireplumber`, which brings PipeWire,

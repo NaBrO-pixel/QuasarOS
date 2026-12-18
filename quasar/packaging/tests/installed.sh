@@ -187,6 +187,22 @@ out=$(fl --list "$W/fhome/d" 2>&1)
 printf '%s\n' "$out" | grep -q "^folder	sub	" && printf '%s\n' "$out" | grep -q "	a.txt	3 bytes	" && ok || { bad "installed quasaros-files --list"; echo "$out"; }
 fl "$W/fhome/d" >/dev/null 2>&1 && bad "the Files window opens without a display" || ok
 rm -r "$W/fhome"
+# Launcher (desktop/launcher): installed with the session in place of
+# fuzzel, linked with gtk4-layer-shell, and listing the session's own
+# applications.
+[ -x /usr/bin/quasaros-launcher ] && ok || bad "quasaros-launcher missing"
+[ -f /usr/share/man/man1/quasaros-launcher.1.gz ] && ok || bad "quasaros-launcher(1) missing"
+dep=$(dpkg-query -W -f '${Depends}' quasaros-session)
+case ", $dep," in *", libgtk4-layer-shell0 "*|*", libgtk4-layer-shell0,"*) ok ;; *) bad "quasaros-session does not depend on libgtk4-layer-shell0: $dep" ;; esac
+case "$dep" in *fuzzel*) bad "quasaros-session still depends on fuzzel" ;; *) ok ;; esac
+mkdir -p "$W/lhome"
+la() { env -i PATH=/usr/bin:/bin HOME="$W/lhome" XDG_CURRENT_DESKTOP=QuasarOS:wlroots quasaros-launcher "$@"; }
+out=$(la --list 2>&1)
+printf '%s\n' "$out" | grep -q "^quasaros-settings.desktop	Settings	native	runs	0\$" &&
+    printf '%s\n' "$out" | grep -q "^quasaros-files.desktop	Files	native	runs	0\$" && ok || { bad "installed quasaros-launcher --list"; echo "$out"; }
+la --search file 2>&1 | head -1 | grep -q "^quasaros-files.desktop	" && ok || bad "installed quasaros-launcher --search file"
+la >/dev/null 2>&1; [ $? -eq 1 ] && ok || bad "the launcher window without a display is not status 1"
+rm -r "$W/lhome"
 
 # Integration: binfmt_misc.
 B=/proc/sys/fs/binfmt_misc
@@ -226,6 +242,7 @@ for f in /usr/bin/quasar /usr/bin/quasar-cc /usr/bin/quasar-ncc /usr/lib/quasar 
          /usr/lib/systemd/user/quasar-app-entries.path /etc/systemd/user/default.target.wants/quasar-app-entries.service \
          /etc/systemd/user/default.target.wants/quasar-app-entries.path /usr/bin/quasaros-session /usr/bin/quasaros-theme \
          /usr/bin/quasaros-settings /usr/bin/quasaros-files /usr/share/applications/quasaros-files.desktop \
+         /usr/bin/quasaros-launcher /usr/share/man/man1/quasaros-launcher.1.gz \
          /usr/share/icons/hicolor/scalable/apps/quasaros-files.svg \
          /usr/libexec/quasaros /usr/share/quasaros /usr/share/themes/QuasarOS-Dark /etc/quasaros \
          /usr/lib/systemd/system/greetd.service.d/quasaros.conf /usr/share/wayland-sessions/quasaros.desktop \

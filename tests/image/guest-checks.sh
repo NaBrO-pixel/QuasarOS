@@ -197,7 +197,6 @@ check "labwc reads the user's appearance first" sh -c "tr '\\0' '\\n' < /proc/$p
 [ "$BOOT" -eq 1 ] && V=dark || V=light
 check "appearance at login is $V" test "$(readlink "$H/.local/state/quasaros/xdg")" = /usr/share/quasaros/xdg/$V
 check "foot accepts its configuration" runuser -u "$TU" -- env XDG_CONFIG_DIRS="$H/.local/state/quasaros/xdg" foot --check-config
-check "fuzzel accepts its configuration" runuser -u "$TU" -- env XDG_CONFIG_DIRS="$H/.local/state/quasaros/xdg" fuzzel --check-config
 check "the bundle is in the user's launcher entries" wait_for 60 test -f "$H/.local/share/applications/quasar-org.quasaros.test.hello.desktop"
 sleep 8
 host screendump desktop-$V
@@ -211,15 +210,25 @@ host sleep 2
 host screendump notification-$V
 nt makoctl dismiss --all >/dev/null 2>&1
 
-# The launcher (Super+Space) lists the macOS application and starts it.
+# The launcher (Super+Space, QuasarOS Launcher since D6) lists the macOS
+# application and starts it in foot under the bundle's app ID. A second
+# Super+Space closes it. (The process name is cut to 15 characters.)
+check "fuzzel is not installed" sh -c "! command -v fuzzel"
 host key meta_l-spc
-check "launcher opens with Super+Space" wait_for 30 pgrep -u "$TU" -x fuzzel
-host sleep 2
+check "launcher opens with Super+Space" wait_for 30 pgrep -u "$TU" -x quasaros-launch
+host sleep 3
+host key meta_l-spc
+check "a second Super+Space closes it" wait_for 20 sh -c "! pgrep -u $TU -x quasaros-launch"
+host key meta_l-spc
+check "launcher opens again" wait_for 30 pgrep -u "$TU" -x quasaros-launch
+host sleep 3
 host type hello
 host sleep 2
 host screendump launcher-$V
 host key ret
-check "launcher starts the macOS application through Quasar" wait_for 60 pgrep -u "$TU" -f "foot --hold .*quasar.* open org.quasaros.test.hello"
+check "launcher starts the macOS application in foot under its app ID" wait_for 60 pgrep -u "$TU" -f "^foot --title Hello --app-id quasar.org.quasaros.test.hello --hold quasar run /usr/local/lib/quasar/Applications/Hello.app\$"
+check "the launcher closes after the start" wait_for 20 sh -c "! pgrep -u $TU -x quasaros-launch"
+check "the start is counted ($BOOT)" grep -qx "$BOOT	quasar-org.quasaros.test.hello.desktop" "$H/.local/state/quasaros/launcher-uses"
 host sleep 4
 host screendump application-$V
 

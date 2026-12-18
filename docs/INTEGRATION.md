@@ -29,7 +29,7 @@ decisions are in `docs/DESKTOP.md`. Its packages are `quasar-desktop` and
 | `quasar-integration` | `quasar-exec` and the binfmt_misc rule (`quasar/integration/`) | Built and tested |
 | `quasar-runtime` | — | **Not created.** Quasar's runtime and frameworks are linked into the `quasar` binary (`quasar/emulator/docs/ARCHITECTURE.md`), so the package would be empty. It will be created when runtime libraries ship on their own, for example for the SDK's planned Linux-native target (`SDK_ARCHITECTURE.md` §3). |
 | `quasar-desktop` | `quasar-app-entries` and its systemd user units (`desktop/`, `docs/DESKTOP.md` D1) | Built and tested |
-| `quasaros-session` | the QuasarOS Wayland session: configuration and appearances for Debian's labwc, waybar, fuzzel, mako, foot and greetd, with network and sound controls; `quasaros-theme` (`desktop/session/`, `docs/DESKTOP.md` D2, D3) | Built and tested |
+| `quasaros-session` | the QuasarOS Wayland session: configuration and appearances for Debian's labwc, waybar, mako, foot and greetd, with network and sound controls; `quasaros-theme`, Settings, Files and Launcher (`desktop/session/`, `docs/DESKTOP.md` D2, D3) | Built and tested |
 
 The packages need nothing but stock Debian 13:
 - `quasar-emulator` depends only on glibc.

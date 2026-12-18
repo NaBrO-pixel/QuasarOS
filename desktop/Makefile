@@ -7,18 +7,16 @@
 # under $(OUT).
 #
 #   make            build quasar-app-entries, quasaros-theme, quasaros-settings,
-#                   quasaros-files, quasaros-launcher (D6b: not installed
-#                   yet) and the two appearance variants of the
-#                   session (session/)
+#                   quasaros-files, quasaros-launcher and the two appearance
+#                   variants of the session (session/)
 #   make test QUASAR=path/to/quasar
 #                   unit tests, tests/run.sh, tests/theme.sh,
 #                   tests/session.sh, tests/units.sh, tests/settings.sh,
 #                   tests/files.sh and tests/launcher.sh
 #                   (QUASAR defaults to the emulator's build,
 #                   ../quasar/emulator/build/out/quasar)
-#   make install    install-entries, install-session, install-settings and
-#                   install-files
-#                   under $(DESTDIR)$(PREFIX)
+#   make install    install-entries, install-session, install-settings,
+#                   install-files and install-launcher under $(DESTDIR)$(PREFIX)
 #   make clean
 
 NCC ?= ncc
@@ -70,11 +68,11 @@ LAYER_LIBS ?= -lgtk4-layer-shell
 S := $(HERE)/session
 VARIANTS := dark light
 TEMPLATES := labwc/rc.xml labwc/menu.xml waybar/config.jsonc waybar/style.css mako/config \
-	fuzzel/fuzzel.ini foot/foot.ini quasaros/wallpaper.svg quasaros/settings.css quasaros-mimeapps.list
+	foot/foot.ini quasaros/wallpaper.svg quasaros/settings.css quasaros-mimeapps.list
 GEN := $(OUT)/session
 UNITS := quasaros-panel.service quasaros-notifications.service quasaros-wallpaper.service
 
-.PHONY: all test install install-entries install-session install-settings install-files clean check-ncc
+.PHONY: all test install install-entries install-session install-settings install-files install-launcher clean check-ncc
 
 all: $(OUT)/quasar-app-entries $(OUT)/quasaros-theme $(OUT)/quasaros-settings $(OUT)/quasaros-files $(OUT)/quasaros-launcher $(GEN)/stamp
 
@@ -156,7 +154,7 @@ test: all $(OUT)/test_entry $(OUT)/test_theme $(OUT)/test_settings $(OUT)/test_f
 	sh $(HERE)/tests/files.sh $(OUT)/quasaros-files $(abspath $(OUT))/files-test
 	sh $(HERE)/tests/launcher.sh $(OUT)/quasaros-launcher $(abspath $(OUT))/launcher-test
 
-install: install-entries install-session install-settings install-files
+install: install-entries install-session install-settings install-files install-launcher
 
 # quasar-desktop: desktop entries for Quasar's applications (D1).
 install-entries: $(OUT)/quasar-app-entries
@@ -212,6 +210,13 @@ install-files: $(OUT)/quasaros-files
 	install -m 0644 $(HERE)/files/data/quasaros-files.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/quasaros-files.svg
 	install -m 0644 $(HERE)/files/data/folder.svg $(HERE)/files/data/file.svg $(HERE)/files/data/application.svg \
 	    $(DESTDIR)$(DATADIR)/quasaros/files/
+
+# quasaros-launcher (D6); in the quasaros-session package. It has no
+# desktop entry of its own: Super+Space, the panel and the menu start it.
+install-launcher: $(OUT)/quasaros-launcher
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1
+	install -m 0755 $(OUT)/quasaros-launcher $(DESTDIR)$(BINDIR)/quasaros-launcher
+	install -m 0644 $(HERE)/launcher/quasaros-launcher.1 $(DESTDIR)$(MANDIR)/man1/quasaros-launcher.1
 
 clean:
 	rm -rf $(OUT)
