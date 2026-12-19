@@ -1,0 +1,30 @@
+args 4 return {CGRect={CGPoint=dd}{CGSize=dd}} length 32
+  arg 0: @
+  arg 1: :
+  arg 2: r*
+  arg 3: ^{Node}
+pairWith:f: return {?=if} length 8, frame 32
+oneway 1, unknown 1
+equal 1
+by hand: 42 (calls 1)
+argument 3 is 2, target ok 1, selector add:to:
+stret by hand: 1.50 -2.00 3.25
+retained 1, argument kept 1
+object result [a target]
+add 5
+scale 0.750
+widen -3007
+pair 42 2.50
+range 5 10
+mixed 42 2.50
+vec 1.0 2.0 3.0
+twice 1.0 3.0 5.0
+sum 36
+dsum 55.0
+describe [(
+    1,
+    2
+)]
+responds 0, forwarded 11, target calls 2
+class method 42
+live 0

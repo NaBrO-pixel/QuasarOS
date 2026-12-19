@@ -16,8 +16,8 @@ import emulator.libraries.cf.string;
 
 constexpr usize SIZE = 160;
 
-u64 keys(u64 d) { return base.load64(d + 16); }
-u64 vals(u64 d) { return base.load64(d + 24); }
+public u64 keys(u64 d) { return base.load64(d + 16); }
+public u64 vals(u64 d) { return base.load64(d + 24); }
 u64 hashes(u64 d) { return base.load64(d + 32); }
 public i64 count(u64 d) { return base.int64(base.load64(d + 40)); }
 i64 cap(u64 d) { return base.int64(base.load64(d + 48)); }
@@ -154,9 +154,9 @@ void remove_at(u64 d, i64 i) {
 
 // ---- the C interface ------------------------------------------------------------------
 
-extern "C" u64 quasar_CFDictionaryGetTypeID() { return base.TYPE_DICTIONARY; }
+public extern "C" u64 quasar_CFDictionaryGetTypeID() { return base.TYPE_DICTIONARY; }
 
-extern "C" u64 quasar_CFDictionaryCreate(u64 alloc, u64 ks, u64 vs, i64 n, u64 kcb, u64 vcb) {
+public extern "C" u64 quasar_CFDictionaryCreate(u64 alloc, u64 ks, u64 vs, i64 n, u64 kcb, u64 vcb) {
     if (n < 0 || ((ks == 0 || vs == 0) && n > 0)) return 0;
     u64 d = make(kcb, vcb, false);
     for (i64 i = 0; i < n; i++) {
@@ -178,17 +178,17 @@ u64 copy_of(u64 src, bool mutable) {
     return d;
 }
 
-extern "C" u64 quasar_CFDictionaryCreateCopy(u64 alloc, u64 src) {
+public extern "C" u64 quasar_CFDictionaryCreateCopy(u64 alloc, u64 src) {
     check(src, "CFDictionaryCreateCopy");
     return copy_of(src, false);
 }
 
-extern "C" u64 quasar_CFDictionaryCreateMutableCopy(u64 alloc, i64 capacity, u64 src) {
+public extern "C" u64 quasar_CFDictionaryCreateMutableCopy(u64 alloc, i64 capacity, u64 src) {
     check(src, "CFDictionaryCreateMutableCopy");
     return copy_of(src, true);
 }
 
-extern "C" i64 quasar_CFDictionaryGetCount(u64 d) {
+public extern "C" i64 quasar_CFDictionaryGetCount(u64 d) {
     check(d, "CFDictionaryGetCount");
     return count(d);
 }
@@ -199,7 +199,7 @@ public extern "C" u64 quasar_CFDictionaryGetValue(u64 d, u64 k) {
     return i < 0 ? 0 : value_at(d, i);
 }
 
-extern "C" bool quasar_CFDictionaryGetValueIfPresent(u64 d, u64 k, u64 out) {
+public extern "C" bool quasar_CFDictionaryGetValueIfPresent(u64 d, u64 k, u64 out) {
     check(d, "CFDictionaryGetValueIfPresent");
     i64 i = find(d, k);
     if (i < 0) return false;
@@ -207,12 +207,12 @@ extern "C" bool quasar_CFDictionaryGetValueIfPresent(u64 d, u64 k, u64 out) {
     return true;
 }
 
-extern "C" bool quasar_CFDictionaryContainsKey(u64 d, u64 k) {
+public extern "C" bool quasar_CFDictionaryContainsKey(u64 d, u64 k) {
     check(d, "CFDictionaryContainsKey");
     return find(d, k) >= 0;
 }
 
-extern "C" bool quasar_CFDictionaryContainsValue(u64 d, u64 v) {
+public extern "C" bool quasar_CFDictionaryContainsValue(u64 d, u64 v) {
     check(d, "CFDictionaryContainsValue");
     i64 n = count(d);
     u64 e = value_cb(d, 4);
@@ -234,7 +234,7 @@ public extern "C" void quasar_CFDictionarySetValue(u64 d, u64 k, u64 v) {
     if (i >= 0) { replace_value(d, i, v); } else { add(d, k, v); }
 }
 
-extern "C" void quasar_CFDictionaryReplaceValue(u64 d, u64 k, u64 v) {
+public extern "C" void quasar_CFDictionaryReplaceValue(u64 d, u64 k, u64 v) {
     check_mutable(d, "CFDictionaryReplaceValue");
     i64 i = find(d, k);
     if (i >= 0) replace_value(d, i, v);
@@ -246,7 +246,7 @@ public extern "C" void quasar_CFDictionaryRemoveValue(u64 d, u64 k) {
     if (i >= 0) remove_at(d, i);
 }
 
-extern "C" void quasar_CFDictionaryRemoveAllValues(u64 d) {
+public extern "C" void quasar_CFDictionaryRemoveAllValues(u64 d) {
     check_mutable(d, "CFDictionaryRemoveAllValues");
     i64 n = count(d);
     for (i64 i = 0; i < n; i++) {
@@ -257,7 +257,7 @@ extern "C" void quasar_CFDictionaryRemoveAllValues(u64 d) {
     rebuild(d, index_size(d) == 0 ? 16 : index_size(d));
 }
 
-extern "C" void quasar_CFDictionaryGetKeysAndValues(u64 d, u64 ks, u64 vs) {
+public extern "C" void quasar_CFDictionaryGetKeysAndValues(u64 d, u64 ks, u64 vs) {
     check(d, "CFDictionaryGetKeysAndValues");
     i64 n = count(d);
     for (i64 i = 0; i < n; i++) {
@@ -266,7 +266,7 @@ extern "C" void quasar_CFDictionaryGetKeysAndValues(u64 d, u64 ks, u64 vs) {
     }
 }
 
-extern "C" void quasar_CFDictionaryApplyFunction(u64 d, u64 applier, u64 context) {
+public extern "C" void quasar_CFDictionaryApplyFunction(u64 d, u64 applier, u64 context) {
     check(d, "CFDictionaryApplyFunction");
     i64 n = count(d);
     for (i64 i = 0; i < n; i++) u64 ignored = base.call3(applier, key_at(d, i), value_at(d, i), context);
@@ -274,7 +274,7 @@ extern "C" void quasar_CFDictionaryApplyFunction(u64 d, u64 applier, u64 context
 
 // ---- registered operations --------------------------------------------------------------
 
-extern "C" void quasar_cf_dictionary_finalize(u64 d) {
+public extern "C" void quasar_cf_dictionary_finalize(u64 d) {
     i64 n = count(d);
     for (i64 i = 0; i < n; i++) {
         release_key(d, key_at(d, i));
@@ -286,7 +286,7 @@ extern "C" void quasar_cf_dictionary_finalize(u64 d) {
     base.mem_free(index(d));
 }
 
-extern "C" bool quasar_cf_dictionary_equal_op(u64 a, u64 b) {
+public extern "C" bool quasar_cf_dictionary_equal_op(u64 a, u64 b) {
     i64 n = count(a);
     if (n != count(b)) return false;
     u64 e = value_cb(a, 4);
@@ -300,9 +300,9 @@ extern "C" bool quasar_cf_dictionary_equal_op(u64 a, u64 b) {
     return true;
 }
 
-extern "C" u64 quasar_cf_dictionary_hash_op(u64 d) { return u64(count(d)); }
+public extern "C" u64 quasar_cf_dictionary_hash_op(u64 d) { return u64(count(d)); }
 
-extern "C" u64 quasar_cf_dictionary_describe_op(u64 d) {
+public extern "C" u64 quasar_cf_dictionary_describe_op(u64 d) {
     i64 n = count(d);
     // Entry order: string keys sorted, others in insertion order after them.
     u64 order = base.mem_alloc(usize(n) * 8 + 8);

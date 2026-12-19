@@ -2,10 +2,11 @@
 
 Status: **initial subsets**. Quasar serves small, tested parts of
 CoreFoundation, Foundation, CoreGraphics and AppKit to x86_64 Mach-O
-programs under `quasar run`. These are C-callable APIs only. Objective-C
-classes (`NSString`, `NSWindow` and the rest) are not available: the
-Objective-C runtime (OBJC_RUNTIME.md §7) runs classes, messages and
-NSObject, but the Foundation classes are a later milestone (O5). No Apple code, header, binary or asset is used. Everything
+programs under `quasar run`: C-callable APIs, and Foundation's basic
+classes (`NSString`, `NSNumber`, `NSArray`, `NSDictionary`, `NSData`,
+`NSException`, `NSInvocation` and a few more; §5a) on the Objective-C
+runtime (OBJC_RUNTIME.md §7, milestone O5). AppKit's classes
+(`NSWindow` and the rest) are not available. No Apple code, header, binary or asset is used. Everything
 here is written in NovaC from Apple's public API documentation and checked
 against the behaviour that documentation describes.
 
@@ -24,7 +25,7 @@ loaded.
 | Framework | Install name | Symbols |
 |---|---|---|
 | CoreFoundation | `/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation` | 127 |
-| Foundation | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` | 14, and re-exports CoreFoundation |
+| Foundation | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` | 50 (14 functions, 16 classes and their metaclasses, 4 exception names), and re-exports CoreFoundation |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` | 80 |
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` | 1 |
 
@@ -144,6 +145,33 @@ Behaviour and limits:
 `printf`, bound directly (LOADING.md), and prints `(nil)` instead of
 macOS's `0x0`. The CF/Foundation format functions print `0x0`.
 
+## 5a. Foundation's classes
+
+OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
+
+- The classes are toll-free bridged: each CoreFoundation type's class
+  word is an Objective-C class (`__NSCFString`, `__NSCFNumber`,
+  `__NSCFBoolean`, `NSNull`, `__NSCFArray`, `__NSCFDictionary`,
+  `__NSCFData`, `__NSCFType`), so a CF object answers messages, and
+  `NSString`, `NSArray` and the others make CF objects. CF functions
+  accept Objective-C objects and send them `retain`, `release`,
+  `isEqual:`, `hash` and `description`; `%@` in formats and `NSLog`
+  prints an object's `-description`.
+- Exported classes: `NSString`, `NSMutableString`, `NSValue`, `NSNumber`,
+  `NSNull`, `NSArray`, `NSMutableArray`, `NSDictionary`,
+  `NSMutableDictionary`, `NSData`, `NSMutableData`, `NSEnumerator`,
+  `NSException`, `NSAutoreleasePool`, `NSMethodSignature`,
+  `NSInvocation`; the exception names `NSInvalidArgumentException`,
+  `NSRangeException`, `NSGenericException` and
+  `NSInternalInconsistencyException`.
+- Literals (`@"..."`, `@42`, `@[]`, `@{}`), subscripting, `for ... in`,
+  block enumeration and sorting, and forwarding through
+  `-forwardInvocation:` work.
+- Differences: one class serves both an immutable and a mutable
+  collection (so messages say `__NSCFArray`), `%@` of a CF boolean
+  prints `true` (`-description` of `@YES` is `1`), and exceptions cannot
+  be caught yet (O6).
+
 ## 5. Foundation (C functions)
 
 | Function | Behaviour |
@@ -210,9 +238,9 @@ caller-provided or Quasar-allocated memory.
 ## 7. AppKit
 
 Only `NSBeep`. It writes BEL to standard error when that is a terminal.
-Every AppKit class, and so every window, menu, view and event, needs the
-NSObject and the Foundation classes (OBJC_RUNTIME.md §7, O3 and O5) and a
-window-system backend. Neither exists yet.
+Every AppKit class, and so every window, menu, view and event, needs a
+window-system backend and AppKit's classes over the Objective-C runtime
+and Foundation (OBJC_RUNTIME.md §7, O3 and O5). Neither exists yet.
 Programs that import any other AppKit symbol are refused with the list of
 missing symbols.
 
@@ -223,8 +251,9 @@ above, written for Quasar from the public documentation:
 
 - `CoreFoundation/CoreFoundation.h`, with `CFBase.h`, `CFString.h`,
   `CFArray.h`, `CFDictionary.h`, `CFNumber.h`, `CFData.h` and `CFDate.h`;
-- `Foundation/Foundation.h`, as C declarations. Without an Objective-C
-  runtime, `NSString *` results are declared as `CFStringRef`;
+- `Foundation/Foundation.h`: in C, the functions with `CFStringRef` for
+  `NSString *`; in Objective-C, the classes of §5a (`NSString.h`,
+  `NSArray.h` and the others) and the functions with `NSString *`;
 - `CoreGraphics/CoreGraphics.h`, with `CGGeometry.h`,
   `CGAffineTransform.h` and `CGContext.h`;
 - `AppKit/AppKit.h`.

@@ -1,0 +1,187 @@
+// emulator.objc.fclasses: Foundation's classes, set up and exported
+// (docs/OBJC_RUNTIME.md §7, milestone O5, OD-8).
+//
+// init() makes every class (objc.fbase, fstring, fvalue, fcollect,
+// fmethod), sets the forwarding handler, turns
+// the remaining CoreFoundation types' slots into __NSCFType classes, adds
+// the variadic methods (objc.fvarargs) and sets CF's hooks. It runs once,
+// when the frameworks are set up (libraries.frameworks.init), before any
+// guest code. Foundation exports the classes as _OBJC_CLASS_$_ and
+// _OBJC_METACLASS_$_ symbols and the exception names as NSString
+// constants.
+@mode(controlled) module emulator.objc.fclasses;
+import emulator.core.text;
+import emulator.libraries.cf.base;
+import emulator.objc.classes;
+import emulator.objc.dispatch;
+import emulator.objc.fbase;
+import emulator.objc.fcollect;
+import emulator.objc.fmethod;
+import emulator.objc.fstring;
+import emulator.objc.fvalue;
+import emulator.objc.fvarargs;
+import emulator.objc.nsobject;
+
+static bool READY = false;
+// The va_list functions the assembly entry points call, kept referenced.
+static u64[8] KEEP = {};
+
+bool bridged_type(u64 t) {
+    return t == base.TYPE_STRING || t == base.TYPE_NUMBER || t == base.TYPE_BOOLEAN || t == base.TYPE_NULL ||
+           t == base.TYPE_ARRAY || t == base.TYPE_DICTIONARY || t == base.TYPE_DATA;
+}
+
+public void init() {
+    unsafe {
+        if (READY) return;
+        READY = true;
+        KEEP[0] = base.fn_addr(fstring.quasar_NSString_stringWithFormatv);
+        KEEP[1] = base.fn_addr(fstring.quasar_NSString_initWithFormatv);
+        KEEP[2] = base.fn_addr(fstring.quasar_NSString_stringByAppendingFormatv);
+        KEEP[3] = base.fn_addr(fstring.quasar_NSMutableString_appendFormatv);
+        KEEP[4] = base.fn_addr(fcollect.quasar_NSArray_arrayWithObjectsv);
+        KEEP[5] = base.fn_addr(fcollect.quasar_NSArray_initWithObjectsv);
+        KEEP[6] = base.fn_addr(fcollect.quasar_NSDictionary_dictionaryWithObjectsAndKeysv);
+        KEEP[7] = base.fn_addr(fbase.quasar_NSException_raiseFormatv);
+    }
+    nsobject.init();
+    fbase.set_hooks();
+    dispatch.set_uncaught(base.fn_addr(fbase.quasar_fnd_uncaught));
+    dispatch.set_forwarding(base.fn_addr(fmethod.quasar_fnd_forward));
+    for (u32 i = 0; i < fbase.NAMES; i++) {
+        u64 n = fbase.name_of(i);
+    }
+    classes.LOCK.lock();
+    fbase.install();
+    fstring.install();
+    fvalue.install();
+    fcollect.install();
+    fmethod.install();
+    u64 root = nsobject.class_object();
+    for (u64 t = 1; t < base.MAX_TYPES; t++) {
+        if (!base.is_registered(t) || bridged_type(t)) continue;
+        u64 c = fbase.define("__NSCFType", root, base.class_word(t), 8);
+        fbase.bridged(c);
+    }
+    u64 ns = fbase.cls(fbase.NSSTRING);
+    fbase.cm(ns, "stringWithFormat:", "@24@0:8@16", fvarargs.entry(fvarargs.STRING_WITH_FORMAT));
+    fbase.im(ns, "initWithFormat:", "@24@0:8@16", fvarargs.entry(fvarargs.INIT_WITH_FORMAT));
+    fbase.im(ns, "stringByAppendingFormat:", "@24@0:8@16", fvarargs.entry(fvarargs.STRING_BY_APPENDING_FORMAT));
+    fbase.im(fbase.cls(fbase.NSMUTABLESTRING), "appendFormat:", "v24@0:8@16", fvarargs.entry(fvarargs.APPEND_FORMAT));
+    fbase.cm(fbase.cls(fbase.NSARRAY), "arrayWithObjects:", "@24@0:8@16", fvarargs.entry(fvarargs.ARRAY_WITH_OBJECTS));
+    fbase.im(fbase.cls(fbase.NSARRAY), "initWithObjects:", "@24@0:8@16", fvarargs.entry(fvarargs.INIT_WITH_OBJECTS));
+    fbase.cm(fbase.cls(fbase.NSDICTIONARY), "dictionaryWithObjectsAndKeys:", "@24@0:8@16", fvarargs.entry(fvarargs.DICTIONARY_WITH_OBJECTS_AND_KEYS));
+    fbase.cm(fbase.cls(fbase.NSEXCEPTION), "raise:format:", "v32@0:8@16@24", fvarargs.entry(fvarargs.RAISE_FORMAT));
+    classes.LOCK.unlock();
+}
+
+// ---- exports ----------------------------------------------------------------------------
+
+// The exported classes, in symbol order.
+constexpr u32 NCLASSES = 16;
+u32 class_id(u32 i) {
+    switch (i) {
+        case 0: return fbase.NSSTRING;
+        case 1: return fbase.NSMUTABLESTRING;
+        case 2: return fbase.NSVALUE;
+        case 3: return fbase.NSNUMBER;
+        case 4: return fbase.NSNULL;
+        case 5: return fbase.NSARRAY;
+        case 6: return fbase.NSMUTABLEARRAY;
+        case 7: return fbase.NSDICTIONARY;
+        case 8: return fbase.NSMUTABLEDICTIONARY;
+        case 9: return fbase.NSDATA;
+        case 10: return fbase.NSMUTABLEDATA;
+        case 11: return fbase.NSEXCEPTION;
+        case 12: return fbase.NSAUTORELEASEPOOL;
+        case 13: return fbase.NSENUMERATOR;
+        case 14: return fbase.NSMETHODSIGNATURE;
+        default: return fbase.NSINVOCATION;
+    }
+}
+str<'static> class_symbol(u32 i) {
+    switch (i) {
+        case 0: return "_OBJC_CLASS_$_NSString";
+        case 1: return "_OBJC_CLASS_$_NSMutableString";
+        case 2: return "_OBJC_CLASS_$_NSValue";
+        case 3: return "_OBJC_CLASS_$_NSNumber";
+        case 4: return "_OBJC_CLASS_$_NSNull";
+        case 5: return "_OBJC_CLASS_$_NSArray";
+        case 6: return "_OBJC_CLASS_$_NSMutableArray";
+        case 7: return "_OBJC_CLASS_$_NSDictionary";
+        case 8: return "_OBJC_CLASS_$_NSMutableDictionary";
+        case 9: return "_OBJC_CLASS_$_NSData";
+        case 10: return "_OBJC_CLASS_$_NSMutableData";
+        case 11: return "_OBJC_CLASS_$_NSException";
+        case 12: return "_OBJC_CLASS_$_NSAutoreleasePool";
+        case 13: return "_OBJC_CLASS_$_NSEnumerator";
+        case 14: return "_OBJC_CLASS_$_NSMethodSignature";
+        default: return "_OBJC_CLASS_$_NSInvocation";
+    }
+}
+str<'static> meta_symbol(u32 i) {
+    switch (i) {
+        case 0: return "_OBJC_METACLASS_$_NSString";
+        case 1: return "_OBJC_METACLASS_$_NSMutableString";
+        case 2: return "_OBJC_METACLASS_$_NSValue";
+        case 3: return "_OBJC_METACLASS_$_NSNumber";
+        case 4: return "_OBJC_METACLASS_$_NSNull";
+        case 5: return "_OBJC_METACLASS_$_NSArray";
+        case 6: return "_OBJC_METACLASS_$_NSMutableArray";
+        case 7: return "_OBJC_METACLASS_$_NSDictionary";
+        case 8: return "_OBJC_METACLASS_$_NSMutableDictionary";
+        case 9: return "_OBJC_METACLASS_$_NSData";
+        case 10: return "_OBJC_METACLASS_$_NSMutableData";
+        case 11: return "_OBJC_METACLASS_$_NSException";
+        case 12: return "_OBJC_METACLASS_$_NSAutoreleasePool";
+        case 13: return "_OBJC_METACLASS_$_NSEnumerator";
+        case 14: return "_OBJC_METACLASS_$_NSMethodSignature";
+        default: return "_OBJC_METACLASS_$_NSInvocation";
+    }
+}
+str<'static> name_symbol(u32 i) {
+    switch (i) {
+        case 0: return "_NSInvalidArgumentException";
+        case 1: return "_NSRangeException";
+        case 2: return "_NSGenericException";
+        default: return "_NSInternalInconsistencyException";
+    }
+}
+
+// Every symbol: the classes, the metaclasses, the exception names.
+public constexpr u32 COUNT = 36;
+
+public str<'static> name(u32 i) {
+    if (i < NCLASSES) return class_symbol(i);
+    if (i < 2 * NCLASSES) return meta_symbol(i - NCLASSES);
+    return name_symbol(i - 2 * NCLASSES);
+}
+
+public u64 address(u32 i) {
+    init();
+    if (i < NCLASSES) return fbase.cls(class_id(i));
+    if (i < 2 * NCLASSES) {
+        u64 c = fbase.cls(class_id(i - NCLASSES));
+        return c == 0 ? 0 : classes.isa(c);
+    }
+    return fbase.name_cell(i - 2 * NCLASSES);
+}
+
+public optional<u64> lookup(str n) {
+    for (u32 i = 0; i < COUNT; i++) {
+        if (text.equals(n, name(i))) {
+            u64 a = address(i);
+            if (a == 0) return none;
+            return some(a);
+        }
+    }
+    return none;
+}
+
+public bool is_data(str n) { return lookup_index(n); }
+bool lookup_index(str n) {
+    for (u32 i = 0; i < COUNT; i++) {
+        if (text.equals(n, name(i))) return true;
+    }
+    return false;
+}

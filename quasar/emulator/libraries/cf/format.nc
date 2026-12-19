@@ -118,7 +118,7 @@ public void object_text(u64 o, buf.Buf& out) {
         buf.text(out, "(null)");
         return;
     }
-    if (base.type_of(o) == 0) {
+    if (base.type_of(o) == 0 && !base.is_objc(o)) {
         buf.text(out, "<0x");
         buf.hex(out, o);
         buf.byte(out, '>');
@@ -294,7 +294,7 @@ public void format(u64 fmt, u64 va, buf.Buf& out) {
 
 // ---- the C interface ------------------------------------------------------------------
 
-extern "C" u64 quasar_CFStringCreateWithFormatAndArguments(u64 alloc, u64 options, u64 fmt, u64 va) {
+public extern "C" u64 quasar_CFStringCreateWithFormatAndArguments(u64 alloc, u64 options, u64 fmt, u64 va) {
     string.check(fmt, "CFStringCreateWithFormat");
     buf.Buf b = buf.make();
     format(fmt, va, &mut b);
@@ -304,7 +304,7 @@ extern "C" u64 quasar_CFStringCreateWithFormatAndArguments(u64 alloc, u64 option
     return s;
 }
 
-extern "C" void quasar_CFStringAppendFormatAndArguments(u64 m, u64 options, u64 fmt, u64 va) {
+public extern "C" void quasar_CFStringAppendFormatAndArguments(u64 m, u64 options, u64 fmt, u64 va) {
     string.check(fmt, "CFStringAppendFormat");
     if (!string.is_mutable(m)) base.fatal_in("CFStringAppendFormat", "the string is not mutable");
     buf.Buf b = buf.make();

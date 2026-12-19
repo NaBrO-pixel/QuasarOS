@@ -1,0 +1,2 @@
+~-[Probe appendString:]: unrecognized selector sent to instance 0x
+~*** Terminating app due to uncaught exception 'NSInvalidArgumentException', reason: '-[Probe appendString:]: unrecognized selector sent to instance 0x

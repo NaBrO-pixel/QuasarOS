@@ -1,0 +1,11 @@
+By year:
+  Emma (Austen, 1815)
+  Persuasion (Austen, 1817)
+  Cranford (Gaskell, 1853)
+  Silas Marner (Eliot, 1861)
+  Middlemarch (Eliot, 1871)
+Books per author:
+  Austen: 2
+  Eliot: 2
+  Gaskell: 1
+Selected: CRANFORD, MIDDLEMARCH

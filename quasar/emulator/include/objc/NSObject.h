@@ -3,10 +3,8 @@
  * public documentation of NSObject; not an Apple header. Declares only
  * what Quasar's libobjc provides (link with -lobjc).
  *
- * Differences from macOS: there is no NSString before milestone O5, so
- * -description and -debugDescription are not declared, and no
- * NSInvocation, so -forwardInvocation: and -methodSignatureForSelector:
- * are not either. */
+ * -description and -debugDescription come from Foundation (milestone O5),
+ * as on macOS: a program that calls them links Foundation. */
 #ifndef QUASAR_OBJC_NSOBJECT_H
 #define QUASAR_OBJC_NSOBJECT_H
 
@@ -17,7 +15,7 @@
 typedef long NSInteger;
 typedef unsigned long NSUInteger;
 typedef struct _NSZone NSZone;
-@class Protocol;
+@class Protocol, NSString;
 
 #if __has_feature(objc_arc)
 #define QUASAR_ARC_UNAVAILABLE __attribute__((unavailable("not available in automatic reference counting mode")))
@@ -44,6 +42,9 @@ typedef struct _NSZone NSZone;
 - (instancetype)autorelease QUASAR_ARC_UNAVAILABLE;
 - (NSUInteger)retainCount QUASAR_ARC_UNAVAILABLE;
 - (NSZone *)zone QUASAR_ARC_UNAVAILABLE;
+@property (readonly, copy) NSString *description;
+@optional
+@property (readonly, copy) NSString *debugDescription;
 @end
 
 __attribute__((objc_root_class))
@@ -68,6 +69,7 @@ __attribute__((objc_root_class))
 + (BOOL)isSubclassOfClass:(Class)aClass;
 + (Class)superclass;
 + (Class)class;
++ (NSString *)description;
 @end
 
 #endif /* __OBJC__ */

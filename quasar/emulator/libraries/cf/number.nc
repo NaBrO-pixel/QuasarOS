@@ -204,9 +204,9 @@ public u64 null_obj() { unsafe { return u64(addr(&NULL_OBJ[0])); } }
 
 // ---- the C interface ------------------------------------------------------------------
 
-extern "C" u64 quasar_CFNumberGetTypeID() { return base.TYPE_NUMBER; }
+public extern "C" u64 quasar_CFNumberGetTypeID() { return base.TYPE_NUMBER; }
 
-extern "C" u64 quasar_CFNumberCreate(u64 alloc, i64 t, u64 value) {
+public extern "C" u64 quasar_CFNumberCreate(u64 alloc, i64 t, u64 value) {
     i64 st = storage(t);
     if (st == 0 || value == 0) return 0;
     u64 n = base.create(base.TYPE_NUMBER, SIZE, 0);
@@ -219,47 +219,47 @@ void check(u64 n, str what) {
     if (base.type_of(n) != base.TYPE_NUMBER) base.fatal_in(what, "the argument is not a CFNumber");
 }
 
-extern "C" i64 quasar_CFNumberGetType(u64 n) {
+public extern "C" i64 quasar_CFNumberGetType(u64 n) {
     check(n, "CFNumberGetType");
     return type_of(n);
 }
 
-extern "C" i64 quasar_CFNumberGetByteSize(u64 n) {
+public extern "C" i64 quasar_CFNumberGetByteSize(u64 n) {
     check(n, "CFNumberGetByteSize");
     return i64(byte_size(type_of(n)));
 }
 
-extern "C" bool quasar_CFNumberIsFloatType(u64 n) {
+public extern "C" bool quasar_CFNumberIsFloatType(u64 n) {
     check(n, "CFNumberIsFloatType");
     return is_float(n);
 }
 
-extern "C" bool quasar_CFNumberGetValue(u64 n, i64 t, u64 out) {
+public extern "C" bool quasar_CFNumberGetValue(u64 n, i64 t, u64 out) {
     check(n, "CFNumberGetValue");
     return get_value(n, t, out);
 }
 
-extern "C" i64 quasar_CFNumberCompare(u64 a, u64 b, u64 context) {
+public extern "C" i64 quasar_CFNumberCompare(u64 a, u64 b, u64 context) {
     check(a, "CFNumberCompare");
     check(b, "CFNumberCompare");
     return compare(a, b);
 }
 
-extern "C" u64 quasar_CFBooleanGetTypeID() { return base.TYPE_BOOLEAN; }
+public extern "C" u64 quasar_CFBooleanGetTypeID() { return base.TYPE_BOOLEAN; }
 
-extern "C" bool quasar_CFBooleanGetValue(u64 b) {
+public extern "C" bool quasar_CFBooleanGetValue(u64 b) {
     if (base.type_of(b) != base.TYPE_BOOLEAN) base.fatal_in("CFBooleanGetValue", "the argument is not a CFBoolean");
     return b == true_obj();
 }
 
-extern "C" u64 quasar_CFNullGetTypeID() { return base.TYPE_NULL; }
+public extern "C" u64 quasar_CFNullGetTypeID() { return base.TYPE_NULL; }
 
 // ---- registered operations --------------------------------------------------------------
 
-extern "C" void quasar_cf_number_finalize(u64 o) {}
-extern "C" bool quasar_cf_number_equal_op(u64 a, u64 b) { return compare(a, b) == 0; }
+public extern "C" void quasar_cf_number_finalize(u64 o) {}
+public extern "C" bool quasar_cf_number_equal_op(u64 a, u64 b) { return compare(a, b) == 0; }
 
-extern "C" u64 quasar_cf_number_hash_op(u64 o) {
+public extern "C" u64 quasar_cf_number_hash_op(u64 o) {
     if (is_float(o)) {
         f64 d = float_value(o);
         if (d == d && d >= -TWO63 && d < TWO63 && f64(i64(d)) == d) return bitcast::<u64>(i64(d));
@@ -268,7 +268,7 @@ extern "C" u64 quasar_cf_number_hash_op(u64 o) {
     return base.load64(o + 24);
 }
 
-extern "C" u64 quasar_cf_number_describe_op(u64 o) {
+public extern "C" u64 quasar_cf_number_describe_op(u64 o) {
     buf.Buf b = buf.make();
     if (is_float(o)) { double_text(float_value(o), &mut b); } else { buf.signed(&mut b, int_value(o)); }
     u64 s = string.from_ascii(b.p, b.len);
@@ -276,9 +276,9 @@ extern "C" u64 quasar_cf_number_describe_op(u64 o) {
     return s;
 }
 
-extern "C" u64 quasar_cf_describe_boolean(u64 o) { return string.from_str(o == true_obj() ? "true" : "false"); }
-extern "C" u64 quasar_cf_describe_null(u64 o) { return string.from_str("<null>"); }
-extern "C" u64 quasar_cf_hash_boolean(u64 o) { return o == true_obj() ? 1 : 0; }
+public extern "C" u64 quasar_cf_describe_boolean(u64 o) { return string.from_str(o == true_obj() ? "true" : "false"); }
+public extern "C" u64 quasar_cf_describe_null(u64 o) { return string.from_str("<null>"); }
+public extern "C" u64 quasar_cf_hash_boolean(u64 o) { return o == true_obj() ? 1 : 0; }
 
 public void init() {
     base.register(base.TYPE_NUMBER, "CFNumber", base.fn_addr(quasar_cf_number_finalize), base.fn_addr(quasar_cf_number_equal_op),

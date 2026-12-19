@@ -17,11 +17,12 @@ import emulator.objc.api;
 import emulator.objc.arc;
 import emulator.objc.blocks;
 import emulator.objc.dispatch;
+import emulator.objc.fcollect;
 import emulator.objc.nsobject;
 
 public str<'static> install_name() { return "/usr/lib/libobjc.A.dylib"; }
 
-public constexpr u32 COUNT = 104;
+public constexpr u32 COUNT = 106;
 
 // What compiled classes' cache and vtable words point to.
 static u64[4] EMPTY_CACHE = {};
@@ -141,6 +142,8 @@ public str<'static> name(u32 i) {
         case 101: return "_object_getIvar";
         case 102: return "_object_setIvar";
         case 103: return "_objc_retainBlock";
+        case 104: return "_objc_enumerationMutation";
+        case 105: return "__objc_msgForward_stret";
         default: return "";
     }
 }
@@ -251,6 +254,8 @@ public u64 address(u32 i) {
         case 101: return base.fn_addr(arc.quasar_object_getIvar);
         case 102: return base.fn_addr(arc.quasar_object_setIvar);
         case 103: return base.fn_addr(blocks.quasar_objc_retainBlock);
+        case 104: return base.fn_addr(fcollect.quasar_objc_enumerationMutation);
+        case 105: return dispatch.msgForward_stret();
         default: return 0;
     }
 }

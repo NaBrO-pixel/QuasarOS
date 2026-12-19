@@ -64,9 +64,9 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 | Foundation (re-exports CoreFoundation) | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` |
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` |
-| libobjc (104 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
+| libobjc (106 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
 
-In all, 525 symbols. `quasar sdk info` prints the count for each library.
+In all, 621 symbols (Foundation's 50 include its classes). `quasar sdk info` prints the count for each library.
 
 - **Text stubs.** The stubs are TAPI v4 `.tbd` files that ld64.lld reads.
   They are generated from the tables `quasar run` resolves symbols with:
@@ -176,13 +176,21 @@ be called through a cast to the method's type. `.m` files go to
 `quasar-cc` like `.c` files, linked with `-lobjc`.
 
 `objc/NSObject.h` declares the root class `NSObject` and the `NSObject`
-protocol (Objective-C only; without `-description`, which needs
-NSString), and `objc/objc-sync.h` the functions `@synchronized` compiles
+protocol (Objective-C only; `-description` comes from Foundation), and `objc/objc-sync.h` the functions `@synchronized` compiles
 to. Programs may use ARC (`-fobjc-arc`), weak references, `@autoreleasepool`,
 `@synchronized`, properties of every kind and associated objects
 (`objc_setAssociatedObject` in `objc/runtime.h`). Blocks work in
 Objective-C programs (tested with and without ARC); `Block.h` declares
 `Block_copy` and `Block_release`.
+
+**Foundation's classes.** In Objective-C, `Foundation/Foundation.h`
+includes the class headers (`NSString.h`, `NSValue.h`, `NSNull.h`,
+`NSEnumerator.h`, `NSArray.h`, `NSDictionary.h`, `NSData.h`,
+`NSException.h`, `NSAutoreleasePool.h`, `NSMethodSignature.h`,
+`NSInvocation.h`, with `NSObjCRuntime.h`), which declare only the
+methods Quasar implements (FRAMEWORKS.md §5a), and declares the
+functions with `NSString *`. Link with `-framework Foundation -lobjc`;
+`samples/objc/library.m` is the example.
 
 ## 5. Samples
 
@@ -278,9 +286,10 @@ parts that need the missing tool.
 
 ## 9. Not provided
 
-- Foundation classes (OBJC_RUNTIME.md §7, milestone O5): NSString,
-  NSArray and the rest; a program that uses one fails to link on its
-  class symbol (`OBJC_CLASS_$_NSString`). `@try`/`@catch` (O6) neither. No NovaC bindings for the runtime yet.
+- Foundation classes beyond those of FRAMEWORKS.md §5a (`NSURL`,
+  `NSDate`, `NSFileManager`, `NSRunLoop` and the rest): a program that
+  uses one fails to link on its class symbol. `@try`/`@catch` (O6)
+  neither. No NovaC bindings for the runtime yet.
 - Swift.
 - C++ programs: there is no libc++ or C++ runtime. Linking with clang++
   fails with "library not found for -lc++" (checked in Phase 8). The

@@ -1,0 +1,2 @@
+~*** Terminating app due to uncaught exception 'NSGenericException', reason: '*** Collection <__NSCFArray: 0x
+~> was mutated while being enumerated.'

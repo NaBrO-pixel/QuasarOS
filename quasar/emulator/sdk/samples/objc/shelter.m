@@ -7,9 +7,9 @@
  * A shelter keeps its animals; each animal points back to the shelter
  * weakly, so the two do not keep each other alive. When the shelter goes,
  * the animals go with it, and every dealloc says so. A block counts the
- * legs through a __block variable. There is no
- * Foundation (NSString, NSArray) in Quasar's runtime yet
- * (docs/OBJC_RUNTIME.md §7, milestone O5): names are C strings. */
+ * legs through a __block variable. It uses libobjc alone, so names are C
+ * strings; library.m is the sample with Foundation's classes
+ * (docs/OBJC_RUNTIME.md §7, milestone O5). */
 #include <stdio.h>
 #include <objc/NSObject.h>
 #include <objc/runtime.h>

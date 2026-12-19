@@ -146,7 +146,8 @@ done
 [ -n "$CLANGXX" ] || echo "note: clang++ not found; C++ header checks skipped"
 # The Objective-C headers also as Objective-C, where id, Class and SEL are
 # the compiler's own types.
-for h in objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h Block.h; do
+for h in objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h Block.h \
+         Foundation/Foundation.h $(cd "$SDK/include" && ls Foundation/NS*.h); do
     n=$((n + 1))
     printf '#include <%s>\n' "$h" >"h$n.m"
     builds "header $h (Objective-C)" "$CC" -Wall -Wextra -Werror -pedantic -fsyntax-only "h$n.m"
@@ -164,8 +165,13 @@ if [ -s extra.txt ]; then bad "headers declare what Quasar does not provide:"; s
 # Each framework symbol is declared, except the string class word that
 # clang's CFSTR refers to by itself.
 cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt | sed 's/^_//' | sort -u |
-    comm -23 - declared.txt | grep -v -x '__CFConstantStringClassReference' >undeclared.txt
+    grep -v -E '^OBJC_(META)?CLASS_\$_' | comm -23 - declared.txt | grep -v -x '__CFConstantStringClassReference' >undeclared.txt
 if [ -s undeclared.txt ]; then bad "framework symbols without a declaration:"; sed 's/^/  | /' undeclared.txt; else ok; fi
+# Each Objective-C class Foundation exports has an @interface.
+sed -n 's/^_OBJC_CLASS_\$_//p' sym-Foundation.txt | while read -r c; do
+    grep -q "^@interface $c \(: \|<\)" "$SDK"/include/Foundation/*.h || echo "$c"
+done >nointerface.txt
+if [ -s nointerface.txt ]; then bad "Foundation classes without an @interface:"; sed 's/^/  | /' nointerface.txt; else ok; fi
 echo "headers: $(wc -l <declared.txt) declarations; libSystem: $(sed 's/^_//' sym-libSystem.txt | sort -u | comm -12 - declared.txt | wc -l) of $(wc -l <sym-libSystem.txt) names declared"
 
 # ---- NovaC bindings ---------------------------------------------------------------
@@ -209,6 +215,8 @@ for o in -O0 -O2; do
     expect "zoo.m $o runs" 0 "$E/zoo.txt" -- "$Q" run "./zoo$o"
     builds "shelter.m $o" "$CC" $o -fobjc-arc -Wall -Wextra -Werror -o "shelter$o" "$S/objc/shelter.m" -lobjc
     expect "shelter.m $o runs" 0 "$E/shelter.txt" -- "$Q" run "./shelter$o"
+    builds "library.m $o" "$CC" $o -fobjc-arc -Wall -Wextra -Werror -o "library$o" "$S/objc/library.m" -framework Foundation -lobjc
+    expect "library.m $o runs" 0 "$E/library.txt" -- "$Q" run "./library$o"
 done
 # `quasar deps` agrees with what the linker recorded.
 expect "deps of a sample" 0 "$E/deps-hello.txt" -- "$Q" deps ./hello-O2
@@ -221,7 +229,7 @@ refused "missing function at link time" "undefined symbol: CFURLGetString" "$CC"
 refused "missing framework at link time" "undefined symbol: CFStringGetLength" "$CC" -o x "$S/c/hello.c" -framework CoreGraphics
 refused "unknown framework" "Metal" "$CC" -o x "$P/layout.c" -framework Metal
 refused "Objective-C without -lobjc" "objc_msgSend" "$CC" -o x "$S/objc/zoo.m"
-refused "NSString (Foundation classes, milestone O5)" "undefined symbol: OBJC_CLASS_\$_NSString" "$CC" -o x "$P/nsstring.m" -lobjc
+refused "NSString without -framework Foundation" "undefined symbol: OBJC_CLASS_\$_NSString" "$CC" -o x "$P/nsstring.m" -lobjc
 builds "panic.nc" "$NC" -o panic-nc "$P/panic.nc"
 expect "panic.nc aborts" 134 "$E/panic-nc.txt" -- sh -c "exec '$Q' run ./panic-nc 2>&1"
 refused "missing binding" "no SDK module quasar.metal" "$NC" -o x "$P/missing-binding.nc"

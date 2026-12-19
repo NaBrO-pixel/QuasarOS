@@ -1,0 +1,9 @@
+inside pool 0: 2 live
+after drain 0: 0 live
+inside pool 1: 2 live
+after drain 1: 0 live
+inside pool 2: 2 live
+after drain 2: 0 live
+str-1 retainCount 1
+after retain 2
+live 0

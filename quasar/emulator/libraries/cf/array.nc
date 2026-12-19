@@ -103,9 +103,9 @@ void remove(u64 a, i64 i) {
 
 // ---- the C interface ------------------------------------------------------------------
 
-extern "C" u64 quasar_CFArrayGetTypeID() { return base.TYPE_ARRAY; }
+public extern "C" u64 quasar_CFArrayGetTypeID() { return base.TYPE_ARRAY; }
 
-extern "C" u64 quasar_CFArrayCreate(u64 alloc, u64 values, i64 n, u64 callbacks) {
+public extern "C" u64 quasar_CFArrayCreate(u64 alloc, u64 values, i64 n, u64 callbacks) {
     if (n < 0 || (values == 0 && n > 0)) return 0;
     u64 a = make(callbacks, false);
     reserve(a, n);
@@ -122,36 +122,36 @@ u64 copy_of(u64 src, bool mutable) {
     return a;
 }
 
-extern "C" u64 quasar_CFArrayCreateCopy(u64 alloc, u64 src) {
+public extern "C" u64 quasar_CFArrayCreateCopy(u64 alloc, u64 src) {
     check(src, "CFArrayCreateCopy");
     return copy_of(src, false);
 }
 
-extern "C" u64 quasar_CFArrayCreateMutable(u64 alloc, i64 capacity, u64 callbacks) { return make(callbacks, true); }
+public extern "C" u64 quasar_CFArrayCreateMutable(u64 alloc, i64 capacity, u64 callbacks) { return make(callbacks, true); }
 
-extern "C" u64 quasar_CFArrayCreateMutableCopy(u64 alloc, i64 capacity, u64 src) {
+public extern "C" u64 quasar_CFArrayCreateMutableCopy(u64 alloc, i64 capacity, u64 src) {
     check(src, "CFArrayCreateMutableCopy");
     return copy_of(src, true);
 }
 
-extern "C" i64 quasar_CFArrayGetCount(u64 a) {
+public extern "C" i64 quasar_CFArrayGetCount(u64 a) {
     check(a, "CFArrayGetCount");
     return count(a);
 }
 
-extern "C" u64 quasar_CFArrayGetValueAtIndex(u64 a, i64 i) {
+public extern "C" u64 quasar_CFArrayGetValueAtIndex(u64 a, i64 i) {
     check(a, "CFArrayGetValueAtIndex");
     check_index(a, i, count(a), "CFArrayGetValueAtIndex");
     return value(a, i);
 }
 
-extern "C" void quasar_CFArrayGetValues(u64 a, string.Range r, u64 out) {
+public extern "C" void quasar_CFArrayGetValues(u64 a, string.Range r, u64 out) {
     check(a, "CFArrayGetValues");
     check_range(a, r, "CFArrayGetValues");
     for (i64 i = 0; i < r.len; i++) base.store64(out + u64(i) * 8, value(a, r.loc + i));
 }
 
-extern "C" bool quasar_CFArrayContainsValue(u64 a, string.Range r, u64 v) {
+public extern "C" bool quasar_CFArrayContainsValue(u64 a, string.Range r, u64 v) {
     check(a, "CFArrayContainsValue");
     check_range(a, r, "CFArrayContainsValue");
     for (i64 i = r.loc; i < r.loc + r.len; i++) {
@@ -160,7 +160,7 @@ extern "C" bool quasar_CFArrayContainsValue(u64 a, string.Range r, u64 v) {
     return false;
 }
 
-extern "C" i64 quasar_CFArrayGetFirstIndexOfValue(u64 a, string.Range r, u64 v) {
+public extern "C" i64 quasar_CFArrayGetFirstIndexOfValue(u64 a, string.Range r, u64 v) {
     check(a, "CFArrayGetFirstIndexOfValue");
     check_range(a, r, "CFArrayGetFirstIndexOfValue");
     for (i64 i = r.loc; i < r.loc + r.len; i++) {
@@ -169,7 +169,7 @@ extern "C" i64 quasar_CFArrayGetFirstIndexOfValue(u64 a, string.Range r, u64 v) 
     return -1;
 }
 
-extern "C" i64 quasar_CFArrayGetLastIndexOfValue(u64 a, string.Range r, u64 v) {
+public extern "C" i64 quasar_CFArrayGetLastIndexOfValue(u64 a, string.Range r, u64 v) {
     check(a, "CFArrayGetLastIndexOfValue");
     check_range(a, r, "CFArrayGetLastIndexOfValue");
     i64 i = r.loc + r.len - 1;
@@ -180,7 +180,7 @@ extern "C" i64 quasar_CFArrayGetLastIndexOfValue(u64 a, string.Range r, u64 v) {
     return -1;
 }
 
-extern "C" i64 quasar_CFArrayGetCountOfValue(u64 a, string.Range r, u64 v) {
+public extern "C" i64 quasar_CFArrayGetCountOfValue(u64 a, string.Range r, u64 v) {
     check(a, "CFArrayGetCountOfValue");
     check_range(a, r, "CFArrayGetCountOfValue");
     i64 n = 0;
@@ -190,18 +190,18 @@ extern "C" i64 quasar_CFArrayGetCountOfValue(u64 a, string.Range r, u64 v) {
     return n;
 }
 
-extern "C" void quasar_CFArrayAppendValue(u64 a, u64 v) {
+public extern "C" void quasar_CFArrayAppendValue(u64 a, u64 v) {
     check_mutable(a, "CFArrayAppendValue");
     append(a, v);
 }
 
-extern "C" void quasar_CFArrayInsertValueAtIndex(u64 a, i64 i, u64 v) {
+public extern "C" void quasar_CFArrayInsertValueAtIndex(u64 a, i64 i, u64 v) {
     check_mutable(a, "CFArrayInsertValueAtIndex");
     check_index(a, i, count(a) + 1, "CFArrayInsertValueAtIndex");
     insert(a, i, v);
 }
 
-extern "C" void quasar_CFArraySetValueAtIndex(u64 a, i64 i, u64 v) {
+public extern "C" void quasar_CFArraySetValueAtIndex(u64 a, i64 i, u64 v) {
     check_mutable(a, "CFArraySetValueAtIndex");
     check_index(a, i, count(a) + 1, "CFArraySetValueAtIndex");
     if (i == count(a)) {
@@ -213,20 +213,20 @@ extern "C" void quasar_CFArraySetValueAtIndex(u64 a, i64 i, u64 v) {
     release_value(a, old);
 }
 
-extern "C" void quasar_CFArrayRemoveValueAtIndex(u64 a, i64 i) {
+public extern "C" void quasar_CFArrayRemoveValueAtIndex(u64 a, i64 i) {
     check_mutable(a, "CFArrayRemoveValueAtIndex");
     check_index(a, i, count(a), "CFArrayRemoveValueAtIndex");
     remove(a, i);
 }
 
-extern "C" void quasar_CFArrayRemoveAllValues(u64 a) {
+public extern "C" void quasar_CFArrayRemoveAllValues(u64 a) {
     check_mutable(a, "CFArrayRemoveAllValues");
     i64 n = count(a);
     for (i64 i = 0; i < n; i++) release_value(a, value(a, i));
     base.store64(a + 24, 0);
 }
 
-extern "C" void quasar_CFArrayExchangeValuesAtIndices(u64 a, i64 i, i64 j) {
+public extern "C" void quasar_CFArrayExchangeValuesAtIndices(u64 a, i64 i, i64 j) {
     check_mutable(a, "CFArrayExchangeValuesAtIndices");
     check_index(a, i, count(a), "CFArrayExchangeValuesAtIndices");
     check_index(a, j, count(a), "CFArrayExchangeValuesAtIndices");
@@ -235,14 +235,14 @@ extern "C" void quasar_CFArrayExchangeValuesAtIndices(u64 a, i64 i, i64 j) {
     base.store64(items(a) + u64(j) * 8, t);
 }
 
-extern "C" void quasar_CFArrayAppendArray(u64 a, u64 other, string.Range r) {
+public extern "C" void quasar_CFArrayAppendArray(u64 a, u64 other, string.Range r) {
     check_mutable(a, "CFArrayAppendArray");
     check(other, "CFArrayAppendArray");
     check_range(other, r, "CFArrayAppendArray");
     for (i64 i = r.loc; i < r.loc + r.len; i++) append(a, value(other, i));
 }
 
-extern "C" void quasar_CFArrayApplyFunction(u64 a, string.Range r, u64 applier, u64 context) {
+public extern "C" void quasar_CFArrayApplyFunction(u64 a, string.Range r, u64 applier, u64 context) {
     check(a, "CFArrayApplyFunction");
     check_range(a, r, "CFArrayApplyFunction");
     for (i64 i = r.loc; i < r.loc + r.len; i++) u64 ignored = base.call2(applier, value(a, i), context);
@@ -275,7 +275,7 @@ void merge_sort(u64 v, u64 tmp, i64 lo, i64 hi, u64 cmp, u64 context) {
     for (i64 m = lo; m < hi; m++) base.store64(v + u64(m) * 8, base.load64(tmp + u64(m) * 8));
 }
 
-extern "C" void quasar_CFArraySortValues(u64 a, string.Range r, u64 cmp, u64 context) {
+public extern "C" void quasar_CFArraySortValues(u64 a, string.Range r, u64 cmp, u64 context) {
     check_mutable(a, "CFArraySortValues");
     check_range(a, r, "CFArraySortValues");
     if (cmp == 0) base.fatal_in("CFArraySortValues", "NULL comparator");
@@ -286,7 +286,7 @@ extern "C" void quasar_CFArraySortValues(u64 a, string.Range r, u64 cmp, u64 con
 
 // ---- strings and arrays -----------------------------------------------------------------
 
-extern "C" u64 quasar_CFStringCreateArrayBySeparatingStrings(u64 alloc, u64 s, u64 sep) {
+public extern "C" u64 quasar_CFStringCreateArrayBySeparatingStrings(u64 alloc, u64 s, u64 sep) {
     string.check(s, "CFStringCreateArrayBySeparatingStrings");
     string.check(sep, "CFStringCreateArrayBySeparatingStrings");
     u64 a = make(object.array_callbacks(), false);
@@ -312,7 +312,7 @@ u64 substring(u64 s, i64 loc, i64 len) {
     return o;
 }
 
-extern "C" u64 quasar_CFStringCreateByCombiningStrings(u64 alloc, u64 a, u64 sep) {
+public extern "C" u64 quasar_CFStringCreateByCombiningStrings(u64 alloc, u64 a, u64 sep) {
     check(a, "CFStringCreateByCombiningStrings");
     string.check(sep, "CFStringCreateByCombiningStrings");
     u64 m = string.empty_mutable();
@@ -365,7 +365,7 @@ public void element_text(u64 v, u64 copy_description, buf.Buf& b) {
     if (d != 0) object.release(d);
 }
 
-extern "C" u64 quasar_cf_array_describe_op(u64 a) {
+public extern "C" u64 quasar_cf_array_describe_op(u64 a) {
     buf.Buf b = buf.make();
     buf.text(&mut b, "(\n");
     i64 n = count(a);
@@ -381,13 +381,13 @@ extern "C" u64 quasar_cf_array_describe_op(u64 a) {
     return s;
 }
 
-extern "C" void quasar_cf_array_finalize(u64 a) {
+public extern "C" void quasar_cf_array_finalize(u64 a) {
     i64 n = count(a);
     for (i64 i = 0; i < n; i++) release_value(a, value(a, i));
     base.mem_free(items(a));
 }
 
-extern "C" bool quasar_cf_array_equal_op(u64 a, u64 b) {
+public extern "C" bool quasar_cf_array_equal_op(u64 a, u64 b) {
     i64 n = count(a);
     if (n != count(b)) return false;
     for (i64 i = 0; i < n; i++) {
@@ -396,7 +396,7 @@ extern "C" bool quasar_cf_array_equal_op(u64 a, u64 b) {
     return true;
 }
 
-extern "C" u64 quasar_cf_array_hash_op(u64 a) { return u64(count(a)); }
+public extern "C" u64 quasar_cf_array_hash_op(u64 a) { return u64(count(a)); }
 
 public void init() {
     base.register(base.TYPE_ARRAY, "CFArray", base.fn_addr(quasar_cf_array_finalize), base.fn_addr(quasar_cf_array_equal_op),

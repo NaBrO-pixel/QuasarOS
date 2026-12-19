@@ -20,42 +20,61 @@ extern "C" {
 
 // ---- retain, release, identity ------------------------------------------------------
 
+// o must be a CF object or (bridged) an Objective-C object.
 void check(u64 o, str what) {
     if (o == 0) base.fatal_in(what, "NULL argument");
-    if (base.type_of(o) == 0) base.fatal_in(what, "the argument is not a CoreFoundation object Quasar created");
+    if (base.type_of(o) == 0 && !base.is_objc(o)) base.fatal_in(what, "the argument is not a CoreFoundation object Quasar created");
 }
 
-extern "C" u64 quasar_CFRetain(u64 o) {
-    check(o, "CFRetain");
+// Retain and release for any object: CF's count, or the Objective-C
+// object's own retain and release.
+public void retain(u64 o) {
+    if (base.type_of(o) == 0 && base.is_objc(o)) {
+        u64 r = base.call1(base.objc_fn(base.OBJC_RETAIN), o);
+        return;
+    }
     base.retain(o);
+}
+
+public extern "C" u64 quasar_CFRetain(u64 o) {
+    check(o, "CFRetain");
+    retain(o);
     return o;
 }
 
 public void release(u64 o) {
+    if (base.type_of(o) == 0 && base.is_objc(o)) {
+        u64 r = base.call1(base.objc_fn(base.OBJC_RELEASE), o);
+        return;
+    }
     if (base.release(o)) {
         u64 f = base.op(base.type_of(o), base.OP_FINALIZE);
         if (f != 0) base.call1(f, o);
+        u64 g = base.objc_fn(base.OBJC_FREEING);
+        if (g != 0) base.call1(g, o);
         base.free_object(o);
     }
 }
 
-extern "C" void quasar_CFRelease(u64 o) {
+public extern "C" void quasar_CFRelease(u64 o) {
     check(o, "CFRelease");
     release(o);
 }
 
-extern "C" i64 quasar_CFGetRetainCount(u64 o) {
+public extern "C" i64 quasar_CFGetRetainCount(u64 o) {
     check(o, "CFGetRetainCount");
+    if (base.type_of(o) == 0) return base.int64(base.call1(base.objc_fn(base.OBJC_RETAIN_COUNT), o));
     return base.int64(base.retain_count(o));
 }
 
-extern "C" u64 quasar_CFGetTypeID(u64 o) {
+public extern "C" u64 quasar_CFGetTypeID(u64 o) {
     check(o, "CFGetTypeID");
     return base.type_of(o);
 }
 
 public bool equal(u64 a, u64 b) {
     if (a == b) return true;
+    if (base.is_objc(a)) return base.boolean(base.call2(base.objc_fn(base.OBJC_EQUAL), a, b));
     u64 t = base.type_of(a);
     if (t == 0 || t != base.type_of(b)) return false;
     u64 f = base.op(t, base.OP_EQUAL);
@@ -63,19 +82,20 @@ public bool equal(u64 a, u64 b) {
     return base.boolean(base.call2(f, a, b));
 }
 
-extern "C" bool quasar_CFEqual(u64 a, u64 b) {
+public extern "C" bool quasar_CFEqual(u64 a, u64 b) {
     check(a, "CFEqual");
     check(b, "CFEqual");
     return equal(a, b);
 }
 
 public u64 hash(u64 o) {
+    if (base.is_objc(o)) return base.call1(base.objc_fn(base.OBJC_HASH), o);
     u64 f = base.op(base.type_of(o), base.OP_HASH);
     if (f == 0) return o;
     return base.call1(f, o);
 }
 
-extern "C" u64 quasar_CFHash(u64 o) {
+public extern "C" u64 quasar_CFHash(u64 o) {
     check(o, "CFHash");
     return hash(o);
 }
@@ -83,6 +103,7 @@ extern "C" u64 quasar_CFHash(u64 o) {
 // A new string describing o (+1): the type's description, or
 // "<CFType 0x...>" for a type without one.
 public u64 describe(u64 o) {
+    if (base.is_objc(o)) return base.call1(base.objc_fn(base.OBJC_DESCRIBE), o);
     u64 t = base.type_of(o);
     u64 f = base.op(t, base.OP_DESCRIBE);
     if (f != 0) return base.call1(f, o);
@@ -97,22 +118,22 @@ public u64 describe(u64 o) {
     return s;
 }
 
-extern "C" u64 quasar_CFCopyDescription(u64 o) {
+public extern "C" u64 quasar_CFCopyDescription(u64 o) {
     check(o, "CFCopyDescription");
     return describe(o);
 }
 
-extern "C" u64 quasar_CFCopyTypeIDDescription(u64 t) {
+public extern "C" u64 quasar_CFCopyTypeIDDescription(u64 t) {
     if (t == 0 || t >= base.MAX_TYPES) return 0;
     return string.from_str(base.type_name(t));
 }
 
 // Writes o's description and a newline to standard error.
-extern "C" void quasar_CFShow(u64 o) {
+public extern "C" void quasar_CFShow(u64 o) {
     buf.Buf b = buf.make();
     if (o == 0) {
         buf.text(&mut b, "(null)");
-    } else if (base.type_of(o) == 0) {
+    } else if (base.type_of(o) == 0 && !base.is_objc(o)) {
         buf.text(&mut b, "<0x");
         buf.hex(&mut b, o);
         buf.byte(&mut b, '>');
@@ -139,20 +160,20 @@ static u64 NULL_VAR = 0;
 u64 system_allocator() { unsafe { return u64(addr(&SYSTEM_ALLOCATOR[0])); } }
 u64 null_allocator() { unsafe { return u64(addr(&NULL_ALLOCATOR[0])); } }
 
-extern "C" u64 quasar_CFAllocatorGetTypeID() { return base.TYPE_ALLOCATOR; }
-extern "C" u64 quasar_CFAllocatorGetDefault() { return system_allocator(); }
+public extern "C" u64 quasar_CFAllocatorGetTypeID() { return base.TYPE_ALLOCATOR; }
+public extern "C" u64 quasar_CFAllocatorGetDefault() { return system_allocator(); }
 
-extern "C" u64 quasar_CFGetAllocator(u64 o) {
+public extern "C" u64 quasar_CFGetAllocator(u64 o) {
     check(o, "CFGetAllocator");
     return system_allocator();
 }
 
-extern "C" u64 quasar_CFAllocatorAllocate(u64 a, i64 size, u64 hint) {
+public extern "C" u64 quasar_CFAllocatorAllocate(u64 a, i64 size, u64 hint) {
     if (a == null_allocator() || size <= 0) return 0;
     return base.mem_alloc(usize(size));
 }
 
-extern "C" u64 quasar_CFAllocatorReallocate(u64 a, u64 p, i64 size, u64 hint) {
+public extern "C" u64 quasar_CFAllocatorReallocate(u64 a, u64 p, i64 size, u64 hint) {
     if (a == null_allocator()) return 0;
     if (size <= 0) {
         base.mem_free(p);
@@ -161,20 +182,20 @@ extern "C" u64 quasar_CFAllocatorReallocate(u64 a, u64 p, i64 size, u64 hint) {
     return base.mem_grow(p, usize(size));
 }
 
-extern "C" void quasar_CFAllocatorDeallocate(u64 a, u64 p) {
+public extern "C" void quasar_CFAllocatorDeallocate(u64 a, u64 p) {
     if (a != null_allocator()) base.mem_free(p);
 }
 
 // ---- standard callbacks -------------------------------------------------------------------
 
-extern "C" u64 quasar_cf_retain_callback(u64 alloc, u64 v) {
-    base.retain(v);
+public extern "C" u64 quasar_cf_retain_callback(u64 alloc, u64 v) {
+    retain(v);
     return v;
 }
-extern "C" void quasar_cf_release_callback(u64 alloc, u64 v) { release(v); }
-extern "C" u64 quasar_cf_copy_string_callback(u64 alloc, u64 v) {
+public extern "C" void quasar_cf_release_callback(u64 alloc, u64 v) { release(v); }
+public extern "C" u64 quasar_cf_copy_string_callback(u64 alloc, u64 v) {
     if (string.is_string(v)) return quasar_CFStringCreateCopy_shim(v);
-    base.retain(v);
+    retain(v);
     return v;
 }
 u64 quasar_CFStringCreateCopy_shim(u64 v) {
@@ -184,9 +205,9 @@ u64 quasar_CFStringCreateCopy_shim(u64 v) {
     }
     return string.from_units(string.chars(v), string.length(v));
 }
-extern "C" u64 quasar_cf_describe_callback(u64 v) { return describe(v); }
-extern "C" bool quasar_cf_equal_callback(u64 a, u64 b) { return equal(a, b); }
-extern "C" u64 quasar_cf_hash_callback(u64 v) { return hash(v); }
+public extern "C" u64 quasar_cf_describe_callback(u64 v) { return describe(v); }
+public extern "C" bool quasar_cf_equal_callback(u64 a, u64 b) { return equal(a, b); }
+public extern "C" u64 quasar_cf_hash_callback(u64 v) { return hash(v); }
 
 // kCFTypeArrayCallBacks {version, retain, release, copyDescription, equal}
 static u64[5] TYPE_ARRAY_CALLBACKS = {};
@@ -202,7 +223,7 @@ constexpr f64 SINCE_1904 = 3061152000.0;
 static f64 SINCE_1970_VAR = 978307200.0;
 static f64 SINCE_1904_VAR = 3061152000.0;
 
-extern "C" f64 quasar_CFAbsoluteTimeGetCurrent() {
+public extern "C" f64 quasar_CFAbsoluteTimeGetCurrent() {
     u64[2] tv = {0, 0};
     unsafe { gettimeofday(&mut tv[0], null); }
     return f64(tv[0]) + f64(tv[1]) / 1000000.0 - SINCE_1970;
@@ -342,3 +363,4 @@ public optional<u64> lookup(str n) {
 public u64 array_callbacks() { return data_symbol(4); }
 public u64 key_callbacks() { return data_symbol(5); }
 public u64 value_callbacks() { return data_symbol(7); }
+public u64 copy_key_callbacks() { return data_symbol(6); }

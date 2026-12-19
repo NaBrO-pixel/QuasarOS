@@ -1,48 +1,59 @@
-/* Quasar SDK: Foundation's C functions (docs/FRAMEWORKS.md §5).
+/* Quasar SDK: Foundation (docs/FRAMEWORKS.md §5, docs/OBJC_RUNTIME.md
+ * milestone O5). Written for Quasar from Apple's public documentation;
+ * not an Apple header.
  *
- * Foundation is an Objective-C framework and Quasar has no Objective-C
- * runtime yet. These are the plain C functions Quasar implements, declared
- * for C: where Foundation's own declarations use NSString * and NSArray *,
- * these use the toll-free bridged CFStringRef and CFArrayRef, which are
- * the same objects at run time. Objects the functions return are not
- * owned by the caller (do not release them). */
+ * In C, the functions are declared with the toll-free bridged CFStringRef
+ * and CFArrayRef where Foundation's own declarations use NSString * and
+ * NSArray *: they are the same objects at run time. In Objective-C they
+ * take and return NSString * and NSArray *, and the classes Quasar
+ * implements are declared too. Objects the functions return are not owned
+ * by the caller (do not release them). */
 #ifndef QUASAR_FOUNDATION_H
 #define QUASAR_FOUNDATION_H
 
 #include <CoreFoundation/CoreFoundation.h>
 
+#include <Foundation/NSObjCRuntime.h>
+
+#ifdef __OBJC__
+#include <Foundation/NSString.h>
+#include <Foundation/NSValue.h>
+#include <Foundation/NSNull.h>
+#include <Foundation/NSEnumerator.h>
+#include <Foundation/NSArray.h>
+#include <Foundation/NSDictionary.h>
+#include <Foundation/NSData.h>
+#include <Foundation/NSException.h>
+#include <Foundation/NSAutoreleasePool.h>
+#include <Foundation/NSMethodSignature.h>
+#include <Foundation/NSInvocation.h>
+typedef NSString *QuasarNSStringRef;
+typedef NSArray *QuasarNSArrayRef;
+#else
+typedef CFStringRef QuasarNSStringRef;
+typedef CFArrayRef QuasarNSArrayRef;
+#endif
+
 CF_EXTERN_C_BEGIN
 
-typedef long NSInteger;
-typedef unsigned long NSUInteger;
-
-typedef struct _NSRange {
-    NSUInteger location;
-    NSUInteger length;
-} NSRange;
-
-static inline NSRange NSMakeRange(NSUInteger loc, NSUInteger len) {
-    NSRange r = {loc, len};
-    return r;
-}
-static inline NSUInteger NSMaxRange(NSRange range) { return range.location + range.length; }
-static inline Boolean NSLocationInRange(NSUInteger loc, NSRange range) {
-    return loc - range.location < range.length;
-}
-static inline Boolean NSEqualRanges(NSRange a, NSRange b) {
-    return a.location == b.location && a.length == b.length;
-}
+#ifndef __OBJC__
+/* The exception names (NSException.h declares them for Objective-C). */
+extern const CFStringRef NSInvalidArgumentException;
+extern const CFStringRef NSRangeException;
+extern const CFStringRef NSGenericException;
+extern const CFStringRef NSInternalInconsistencyException;
+#endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);
 
 /* "date time program[pid:tid] message" on standard error. */
-void NSLog(CFStringRef format, ...);
-void NSLogv(CFStringRef format, __builtin_va_list args);
+void NSLog(QuasarNSStringRef format, ...);
+void NSLogv(QuasarNSStringRef format, __builtin_va_list args);
 
-CFStringRef NSHomeDirectory(void);
-CFStringRef NSTemporaryDirectory(void);
-CFStringRef NSUserName(void);
-CFStringRef NSFullUserName(void);
+QuasarNSStringRef NSHomeDirectory(void);
+QuasarNSStringRef NSTemporaryDirectory(void);
+QuasarNSStringRef NSUserName(void);
+QuasarNSStringRef NSFullUserName(void);
 
 typedef NSUInteger NSSearchPathDirectory;
 enum {
@@ -67,7 +78,7 @@ enum {
     NSAllDomainsMask = 0x0ffff
 };
 /* macOS locations (~/Documents, /Library/...), not translated to Linux ones. */
-CFArrayRef NSSearchPathForDirectoriesInDomains(NSSearchPathDirectory directory, NSSearchPathDomainMask domainMask,
+QuasarNSArrayRef NSSearchPathForDirectoriesInDomains(NSSearchPathDirectory directory, NSSearchPathDomainMask domainMask,
                                                Boolean expandTilde);
 
 NSUInteger NSPageSize(void);

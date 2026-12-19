@@ -40,11 +40,15 @@ asm(".macro QUASAR_PROBE sel, slow\n  movabs $0x434a424f72617351, %r11\n  cmp %r
 asm("QUASAR_BEGIN quasar_objc_msgSend\n  test %rdi, %rdi\n  je 1f\n  mov (%rdi), %r10\n  QUASAR_PROBE %rsi, 4f\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  lea 0(%rsp), %rdx\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  xor %eax, %eax\n  xor %edx, %edx\n  xorps %xmm0, %xmm0\n  xorps %xmm1, %xmm1\n  ret\nQUASAR_END quasar_objc_msgSend\n");
 asm("QUASAR_BEGIN quasar_objc_msgSend_fpret\n  test %rdi, %rdi\n  je 1f\n  mov (%rdi), %r10\n  QUASAR_PROBE %rsi, 4f\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  lea 0(%rsp), %rdx\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  xor %eax, %eax\n  xor %edx, %edx\n  xorps %xmm0, %xmm0\n  xorps %xmm1, %xmm1\n  fldz\n  ret\nQUASAR_END quasar_objc_msgSend_fpret\n");
 asm("QUASAR_BEGIN quasar_objc_msgSend_fp2ret\n  test %rdi, %rdi\n  je 1f\n  mov (%rdi), %r10\n  QUASAR_PROBE %rsi, 4f\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  lea 0(%rsp), %rdx\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  xor %eax, %eax\n  xor %edx, %edx\n  xorps %xmm0, %xmm0\n  xorps %xmm1, %xmm1\n  fldz\n  fldz\n  ret\nQUASAR_END quasar_objc_msgSend_fp2ret\n");
-asm("QUASAR_BEGIN quasar_objc_msgSend_stret\n  test %rsi, %rsi\n  je 1f\n  mov (%rsi), %r10\n  QUASAR_PROBE %rdx, 4f\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  lea 8(%rsp), %rdx\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  mov %rdi, %rax\n  ret\nQUASAR_END quasar_objc_msgSend_stret\n");
+asm("QUASAR_BEGIN quasar_objc_msgSend_stret\n  test %rsi, %rsi\n  je 1f\n  mov (%rsi), %r10\n  QUASAR_PROBE %rdx, 4f\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  lea 8(%rsp), %rdx\n  call quasar_objc_lookup_stret\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  mov %rdi, %rax\n  ret\nQUASAR_END quasar_objc_msgSend_stret\n");
 asm("QUASAR_BEGIN quasar_objc_msgSendSuper\n  mov 8(%rdi), %r10\n  QUASAR_PROBE %rsi, 4f\n  mov 0(%rdi), %rdi\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov $0, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rdi), %rdi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper\n");
 asm("QUASAR_BEGIN quasar_objc_msgSendSuper2\n  mov 8(%rdi), %r10\n  mov 8(%r10), %r10\n  test %r10, %r10\n  je 4f\n  QUASAR_PROBE %rsi, 4f\n  mov 0(%rdi), %rdi\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov $1, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rdi), %rdi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper2\n");
 asm("QUASAR_BEGIN quasar_objc_msgSendSuper_stret\n  mov 8(%rsi), %r10\n  QUASAR_PROBE %rdx, 4f\n  mov 0(%rsi), %rsi\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  mov $0, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rsi), %rsi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper_stret\n");
 asm("QUASAR_BEGIN quasar_objc_msgSendSuper2_stret\n  mov 8(%rsi), %r10\n  mov 8(%r10), %r10\n  test %r10, %r10\n  je 4f\n  QUASAR_PROBE %rdx, 4f\n  mov 0(%rsi), %rsi\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  mov $1, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rsi), %rsi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper2_stret\n");
+
+asm("QUASAR_BEGIN quasar_objc_forward_entry\n  QUASAR_SAVE\n  lea 0(%rsp), %rdi\n  xor %esi, %esi\n  call quasar_objc_forward\n  mov 0(%rsp), %rax\n  mov 16(%rsp), %rdx\n  movaps 64(%rsp), %xmm0\n  movaps 80(%rsp), %xmm1\n  leave\n  ret\nQUASAR_END quasar_objc_forward_entry\n");
+asm("QUASAR_BEGIN quasar_objc_forward_stret_entry\n  QUASAR_SAVE\n  lea 0(%rsp), %rdi\n  mov $1, %esi\n  call quasar_objc_forward\n  mov 0(%rsp), %rax\n  leave\n  ret\nQUASAR_END quasar_objc_forward_stret_entry\n");
+asm("QUASAR_BEGIN quasar_objc_call_frame\n  push %rbp\n  mov %rsp, %rbp\n  push %rbx\n  push %r12\n  mov %rdi, %r12\n  mov %rsi, %rbx\n  mov 112(%rbx), %rcx\n  test $1, %cl\n  je 1f\n  sub $8, %rsp\n1:\n  test %rcx, %rcx\n  je 2f\n  mov 120(%rbx), %rax\n  pushq -8(%rax,%rcx,8)\n  dec %rcx\n  jmp 1b\n2:\n  movsd 48(%rbx), %xmm0\n  movsd 56(%rbx), %xmm1\n  movsd 64(%rbx), %xmm2\n  movsd 72(%rbx), %xmm3\n  movsd 80(%rbx), %xmm4\n  movsd 88(%rbx), %xmm5\n  movsd 96(%rbx), %xmm6\n  movsd 104(%rbx), %xmm7\n  mov 0(%rbx), %rdi\n  mov 8(%rbx), %rsi\n  mov 16(%rbx), %rdx\n  mov 24(%rbx), %rcx\n  mov 32(%rbx), %r8\n  mov 40(%rbx), %r9\n  mov $8, %eax\n  call *%r12\n  mov %rax, 128(%rbx)\n  mov %rdx, 136(%rbx)\n  movsd %xmm0, 144(%rbx)\n  movsd %xmm1, 152(%rbx)\n  lea -16(%rbp), %rsp\n  pop %r12\n  pop %rbx\n  pop %rbp\n  ret\nQUASAR_END quasar_objc_call_frame\n");
 
 extern "C" {
     static u8 quasar_objc_msgSend;
@@ -55,6 +59,9 @@ extern "C" {
     static u8 quasar_objc_msgSendSuper2;
     static u8 quasar_objc_msgSendSuper_stret;
     static u8 quasar_objc_msgSendSuper2_stret;
+    static u8 quasar_objc_forward_entry;
+    static u8 quasar_objc_forward_stret_entry;
+    static u8 quasar_objc_call_frame;
     i32 gettid();
     void abort();
 }
@@ -76,7 +83,11 @@ static const condvar INIT_DONE = {};
 // slot: where the sender saved the receiver's register, so that
 // forwarding can replace the receiver.
 extern "C" u64 quasar_objc_lookup(u64 receiver, u64 sel, u64 slot) {
-    return find(receiver, classes.isa(receiver), sel, slot, 0);
+    return find(receiver, classes.isa(receiver), sel, slot, 0, false);
+}
+// The same for objc_msgSend_stret (the receiver's register is rsi).
+extern "C" u64 quasar_objc_lookup_stret(u64 receiver, u64 sel, u64 slot) {
+    return find(receiver, classes.isa(receiver), sel, slot, 0, true);
 }
 
 extern "C" u64 quasar_objc_lookup_super(u64 sup, u64 sel, u64 second) {
@@ -98,7 +109,7 @@ public u64 imp_for(u64 receiver, u64 sel) {
         u64 hit = classes.cache_find(classes.rd(classes.rd(c + 16)), sel);
         if (hit != 0) return hit;
     }
-    return find(receiver, c, sel, 0, 0);
+    return find(receiver, c, sel, 0, 0, false);
 }
 
 // Messages from host code (nil receivers return 0).
@@ -164,7 +175,7 @@ u64 builtin(str name, u64* cell) {
 // receiver is replaced in the sender's saved registers at slot, and the
 // search starts again for the new one), then doesNotRecognizeSelector:,
 // then the stop of OD-9.
-u64 find(u64 receiver, u64 c, u64 sel, u64 slot, u32 depth) {
+u64 find(u64 receiver, u64 c, u64 sel, u64 slot, u32 depth, bool stret) {
     u64 imp = implementation_or_0(receiver, c, sel);
     if (imp != 0) return imp;
     u64 fsel = 0;
@@ -178,20 +189,31 @@ u64 find(u64 receiver, u64 c, u64 sel, u64 slot, u32 depth) {
             u64 t = base.call3(f, receiver, fsel, sel);
             if (t != 0 && t != receiver) {
                 classes.wr(slot, t);
-                return find(t, classes.isa(t), sel, slot, depth + 1);
+                return find(t, classes.isa(t), sel, slot, depth + 1, stret);
             }
         }
     }
+    // With Foundation's forwarding installed, a message from a sender with
+    // saved registers goes to the forwarding entry, which builds an
+    // NSInvocation for -forwardInvocation: (or ends as below when the
+    // receiver has no method signature for the selector).
+    if (slot != 0 && forwarding() != 0) return stret ? msgForward_stret() : msgForward();
+    not_recognized(receiver, sel);
+    return 0;
+}
+
+// -doesNotRecognizeSelector: when the receiver's class has it, then the
+// stop of OD-9.
+public void not_recognized(u64 receiver, u64 sel) {
     u64 dsel = 0;
     unsafe { dsel = builtin("doesNotRecognizeSelector:", &mut SEL_DNR); }
-    if (sel != dsel && classes.is_class(classes.isa(receiver))) {
+    if (sel != dsel && receiver != 0 && classes.is_class(classes.isa(receiver))) {
         classes.LOCK.lock();
         u64 d = classes.lookup(classes.isa(receiver), dsel, false);
         classes.LOCK.unlock();
         if (d != 0) u64 ignored = base.call3(d, receiver, dsel, sel);
     }
     unrecognized(receiver, sel);
-    return 0;
 }
 
 // The implementation of sel for receiver, looked up from class c (the
@@ -312,12 +334,47 @@ public void unrecognized(u64 receiver, u64 sel) {
     unsafe { abort(); }
 }
 
-// _objc_msgForward: what class_getMethodImplementation gives for a
-// selector nothing implements. Forwarding comes with NSInvocation (O5);
-// until then it is the unknown-selector stop.
-extern "C" void quasar_objc_msgForward(u64 receiver, u64 sel) { unrecognized(receiver, sel); }
+// ---- forwarding ---------------------------------------------------------------------
 
-public u64 msgForward() { return base.fn_addr(quasar_objc_msgForward); }
+// _objc_msgForward and _objc_msgForward_stret: what
+// class_getMethodImplementation gives for a selector nothing implements,
+// and where the slow path sends a message nothing implements once
+// Foundation has set its forwarding handler. The entry saves the argument
+// registers in the slow path's 192-byte frame (the caller's stack
+// arguments start 208 bytes above it) and calls quasar_objc_forward with
+// the frame; the handler writes the return value back into the frame
+// (rax at 0, rdx at 16, xmm0 at 64, xmm1 at 80), which the entry loads
+// before returning. The _stret entry returns the buffer (rdi).
+static u64 FORWARD = 0;
+
+// Foundation's handler: handler(frame, stret) returns 1 when it forwarded
+// the message, 0 when the receiver has no method signature for it.
+public void set_forwarding(u64 handler) { unsafe { atomic_store::<u64>(&mut FORWARD, handler, release); } }
+public u64 forwarding() { unsafe { return atomic_load::<u64>(&FORWARD, acquire); } }
+
+extern "C" void quasar_objc_forward(u64 frame, u64 stret) {
+    u64 receiver = classes.rd(frame + (stret != 0 ? 8 : 0));
+    u64 sel = classes.rd(frame + (stret != 0 ? 16 : 8));
+    u64 h = forwarding();
+    if (h != 0 && receiver != 0 && base.call2(h, frame, stret) != 0) return;
+    not_recognized(receiver, sel);
+}
+
+public u64 msgForward() { unsafe { return u64(addr(&quasar_objc_forward_entry)); } }
+public u64 msgForward_stret() { unsafe { return u64(addr(&quasar_objc_forward_stret_entry)); } }
+
+// Calls function f with the System V call block b (160 bytes): integer
+// registers rdi..r9 at 0..40, the low halves of xmm0..xmm7 at 48..104,
+// the number of stack words at 112 and their address at 120; the call
+// leaves rax at 128, rdx at 136, xmm0 at 144 and xmm1 at 152.
+public void call_frame(u64 f, u64 b) {
+    @callconv(c) void fn(u64, u64) p = quasar_objc_call_frame_type;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut p)) = u64(addr(&quasar_objc_call_frame));
+        p(f, b);
+    }
+}
+extern "C" void quasar_objc_call_frame_type(u64 f, u64 b) {}
 
 // Stops the program: "objc: what 'name'".
 public void fatal(str what, u64 name) {
@@ -342,7 +399,17 @@ void unknown_class(u64 receiver, u64 c) {
 // objc_exception_throw (OD-7): nothing can catch it before the unwinder
 // (O6), so it ends the program as an uncaught exception. NSException's
 // name and reason come with Foundation's classes (O5).
+// What prints an uncaught NSException (set by Foundation's classes,
+// objc.fbase): it returns 0 when the object is not one.
+static u64 UNCAUGHT = 0;
+public void set_uncaught(u64 f) { unsafe { UNCAUGHT = f; } }
+
 public extern "C" void quasar_objc_exception_throw(u64 exception) {
+    u64 f = 0;
+    unsafe { f = UNCAUGHT; }
+    if (f != 0 && exception != 0 && base.call1(f, exception) != 0) {
+        unsafe { abort(); }
+    }
     str name = exception != 0 && classes.is_class(classes.isa(exception)) ? classes.name(classes.isa(exception)) : "?";
     io.eprintln("*** Terminating app due to uncaught exception of class '{}'", name);
     unsafe { abort(); }

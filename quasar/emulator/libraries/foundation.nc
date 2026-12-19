@@ -47,7 +47,7 @@ i32 tm_field(slice<u8> tm, usize at) {
 
 // "2026-12-13 10:15:42.123 prog[pid:tid] message\n" on standard error;
 // the newline only when the message does not end with one.
-extern "C" void quasar_NSLogv(u64 fmt, u64 va) {
+public extern "C" void quasar_NSLogv(u64 fmt, u64 va) {
     buf.Buf line = buf.make();
     u64[2] tv = {0, 0};
     u8[64] tm = {};
@@ -136,14 +136,14 @@ str<'static> home_text() {
     return passwd_field(32);
 }
 
-extern "C" u64 quasar_NSHomeDirectory() {
+public extern "C" u64 quasar_NSHomeDirectory() {
     unsafe {
         if (HOME == 0) HOME = keep(string.from_str(home_text()));
         return HOME;
     }
 }
 
-extern "C" u64 quasar_NSTemporaryDirectory() {
+public extern "C" u64 quasar_NSTemporaryDirectory() {
     unsafe {
         if (TEMP == 0) {
             str<'static> t = env("TMPDIR\0");
@@ -157,7 +157,7 @@ extern "C" u64 quasar_NSTemporaryDirectory() {
     }
 }
 
-extern "C" u64 quasar_NSUserName() {
+public extern "C" u64 quasar_NSUserName() {
     unsafe {
         if (USER == 0) {
             str<'static> u = passwd_field(0);
@@ -169,7 +169,7 @@ extern "C" u64 quasar_NSUserName() {
 }
 
 // The passwd comment (GECOS) field up to its first comma, else the user name.
-extern "C" u64 quasar_NSFullUserName() {
+public extern "C" u64 quasar_NSFullUserName() {
     unsafe {
         if (FULL_USER == 0) {
             str<'static> g = passwd_field(24);
@@ -210,7 +210,7 @@ static usize SEARCH_COUNT = 0;
 // user domain (1) under the home directory (or "~" when expandTilde is
 // false), local domain (2) under "/", system domain (8) under "/System"
 // for Library directories. Home folders exist only in the user domain.
-extern "C" u64 quasar_NSSearchPathForDirectoriesInDomains(u64 dir, u64 domains, u64 expand_tilde) {
+public extern "C" u64 quasar_NSSearchPathForDirectoriesInDomains(u64 dir, u64 domains, u64 expand_tilde) {
     bool expand = base.boolean(expand_tilde);
     u64 key = (dir << 8) | ((domains & 0xf) << 1) | (expand ? 1 : 0);
     unsafe {
@@ -255,7 +255,7 @@ extern "C" u64 quasar_NSSearchPathForDirectoriesInDomains(u64 dir, u64 domains, 
 
 // ---- ranges and memory ------------------------------------------------------------------
 
-extern "C" string.Range quasar_NSUnionRange(string.Range a, string.Range b) {
+public extern "C" string.Range quasar_NSUnionRange(string.Range a, string.Range b) {
     u64 lo = u64(a.loc) < u64(b.loc) ? u64(a.loc) : u64(b.loc);
     u64 ae = u64(a.loc) + u64(a.len);
     u64 be = u64(b.loc) + u64(b.len);
@@ -263,7 +263,7 @@ extern "C" string.Range quasar_NSUnionRange(string.Range a, string.Range b) {
     return string.Range{.loc = base.int64(lo), .len = base.int64(hi - lo)};
 }
 
-extern "C" string.Range quasar_NSIntersectionRange(string.Range a, string.Range b) {
+public extern "C" string.Range quasar_NSIntersectionRange(string.Range a, string.Range b) {
     u64 ae = u64(a.loc) + u64(a.len);
     u64 be = u64(b.loc) + u64(b.len);
     if (ae < u64(b.loc) || be < u64(a.loc)) return string.Range{.loc = 0, .len = 0};
@@ -273,12 +273,12 @@ extern "C" string.Range quasar_NSIntersectionRange(string.Range a, string.Range 
     return string.Range{.loc = base.int64(lo), .len = base.int64(hi - lo)};
 }
 
-extern "C" u64 quasar_NSPageSize() { return 4096; }
-extern "C" u64 quasar_NSLogPageSize() { return 12; }
-extern "C" u64 quasar_NSRoundUpToMultipleOfPageSize(u64 n) { return (n + 4095) & ~u64(4095); }
-extern "C" u64 quasar_NSRoundDownToMultipleOfPageSize(u64 n) { return n & ~u64(4095); }
+public extern "C" u64 quasar_NSPageSize() { return 4096; }
+public extern "C" u64 quasar_NSLogPageSize() { return 12; }
+public extern "C" u64 quasar_NSRoundUpToMultipleOfPageSize(u64 n) { return (n + 4095) & ~u64(4095); }
+public extern "C" u64 quasar_NSRoundDownToMultipleOfPageSize(u64 n) { return n & ~u64(4095); }
 
-extern "C" u64 quasar_NSRealMemoryAvailable() {
+public extern "C" u64 quasar_NSRealMemoryAvailable() {
     unsafe {
         i64 pages = sysconf(85);   // _SC_PHYS_PAGES
         i64 size = sysconf(30);    // _SC_PAGESIZE

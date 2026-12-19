@@ -8,9 +8,10 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
 
 - **Quasar cannot run macOS applications.** No graphical application,
   Swift program, C++ program or program built by Apple's toolchain has
-  been run. Objective-C programs built with clang run when their classes
-  are their own (OBJC_RUNTIME.md §7.5); NSObject, the Foundation and
-  AppKit classes and a window system are not implemented.
+  been run. Objective-C programs built with clang run when they use
+  their own classes, NSObject, blocks and Foundation's basic classes
+  (OBJC_RUNTIME.md §7.5); AppKit's classes and a window system are not
+  implemented.
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
   or NovaC, built with clang and ld64.lld, either:
   - against Quasar's SDK;
@@ -109,11 +110,13 @@ Each row names the tests that show it.
 **Applications and languages:**
 
 - Objective-C: classes, messages, NSObject, ARC, weak references,
-  autorelease pools, `@synchronized`, associated objects and blocks work
-  (milestones O2–O4 of OBJC_RUNTIME.md §7), tested on programs built
-  with clang. There are no Foundation classes (O5), so programs that use
-  NSString and the rest are refused at load (status 5, naming the
-  missing symbols), and exceptions cannot be caught (O6).
+  autorelease pools, `@synchronized`, associated objects, blocks and
+  Foundation's basic classes (strings, numbers, collections, data,
+  exceptions, invocations and forwarding) work (milestones O2–O5 of
+  OBJC_RUNTIME.md §7), tested on programs built with clang. Exceptions
+  cannot be caught (O6). Programs that use other Foundation classes
+  (`NSURL`, `NSDate`, `NSFileManager` and the rest) are refused at load
+  (status 5, naming the missing symbols).
 - AppKit beyond `NSBeep`, windows, events, drawing to a screen; Metal,
   OpenGL, CoreText, Core Animation, audio and video frameworks.
 - Swift: no runtime. Programs are refused.
@@ -246,7 +249,7 @@ test as working.
 - **Before applications can run:**
   1. the rest of the Objective-C runtime: exceptions (OBJC_RUNTIME.md
      §7, O6);
-  2. Foundation classes;
+  2. the rest of Foundation's classes (the basic ones are done, O5);
   3. thread-local variables;
   4. libc++;
   5. arm64 code, which needs binary translation on x86_64 hosts or an

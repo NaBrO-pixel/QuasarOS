@@ -20,6 +20,7 @@ import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.libraries.foundation;
 import emulator.libraries.variadic;
+import emulator.objc.fclasses;
 
 public constexpr u32 CORE_FOUNDATION = 0;
 public constexpr u32 FOUNDATION = 1;
@@ -65,6 +66,8 @@ public void init() {
     dictionary.init();
     geometry.init();
     bitmap.init();
+    // Foundation's classes over the CF types (docs/OBJC_RUNTIME.md §7, O5).
+    fclasses.init();
 }
 
 optional<u64> core_foundation(str n) {
@@ -85,6 +88,7 @@ public optional<u64> resolve(u32 id, str n) {
     if (id == FOUNDATION) {
         if (foundation.lookup(n) is some(a)) return some(a);
         if (variadic.foundation(n) is some(a)) return some(a);
+        if (fclasses.lookup(n) is some(a)) return some(a);
         return core_foundation(n);   // re-exported
     }
     if (id == CORE_GRAPHICS) {
@@ -109,7 +113,7 @@ public u32 symbol_count(u32 id) {
     if (id == CORE_FOUNDATION) {
         return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + format.COUNT + 2;
     }
-    if (id == FOUNDATION) return foundation.COUNT + 1;
+    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT;
     if (id == CORE_GRAPHICS) return geometry.COUNT + bitmap.COUNT;
     return appkit.COUNT;
 }
@@ -135,7 +139,8 @@ public str<'static> symbol(u32 id, u32 i) {
     }
     if (id == FOUNDATION) {
         if (k < foundation.COUNT) return foundation.name(k);
-        return "_NSLog";
+        if (k == foundation.COUNT) return "_NSLog";
+        return fclasses.name(k - foundation.COUNT - 1);
     }
     if (id == CORE_GRAPHICS) {
         if (k < geometry.COUNT) return geometry.name(k);
@@ -147,7 +152,7 @@ public str<'static> symbol(u32 id, u32 i) {
 // Whether symbol n of framework id is data (a variable) rather than a
 // function, for the SDK's link stubs.
 public bool is_data(str n) {
-    return base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
+    return fclasses.is_data(n) || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
            base.same(n, "_CGPointZero") || base.same(n, "_CGSizeZero") || base.same(n, "_CGRectNull") ||
            base.same(n, "_CGRectInfinite") || base.same(n, "_CGAffineTransformIdentity");
 }

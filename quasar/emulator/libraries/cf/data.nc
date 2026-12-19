@@ -44,47 +44,47 @@ void set_length(u64 d, i64 n) {
     base.store64(d + 24, u64(n));
 }
 
-extern "C" u64 quasar_CFDataGetTypeID() { return base.TYPE_DATA; }
+public extern "C" u64 quasar_CFDataGetTypeID() { return base.TYPE_DATA; }
 
-extern "C" u64 quasar_CFDataCreate(u64 alloc, u64 src, i64 n) {
+public extern "C" u64 quasar_CFDataCreate(u64 alloc, u64 src, i64 n) {
     if (n < 0 || (src == 0 && n > 0)) return 0;
     return make(src, n, false);
 }
 
-extern "C" u64 quasar_CFDataCreateCopy(u64 alloc, u64 d) {
+public extern "C" u64 quasar_CFDataCreateCopy(u64 alloc, u64 d) {
     check(d, "CFDataCreateCopy");
     return make(bytes(d), length(d), false);
 }
 
-extern "C" u64 quasar_CFDataCreateMutable(u64 alloc, i64 capacity) { return make(0, 0, true); }
+public extern "C" u64 quasar_CFDataCreateMutable(u64 alloc, i64 capacity) { return make(0, 0, true); }
 
-extern "C" u64 quasar_CFDataCreateMutableCopy(u64 alloc, i64 capacity, u64 d) {
+public extern "C" u64 quasar_CFDataCreateMutableCopy(u64 alloc, i64 capacity, u64 d) {
     check(d, "CFDataCreateMutableCopy");
     return make(bytes(d), length(d), true);
 }
 
-extern "C" i64 quasar_CFDataGetLength(u64 d) {
+public extern "C" i64 quasar_CFDataGetLength(u64 d) {
     check(d, "CFDataGetLength");
     return length(d);
 }
 
-extern "C" u64 quasar_CFDataGetBytePtr(u64 d) {
+public extern "C" u64 quasar_CFDataGetBytePtr(u64 d) {
     check(d, "CFDataGetBytePtr");
     return bytes(d);
 }
 
-extern "C" u64 quasar_CFDataGetMutableBytePtr(u64 d) {
+public extern "C" u64 quasar_CFDataGetMutableBytePtr(u64 d) {
     check_mutable(d, "CFDataGetMutableBytePtr");
     return bytes(d);
 }
 
-extern "C" void quasar_CFDataGetBytes(u64 d, string.Range r, u64 out) {
+public extern "C" void quasar_CFDataGetBytes(u64 d, string.Range r, u64 out) {
     check(d, "CFDataGetBytes");
     if (r.loc < 0 || r.len < 0 || r.loc + r.len > length(d)) base.fatal_in("CFDataGetBytes", "range out of bounds");
     base.copy(out, bytes(d) + u64(r.loc), usize(r.len));
 }
 
-extern "C" void quasar_CFDataAppendBytes(u64 d, u64 src, i64 n) {
+public extern "C" void quasar_CFDataAppendBytes(u64 d, u64 src, i64 n) {
     check_mutable(d, "CFDataAppendBytes");
     if (n <= 0) return;
     i64 old = length(d);
@@ -92,21 +92,21 @@ extern "C" void quasar_CFDataAppendBytes(u64 d, u64 src, i64 n) {
     base.copy(bytes(d) + u64(old), src, usize(n));
 }
 
-extern "C" void quasar_CFDataSetLength(u64 d, i64 n) {
+public extern "C" void quasar_CFDataSetLength(u64 d, i64 n) {
     check_mutable(d, "CFDataSetLength");
     if (n < 0) base.fatal_in("CFDataSetLength", "negative length");
     set_length(d, n);
 }
 
-extern "C" void quasar_CFDataIncreaseLength(u64 d, i64 n) {
+public extern "C" void quasar_CFDataIncreaseLength(u64 d, i64 n) {
     check_mutable(d, "CFDataIncreaseLength");
     if (n < 0) base.fatal_in("CFDataIncreaseLength", "negative length");
     set_length(d, length(d) + n);
 }
 
-extern "C" void quasar_cf_data_finalize(u64 d) { base.mem_free(bytes(d)); }
+public extern "C" void quasar_cf_data_finalize(u64 d) { base.mem_free(bytes(d)); }
 
-extern "C" bool quasar_cf_data_equal_op(u64 a, u64 b) {
+public extern "C" bool quasar_cf_data_equal_op(u64 a, u64 b) {
     i64 n = length(a);
     if (n != length(b)) return false;
     for (i64 i = 0; i < n; i++) {
@@ -123,7 +123,7 @@ extern "C" bool quasar_cf_data_equal_op(u64 a, u64 b) {
 }
 
 // "<01020304 0506>": hex digits, a space after every four bytes.
-extern "C" u64 quasar_cf_data_describe_op(u64 d) {
+public extern "C" u64 quasar_cf_data_describe_op(u64 d) {
     buf.Buf b = buf.make();
     buf.byte(&mut b, '<');
     i64 n = length(d);

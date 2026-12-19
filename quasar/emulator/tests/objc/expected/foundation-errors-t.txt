@@ -1,0 +1,1 @@
+~*** Terminating app due to uncaught exception 'QuasarTest', reason: 'thrown on purpose'

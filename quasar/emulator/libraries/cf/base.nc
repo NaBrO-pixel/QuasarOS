@@ -56,12 +56,15 @@ public constexpr u64 TYPE_CONTEXT = 41;
 public constexpr u64 MAX_TYPES = 48;
 constexpr usize NTYPES = 48;
 
-// One class word per type: an object's isa is the address of its type's
-// word, which holds the type ID. The string word is followed by spare
-// words, since guest code may treat ___CFConstantStringClassReference as
-// an Objective-C class (it is never read past the first word here).
+// One class slot per type: an object's isa is the address of its type's
+// slot. A slot is the size of an Objective-C class (5 words), so the
+// Objective-C runtime can make it the type's bridged class
+// (docs/OBJC_RUNTIME.md §7, milestone O5); nothing here reads its
+// contents. The string slot is ___CFConstantStringClassReference.
 static u64[16] STRING_CLASS = {};
-static u64[NTYPES] CLASS_WORDS = {};
+static u64[NTYPES * 5] CLASS_WORDS = {};
+static u8[NTYPES] REGISTERED = {};
+constexpr u64 SLOT = 40;
 
 // Registered operations, by type: finalize, equal, hash, describe (C
 // function addresses or 0), and the type's name (address, length).
@@ -69,16 +72,13 @@ static u64[NTYPES * 6] OPS = {};
 
 public u64 class_word(u64 type) {
     unsafe {
-        if (type == TYPE_STRING) {
-            STRING_CLASS[0] = TYPE_STRING;
-            return u64(addr(&STRING_CLASS[0]));
-        }
-        CLASS_WORDS[usize(type)] = type;
-        return u64(addr(&CLASS_WORDS[usize(type)]));
+        if (type == TYPE_STRING) return u64(addr(&STRING_CLASS[0]));
+        REGISTERED[usize(type)] = 1;
+        return u64(addr(&CLASS_WORDS[0])) + type * SLOT;
     }
 }
 
-// The type of object o, or 0 when its isa is no class word of Quasar's.
+// The type of object o, or 0 when its isa is no class slot of Quasar's.
 public u64 type_of(u64 o) {
     if (o == 0) return 0;
     unsafe {
@@ -86,10 +86,45 @@ public u64 type_of(u64 o) {
         u64 s = u64(addr(&STRING_CLASS[0]));
         if (isa == s) return TYPE_STRING;
         u64 first = u64(addr(&CLASS_WORDS[0]));
-        if (isa < first || isa >= first + MAX_TYPES * 8 || (isa - first) % 8 != 0) return 0;
-        u64 t = (isa - first) / 8;
-        return CLASS_WORDS[usize(t)] == t ? t : 0;
+        if (isa < first || isa >= first + MAX_TYPES * SLOT || (isa - first) % SLOT != 0) return 0;
+        u64 t = (isa - first) / SLOT;
+        return REGISTERED[usize(t)] != 0 ? t : 0;
     }
+}
+
+// ---- Objective-C objects in CF calls ----------------------------------------------
+
+// Toll-free bridging the other way (milestone O5): CF functions that take
+// any object (CFRetain, CFRelease, CFEqual, CFHash, CFCopyDescription, the
+// kCFType callbacks, %@) accept Objective-C objects through these
+// functions, which the Objective-C runtime sets: [0] whether o is an
+// Objective-C object, [1] retain, [2] release, [3] isEqual: (a, b), [4]
+// hash, [5] a +1 description string, [6] retainCount, [7] called with a
+// CF object about to be freed (weak references to it are cleared).
+static u64[8] OBJC = {};
+public constexpr usize OBJC_RETAIN = 1;
+public constexpr usize OBJC_RELEASE = 2;
+public constexpr usize OBJC_EQUAL = 3;
+public constexpr usize OBJC_HASH = 4;
+public constexpr usize OBJC_DESCRIBE = 5;
+public constexpr usize OBJC_RETAIN_COUNT = 6;
+public constexpr usize OBJC_FREEING = 7;
+
+// Whether type t has a class slot (it was registered).
+public bool is_registered(u64 t) {
+    if (t == TYPE_STRING) return true;
+    if (t == 0 || t >= MAX_TYPES) return false;
+    unsafe { return REGISTERED[usize(t)] != 0; }
+}
+
+public void set_objc(usize which, u64 f) { unsafe { OBJC[which] = f; } }
+public u64 objc_fn(usize which) { unsafe { return OBJC[which]; } }
+
+// Whether o is an Objective-C object that is not one of CF's own.
+public bool is_objc(u64 o) {
+    if (o == 0 || type_of(o) != 0) return false;
+    u64 f = objc_fn(0);
+    return f != 0 && boolean(call1(f, o));
 }
 
 public bool has_type(u64 o, u64 type) { return type_of(o) == type; }
@@ -286,8 +321,8 @@ public u64 call3(u64 f, u64 a, u64 b, u64 c) {
 }
 public u64 call1(u64 f, u64 a) { return libc.call1r(f, a); }
 
-extern "C" u64 quasar_cf_pick2(u64 a, u64 b) { return a; }
-extern "C" u64 quasar_cf_pick3(u64 a, u64 b, u64 c) { return a; }
+public extern "C" u64 quasar_cf_pick2(u64 a, u64 b) { return a; }
+public extern "C" u64 quasar_cf_pick3(u64 a, u64 b, u64 c) { return a; }
 
 // A guest Boolean (unsigned char) result: only the low byte is defined.
 public bool boolean(u64 v) { return (v & 0xff) != 0; }

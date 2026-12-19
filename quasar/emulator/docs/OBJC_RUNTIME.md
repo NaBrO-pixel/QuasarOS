@@ -2,9 +2,11 @@
 
 Status: **in progress.** O1 (the metadata reader), O2 (classes and
 messages, with the assembly method cache and the SDK's libobjc), O3
-(`NSObject`, memory management and ARC) and O4 (blocks) are done (§7.5).
-`quasar run` runs programs that use the runtime, `NSObject` and blocks,
-with or without ARC; there is no Foundation class before O5. §1–§6 are the Phase 6 investigation; §7 is the
+(`NSObject`, memory management and ARC), O4 (blocks) and O5
+(Foundation's classes over CoreFoundation, forwarding) are done (§7.5).
+`quasar run` runs programs that use the runtime, `NSObject`, blocks and
+Foundation's basic classes, with or without ARC; `@catch` waits for O6.
+§1–§6 are the Phase 6 investigation; §7 is the
 implementation plan (2026-12-19), milestones O1–O7.
 
 This file records:
@@ -343,6 +345,10 @@ prints what macOS prints (`-[Class selector]: unrecognized selector sent
 to instance 0x...`) and treats it as an uncaught exception (OD-7). Full
 forwarding (`forwardInvocation:`) needs `NSInvocation` and method
 signatures. It comes with O5; `forwardingTargetForSelector:` comes in O3.
+- As implemented (§7.5, O5): with Foundation loaded, a message nothing
+  implements goes from the slow path to `_objc_msgForward` (or
+  `_objc_msgForward_stret`), which asks `-methodSignatureForSelector:`
+  and sends `-forwardInvocation:`; without a signature, the stop above.
 
 **OD-10. Not planned.**
 - Swift (its runtime is separate; §5).
@@ -711,4 +717,114 @@ the SDK (O2b, after it).
   release on another thread (the block's own count is checked without
   the weak table's lock); `_Block_extended_layout` and the layout
   strings are not read (the helpers do the work); `NSBlock`'s
-  `-description` waits for NSString (O5).
+  `-description` waits for NSString (O5; it now has
+  `NSObject`'s).
+
+**O5, Foundation's classes: done (2026-12-19).**
+- **Bridging (OD-8):** every CoreFoundation type's class word is now a
+  40-byte class slot (`libraries/cf/base.nc`), and Foundation makes each
+  slot an Objective-C class: `__NSCFString` (a subclass of
+  `NSMutableString`, a subclass of `NSString`), `__NSCFNumber` and
+  `__NSCFBoolean` (under `NSNumber` and `NSValue`), `NSNull` (CFNull's
+  slot), `__NSCFArray`, `__NSCFDictionary` and `__NSCFData` (under the
+  mutable classes), and `__NSCFType` for the other CF types. So a CF
+  object answers messages, and what the classes make is a CF object: the
+  abstract classes' `+alloc` gives a placeholder that each initializer
+  frees and replaces with a CF object. CF in turn takes Objective-C
+  objects: CF's base has hooks (`retain`, `release`, `isEqual:`, `hash`,
+  `description`, `retainCount`, and one before a CF object is freed),
+  which `CFRetain`, `CFRelease`, `CFEqual`, `CFHash`, `CFCopyDescription`,
+  `CFGetRetainCount`, the collections' callbacks, `%@` in formats and
+  `CFShow` use for an object that is not CF's. `@"..."` constants are
+  CF constant strings (`___CFConstantStringClassReference` is the string
+  slot), so they are `NSString`s.
+- **The classes** (`objc/fbase.nc`, `fstring.nc`, `fvalue.nc`,
+  `fcollect.nc`, `fmethod.nc`, `fvarargs.nc`, `fclasses.nc`; NovaC, and
+  module assembly for the variadic entry points): `NSString` and
+  `NSMutableString` (making, comparing, searching, substrings, case,
+  splitting and joining, replacing, formats, `UTF8String`, the
+  mutators), `NSNumber` (every `numberWith...`, values, `compare:`,
+  `objCType`), `NSNull`, `NSArray` and `NSMutableArray` (with
+  subscripting, block enumeration, sorting by selector or block,
+  enumerators), `NSDictionary` and `NSMutableDictionary`, `NSData` and
+  `NSMutableData`, `NSEnumerator`, `NSException` (`raise`,
+  `raise:format:`; uncaught ones print macOS's message, OD-7),
+  `NSAutoreleasePool`, `NSMethodSignature` and `NSInvocation`, and
+  `-description` (`<Name: 0x...>`), `-debugDescription`,
+  `-methodSignatureForSelector:` and `-forwardInvocation:` on `NSObject`.
+  The variadic methods (`stringWithFormat:`, `arrayWithObjects:`,
+  `dictionaryWithObjectsAndKeys:`, `raise:format:` and four more) are
+  assembly entry points that build a System V `va_list`, as
+  `libraries/variadic.nc` does. Fast enumeration hands out batches in
+  the caller's buffer; a mutable collection's count is its mutation
+  word, and a change during `for ... in` raises `NSGenericException`
+  through `objc_enumerationMutation`.
+- **Forwarding** (`objc/fmethod.nc`, `objc/dispatch.nc`): signatures are
+  parsed from type encodings (qualifiers, scalars, pointers, objects and
+  blocks, bit-fields, arrays, structures and unions) with sizes,
+  alignments and the System V class of each eightbyte. `-invoke` places
+  the arguments as the ABI does (registers, then the stack; `char` and
+  `short` extended) and calls `objc_msgSend`, or `objc_msgSend_stret`
+  for a structure returned in memory, through a small assembly caller.
+  The forwarding entry saves the sender's registers, reads the
+  arguments out of them and the stack into an invocation, sends
+  `-forwardInvocation:` and puts the return value back.
+- **Exports:** Foundation 50 symbols (the 14 C functions, 16 classes
+  and their metaclasses, 4 exception names); libobjc 106
+  (`_objc_enumerationMutation`, `__objc_msgForward_stret`); 621 in all.
+  The SDK gains Foundation's class headers (`NSObjCRuntime.h`,
+  `NSString.h`, `NSValue.h`, `NSNull.h`, `NSEnumerator.h`, `NSArray.h`,
+  `NSDictionary.h`, `NSData.h`, `NSException.h`, `NSAutoreleasePool.h`,
+  `NSMethodSignature.h`, `NSInvocation.h`), included by
+  `Foundation/Foundation.h` in Objective-C, where its functions take and
+  return `NSString *`; `objc/NSObject.h` declares `-description`. The
+  `library.m` sample uses them.
+- **Tests:** `tests/objc/runtime.sh` 63:
+  - `foundation.m` under ARC for 10.13, 11 and 14 (and chained fixups):
+    strings, numbers, arrays, dictionaries and data through their
+    classes and the literals, subscripting, `for ... in` over arrays
+    (40 elements, more than one batch) and dictionaries, block
+    enumeration with `stop`, sorting, `%@` and `-description` of
+    collections and of a guest class, copies, `NSNull`, and bridging
+    both ways (`CFArrayGetCount` on an `NSArray`, `addObject:` on a
+    `CFMutableArrayRef`, `CFCopyDescription` of a guest object, a CF
+    dictionary subscripted); every guest object counted back to 0.
+  - `forward.m` under ARC: signatures from encodings, invocations built
+    by hand (an integer method, a structure returned in memory, an
+    object argument kept by `-retainArguments`), and a proxy forwarding
+    integers, `char` and `short`, `double` and `float`, two small
+    structures in registers, a mixed one, a large one both ways, eight
+    integer and ten `double` arguments (the stack), an object; and a
+    class forwarding a class method.
+  - `foundation-errors.m` without ARC, each ending as macOS does:
+    `@throw`, `raise:format:`, an index out of range, a mutation during
+    `for ... in`, `nil` added, a mutation of an immutable array, a
+    message without a signature, a bad type encoding, an invocation
+    index out of range (status 134 each); `NSLog` with `%@`, and
+    `NSAutoreleasePool` with `autorelease` and `retainCount`.
+
+  `test_frameworks` 84 (the 50 Foundation symbols resolve; classes and
+  names are data), `tests/sdk/run.sh` 136 (the class headers as
+  Objective-C, an `@interface` for each exported class, `library.m` at
+  `-O0` and `-O2`), `tests/cli/run.sh` 86. Seven mutants were caught:
+  `float` and `double` classed as integers (2 failures), stack arguments
+  read from the wrong place (2), forwarding without the `_stret` entry
+  (2), `char` not extended (2), `-setArgument:atIndex:` not retaining
+  once arguments are retained (2, after the test was changed to retain
+  first: the first run of that mutant passed every test), no mutation
+  word (1), class methods not replacing the shared bridged ones (4). The
+  suite passed with an `-O0` build too.
+- **Found while testing:** a class's own methods (`isEqual:` and `hash`
+  of strings and numbers) were silently dropped when the shared bridged
+  methods had been installed first; Foundation's definitions now
+  replace.
+- **Differences from macOS:** immutable and mutable objects share one
+  class each (`__NSCFArray` for both, as CF-made arrays are on macOS),
+  so `isKindOfClass:[NSMutableArray class]` is YES for an immutable
+  array and messages name `__NSCFArray` where macOS often says
+  `__NSArrayI` or `__NSArrayM`; mutating an immutable object raises, as
+  on macOS. `%@` of a CF boolean formats as CF describes it (`true`),
+  while `-description` of `@YES` is `1`. No tagged pointers (OD-6).
+  `long double` arguments go in memory rather than on the x87 stack;
+  messages to `super` are not forwarded; `-retainArguments` does not copy
+  C strings or blocks. Exceptions cannot be caught until O6.

@@ -1,0 +1,64 @@
+Hello, world
+length 12, char 7 'w'
+>abc-42-x
+>abc-42-x  3.14 cstr -7
+upper HELLO, WORLD lower hello, world
+prefix 1 suffix 1 contains 1
+range 7 5, missing 1
+world
+parts 4: a|b||c
+one 2 2
+compare -1 1 0
+int 42 double 2.5
+utf8 length 4 equal 1
+copy >abc-42-x, mutable copy changed, original Hello, world
+classes 1 1
+42 2.5 1 -7 122
+values 42 2.50 1 -7 i
+equal 1 0 compare 1
+bool is number 1, kCFBooleanTrue 1
+null 1 <null>
+42
+count 3 first pear last fig [1] apple
+for-in pear
+for-in apple
+for-in fig
+apple fig pear
+fig pear apple
+block 0 pear
+block 1 apple
+stopped after 2
+40 numbers sum 780
+mutable 39 head zero contains 1 index 5
+reverse fig
+reverse apple
+reverse pear
+copy equal 1
+(
+    1,
+    two,
+    (
+        3
+    )
+)
+count 3 two 2 missing 1
+for-in weighted sum 24
+one,three,two
+mutable 3 total 9
+{
+    k = v;
+}
+data 7 abcdef
+sub bc equal 1
+CFArrayGetCount 2
+from CF + from ObjC
+bridged length 7 class ok 1
+CFStringGetLength 8
+CFCopyDescription <Pet Rex, 4 legs>
+CF dictionary through ObjC: v
+<Pet Ant, 6 legs>
+<Pet Bee, 6 legs>
+<Pet Spider, 8 legs>
+<Pet Spider, 8 legs>
+by name 6
+live pets: 0

@@ -263,7 +263,7 @@ void reserve(u64 m, i64 more) {
 
 // Replaces units [loc, loc+len) of mutable m with n units from string s
 // starting at s_loc (s may be m itself, read before it changes).
-void replace(u64 m, i64 loc, i64 len, u64 s, i64 s_loc, i64 n) {
+public void replace(u64 m, i64 loc, i64 len, u64 s, i64 s_loc, i64 n) {
     u64 tmp = 0;
     if (n > 0) {
         tmp = base.mem_alloc(usize(n) * 2);
@@ -366,26 +366,26 @@ public Range find(u64 s, u64 f, i64 loc, i64 len, u64 opts) {
 
 // ---- the C interface ------------------------------------------------------------------
 
-extern "C" u64 quasar_CFStringGetTypeID() { return base.TYPE_STRING; }
+public extern "C" u64 quasar_CFStringGetTypeID() { return base.TYPE_STRING; }
 
-extern "C" u64 quasar_CFStringCreateWithCString(u64 alloc, const c_char* s, u32 enc) {
+public extern "C" u64 quasar_CFStringCreateWithCString(u64 alloc, const c_char* s, u32 enc) {
     if (s == null) return 0;
     usize n = 0;
     unsafe { n = ffi.strlen(s); }
     return from_bytes(u64(addr(s)), n, enc);
 }
 
-extern "C" u64 quasar_CFStringCreateWithBytes(u64 alloc, u64 bytes, i64 n, u32 enc, u64 external) {
+public extern "C" u64 quasar_CFStringCreateWithBytes(u64 alloc, u64 bytes, i64 n, u32 enc, u64 external) {
     if (n < 0 || (bytes == 0 && n > 0)) return 0;
     return from_bytes(bytes, usize(n), enc);
 }
 
-extern "C" u64 quasar_CFStringCreateWithCharacters(u64 alloc, u64 units, i64 n) {
+public extern "C" u64 quasar_CFStringCreateWithCharacters(u64 alloc, u64 units, i64 n) {
     if (n < 0 || (units == 0 && n > 0)) return 0;
     return from_units(units, n);
 }
 
-extern "C" u64 quasar_CFStringCreateCopy(u64 alloc, u64 s) {
+public extern "C" u64 quasar_CFStringCreateCopy(u64 alloc, u64 s) {
     check(s, "CFStringCreateCopy");
     if (!is_mutable(s)) {
         base.retain(s);
@@ -394,7 +394,7 @@ extern "C" u64 quasar_CFStringCreateCopy(u64 alloc, u64 s) {
     return from_units(chars(s), length(s));
 }
 
-extern "C" u64 quasar_CFStringCreateWithSubstring(u64 alloc, u64 s, Range r) {
+public extern "C" u64 quasar_CFStringCreateWithSubstring(u64 alloc, u64 s, Range r) {
     check(s, "CFStringCreateWithSubstring");
     check_range(s, r, "CFStringCreateWithSubstring");
     u64 tmp = base.mem_alloc(usize(r.len) * 2 + 2);
@@ -404,27 +404,27 @@ extern "C" u64 quasar_CFStringCreateWithSubstring(u64 alloc, u64 s, Range r) {
     return o;
 }
 
-extern "C" u64 quasar_CFStringCreateMutable(u64 alloc, i64 max) { return empty_mutable(); }
+public extern "C" u64 quasar_CFStringCreateMutable(u64 alloc, i64 max) { return empty_mutable(); }
 
-extern "C" u64 quasar_CFStringCreateMutableCopy(u64 alloc, i64 max, u64 s) {
+public extern "C" u64 quasar_CFStringCreateMutableCopy(u64 alloc, i64 max, u64 s) {
     check(s, "CFStringCreateMutableCopy");
     u64 m = empty_mutable();
     append(m, s);
     return m;
 }
 
-extern "C" i64 quasar_CFStringGetLength(u64 s) {
+public extern "C" i64 quasar_CFStringGetLength(u64 s) {
     check(s, "CFStringGetLength");
     return length(s);
 }
 
-extern "C" u16 quasar_CFStringGetCharacterAtIndex(u64 s, i64 i) {
+public extern "C" u16 quasar_CFStringGetCharacterAtIndex(u64 s, i64 i) {
     check(s, "CFStringGetCharacterAtIndex");
     if (i < 0 || i >= length(s)) base.fatal_in("CFStringGetCharacterAtIndex", "index out of bounds");
     return at(s, i);
 }
 
-extern "C" void quasar_CFStringGetCharacters(u64 s, Range r, u64 out) {
+public extern "C" void quasar_CFStringGetCharacters(u64 s, Range r, u64 out) {
     check(s, "CFStringGetCharacters");
     check_range(s, r, "CFStringGetCharacters");
     for (i64 i = 0; i < r.len; i++) base.store16(out + u64(i) * 2, at(s, r.loc + i));
@@ -476,7 +476,7 @@ public bool encode(u64 s, u32 enc, buf.Buf& b) {
     return false;
 }
 
-extern "C" bool quasar_CFStringGetCString(u64 s, u64 out, i64 size, u32 enc) {
+public extern "C" bool quasar_CFStringGetCString(u64 s, u64 out, i64 size, u32 enc) {
     check(s, "CFStringGetCString");
     if (out == 0 || size <= 0) return false;
     buf.Buf b = buf.make();
@@ -493,32 +493,32 @@ extern "C" bool quasar_CFStringGetCString(u64 s, u64 out, i64 size, u32 enc) {
 
 // The 8-bit characters themselves, for an 8-bit (ASCII) string and an
 // encoding ASCII is a subset of; else NULL, which CoreFoundation allows.
-extern "C" u64 quasar_CFStringGetCStringPtr(u64 s, u32 enc) {
+public extern "C" u64 quasar_CFStringGetCStringPtr(u64 s, u32 enc) {
     check(s, "CFStringGetCStringPtr");
     if (wide(s) || is_mutable(s)) return 0;
     if (enc == ENC_ASCII || enc == ENC_UTF8 || enc == ENC_MACROMAN || enc == ENC_LATIN1) return chars(s);
     return 0;
 }
 
-extern "C" i64 quasar_CFStringGetMaximumSizeForEncoding(i64 len, u32 enc) {
+public extern "C" i64 quasar_CFStringGetMaximumSizeForEncoding(i64 len, u32 enc) {
     if (len < 0) return -1;
     if (enc == ENC_UTF8) return len * 3;
     if (enc == ENC_UNICODE || enc == ENC_UTF16BE || enc == ENC_UTF16LE) return len * 2;
     return len;
 }
 
-extern "C" u32 quasar_CFStringGetSystemEncoding() { return ENC_MACROMAN; }
+public extern "C" u32 quasar_CFStringGetSystemEncoding() { return ENC_MACROMAN; }
 
-extern "C" bool quasar_CFStringIsEncodingAvailable(u32 enc) { return supported(enc); }
+public extern "C" bool quasar_CFStringIsEncodingAvailable(u32 enc) { return supported(enc); }
 
-extern "C" i64 quasar_CFStringCompare(u64 a, u64 b, u64 opts) {
+public extern "C" i64 quasar_CFStringCompare(u64 a, u64 b, u64 opts) {
     check(a, "CFStringCompare");
     check(b, "CFStringCompare");
     check_options(opts);
     return compare_range(a, 0, length(a), b, opts);
 }
 
-extern "C" bool quasar_CFStringHasPrefix(u64 s, u64 p) {
+public extern "C" bool quasar_CFStringHasPrefix(u64 s, u64 p) {
     check(s, "CFStringHasPrefix");
     check(p, "CFStringHasPrefix");
     i64 n = length(p);
@@ -526,7 +526,7 @@ extern "C" bool quasar_CFStringHasPrefix(u64 s, u64 p) {
     return compare_range(s, 0, n, p, 0) == 0;
 }
 
-extern "C" bool quasar_CFStringHasSuffix(u64 s, u64 p) {
+public extern "C" bool quasar_CFStringHasSuffix(u64 s, u64 p) {
     check(s, "CFStringHasSuffix");
     check(p, "CFStringHasSuffix");
     i64 n = length(p);
@@ -535,7 +535,7 @@ extern "C" bool quasar_CFStringHasSuffix(u64 s, u64 p) {
     return compare_range(s, m - n, n, p, 0) == 0;
 }
 
-extern "C" Range quasar_CFStringFind(u64 s, u64 f, u64 opts) {
+public extern "C" Range quasar_CFStringFind(u64 s, u64 f, u64 opts) {
     check(s, "CFStringFind");
     check(f, "CFStringFind");
     check_options(opts);
@@ -544,13 +544,13 @@ extern "C" Range quasar_CFStringFind(u64 s, u64 f, u64 opts) {
     return r;
 }
 
-extern "C" void quasar_CFStringAppend(u64 m, u64 s) {
+public extern "C" void quasar_CFStringAppend(u64 m, u64 s) {
     check_mutable(m, "CFStringAppend");
     check(s, "CFStringAppend");
     append(m, s);
 }
 
-extern "C" void quasar_CFStringAppendCString(u64 m, const c_char* s, u32 enc) {
+public extern "C" void quasar_CFStringAppendCString(u64 m, const c_char* s, u32 enc) {
     check_mutable(m, "CFStringAppendCString");
     if (s == null) return;
     usize n = 0;
@@ -560,25 +560,25 @@ extern "C" void quasar_CFStringAppendCString(u64 m, const c_char* s, u32 enc) {
     base.mem_free(u.p);
 }
 
-extern "C" void quasar_CFStringAppendCharacters(u64 m, u64 units, i64 n) {
+public extern "C" void quasar_CFStringAppendCharacters(u64 m, u64 units, i64 n) {
     check_mutable(m, "CFStringAppendCharacters");
     if (n > 0) replace_units(m, length(m), 0, units, n);
 }
 
-extern "C" void quasar_CFStringInsert(u64 m, i64 i, u64 s) {
+public extern "C" void quasar_CFStringInsert(u64 m, i64 i, u64 s) {
     check_mutable(m, "CFStringInsert");
     check(s, "CFStringInsert");
     if (i < 0 || i > length(m)) base.fatal_in("CFStringInsert", "index out of bounds");
     replace(m, i, 0, s, 0, length(s));
 }
 
-extern "C" void quasar_CFStringDelete(u64 m, Range r) {
+public extern "C" void quasar_CFStringDelete(u64 m, Range r) {
     check_mutable(m, "CFStringDelete");
     check_range(m, r, "CFStringDelete");
     replace_units(m, r.loc, r.len, 0, 0);
 }
 
-extern "C" void quasar_CFStringReplaceAll(u64 m, u64 s) {
+public extern "C" void quasar_CFStringReplaceAll(u64 m, u64 s) {
     check_mutable(m, "CFStringReplaceAll");
     check(s, "CFStringReplaceAll");
     replace(m, 0, length(m), s, 0, length(s));
@@ -594,19 +594,19 @@ void change_case(u64 m, bool upper) {
     }
 }
 
-extern "C" void quasar_CFStringUppercase(u64 m, u64 locale) {
+public extern "C" void quasar_CFStringUppercase(u64 m, u64 locale) {
     check_mutable(m, "CFStringUppercase");
     change_case(m, true);
 }
 
-extern "C" void quasar_CFStringLowercase(u64 m, u64 locale) {
+public extern "C" void quasar_CFStringLowercase(u64 m, u64 locale) {
     check_mutable(m, "CFStringLowercase");
     change_case(m, false);
 }
 
 // Leading white space, an optional sign and decimal digits; 0 when there
 // are none. Values beyond 32 bits saturate.
-extern "C" i32 quasar_CFStringGetIntValue(u64 s) {
+public extern "C" i32 quasar_CFStringGetIntValue(u64 s) {
     check(s, "CFStringGetIntValue");
     i64 n = length(s);
     i64 i = 0;
@@ -627,7 +627,7 @@ extern "C" i32 quasar_CFStringGetIntValue(u64 s) {
     return i32(v);
 }
 
-extern "C" f64 quasar_CFStringGetDoubleValue(u64 s) {
+public extern "C" f64 quasar_CFStringGetDoubleValue(u64 s) {
     check(s, "CFStringGetDoubleValue");
     buf.Buf b = buf.make();
     i64 n = length(s);
@@ -647,7 +647,7 @@ extern "C" f64 quasar_CFStringGetDoubleValue(u64 s) {
 static u64[256] CONSTANTS = {};
 static usize NCONSTANTS = 0;
 
-extern "C" u64 quasar___CFStringMakeConstantString(const c_char* s) {
+public extern "C" u64 quasar___CFStringMakeConstantString(const c_char* s) {
     if (s == null) return 0;
     usize n = 0;
     unsafe { n = ffi.strlen(s); }
@@ -672,10 +672,10 @@ extern "C" u64 quasar___CFStringMakeConstantString(const c_char* s) {
 
 // ---- registered operations --------------------------------------------------------------
 
-extern "C" void quasar_cf_string_finalize(u64 o) { base.mem_free(chars(o)); }
-extern "C" bool quasar_cf_string_equal_op(u64 a, u64 b) { return equal(a, b); }
-extern "C" u64 quasar_cf_string_hash_op(u64 o) { return hash(o); }
-extern "C" u64 quasar_cf_string_describe_op(u64 o) { return quasar_CFStringCreateCopy(0, o); }
+public extern "C" void quasar_cf_string_finalize(u64 o) { base.mem_free(chars(o)); }
+public extern "C" bool quasar_cf_string_equal_op(u64 a, u64 b) { return equal(a, b); }
+public extern "C" u64 quasar_cf_string_hash_op(u64 o) { return hash(o); }
+public extern "C" u64 quasar_cf_string_describe_op(u64 o) { return quasar_CFStringCreateCopy(0, o); }
 
 public void init() {
     base.register(base.TYPE_STRING, "CFString", base.fn_addr(quasar_cf_string_finalize), base.fn_addr(quasar_cf_string_equal_op),

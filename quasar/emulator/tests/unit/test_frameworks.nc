@@ -17,7 +17,7 @@ import emulator.tests.support.check;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 127, "CoreFoundation: 127 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 14, "Foundation: 14 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 50, "Foundation: 50 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -46,6 +46,17 @@ void test_tables() {
     check.that(frameworks.any("_CGRectUnion").is_some(), "flat lookup finds _CGRectUnion");
     check.that(frameworks.any("_CGRectMake").is_none(), "_CGRectMake is a header inline, not a symbol");
     check.that(frameworks.any("_NSApplicationMain").is_none(), "flat lookup: _NSApplicationMain is not there");
+
+    // Foundation's classes (milestone O5): the class objects, the bridged
+    // ones being CoreFoundation's type slots, and the exception names.
+    optional<u64> ns = frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSString");
+    check.that(ns.is_some(), "Foundation exports NSString's class");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSInvocation").is_some(), "and NSInvocation's metaclass");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSInvalidArgumentException").is_some(), "and the exception names");
+    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_OBJC_CLASS_$_NSString").is_none(), "CoreFoundation has no NSString class");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSURL").is_none(), "unimplemented: NSURL");
+    check.that(frameworks.is_data("_OBJC_CLASS_$_NSArray"), "data: a class object");
+    check.that(frameworks.is_data("_NSRangeException"), "data: an exception name");
 
     // Install names.
     check.that(frameworks.find("/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation").is_some(),

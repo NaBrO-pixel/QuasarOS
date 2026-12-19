@@ -12,8 +12,9 @@
 //   classes in the tables' order, not the compiled one (the documentation
 //   gives no order);
 // - class_getMethodImplementation of a selector nothing implements gives
-//   _objc_msgForward, which here stops the program as an unknown selector
-//   does (OD-9): forwarding needs NSInvocation (O5).
+//   _objc_msgForward, which forwards through Foundation's NSInvocation
+//   (milestone O5) and otherwise stops the program as an unknown selector
+//   does (OD-9).
 @mode(controlled) module emulator.objc.api;
 import emulator.core.text;
 import emulator.objc.classes;
