@@ -129,6 +129,8 @@ not only by reading documentation.
 | LD-003 | Objective-C runtime | NovaC with module-asm trampolines (planned: OBJC_RUNTIME.md §7, OD-1) | Phase 6, plan 2026-12-19 |
 | LD-004 | Unwinding for guest exceptions | NovaC (`objc/unwind.nc`) with module-asm entry points; NovaC built with `-funwind-tables` | Implemented (OBJC_RUNTIME.md §7.5, O6) |
 | LD-005 | Graphics bindings (Vulkan/OpenGL/Wayland) | Planned: NovaC over C ABI first | Phase 6 |
+| LD-006 | libdispatch for guest programs | Proposed: a subset in NovaC (FOUNDATION.md FD-5); alternative swift-corelibs-libdispatch in C, recommended against | Decided at the start of Foundation milestone F5 |
+| LD-007 | Unicode and locale data | Proposed: tables generated from the Unicode Character Database into NovaC data, `en_US_POSIX` behaviour (FOUNDATION.md FD-6); alternative the host's ICU, recommended against | Decided at the start of Foundation milestone F1 |
 
 ### LD-001: C side of the NovaC/C interop test
 

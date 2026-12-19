@@ -9,7 +9,7 @@ classes over CoreFoundation with forwarding, exceptions (`@try`,
 exceptions and Foundation's basic classes, with or without ARC; which
 programs run and which do not is in COMPATIBILITY_REPORT.md §2a. Quasar
 still runs no general macOS application: AppKit's classes, the rest of
-Foundation and a window system are planned, not started.
+Foundation (FOUNDATION.md) and a window system are planned, not started.
 §1–§6 are the Phase 6 investigation; §7 is the
 implementation plan (2026-12-19), milestones O1–O7.
 

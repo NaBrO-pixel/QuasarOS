@@ -171,6 +171,9 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   collection (so messages say `__NSCFArray`), `%@` of a CF boolean
   prints `true` (`-description` of `@YES` is `1`). Foundation's
   exceptions can be caught with `@try`/`@catch` (O6).
+- The rest of Foundation (sets, dates, files, URLs, property lists,
+  defaults, archiving, run loops, KVC/KVO, formatters, ...) is planned in
+  FOUNDATION.md, milestones F1–F8.
 
 ## 5. Foundation (C functions)
 
@@ -193,7 +196,8 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
 - The `NSRange` helpers that are inline functions in the headers
   (`NSMakeRange`, `NSMaxRange`, `NSLocationInRange`, `NSEqualRanges`) are
   provided by Quasar's header, not exported.
-- Every Objective-C class is missing (OBJC_RUNTIME.md).
+- The Objective-C classes are in §5a; the rest of Foundation is planned
+  in FOUNDATION.md.
 
 ## 6. CoreGraphics
 

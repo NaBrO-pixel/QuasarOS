@@ -214,6 +214,7 @@ NovaC modules are named after their path from `quasar/`, for example
 | [docs/LOADING.md](docs/LOADING.md) | What `quasar run` loads and refuses, the libSystem subset, start-up, tests |
 | [docs/FRAMEWORKS.md](docs/FRAMEWORKS.md) | The CoreFoundation, Foundation, CoreGraphics and AppKit subsets |
 | [docs/OBJC_RUNTIME.md](docs/OBJC_RUNTIME.md) | Objective-C runtime requirements, options and recommendation |
+| [docs/FOUNDATION.md](docs/FOUNDATION.md) | Plan for the rest of Foundation: decisions and milestones F1–F8 |
 | [docs/LANGUAGE_DECISIONS.md](docs/LANGUAGE_DECISIONS.md) | NovaC capabilities as verified, and every non-NovaC component |
 | [docs/COMPATIBILITY_PROJECT_RESEARCH.md](docs/COMPATIBILITY_PROJECT_RESEARCH.md) | Darling, PureDarwin, Acidanthera, GNUstep, Cocotron, Apple open source, licences |
 | [docs/API_COMPATIBILITY_MATRIX.md](docs/API_COMPATIBILITY_MATRIX.md) | Every investigated API and its status |

@@ -1,0 +1,290 @@
+# Foundation: plan for the rest of the framework
+
+Status: **planned, not started** (2026-12-19). Foundation's basic classes
+are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
+the rest: what is missing, the decisions it needs, and milestones F1–F8
+with the tests that prove each one.
+
+Quasar runs no general macOS application today, and finishing this plan
+will not change that alone: applications also need AppKit's classes and a
+window system (planned separately). What the plan aims for is that
+command-line Objective-C programs, and the non-graphical half of
+applications, find the Foundation they use.
+
+Rules that apply throughout (from the project's rules, repeated here
+because Foundation is where they are easiest to break):
+
+- Written in NovaC from Apple's public documentation and observed
+  behaviour of programs Quasar runs. Apple's Foundation and
+  CoreFoundation sources (CF-Lite is APSL, like objc4) are not read, and
+  no Apple binary, header or asset is used or bundled.
+- Other projects' code is not copied unless its license has been
+  inspected and the copy is recorded (LANGUAGE_DECISIONS.md).
+- A method that is declared in the SDK is implemented and tested. Nothing
+  is declared as a placeholder; what is missing stays undeclared, so a
+  program using it fails to link with the SDK, or is refused at load
+  (status 5) when built otherwise.
+
+## 1. Where Foundation stands (checked 2026-12-19)
+
+| Area | State |
+|---|---|
+| Exported from Foundation | 51 symbols: 16 classes and their metaclasses, 14 C functions, 4 exception names, `OBJC_EHTYPE_$_NSException` (FRAMEWORKS.md §1, §5, §5a) |
+| Classes | `NSString`, `NSMutableString`, `NSValue`, `NSNumber`, `NSNull`, `NSArray`, `NSMutableArray`, `NSDictionary`, `NSMutableDictionary`, `NSData`, `NSMutableData`, `NSEnumerator`, `NSException`, `NSAutoreleasePool`, `NSMethodSignature`, `NSInvocation`. Each bridged class is a CF type's class word (`objc/f*.nc`, 2,831 lines of NovaC; CF in `libraries/cf/`, 3,340) |
+| CoreFoundation | base, CFString, CFNumber, CFBoolean, CFNull, CFData, CFArray, CFDictionary (127 symbols). Not available: CFRunLoop, CFURL, CFDate, CFTimeZone, CFCalendar, CFSet, CFBag, CFCharacterSet, CFAttributedString, CFLocale, formatters, property lists, CFBundle, CFPreferences, CFUUID, CFError, CFStream, CFNotificationCenter |
+| Property lists | `loader/bundle.nc` reads one `<string>` value from an XML `Info.plist`; binary property lists are refused ("not supported yet") |
+| libSystem (guest) | pthreads, `mach_absolute_time`, `localtime_r`, `mktime`, `strftime`, `stat`, `opendir`, `readdir`, `mkdir`, `rename`, `unlink`, `fork`, `waitpid`, `sysctl`. No `poll`, `select`, `kqueue`, sockets, `posix_spawn`, and no libdispatch (`dispatch_*`) |
+| Host (Debian 13 image) | `tzdata` installed. No ICU (`libicu*`), no `locales` package. `libcurl3t64-gnutls` is present (pulled in by another package; Quasar does not use it) |
+| Tests | Foundation programs live in `tests/objc/runtime.sh` (foundation, forward, exceptions, foundation-errors, missing) and `tests/sdk` (`library.m`, `tasks.m`) |
+
+## 2. What the rest of Foundation is
+
+Grouped by what each part depends on. "Bridged" means toll-free bridged
+with a CF type on macOS; such classes get the CF type first, as in O5.
+
+| Area | Classes and functions | Depends on | Bridged CF type | Milestone |
+|---|---|---|---|---|
+| Value types | `NSSet`, `NSMutableSet`, `NSCountedSet`, `NSOrderedSet`, `NSIndexSet`, `NSMutableIndexSet`, `NSCharacterSet`, `NSValue` for `NSRange`/`NSPoint`/`NSSize`/`NSRect`, `NSError`, `NSUUID`, `NSSortDescriptor` (key-less forms) | — | CFSet, CFBag, CFCharacterSet, CFError, CFUUID | F1 |
+| More of NSString | splitting, replacing, trimming, case mapping beyond Latin-1, numeric values, path methods (`lastPathComponent`, `stringByAppendingPathComponent:`, `pathExtension`, `stringByStandardizingPath`, `stringByExpandingTildeInPath`), `NSScanner`, encodings to and from `NSData` | character data (FD-6) | — | F1 |
+| Time and the process | `NSDate`, `NSTimeZone`, `NSCalendar` (Gregorian), `NSDateComponents`, `NSDateInterval`, `NSISO8601DateFormatter`, `NSProcessInfo`, `NSLocale` (FD-6) | tzdata on the host | CFDate, CFTimeZone, CFCalendar, CFLocale | F2 |
+| Files | `NSFileManager`, `NSFileHandle`, `NSURL` (file URLs and parsing of any URL), `NSURLComponents`, `NSBundle`, reading and writing `NSData`/`NSString` with files and URLs, `NSSearchPathForDirectoriesInDomains` mapped (FD-4) | F1 (NSError), F2 (dates in attributes) | CFURL, CFBundle | F3 |
+| Serialization | `NSPropertyListSerialization` (XML and binary, read and write), `NSJSONSerialization`, `NSUserDefaults`, `NSKeyedArchiver`, `NSKeyedUnarchiver`, `NSCoding`/`NSSecureCoding` for the classes Quasar provides, `.strings` files and `NSLocalizedString` | F1–F3 | CFPropertyList, CFPreferences | F4 |
+| Run loop and concurrency | `NSRunLoop`, `NSTimer`, `NSNotificationCenter`, `NSNotification`, `NSThread`, `NSLock`, `NSRecursiveLock`, `NSCondition`, `NSConditionLock`, `-performSelector:withObject:afterDelay:` and the thread forms, `NSOperation`, `NSBlockOperation`, `NSOperationQueue`; libdispatch's common API (FD-5) | F2 (dates for timers) | CFRunLoop, CFRunLoopTimer, CFNotificationCenter | F5 |
+| Key-value coding and observing | `valueForKey:`, `setValue:forKey:`, key paths, collection operators (`@count`, `@sum`, ...), KVO with automatic change notification, `NSSortDescriptor` with keys, `NSPredicate` (comparison, compound and string predicates from format strings), `NSUndoManager` | F1, F5 | — | F6 |
+| Text and processes | `NSNumberFormatter`, `NSDateFormatter` (fixed formats and `en_US_POSIX`), `NSByteCountFormatter`, `NSRegularExpression`, `NSAttributedString` (attributes as a dictionary per range, no drawing), `NSTask`, `NSPipe` | F2, F5, FD-6, FD-10 | CFNumberFormatter, CFDateFormatter, CFAttributedString | F7 |
+| Validation | SDK samples, report, image test | F1–F7 | — | F8 |
+
+Not in this plan (§6): networking (`NSURLSession`, `NSURLConnection`,
+`NSStream` over sockets), distributed objects, XPC, AppleScript, Spotlight,
+iCloud, `NSXMLDocument`, `NSUserNotification`, `NSHost` lookups beyond the
+local name, `NSPort` messaging, `NSSpellServer`.
+
+## 3. Decisions
+
+**FD-1. Language.** NovaC, like O5: CF types in `libraries/cf/`, classes
+in `objc/f*.nc`, the variadic entry points through `objc/fvarargs.nc`.
+Any non-NovaC part needs a LANGUAGE_DECISIONS.md entry before it is
+written. FD-5 and FD-6 name the two places where one has been proposed;
+both are recommended against.
+
+**FD-2. Sources and expected behaviour.**
+- Behaviour comes from Apple's API documentation (class references,
+  "Property List Programming Guide", "Archives and Serializations
+  Programming Guide", "Threading Programming Guide", "Key-Value Coding
+  Programming Guide", "Date and Time Programming Guide"), and from
+  published standards where Foundation follows one (RFC 3986 for URLs,
+  RFC 8259 for JSON, ISO 8601, the TZif format of RFC 8536, the Unicode
+  Character Database).
+- GNUstep base (LGPL-2.1) and swift-corelibs-foundation (Apache-2.0)
+  implement the same API. Their code is not copied. Reading them for
+  behaviour is allowed only after their licenses are inspected and the
+  reading is recorded here, so it can be audited; it is not needed for
+  F1–F3.
+- Where Apple's documentation does not fix the output (descriptions,
+  formatted dates and numbers, error messages), tests check properties
+  (round trips, ordering, equality) rather than exact text, and the
+  difference from macOS is listed as unknown.
+- There is no macOS host to compare with. Owner decision OW-1 (§5) asks
+  whether the owner will run Quasar's own test programs on a Mac to record
+  expected outputs; until then, no test claims to match macOS where the
+  documentation is silent.
+
+**FD-3. New CoreFoundation types and bridging.** Every bridged pair gets
+its CF type first (functions, CF tests), then the class over it, with the
+O5 pattern: the type's class word is the Objective-C class, so one object
+answers both APIs. Classes without a CF counterpart (`NSFileManager`,
+`NSOperationQueue`, `NSPredicate`, ...) are plain Objective-C classes in
+NovaC on the runtime. Class clusters keep O5's simplification (one class
+serves immutable and mutable forms; messages name `__NSCFSet` and so on);
+the documented mutability errors (`NSInternalInconsistencyException` when
+mutating an immutable object) are kept.
+
+**FD-4. Where the macOS directories are.** Programs ask for
+`~/Library/Application Support`, `~/Library/Preferences`, `~/Library/Caches`
+and so on through `NSSearchPathForDirectoriesInDomains` and
+`-[NSFileManager URLsForDirectory:inDomains:]`. Today the first returns
+`$HOME/Library/...`, which does not exist on Debian.
+- (a) Keep `$HOME/Library/...`: simple, but puts a macOS tree into every
+  user's home, and a program creating it pollutes the home folder.
+- (b) One Quasar library root: `~/Library` means
+  `$XDG_DATA_HOME/quasar/Library` (default
+  `~/.local/share/quasar/Library`), configurable with a new `library`
+  configuration key. The search-path APIs and `NSHomeDirectory`-relative
+  helpers return paths under it; `NSUserDefaults` keeps its files in its
+  `Preferences`. Paths a program builds by hand (`/Users/...`,
+  `$HOME/Library`) are not translated, and the report says so.
+- (c) A container per application
+  (`~/.local/share/quasar/Containers/<bundle id>/Data/Library`), like
+  macOS's sandbox containers: separates applications, but programs that
+  share files through `~/Library` stop seeing each other's.
+- (d) Translate paths in every file system call: the most compatible, but
+  it touches libSystem's whole file API and is a project of its own.
+
+**Recommendation: (b)**, owner decision OW-2. It changes the documented
+result of `NSSearchPathForDirectoriesInDomains` (FRAMEWORKS.md §5), so it
+is made before F3 starts.
+
+**FD-5. libdispatch (LD-006, proposed).** `NSOperationQueue`, many
+completion-handler APIs and most modern programs use Grand Central
+Dispatch. On macOS its functions are in `libdispatch.dylib`, re-exported
+by libSystem, so programs bind them to `libSystem.B.dylib`.
+- (a) A subset in NovaC, in Quasar's libSystem: serial and concurrent
+  queues on a pool of host threads, the main queue drained by the main
+  run loop (F5), `dispatch_async`/`sync`/`after`/`apply`/`once`, groups,
+  semaphores, `dispatch_time`, the `_f` function forms, queue-specific
+  data, and timer sources. Blocks go through Quasar's own block runtime
+  (O4).
+- (b) swift-corelibs-libdispatch (Apache-2.0, C) built for the host and
+  wrapped: complete and tested, but C code in the emulator (an exception
+  to FD-1), and it calls its own blocks runtime (`Block_copy` of the host's
+  `libBlocksRuntime`), which does not know Quasar's guest blocks; a shim
+  would be needed for every entry point.
+- (c) None: refuse programs that use it. Blocks most of what F5 is for.
+
+**Recommendation: (a)**, decided at the start of F5 after a prototype of
+queues and the main-queue drain shows its size. File-descriptor sources
+(`DISPATCH_SOURCE_TYPE_READ`) and I/O channels are left out at first.
+
+**FD-6. Unicode and locales (LD-007, proposed).** Case mapping beyond
+Latin-1, normalization (`precomposedStringWithCanonicalMapping`), character
+sets (`letterCharacterSet`), and locale-aware comparison and formatting
+need Unicode data, and formatting needs locale data.
+- (a) The host's ICU (libicu, C API, loaded by Quasar): complete, but a
+  large new dependency the image does not have, versioned symbol names,
+  and its results differ from macOS's own ICU version anyway.
+- (b) Tables generated at build time from the Unicode Character Database
+  (UnicodeData.txt, CaseFolding.txt, DerivedNormalizationProps.txt, ...)
+  into NovaC data: character properties, simple and full case mapping,
+  NFC/NFD/NFKC/NFKD. Locale behaviour is `en_US_POSIX` only: `+currentLocale`
+  reports the user's language identifier from `LANG`, but formats and
+  compares as `en_US_POSIX`. The UCD's license (Unicode License v3) must
+  be inspected and recorded before the files are used; the generated
+  tables are reproducible from a pinned UCD version.
+- (c) glibc's locale functions (`towupper`, `strcoll`, `strftime` with a
+  locale): only the C locale exists in the image, and their behaviour
+  differs from macOS's.
+
+**Recommendation: (b)** for F1's characters and F7's formatters; localized
+formatting (another language's month names, digit grouping) is not
+planned, and the report lists it. Whether to add ICU later is owner
+decision OW-3.
+
+**FD-7. Property lists in one module.** One NovaC module
+(`support/plist.nc`, pure, no Objective-C) reads and writes XML property
+lists (all types, entities, CDATA, `<data>` in base64, `<date>` in ISO
+8601), binary property lists (`bplist00`: offsets of 1–8 bytes, object
+references, the trailer), and reads the old ASCII format used by
+`.strings` files. CFPropertyList, `NSPropertyListSerialization`,
+`NSUserDefaults`, `NSKeyedArchiver` and the loader (`Info.plist`) all use
+it, and `loader/bundle.nc`'s ad-hoc reader goes, which also lets bundles
+with a binary `Info.plist` run. Hostile input is the norm (application
+bundles are downloaded), so the module gets the mutation and memcheck runs
+of VALIDATION.md, as the Mach-O reader did.
+
+**FD-8. Keyed archives.** `NSKeyedArchiver` writes a binary property list
+with `$archiver`, `$version`, `$objects` and `$top`, as its public
+documentation and the archives themselves show. AppKit's nib files are
+keyed archives, so this format matters beyond Foundation. Without a Mac
+(OW-1) Quasar can only check that its archives round-trip and that they
+are well-formed property lists; reading archives written on macOS is
+unproven until such files are tested.
+
+**FD-9. The macOS version a program sees.** `NSProcessInfo`'s
+`operatingSystemVersion`, `isOperatingSystemAtLeastVersion:` and
+`operatingSystemVersionString`, and `sysctl kern.osproductversion`.
+- (a) A fixed version, 11.0, the SDK's deployment target: programs built
+  for later macOS versions may refuse to run or take code paths that call
+  APIs Quasar lacks (which then fail at load, status 5, anyway).
+- (b) The newest minimum OS version among the loaded images
+  (`LC_BUILD_VERSION`): each program sees "its" version, which passes its
+  own checks but claims more than Quasar provides.
+- (c) Configurable, default (a).
+
+**Recommendation: (c)**, owner decision OW-4. The string says it is Quasar
+(`"Version 11.0 (Quasar)"`), so logs show where a program ran.
+
+**FD-10. Starting other programs (`NSTask`).** Programs name macOS paths
+(`/bin/ls`, `/usr/bin/sw_vers`). Recommendation: run the path on the host
+as given (Debian has most of the POSIX tools at the same paths, with GNU
+options and output); a Mach-O file is started through Quasar
+(binfmt_misc already does this). Missing programs give the documented
+launch failure (`NSInvalidArgumentException` for `-launch`, an `NSError`
+for `-launchAndReturnError:`). The report lists that the tools are
+Debian's. This needs `posix_spawn` and pipes on Quasar's side, not new
+guest libSystem functions.
+
+**FD-11. Not planned here: networking.** `NSURLSession` needs HTTP and
+TLS. The options (the host's libcurl, which the image happens to carry;
+an HTTP client in NovaC over a host TLS library) both add a dependency and
+a security surface; it is owner decision OW-5 after F8. `NSURL` itself
+(parsing, file URLs) is in F3, and `file:` URLs work with every API that
+takes a URL.
+
+## 4. Milestones
+
+In order; each ends with code, SDK headers for exactly what it
+implements, tests (including negative ones), the docs updated, a commit
+and a push. Test programs are built with clang and ld64.lld for macOS
+10.13, 11 and 14 (with and without chained fixups), at -O0 and -O2, under
+ARC and, where ownership matters, manual retain and release, in a new
+`tests/foundation/` suite (the O5 programs move there). Each milestone
+also runs its programs under memcheck to show no leaks, and a set of
+mutants (deliberate bugs) that the tests must catch.
+
+| Milestone | Content | Tests that prove it |
+|---|---|---|
+| F1 Value types and text | CFSet, CFBag, CFCharacterSet, CFError, CFUUID with their classes; `NSOrderedSet`, `NSIndexSet`, `NSValue` structures, `NSError` (domains, codes, `userInfo`, `localizedDescription`); `NSSortDescriptor` with comparators; the rest of NSString's common methods, path methods and `NSScanner`; FD-6's Unicode tables (LD-007 decided first). | Sets and bags with custom and CF callbacks, bridged both ways; set algebra; index sets with ranges; character sets from strings and the predefined ones checked against UCD properties; case mapping of non-Latin text (Greek final sigma, German ß, Turkish dotless i left as the root locale does) and NFC/NFD round trips; path methods against the documented examples; `NSScanner` on numbers and malformed input. Negative: mutating immutable sets, out-of-range indexes, invalid UTF-8 to `-initWithData:encoding:` (nil). |
+| F2 Time, process, locale | CFDate, CFTimeZone (TZif files from `/usr/share/zoneinfo`, `TZ`), CFCalendar (Gregorian), CFLocale (FD-6); `NSDate`, `NSTimeZone`, `NSCalendar`, `NSDateComponents`, `NSDateInterval`, `NSISO8601DateFormatter`, `NSProcessInfo` (arguments, environment, process name and identifier, host name, processor count, physical memory, system uptime, thermal state as nominal, FD-9's version), `NSLocale` as FD-6 says. | Dates across DST changes in several zones (Europe/Berlin, America/New_York, Australia/Lord_Howe's half hour, a zone with a historic offset change), leap years, component arithmetic at month ends, ISO 8601 parsing and printing round trips; a damaged TZif file is refused (nil zone), not crashed on; `TZ` unset, invalid and set. `NSProcessInfo` against what the host reports. |
+| F3 Files, URLs, bundles | FD-4 applied (OW-2 decided first); CFURL and `NSURL` (RFC 3986 parsing, resolution against a base, percent encoding, file URLs, `URLByAppendingPathComponent:`), `NSURLComponents`, `NSFileManager` (exists, attributes, contents of directories, enumerators, create, copy, move, remove, links, `URLsForDirectory:inDomains:`, the current directory), `NSFileHandle` (read, write, seek, `fileHandleWithStandardOutput`), `NSData`/`NSString` with files and URLs, CFBundle and `NSBundle` (main bundle of a `.app` or a bare program, `infoDictionary`, resources, `bundleIdentifier`). | URL parsing against RFC 3986's own examples (§5.4) and the reference resolution table; file operations in a temporary tree, including names with spaces and non-ASCII, symbolic links, and permissions errors reported as `NSError` with the documented domain and code; a program run as a bundle through `quasar open` finds its resources and `Info.plist` values. Negative: missing files, a directory where a file is expected, a malformed URL (nil). |
+| F4 Serialization | `support/plist.nc` (FD-7) with the loader switched to it; CFPropertyList, `NSPropertyListSerialization`; `NSJSONSerialization`; `NSUserDefaults` (registration domain, argument domain from `-key value` arguments, persistent domain in FD-4's `Preferences`, synchronization between two processes); `NSKeyedArchiver`/`NSKeyedUnarchiver` with `NSCoding` and `NSSecureCoding` for every class Quasar provides and for the program's own classes (FD-8); `.strings` files and `NSLocalizedString`. | Every plist type in XML and binary, written and read back; binary plists with 1-, 2-, 4- and 8-byte offsets; JSON against RFC 8259's examples and malformed documents (error with position); defaults surviving a restart; archives of object graphs with cycles round-tripping; secure decoding refusing an unexpected class. Negative and robustness: the mutation and memcheck runs of VALIDATION.md over plist, JSON and archive inputs, with no crash. A bundle with a binary `Info.plist` now runs. |
+| F5 Run loop and concurrency | LD-006 decided first (FD-5); CFRunLoop (modes, sources, timers, observers; a host `eventfd`/`poll` wait), `NSRunLoop`, `NSTimer`, `NSNotificationCenter` and `NSNotification` (with blocks and selectors, posting from other threads), `NSThread`, the locks, `performSelector:` delays and threads, `NSOperation`/`NSBlockOperation`/`NSOperationQueue` (dependencies, priorities, cancellation, `maxConcurrentOperationCount`), the libdispatch subset. | Timers firing in order and with tolerance, in the right modes; a run loop stopping when it has no sources; notifications delivered on the posting thread; `dispatch_async` to the main queue drained by `NSRunLoop`; operation dependencies; group waits and semaphores from 8 threads; the program exits with work still queued without crashing. Negative: invalidated timers, removing observers during delivery, `dispatch_sync` to the current queue (macOS stops the program; Quasar does too, with its message). Stability: each concurrency test 25 times. |
+| F6 Key-value coding and observing | KVC (accessor search order as documented, ivar fallback, `valueForUndefinedKey:` raising, scalars boxed, key paths, collection operators); KVO (automatic notification through a subclass made at run time, manual notification, dependent keys, options old/new/initial/prior, observing key paths); `NSSortDescriptor` with keys; `NSPredicate` and `NSComparisonPredicate`/`NSCompoundPredicate` from format strings (comparisons, `BEGINSWITH`, `CONTAINS`, `LIKE`, `IN`, `AND`/`OR`/`NOT`, `ANY`, substitution variables); `NSUndoManager` (groups, redo, `prepareWithInvocationTarget:`). | The documented search order exercised method by method; KVO of a property changed by its setter, by `setValue:forKey:` and by a key path, with `class` still returning the original class; predicate parsing of the documented examples and refusal of malformed formats (`NSInvalidArgumentException`); filtering arrays and sets. |
+| F7 Text and processes | `NSNumberFormatter` and `NSDateFormatter` for `en_US_POSIX` and fixed formats (FD-6), `NSByteCountFormatter`, `NSRegularExpression` (an engine in NovaC for ICU's documented syntax subset: classes, quantifiers lazy and greedy, groups, anchors, backreferences, Unicode properties from F1's tables; no look-behind at first) with `NSTextCheckingResult`, `NSAttributedString`/`NSMutableAttributedString` (attributes per range, enumeration; no drawing), `NSTask` and `NSPipe` (FD-10). | Format patterns from the Unicode TR35 table that `en_US_POSIX` supports, parsed and printed; regular expressions on the documented examples and pathological patterns with a time limit (no exponential blow-up on `(a*)*b`); attributed strings with overlapping ranges; tasks with arguments, environment, pipes both ways, exit status and termination by signal; a missing executable. |
+| F8 Validation | Headers and samples for F1–F7 in the SDK; COMPATIBILITY_REPORT.md and API_COMPATIBILITY_MATRIX.md updated with which Foundation programs run; the image test's Objective-C bundle extended to use defaults, a timer and a file in FD-4's library; the differential and stability runs of VALIDATION.md over the new programs. | The SDK builds and runs the samples; the image test passes; the report lists every class of §2 as working, partial (with what is missing) or missing, each with its test. |
+
+Size, as a rough estimate from O5 (about 2,800 lines of NovaC for 16
+classes over existing CF types, plus the CF types themselves): F1–F7 are
+in the order of 25,000–40,000 lines. The estimate is not a commitment;
+each milestone records its actual size.
+
+## 5. Owner decisions
+
+| | Question | Recommendation | Needed before |
+|---|---|---|---|
+| OW-1 | Will the owner run Quasar's own test programs on a Mac to record macOS's output where the documentation is silent (descriptions, formatted values, archives macOS writes)? Only the owner's own test programs run there; nothing from the Mac is copied into Quasar except the recorded outputs. | Yes, from F2 on | F2 (optional; without it, those outputs stay "unknown") |
+| OW-2 | FD-4: where `~/Library` is | (b), one Quasar library root under `$XDG_DATA_HOME` | F3 |
+| OW-3 | FD-6: ICU later for localized formatting? | Not now; reconsider after F8 with application evidence | after F8 |
+| OW-4 | FD-9: which macOS version programs see | configurable, default 11.0, string names Quasar | F2 |
+| OW-5 | FD-11: networking, and with which library | decide after F8 | after F8 |
+
+LD-006 (libdispatch, FD-5) and LD-007 (Unicode data, FD-6) are technical
+decisions taken at the start of F5 and F1 and recorded in
+LANGUAGE_DECISIONS.md.
+
+## 6. Risks and limits
+
+- **No reference system.** Without OW-1, exact outputs of descriptions,
+  formatters and archives cannot be confirmed. Tests then check
+  documented properties only, and the report says which outputs are
+  unconfirmed.
+- **Class layouts.** Quasar's objects have its own layouts (O5).
+  Programs that subclass Foundation's classes and read their instance
+  variables, or that depend on private classes (`__NSArrayI`), do not work
+  and are not planned to.
+- **Breadth.** Foundation has several hundred classes. This plan covers
+  the parts command-line programs and the non-graphical side of
+  applications use most, judged from Apple's documentation and its
+  programming guides; there is no measurement of real applications behind
+  the order, because none has been run. F8's report records what remains.
+- **Concurrency bugs** are the likeliest source of intermittent failures
+  (F5). Every concurrency test runs repeatedly, and the stability run of
+  VALIDATION.md covers them.
+- **Hostile input.** Property lists, archives, JSON, URLs, TZif files and
+  regular expressions come from outside the program. Each parser gets
+  mutation and memcheck runs, and the regular-expression engine has a
+  backtracking limit.
+
+## 7. Progress
+
+Nothing started. Each milestone adds its record here: what was built, its
+tests and their results, mutants, measurements, differences from macOS.
