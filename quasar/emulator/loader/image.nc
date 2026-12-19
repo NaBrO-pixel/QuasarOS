@@ -35,6 +35,7 @@ import emulator.macho.parse;
 import emulator.memory.regions;
 import emulator.objc.images;
 import emulator.objc.libobjc;
+import emulator.objc.unwind;
 import emulator.memory.space;
 import emulator.system.mapfile;
 import emulator.loader.libsystem;
@@ -611,6 +612,11 @@ public result<void, error.Error> load(Process& p, str path) {
     for (u32 k = 0; k < n; k++) {
         const Image& m = &p->images[order[k]];
         try images.register(m->file(), &m->im, m->slide, m->header, m->path());
+    }
+    // Each image's unwind tables, for Objective-C exceptions (O6).
+    for (u32 i = 0; i < p->count; i++) {
+        const Image& m = &p->images[i];
+        unwind.register_image(m->file(), &m->im, m->slide, m->header, m->base, m->span);
     }
     for (u32 i = 0; i < p->count; i++) try protect(&p->images[i]);
     log.debug("{} images, {} rebases, {} binds", p->count, p->rebases, p->binds);

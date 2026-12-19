@@ -1,6 +1,7 @@
 # Quasar emulator build. Run from this directory or with `make -C quasar/emulator`.
 #
-# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit 0af1f0a or later), and
+# Needs: GNU make, NovaC's `ncc` (NovaC `dev`, commit 58a8a48 or later, for
+# -funwind-tables), and
 # a C compiler `cc` (ncc's link driver, and the C side of tests/interop).
 # Everything is written under $(OUT); nothing outside this directory is
 # read except the NovaC library and the system's glibc.
@@ -28,7 +29,9 @@ HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 # the parent directory (quasar/). Only files under this directory are used.
 ROOT := $(abspath $(HERE)/..)
 GEN := $(OUT)/gen
-NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
+# -funwind-tables: Objective-C exceptions unwind through Quasar's own frames
+# (docs/OBJC_RUNTIME.md, O6; NovaC D-098).
+NC := $(NCC) -Werror -funwind-tables $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
 # glibc's libm: CoreGraphics' rotations (sin, cos) and rounding.
 LIBS := -lm
 

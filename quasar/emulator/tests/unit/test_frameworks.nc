@@ -17,7 +17,7 @@ import emulator.tests.support.check;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 127, "CoreFoundation: 127 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 50, "Foundation: 50 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 51, "Foundation: 51 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -57,6 +57,7 @@ void test_tables() {
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSURL").is_none(), "unimplemented: NSURL");
     check.that(frameworks.is_data("_OBJC_CLASS_$_NSArray"), "data: a class object");
     check.that(frameworks.is_data("_NSRangeException"), "data: an exception name");
+    check.that(frameworks.is_data("_OBJC_EHTYPE_$_NSException"), "data: NSException's @catch type (O6)");
 
     // Install names.
     check.that(frameworks.find("/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation").is_some(),

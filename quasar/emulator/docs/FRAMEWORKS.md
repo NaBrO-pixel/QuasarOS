@@ -169,8 +169,8 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   `-forwardInvocation:` work.
 - Differences: one class serves both an immutable and a mutable
   collection (so messages say `__NSCFArray`), `%@` of a CF boolean
-  prints `true` (`-description` of `@YES` is `1`), and exceptions cannot
-  be caught yet (O6).
+  prints `true` (`-description` of `@YES` is `1`). Foundation's
+  exceptions can be caught with `@try`/`@catch` (O6).
 
 ## 5. Foundation (C functions)
 

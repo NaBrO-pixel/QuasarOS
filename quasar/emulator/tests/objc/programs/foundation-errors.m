@@ -9,10 +9,13 @@
  *   f  a message nothing implements or forwards (no method signature)
  *   s  a method signature from a type encoding that does not parse
  *   a  an NSInvocation argument index out of range
+ *   u  an exception that only a @finally sees: uncaught, the @finally not
+ *      run (no handler was found, as on macOS)
+ *   w  an exception no @catch takes (a @catch for a subclass)
  *   l  NSLog with %@ of a guest object (exits 0)
  *   p  NSAutoreleasePool and autorelease under manual reference counting
  *      (exits 0)
- * Built without ARC. */
+ * Built without ARC, with -fobjc-exceptions. */
 #include <stdio.h>
 #include <Foundation/Foundation.h>
 
@@ -67,6 +70,20 @@ int main(int argc, char **argv) {
         [inv setArgument:&x atIndex:2];
         break;
     }
+    case 'u':
+        @try {
+            [a objectAtIndex:9];
+        } @finally {
+            printf("finally (not expected)\n");
+        }
+        break;
+    case 'w':
+        @try {
+            @throw [NSException exceptionWithName:@"Plain" reason:@"not a subclass" userInfo:nil];
+        } @catch (NSMutableArray *x) {
+            printf("wrong catch\n");
+        }
+        break;
     case 'l': {
         Probe *p = [[Probe alloc] init];
         NSLog(@"logged %@ and %@", p, a);

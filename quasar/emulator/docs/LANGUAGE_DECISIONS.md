@@ -127,7 +127,7 @@ not only by reading documentation.
 | LD-001 | C side of the interop test | C | Implemented (test only) |
 | LD-002 | Variadic libSystem entry points that translate arguments | NovaC (C not needed so far) | `open`, `openat`, `fcntl` implemented in Phase 5; `ioctl` planned (§LD-002) |
 | LD-003 | Objective-C runtime | NovaC with module-asm trampolines (planned: OBJC_RUNTIME.md §7, OD-1) | Phase 6, plan 2026-12-19 |
-| LD-004 | Unwinding for guest exceptions | C++ (planned, undecided) | Phase 6 |
+| LD-004 | Unwinding for guest exceptions | NovaC (`objc/unwind.nc`) with module-asm entry points; NovaC built with `-funwind-tables` | Implemented (OBJC_RUNTIME.md §7.5, O6) |
 | LD-005 | Graphics bindings (Vulkan/OpenGL/Wayland) | Planned: NovaC over C ABI first | Phase 6 |
 
 ### LD-001: C side of the NovaC/C interop test
@@ -235,14 +235,30 @@ The original plan, kept for reference:
   extending libobjc2, or a NovaC runtime. Licences are in the research
   report.
 
-### LD-004: Unwinding (planned, undecided)
+### LD-004: Unwinding (decided: NovaC, 2026-12-19)
 
-- **Component:** support for C++/Objective-C exceptions thrown inside guest
-  code.
-- **Why not NovaC:** NovaC has no unwinding (F-953). Guest unwinding uses
-  Mach-O `__unwind_info` and `__eh_frame`, and LLVM's libunwind (C++,
-  Apache-2.0 with LLVM exception) implements both.
-- **Decision deferred to Phase 6.**
+- **Component:** support for Objective-C exceptions thrown inside guest
+  code (OBJC_RUNTIME.md §7, milestone O6).
+- **Alternatives:**
+  1. LLVM's libunwind (C++, Apache-2.0 with the LLVM exception), built
+     for the host and driven over the guest's tables. An exception to
+     the NovaC rule, a C++ runtime in the emulator, and libunwind would
+     still need Quasar's own description of where guest images are.
+  2. An unwinder in NovaC reading `__unwind_info` compact encodings,
+     DWARF CFI (`__eh_frame` of guest images, `.eh_frame` of the host
+     through glibc's `_dl_find_object`) and the LSDA itself.
+- **Decision:** (2), in `objc/unwind.nc` (about 1,100 lines; the DWARF
+  part about 300). NovaC itself still never unwinds (F-953): the
+  unwinder is ordinary code that reads tables and moves registers; the
+  only assembly is the context capture at the throw entry points and the
+  final jump to a landing pad (module asm in a kernel-mode module).
+- **What it needed from NovaC:** frames of Quasar's own code lie between
+  a throw in a Foundation method and the guest's `@catch`, and NovaC
+  emitted no call-frame information for them. NovaC gained
+  `-funwind-tables` (NovaC D-098, F-807), which Quasar's Makefile passes;
+  the hand-written assembly carries `.cfi` directives.
+- **C++ exceptions** (`__gxx_personality_v0`) are not served: C++
+  programs are refused for want of libc++ anyway.
 
 ### LD-005: Graphics bindings (planned)
 

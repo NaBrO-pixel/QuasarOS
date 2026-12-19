@@ -64,9 +64,9 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 | Foundation (re-exports CoreFoundation) | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` |
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` |
-| libobjc (106 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
+| libobjc (112 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
 
-In all, 621 symbols (Foundation's 50 include its classes). `quasar sdk info` prints the count for each library.
+In all, 628 symbols (Foundation's 51 include its classes). `quasar sdk info` prints the count for each library.
 
 - **Text stubs.** The stubs are TAPI v4 `.tbd` files that ld64.lld reads.
   They are generated from the tables `quasar run` resolves symbols with:
@@ -192,6 +192,11 @@ methods Quasar implements (FRAMEWORKS.md §5a), and declares the
 functions with `NSString *`. Link with `-framework Foundation -lobjc`;
 `samples/objc/library.m` is the example.
 
+**Exceptions.** `@try`, `@catch`, `@finally`, `@throw` and `@throw;` work
+(`-fobjc-exceptions`); `objc/objc-exception.h` declares the functions
+they compile to. ARC code releases its objects while an exception passes
+only when built with `-fobjc-arc-exceptions`, as on macOS.
+
 ## 5. Samples
 
 | Sample | Shows |
@@ -288,8 +293,8 @@ parts that need the missing tool.
 
 - Foundation classes beyond those of FRAMEWORKS.md §5a (`NSURL`,
   `NSDate`, `NSFileManager`, `NSRunLoop` and the rest): a program that
-  uses one fails to link on its class symbol. `@try`/`@catch` (O6)
-  neither. No NovaC bindings for the runtime yet.
+  uses one fails to link on its class symbol. No NovaC bindings for the
+  runtime yet.
 - Swift.
 - C++ programs: there is no libc++ or C++ runtime. Linking with clang++
   fails with "library not found for -lc++" (checked in Phase 8). The

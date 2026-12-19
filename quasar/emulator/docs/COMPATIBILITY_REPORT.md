@@ -110,11 +110,11 @@ Each row names the tests that show it.
 **Applications and languages:**
 
 - Objective-C: classes, messages, NSObject, ARC, weak references,
-  autorelease pools, `@synchronized`, associated objects, blocks and
-  Foundation's basic classes (strings, numbers, collections, data,
-  exceptions, invocations and forwarding) work (milestones O2–O5 of
-  OBJC_RUNTIME.md §7), tested on programs built with clang. Exceptions
-  cannot be caught (O6). Programs that use other Foundation classes
+  autorelease pools, `@synchronized`, associated objects, blocks,
+  exceptions (`@try`, `@catch`, `@finally`) and Foundation's basic
+  classes (strings, numbers, collections, data, exceptions, invocations
+  and forwarding) work (milestones O2–O6 of OBJC_RUNTIME.md §7), tested
+  on programs built with clang. Programs that use other Foundation classes
   (`NSURL`, `NSDate`, `NSFileManager` and the rest) are refused at load
   (status 5, naming the missing symbols).
 - AppKit beyond `NSBeep`, windows, events, drawing to a screen; Metal,
@@ -247,9 +247,9 @@ test as working.
   milestones D1–D7 (`../../../docs/DESKTOP.md`). Not done: an installer,
   and publishing.
 - **Before applications can run:**
-  1. the rest of the Objective-C runtime: exceptions (OBJC_RUNTIME.md
-     §7, O6);
-  2. the rest of Foundation's classes (the basic ones are done, O5);
+  1. the rest of Foundation's classes (the basic ones are done,
+     OBJC_RUNTIME.md §7, O5; exceptions work, O6);
+  2. AppKit's classes;
   3. thread-local variables;
   4. libc++;
   5. arm64 code, which needs binary translation on x86_64 hosts or an

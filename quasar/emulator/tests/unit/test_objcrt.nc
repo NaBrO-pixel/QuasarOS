@@ -4,7 +4,8 @@
 // block runtime's counting (emulator.objc.blocks) in
 // host memory: classes made with objc_allocateClassPair, protocols built
 // here, implementations that are plain numbers (never called). Messages
-// to guest code are covered by tests/objc/runtime.sh.
+// to guest code are covered by tests/objc/runtime.sh. The unwinder's
+// decoders (emulator.objc.unwind) are checked on tables built here.
 @mode(controlled) module test_objcrt;
 import emulator.core.text;
 import emulator.objc.api;
@@ -12,6 +13,8 @@ import emulator.objc.blocks;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
 import emulator.objc.memory;
+import emulator.objc.unwind;
+import emulator.libraries.cf.base;
 import emulator.tests.support.check;
 
 u64 c(str s) { return classes.copy_cstr(s); }
@@ -318,6 +321,89 @@ void test_blocks() {
     check.that(classes.rd(caller) == 0x4440, "byref caller: object copied as is");
 }
 
+
+// Bytes b at a fresh block.
+u64 bytes_of(slice<const u8> b) {
+    u64 p = classes.alloc(b.len + 8);
+    for (usize i = 0; i < b.len; i++) base.store8(p + u64(i), b[i]);
+    return p;
+}
+
+void test_unwind() {
+    // LEB128 (the DWARF 5 examples) and pointer encodings.
+    u8[3] u2 = {0xe5, 0x8e, 0x26};
+    check.that(unwind.test_uleb(bytes_of(&u2)) == 624485, "uleb128: 624485");
+    u8[1] s1 = {0x7f};
+    u8[2] s2 = {0x80, 0x7f};
+    check.that(unwind.test_sleb(bytes_of(&s1)) == 0xffffffffffffffff, "sleb128: -1");
+    check.that(unwind.test_sleb(bytes_of(&s2)) == 0xffffffffffffff80, "sleb128: -128");
+    u8[4] w = {0xf0, 0xff, 0xff, 0xff};
+    u64 pw = bytes_of(&w);
+    check.that(unwind.test_read_enc(pw, 0x1b, 0) == pw - 16, "pcrel sdata4: -16 from the field");
+    check.that(unwind.test_read_enc(pw, 0x3b, 0x1000) == 0x1000 - 16, "datarel sdata4");
+    check.that(unwind.test_read_enc(pw, 0x03, 0) == 0xfffffff0, "udata4");
+    u8[4] z = {0, 0, 0, 0};
+    check.that(unwind.test_read_enc(bytes_of(&z), 0x9b, 0) == 0, "a zero stays null (indirect pcrel)");
+
+    u64 stack = classes.alloc(256);
+    u64 regs = classes.alloc(17 * 8);
+    // An RBP frame saving rbx and r12 at rbp-16 and rbp-8.
+    u64 rbp = stack + 128;
+    base.store64(rbp - 16, 0x1111);
+    base.store64(rbp - 8, 0x2222);
+    base.store64(rbp, 0x5678);
+    base.store64(rbp + 8, 0x1234);
+    base.store64(regs + 6 * 8, rbp);
+    u64 enc = 0x01000000 | (2 << 16) | 1 | (2 << 3);
+    check.that(unwind.test_step_compact(regs, enc, 0), "compact RBP frame: steps");
+    check.that(base.load64(regs + 16 * 8) == 0x1234 && base.load64(regs + 7 * 8) == rbp + 16 &&
+               base.load64(regs + 6 * 8) == 0x5678, "compact RBP frame: return address, rsp, rbp");
+    check.that(base.load64(regs + 3 * 8) == 0x1111 && base.load64(regs + 12 * 8) == 0x2222, "compact RBP frame: rbx, r12");
+    // A frameless function of 32 bytes saving rbx and rbp (permutation 4).
+    u64 rsp = stack + 16;
+    base.store64(rsp + 8, 0x3333);
+    base.store64(rsp + 16, 0x4444);
+    base.store64(rsp + 24, 0x9abc);
+    base.store64(regs + 7 * 8, rsp);
+    enc = 0x02000000 | (4 << 16) | (2 << 10) | 4;
+    check.that(unwind.test_step_compact(regs, enc, 0), "compact frameless: steps");
+    check.that(base.load64(regs + 3 * 8) == 0x3333 && base.load64(regs + 6 * 8) == 0x4444, "compact frameless: rbx, rbp");
+    check.that(base.load64(regs + 16 * 8) == 0x9abc && base.load64(regs + 7 * 8) == rsp + 32, "compact frameless: return address, rsp");
+    check.that(!unwind.test_step_compact(regs, 0, 0), "compact: encoding 0 does not step");
+
+    // A CIE (zR, absolute pointers; CFA rsp+8, return address at CFA-8)
+    // and an FDE: push rbp at +1, mov rsp,rbp at +4.
+    u8[24] cie = {20, 0, 0, 0, 0, 0, 0, 0, 1, 'z', 'R', 0, 1, 0x78, 16, 1, 0, 0x0c, 7, 8, 0x90, 1, 0, 0};
+    u64 pc = 0x400000;
+    u64 mem = classes.alloc(128);
+    for (usize i = 0; i < 24; i++) base.store8(mem + u64(i), cie[i]);
+    u64 fde = mem + 24;
+    base.store32(fde, 30);
+    base.store32(fde + 4, u32(fde + 4 - mem));
+    base.store64(fde + 8, pc);
+    base.store64(fde + 16, 64);
+    u8[8] ins = {0, 0x41, 0x0e, 16, 0x86, 2, 0x43, 0x0d};
+    for (u64 i = 0; i < 8; i++) base.store8(fde + 24 + i, ins[usize(i)]);
+    base.store8(fde + 32, 6);
+    base.store8(fde + 33, 0);
+    u64 f = stack + 160;
+    base.store64(f, 0x5678);
+    base.store64(f + 8, 0x1234);
+    base.store64(regs + 6 * 8, f);
+    check.that(unwind.test_step_dwarf(regs, fde, pc + 5), "DWARF: steps after the prologue");
+    check.that(base.load64(regs + 16 * 8) == 0x1234 && base.load64(regs + 7 * 8) == f + 16 &&
+               base.load64(regs + 6 * 8) == 0x5678, "DWARF: CFA rbp+16, return address and rbp from it");
+    base.store64(regs + 7 * 8, f);
+    base.store64(regs + 6 * 8, 0x7777);
+    check.that(unwind.test_step_dwarf(regs, fde, pc + 2), "DWARF: steps inside the prologue");
+    check.that(base.load64(regs + 16 * 8) == 0x1234 && base.load64(regs + 7 * 8) == f + 16 &&
+               base.load64(regs + 6 * 8) == 0x5678, "DWARF: CFA rsp+16 after push rbp");
+
+    // Quasar's own code has unwind tables (NovaC -funwind-tables).
+    u64 here = base.fn_addr(unwind.test_host_start);
+    check.that(unwind.test_host_start(here + 1) == here, "host .eh_frame describes Quasar's functions");
+}
+
 void test_returned() {
     memory.init();
     u64 t = memory.pool_push();
@@ -341,5 +427,6 @@ int main(void) {
     test_memory();
     test_blocks();
     test_returned();
+    test_unwind();
     return check.finish("test_objcrt");
 }

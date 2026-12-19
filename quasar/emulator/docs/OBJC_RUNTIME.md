@@ -3,9 +3,10 @@
 Status: **in progress.** O1 (the metadata reader), O2 (classes and
 messages, with the assembly method cache and the SDK's libobjc), O3
 (`NSObject`, memory management and ARC), O4 (blocks) and O5
-(Foundation's classes over CoreFoundation, forwarding) are done (§7.5).
-`quasar run` runs programs that use the runtime, `NSObject`, blocks and
-Foundation's basic classes, with or without ARC; `@catch` waits for O6.
+(Foundation's classes over CoreFoundation, forwarding) and O6
+(exceptions: `@try`, `@catch`, `@finally`) are done (§7.5). `quasar run`
+runs programs that use the runtime, `NSObject`, blocks, exceptions and
+Foundation's basic classes, with or without ARC.
 §1–§6 are the Phase 6 investigation; §7 is the
 implementation plan (2026-12-19), milestones O1–O7.
 
@@ -323,6 +324,9 @@ pointer. A program that builds tagged pointers by hand is out of scope.
   does on macOS.
 - `@catch` that works needs an unwinder. That is O6 and its own decision
   (§7.4).
+- As implemented (§7.5, O6): exceptions unwind to a `@catch`; one that
+  no `@catch` takes still ends the program as above, before any
+  `@finally` runs (no handler was found, as on macOS).
 
 **OD-8. Libraries and install names.**
 - `/usr/lib/libobjc.A.dylib` is served by Quasar, like libSystem
@@ -386,6 +390,8 @@ application runs and is tested.
   NovaC unwinder, because the guest's tables are Mach-O and the parsing
   code is close to `macho/`. The decision is taken when O6 starts, after
   a prototype shows the size of the DWARF part.
+  - Decided (2026-12-19): the NovaC unwinder (LANGUAGE_DECISIONS.md
+    LD-004); the DWARF part is about 300 lines.
 - **APSL (OD-2).** Not needed for this plan. If the owner accepts the
   APSL later, objc4's behaviour could be compared directly; until then
   it is not read.
@@ -827,4 +833,75 @@ the SDK (O2b, after it).
   while `-description` of `@YES` is `1`. No tagged pointers (OD-6).
   `long double` arguments go in memory rather than on the x87 stack;
   messages to `super` are not forwarded; `-retainArguments` does not copy
-  C strings or blocks. Exceptions cannot be caught until O6.
+  C strings or blocks. Exceptions could not be caught until O6 (below).
+
+**O6, exceptions: done (2026-12-19).**
+- **LD-004 decided:** an unwinder in NovaC (`objc/unwind.nc`), written from
+  the public descriptions of the Itanium C++ ABI's exception handling and
+  LSDA, DWARF call-frame information and Mach-O compact unwinding.
+  - Guest frames: the loader registers each image's `__unwind_info` and
+    `__eh_frame`. Compact encodings (RBP frames, frameless with an
+    immediate or indirect stack size and the register permutation) are
+    decoded directly; DWARF-mode entries and images without
+    `__unwind_info` go to the CFI interpreter.
+  - Host frames: `.eh_frame_hdr` through glibc's `_dl_find_object`, and
+    the same CFI interpreter. Quasar is built with NovaC's new
+    `-funwind-tables` (NovaC D-098), so an exception raised inside a
+    Foundation method, or thrown by a block Foundation calls, unwinds
+    through Quasar's own frames. The assembly of `objc_msgSend`'s slow
+    path, the forwarding entries, `-invoke`'s caller and the variadic
+    entry points carries `.cfi` directives.
+  - Throwing: `objc_exception_throw`, `objc_exception_rethrow` and
+    `_Unwind_Resume` are assembly entry points that record the caller's
+    callee-saved registers, stack pointer and return address. Phase 1
+    walks the frames and reads the LSDA of each frame whose personality
+    is `___objc_personality_v0` (Quasar reads it itself; the function
+    only exists to be referred to); a `@catch` matches by class and
+    superclasses, `@catch (id)` and catch-alls take everything. Phase 2
+    lands in each cleanup (`@finally`, ARC releases with
+    `-fobjc-arc-exceptions`, `@synchronized`'s exit), which resumes, and
+    then in the handler with the record in rax and the selector in edx.
+    `objc_begin_catch`, `objc_end_catch` keep a per-thread stack of the
+    exceptions being handled; `@throw;` rethrows the innermost.
+  - No handler: the uncaught stop of OD-7, unchanged.
+- **Unknown selectors** raise `NSInvalidArgumentException` when Foundation
+  is loaded (a `@catch` can take it), after the line macOS logs; without
+  Foundation they stop as before.
+- **Exports:** libobjc 112 (`objc_begin_catch`, `objc_end_catch`,
+  `objc_exception_rethrow`, `objc_terminate`, `objc_ehtype_vtable`,
+  `OBJC_EHTYPE_id`); Foundation 51 (`OBJC_EHTYPE_$_NSException`); 628 in
+  all. The SDK gains `objc/objc-exception.h`.
+- **Tests:** `test_objcrt` 132 (LEB128, pointer encodings with a null
+  that stays null, an RBP frame, a frameless frame with a permutation, a
+  hand-built CIE and FDE inside and after the prologue, and Quasar's own
+  functions found in its `.eh_frame`); `tests/objc/runtime.sh` 69:
+  - `exceptions.m` (`-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions`,
+    for 10.13, 11 and 14 and with chained fixups): `+raise:format:` five
+    frames down, caught with the frames' ARC objects released; the first
+    matching `@catch` (a subclass before its superclass), a subclass
+    caught as its superclass, `@catch (id)` of a non-NSException object;
+    `@finally` on both paths; `@throw;` with an inner `@finally`; a new
+    exception thrown from a `@catch`; Foundation's index and mutation
+    exceptions, an unknown selector, an exception thrown by a block that
+    `enumerateObjectsUsingBlock:` calls and by a method reached through
+    `-forwardInvocation:`; a `@synchronized` lock released (another thread
+    takes it); 800 exceptions on four threads; every object back to 0.
+  - `foundation-errors.m`: an exception only a `@finally` sees and one no
+    `@catch` takes end as uncaught (status 134).
+  - `throw.m` (O2): `@throw` with nothing to catch it still ends as
+    before.
+
+  The whole suite passed, also built at `-O0`. Eight mutants were caught:
+  a null type pointer made relative (5 failures), an RBP frame's stack
+  pointer off by 8 (4), a wrong permutation digit (3 in `test_objcrt`),
+  cleanups never landed in (4), no superclass matching (4, after a test
+  for it was added: the first run of that mutant passed), a wrong handler
+  selector (4), a CFA offset off by 8 (4), and Quasar built without
+  `-funwind-tables` (4).
+- **Differences from macOS:** NovaC frames between a throw and the
+  `@catch` are discarded without cleanup (NovaC has none, D-015): a lock
+  Quasar's own code held while calling guest code, or a class whose
+  `+initialize` threw, stays as it was. No `NSSetUncaughtExceptionHandler`
+  or `objc_setUncaughtExceptionHandler`. C++ exceptions are not served.
+  DWARF expressions in CFI (`DW_CFA_def_cfa_expression` and the like) end
+  the walk, which then counts as uncaught.

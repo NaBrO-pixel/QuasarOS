@@ -19,10 +19,11 @@ import emulator.objc.blocks;
 import emulator.objc.dispatch;
 import emulator.objc.fcollect;
 import emulator.objc.nsobject;
+import emulator.objc.unwind;
 
 public str<'static> install_name() { return "/usr/lib/libobjc.A.dylib"; }
 
-public constexpr u32 COUNT = 106;
+public constexpr u32 COUNT = 112;
 
 // What compiled classes' cache and vtable words point to.
 static u64[4] EMPTY_CACHE = {};
@@ -33,6 +34,7 @@ u64 empty_vtable() { unsafe { return u64(addr(&EMPTY_VTABLE)); } }
 // Whether symbol n is data (for the SDK's link stubs).
 public bool is_data(str n) {
     return text.equals(n, "__objc_empty_cache") || text.equals(n, "__objc_empty_vtable") ||
+           text.equals(n, "_objc_ehtype_vtable") || text.equals(n, "_OBJC_EHTYPE_id") ||
            text.starts_with(n, "_OBJC_CLASS_$_") || text.starts_with(n, "_OBJC_METACLASS_$_");
 }
 
@@ -144,6 +146,12 @@ public str<'static> name(u32 i) {
         case 103: return "_objc_retainBlock";
         case 104: return "_objc_enumerationMutation";
         case 105: return "__objc_msgForward_stret";
+        case 106: return "_objc_begin_catch";
+        case 107: return "_objc_end_catch";
+        case 108: return "_objc_exception_rethrow";
+        case 109: return "_objc_terminate";
+        case 110: return "_objc_ehtype_vtable";
+        case 111: return "_OBJC_EHTYPE_id";
         default: return "";
     }
 }
@@ -159,8 +167,8 @@ public u64 address(u32 i) {
         case 6: return dispatch.msgSendSuper_stret();
         case 7: return dispatch.msgSendSuper2_stret();
         case 8: return dispatch.msgForward();
-        case 9: return base.fn_addr(dispatch.quasar_objc_exception_throw);
-        case 10: return base.fn_addr(dispatch.quasar_objc_personality);
+        case 9: return unwind.throw_entry();
+        case 10: return base.fn_addr(unwind.quasar_objc_personality);
         case 11: return empty_cache();
         case 12: return empty_vtable();
         case 13: return nsobject.class_object();
@@ -256,6 +264,12 @@ public u64 address(u32 i) {
         case 103: return base.fn_addr(blocks.quasar_objc_retainBlock);
         case 104: return base.fn_addr(fcollect.quasar_objc_enumerationMutation);
         case 105: return dispatch.msgForward_stret();
+        case 106: return base.fn_addr(unwind.quasar_objc_begin_catch);
+        case 107: return base.fn_addr(unwind.quasar_objc_end_catch);
+        case 108: return unwind.rethrow_entry();
+        case 109: return base.fn_addr(unwind.quasar_objc_terminate);
+        case 110: return unwind.ehtype_vtable();
+        case 111: return unwind.ehtype_id();
         default: return 0;
     }
 }

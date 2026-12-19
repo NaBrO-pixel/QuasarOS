@@ -222,6 +222,22 @@ public void set_hooks() {
 
 // ---- NSException ---------------------------------------------------------------------------
 
+// The NSInvalidArgumentException of an unknown selector (dispatch's hook;
+// dispatch has printed the first line already).
+public extern "C" u64 quasar_fnd_unrecognized(u64 receiver, u64 sel) {
+    u64 c = classes.isa(receiver);
+    bool meta = classes.is_meta(c);
+    buf.Buf t = buf.make();
+    buf.text(&mut t, meta ? "+[" : "-[");
+    buf.text(&mut t, meta ? classes.name(receiver) : classes.name(c));
+    buf.byte(&mut t, ' ');
+    buf.text(&mut t, classes.cstr(sel));
+    buf.text(&mut t, meta ? "]: unrecognized selector sent to class 0x" : "]: unrecognized selector sent to instance 0x");
+    buf.hex(&mut t, receiver);
+    raise_cf(INVALID_ARGUMENT, string.from_ascii(t.p, t.len));
+    return 0;
+}
+
 // An exception: isa, name, reason, userInfo (each retained).
 public constexpr u32 EXCEPTION_SIZE = 32;
 

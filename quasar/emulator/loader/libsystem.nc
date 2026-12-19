@@ -22,6 +22,7 @@ import emulator.loader.shims;
 import emulator.libraries.cf.base;
 import emulator.objc.blocks;
 import emulator.objc.dispatch;
+import emulator.objc.unwind;
 import emulator.runtime.symbols;
 
 extern "C" {
@@ -175,7 +176,7 @@ public optional<u64> resolve(str name) {
     }
     // Reached only while an exception unwinds, which Quasar cannot do yet
     // (docs/OBJC_RUNTIME.md OD-7): it stops the program with a message.
-    if (text.equals(name, "__Unwind_Resume")) return some(base.fn_addr(dispatch.quasar_objc_unwind_resume));
+    if (text.equals(name, "__Unwind_Resume")) return some(unwind.resume_entry());
     if (blocks.resolve(name) is some(a)) return some(a);
     if (shims.address(name) is some(a)) return some(a);
     if (symbols.lookup(name) is some(a)) return some(a);
@@ -197,7 +198,7 @@ public optional<u64> resolve(str name) {
 // "glibc" (bound directly), or none.
 public optional<str<'static>> provider(str name) {
     if (text.equals(name, "___stack_chk_guard") || shims.address(name).is_some()) return some("Quasar");
-    if (text.equals(name, "__Unwind_Resume")) return some("Quasar: stops the program, exceptions are not unwound yet");
+    if (text.equals(name, "__Unwind_Resume")) return some("Quasar: Objective-C exceptions (docs/OBJC_RUNTIME.md, O6)");
     if (text.equals(name, "dyld_stub_binder")) return some("Quasar: never called, binding is done at load");
     if (blocks.resolve(name).is_some()) return some("Quasar: block runtime");
     if (symbols.lookup(name).is_some()) return some("Quasar runtime");

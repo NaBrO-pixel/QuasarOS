@@ -133,7 +133,7 @@ HEADERS="CoreFoundation/CoreFoundation.h CoreFoundation/CFBase.h CoreFoundation/
 CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h CoreFoundation/CFDate.h
 Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
 CoreGraphics/CGContext.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
-objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h Block.h"
+objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/objc-exception.h objc/NSObject.h Block.h"
 n=0
 for h in $HEADERS; do
     n=$((n + 1))
@@ -146,7 +146,7 @@ done
 [ -n "$CLANGXX" ] || echo "note: clang++ not found; C++ header checks skipped"
 # The Objective-C headers also as Objective-C, where id, Class and SEL are
 # the compiler's own types.
-for h in objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h Block.h \
+for h in objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/objc-exception.h objc/NSObject.h Block.h \
          Foundation/Foundation.h $(cd "$SDK/include" && ls Foundation/NS*.h); do
     n=$((n + 1))
     printf '#include <%s>\n' "$h" >"h$n.m"
@@ -165,7 +165,7 @@ if [ -s extra.txt ]; then bad "headers declare what Quasar does not provide:"; s
 # Each framework symbol is declared, except the string class word that
 # clang's CFSTR refers to by itself.
 cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt | sed 's/^_//' | sort -u |
-    grep -v -E '^OBJC_(META)?CLASS_\$_' | comm -23 - declared.txt | grep -v -x '__CFConstantStringClassReference' >undeclared.txt
+    grep -v -E '^OBJC_((META)?CLASS|EHTYPE)_\$_' | comm -23 - declared.txt | grep -v -x '__CFConstantStringClassReference' >undeclared.txt
 if [ -s undeclared.txt ]; then bad "framework symbols without a declaration:"; sed 's/^/  | /' undeclared.txt; else ok; fi
 # Each Objective-C class Foundation exports has an @interface.
 sed -n 's/^_OBJC_CLASS_\$_//p' sym-Foundation.txt | while read -r c; do

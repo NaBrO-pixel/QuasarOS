@@ -126,17 +126,21 @@ build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 $OFLAGS -
 for t in 10.13 11 14; do
     build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc $OFLAGS -c "$P/foundation.m" -o "foundation-$t.o"
 done
-build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 $OFLAGS -c "$P/foundation-errors.m" -o foundation-errors.o
+build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-exceptions $OFLAGS -c "$P/foundation-errors.m" -o foundation-errors.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/forward.m" -o forward.o
+# Exceptions (milestone O6), for 10.13, 11 and 14.
+for t in 10.13 11 14; do
+    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/exceptions.m" -o "exceptions-$t.o"
+done
 
 # libobjc's names (NSObject's class included) go to the libobjc stand-in,
 # the classes of base.m to libbase, CF's names to CoreFoundation, NS names
 # and the other Foundation classes to Foundation, the rest to libSystem.
 $NM -u ./*.o 2>/dev/null | awk 'NF == 1 || NF == 2 { print $NF }' | grep '^_' | grep -Ev '^_OBJC_' | sort -u >undefined.txt
-$NM -u ./*.o 2>/dev/null | awk 'NF == 1 || NF == 2 { print $NF }' | grep -E '^_OBJC_(META)?CLASS_\$_NS' | sort -u >>undefined.txt
-grep -E '^_(objc_|sel_|class_|object_|method_|protocol_|ivar_)|^__objc_|^___objc_|^_OBJC_(META)?CLASS_\$_NSObject$' undefined.txt >objc-names.txt
+$NM -u ./*.o 2>/dev/null | awk 'NF == 1 || NF == 2 { print $NF }' | grep -E '^_OBJC_((META)?CLASS|EHTYPE)_\$_NS|^_OBJC_EHTYPE_id$' | sort -u >>undefined.txt
+grep -E '^_(objc_|sel_|class_|object_|method_|protocol_|ivar_)|^__objc_|^___objc_|^_OBJC_(META)?CLASS_\$_NSObject$|^_OBJC_EHTYPE_id$' undefined.txt >objc-names.txt
 grep -E '^_(_*CF|kCF)' undefined.txt >cf-names.txt
-grep -E '^_NS|^_OBJC_(META)?CLASS_\$_NS' undefined.txt | grep -vxF -f objc-names.txt >foundation-names.txt
+grep -E '^_NS|^_OBJC_((META)?CLASS|EHTYPE)_\$_NS' undefined.txt | grep -vxF -f objc-names.txt >foundation-names.txt
 cat objc-names.txt cf-names.txt foundation-names.txt | grep -vxF -f - undefined.txt >system-names.txt
 stub() {   # stub NAMES FILE: C definitions of the names
     : >"$2"
@@ -195,6 +199,10 @@ build $LINK -fixup_chains foundation-11.o foundation.dylib cf.dylib objc.dylib s
 build $LINK foundation-errors.o foundation.dylib cf.dylib objc.dylib system.dylib -o foundation-errors
 build $LINK forward.o foundation.dylib cf.dylib objc.dylib system.dylib -o forward
 build $LINK -fixup_chains forward.o foundation.dylib cf.dylib objc.dylib system.dylib -o forward-chained
+for t in 10.13 11 14; do
+    build $LD -arch x86_64 -platform_version macos "$t" "$t" "exceptions-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "exceptions-$t"
+done
+build $LINK -fixup_chains exceptions-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o exceptions-chained
 build $LD -arch x86_64 -platform_version macos 14.0 14.0 basic-14.o objc.dylib system.dylib -o basic-14
 mkdir v1 v2
 build $LINK slide.o base-v1.dylib objc.dylib system.dylib -o v1/slide
@@ -242,12 +250,16 @@ expect blocks-mrc 0 "$E/blocks-mrc.txt" -- "$Q" run ./blocks-mrc
 for n in foundation-10.13 foundation-11 foundation-14 foundation-chained; do
     expect "$n" 0 "$E/foundation.txt" -- "$Q" run "./$n"
 done
-for k in t r i m n c f s a; do
+for k in t r i m n c f s a u w; do
     expect "foundation-errors $k" 134 "$E/foundation-errors-$k.txt" -- sh -c "exec '$Q' run ./foundation-errors $k 2>&1"
 done
 expect "foundation-errors l" 0 "$E/foundation-errors-l.txt" -- sh -c "exec '$Q' run ./foundation-errors l 2>&1"
 expect "foundation-errors p" 0 "$E/foundation-errors-p.txt" -- "$Q" run ./foundation-errors p
 expect forward 0 "$E/forward.txt" -- "$Q" run ./forward
+for n in exceptions-10.13 exceptions-11 exceptions-14 exceptions-chained; do
+    # stderr has the unknown selector's log line, with an address.
+    expect "$n" 0 "$E/exceptions.txt" -- sh -c "exec '$Q' run ./$n 2>/dev/null"
+done
 expect forward-chained 0 "$E/forward.txt" -- "$Q" run ./forward-chained
 expect weak-dealloc 134 "$E/weak-dealloc.txt" -- sh -c "exec '$Q' run ./weak d 2>&1"
 expect weak-refused 134 "$E/weak-refused.txt" -- sh -c "exec '$Q' run ./weak a 2>&1"

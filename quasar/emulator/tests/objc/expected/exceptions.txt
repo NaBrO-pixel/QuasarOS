@@ -1,0 +1,20 @@
+caught NSRangeException: deep 3 (live 0)
+finally 1
+no exception
+finally 2
+caught Oops first: subclass
+subclass caught by NSException: Oops as its superclass
+caught id: Plain code 7
+inner caught Inner, rethrowing
+inner finally
+outer caught Inner: first
+replaced: B
+index: NSRangeException
+unknown selector: NSInvalidArgumentException
+through Foundation: InBlock (from a block)
+through forwarding: Forwarded code 5
+mutation: NSGenericException
+left the lock: InLock
+lock taken by another thread: 1
+threads: 8006
+live 0

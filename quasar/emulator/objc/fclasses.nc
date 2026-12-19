@@ -21,6 +21,7 @@ import emulator.objc.fstring;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
 import emulator.objc.nsobject;
+import emulator.objc.unwind;
 
 static bool READY = false;
 // The va_list functions the assembly entry points call, kept referenced.
@@ -46,7 +47,8 @@ public void init() {
     }
     nsobject.init();
     fbase.set_hooks();
-    dispatch.set_uncaught(base.fn_addr(fbase.quasar_fnd_uncaught));
+    unwind.set_uncaught(base.fn_addr(fbase.quasar_fnd_uncaught));
+    dispatch.set_unrecognized(base.fn_addr(fbase.quasar_fnd_unrecognized));
     dispatch.set_forwarding(base.fn_addr(fmethod.quasar_fnd_forward));
     for (u32 i = 0; i < fbase.NAMES; i++) {
         u64 n = fbase.name_of(i);
@@ -148,10 +150,27 @@ str<'static> name_symbol(u32 i) {
     }
 }
 
-// Every symbol: the classes, the metaclasses, the exception names.
-public constexpr u32 COUNT = 36;
+// Every symbol: the classes, the metaclasses, the exception names, and
+// NSException's @catch type (O6).
+public constexpr u32 COUNT = 37;
+constexpr u32 EHTYPE = 36;
+
+// _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
+// the class}, what @catch (NSException *) refers to.
+static u64[3] EHTYPE_NSEXCEPTION = {};
+u64 ehtype() {
+    unsafe {
+        if (EHTYPE_NSEXCEPTION[0] == 0) {
+            EHTYPE_NSEXCEPTION[0] = unwind.ehtype_vtable() + 16;
+            EHTYPE_NSEXCEPTION[1] = classes.copy_cstr("NSException");
+            EHTYPE_NSEXCEPTION[2] = fbase.cls(fbase.NSEXCEPTION);
+        }
+        return u64(addr(&EHTYPE_NSEXCEPTION));
+    }
+}
 
 public str<'static> name(u32 i) {
+    if (i == EHTYPE) return "_OBJC_EHTYPE_$_NSException";
     if (i < NCLASSES) return class_symbol(i);
     if (i < 2 * NCLASSES) return meta_symbol(i - NCLASSES);
     return name_symbol(i - 2 * NCLASSES);
@@ -159,6 +178,7 @@ public str<'static> name(u32 i) {
 
 public u64 address(u32 i) {
     init();
+    if (i == EHTYPE) return ehtype();
     if (i < NCLASSES) return fbase.cls(class_id(i));
     if (i < 2 * NCLASSES) {
         u64 c = fbase.cls(class_id(i - NCLASSES));
