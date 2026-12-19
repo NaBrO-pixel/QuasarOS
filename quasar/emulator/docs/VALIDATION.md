@@ -148,8 +148,8 @@ unmasked by the guest.
   - truncation;
   - overwritten byte runs.
 
-  `quasar inspect`, `quasar inspect --symbols` and `quasar deps` run on
-  each copy, with a 20-second limit. Each must end with a defined status:
+  `quasar inspect`, `quasar inspect --symbols`, `quasar inspect --objc`
+  (since O1) and `quasar deps` run on each copy, with a 20-second limit. Each must end with a defined status:
   - 0: accepted;
   - 4: a dependency could not be read;
   - 5: unsupported;
@@ -161,8 +161,9 @@ unmasked by the guest.
   would run natively.
 - **Memory checking:** valgrind's memcheck runs:
   - the unit tests that work under it;
-  - `quasar inspect --symbols` on every fixture;
-  - `quasar inspect --symbols` on mutants of five fixtures.
+  - `quasar inspect --symbols --objc` on every fixture;
+  - `quasar inspect --symbols --objc` on mutants of five fixtures and of
+    five Objective-C fixtures.
 
   Any invalid read or write, use of uninitialised memory or invalid free
   is a failure. `test_memory`, `test_cpu` and `test_trap`, and `quasar

@@ -89,7 +89,7 @@ expect "config extra"      2 err "'config' takes no arguments" -- config extra
 
 # inspect: argument handling and non-Mach-O input. Real Mach-O files are
 # covered by tests/macho/run.sh.
-expect "inspect no path"   2 err "inspect needs a path: quasar inspect [--symbols] [--arch NAME] PATH" -- inspect
+expect "inspect no path"   2 err "inspect needs a path: quasar inspect [--symbols] [--objc] [--arch NAME] PATH" -- inspect
 expect "inspect two paths" 2 err "inspect takes one path" -- inspect a b
 expect "inspect --arch"    2 err "--arch needs a value" -- inspect /bin/true --arch
 expect "inspect option"    2 err "inspect: unknown option '--frob'" -- inspect --frob /bin/true

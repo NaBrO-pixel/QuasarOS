@@ -104,7 +104,7 @@ The `make` targets:
 | Target | What it does |
 |---|---|
 | `make` | builds `build/out/quasar` |
-| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O fixture tests, the program tests, the framework tests, the SDK tests and the install tests |
+| `make test` | unit tests (NovaC), the NovaC/C interop test, the CLI tests, the Mach-O and Objective-C fixture tests, the program tests, the framework tests, the SDK tests and the install tests |
 | `make sdk` | assembles the SDK in `build/out/sdk` (docs/SDK.md) |
 | `make install PREFIX=/usr/local` | installs `quasar` and the SDK (docs/INSTALL.md); `install-emulator`, `install-sdk` do one each; `DESTDIR` for staging |
 | `make validate` | Phase 8 validation (docs/VALIDATION.md); summary in `build/out/validation.txt` |
@@ -114,6 +114,7 @@ The `make` targets:
 | `make framework-test` | builds C programs against `include/` with clang and ld64.lld and runs them under `quasar run` with Quasar's frameworks; prints SKIP if those tools are missing |
 | `make run-test` | builds small Mach-O programs with clang and ld64.lld and runs them under `quasar run`; prints SKIP if those tools are missing |
 | `make macho-test` | builds Mach-O fixtures with clang and ld64.lld and compares `quasar inspect` with llvm-objdump and llvm-nm; prints SKIP if those tools are missing |
+| `make objc-test` | builds Objective-C fixtures with clang and ld64.lld and checks `quasar inspect --objc` against their source and llvm-objdump; prints SKIP if those tools are missing |
 | `make repro-check` | builds twice in separate directories and compares the binaries |
 | `make clean` | removes `build/out/` |
 

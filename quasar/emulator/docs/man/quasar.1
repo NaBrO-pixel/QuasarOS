@@ -26,7 +26,7 @@ installed with the package documentation.
 .B info
 The version, build, host and the status of each subsystem.
 .TP
-.BR inspect " [" \-\-symbols "] [" \-\-arch
+.BR inspect " [" \-\-symbols "] [" \-\-objc "] [" \-\-arch
 .IR NAME ]
 .I PATH
 Describe a Mach-O file or the executable of an
@@ -35,6 +35,10 @@ bundle: architectures, header, load commands, segments, dependencies,
 symbol counts and imports, and what Quasar does not support.
 .B \-\-symbols
 lists every symbol;
+.B \-\-objc
+lists the Objective-C metadata of an x86_64 image (classes with their
+superclasses, ivars, properties and methods; categories; protocols;
+reference sections), read through the image's fixups;
 .B \-\-arch
 selects one slice of a universal file. The file is only read.
 .TP

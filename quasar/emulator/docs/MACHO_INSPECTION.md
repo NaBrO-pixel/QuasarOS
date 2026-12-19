@@ -7,6 +7,7 @@ loads or runs anything.
 ```bash
 quasar inspect PATH
 quasar inspect --symbols PATH       # also list every symbol
+quasar inspect --objc PATH          # also list the Objective-C metadata (O1)
 quasar inspect --arch x86_64 PATH   # one slice of a universal file
 ```
 
@@ -27,6 +28,7 @@ and the test fixtures are built from C with LLVM's clang and ld64.lld.
 | `macho/bytes.nc` | bounds-checked reads: `fits`, `u16_at`/`u32_at`/`u64_at` in either byte order, `cstr`, `name16`, `printable` |
 | `macho/format.nc` | magic numbers, CPU types, file types, header flags, every `LC_*` command, platforms, `nlist` and chained-import constants, `Version` |
 | `macho/parse.nc` | the parser: containers, slices, headers, the load-command walk and decoders for the commands below |
+| `macho/objc.nc` | the Objective-C metadata reader (OBJC_RUNTIME.md §7, O1), reading pointer fields through `fixups.each` |
 | `loader/bundle.nc` | `Contents/Info.plist` (XML) → `CFBundleExecutable` → `Contents/MacOS/<name>` |
 | `cli/inspect.nc` | the report |
 
@@ -67,6 +69,18 @@ after their container was validated.
   symbol with its address, `nm`-style letter and, for undefined symbols
   in two-level-namespace images, the library it comes from.
 - **Chained-fixup imports:** each name, library and weak flag.
+- **Objective-C metadata** (x86_64 images; with `--objc`, otherwise only
+  a note that it is there): the image info; each class with its
+  superclass (local, or imported and from which library), flags, instance
+  size, ivars (offset, size, alignment), properties, protocols and
+  instance and class methods (name and type encoding; absolute and
+  relative method lists); categories; protocols with their required and
+  optional methods; selector, class and superclass references; classes
+  with `+load`. Pointer fields are read through the image's fixups (both
+  encodings), so a field bound to another image shows the imported
+  symbol. Every address, string and list is checked; a problem makes the
+  exit status 7. The 32-bit runtime's `__OBJC` segment is reported as
+  unsupported.
 - **Bundles:** a directory with `Contents/Info.plist`; the executable named
   by a plain `<string>` value of `CFBundleExecutable`. The name must be a
   plain file name (no `/`, `.` or `..`).
@@ -122,6 +136,25 @@ loader's supported subset and on the symbols it imports (`LOADING.md`):
   dependencies, headers, sections, symbols and the UUID with
   `llvm-objdump` and `llvm-nm`, then damages copies of the files and
   checks each is rejected. Without clang and ld64.lld it prints SKIP.
+- `tests/unit/test_objc.nc` builds an image with Objective-C metadata
+  byte by byte (a root class, absolute and relative method lists, ivars,
+  properties, a category, a protocol) and checks what the reader returns,
+  then 17 damaged variants (lists past their segment, names outside the
+  image or unterminated, entry sizes too small, loaded-image list flags,
+  relative offsets out of the image, instance start past size, no data,
+  unnamed methods, ivar alignment, short protocols, duplicate and
+  misaligned sections, short image info, the old runtime's segment).
+- `tests/objc/run.sh` (`make objc-test`) builds Objective-C programs (a
+  class hierarchy with a category, protocol, properties, `super` and
+  `+load`; an ARC program with weak properties, blocks and
+  `@synchronized`; a root class; a dylib) for macOS 10.13, 11 and 14 with
+  both fixup encodings, against stand-in libSystem and libobjc dylibs
+  written in C, plus a class with a relative method list written in
+  assembly. It checks the report's lines, that both encodings give the
+  same report, that the class and category methods and the class count
+  agree with `llvm-objdump --objc-meta-data` (dyld-info images: llvm-objdump
+  18 does not follow chained fixups or decode protocols), and that four
+  damaged copies give status 7.
 - `tests/cli/run.sh` covers `inspect` usage errors and non-Mach-O input.
 
 ld64.lld cannot link i386, so no 32-bit *executable* fixture is built; the

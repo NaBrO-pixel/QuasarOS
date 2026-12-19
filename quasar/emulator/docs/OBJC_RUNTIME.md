@@ -3,7 +3,7 @@
 Status: **planned, not implemented.** `quasar run` refuses programs
 that contain Objective-C metadata, with status 5 and a pointer to this
 file. §1–§6 are the Phase 6 investigation; §7 is the implementation plan
-(2026-12-19), milestones O1–O7.
+(2026-12-19), milestones O1–O7. O1 (the metadata reader) is done (§7.5).
 
 This file records:
 
@@ -375,3 +375,46 @@ application runs and is tested.
 - **APSL (OD-2).** Not needed for this plan. If the owner accepts the
   APSL later, objc4's behaviour could be compared directly; until then
   it is not read.
+
+### 7.5 Progress
+
+**O1, the metadata reader: done (2026-12-19).**
+- `macho/objc.nc` reads, from a linked x86_64 image: the image info; the
+  list sections (`__objc_classlist`, `catlist`, `protolist`, `selrefs`,
+  `classrefs`, `superrefs`, `nlclslist`, `nlcatlist`, `protorefs`) in any
+  segment; `class_t` (with Swift's data-pointer bits), `class_ro_t`,
+  method lists (absolute, and relative with the name through a selector
+  reference), ivar lists (with the offset variable's value), property
+  lists, protocol lists, `category_t` (with class properties when the
+  image info says so) and `protocol_t` (extended types and class
+  properties when its size covers them).
+- Pointer fields are read through the image's fixups (`fixups.each`, new:
+  either encoding): a rebase gives its target, a bind the imported
+  symbol. So a superclass in another image shows as, for example,
+  `NSObject (imported from /usr/lib/libobjc.A.dylib)`.
+- Every address must lie in a segment's file bytes, every string must
+  end there, and every list must fit; nothing is followed recursively.
+  A problem is an error of kind Invalid with what and where. The 32-bit
+  runtime's `__OBJC` segment and method lists carrying a loaded image's
+  flags are Unsupported.
+- `quasar inspect --objc` prints it; without `--objc`, `inspect` notes
+  that metadata is present. The loader still refuses these programs
+  (status 5) until O2.
+- **Tests:** `test_objc` 52 (a synthetic image and 17 damaged variants);
+  `tests/objc/run.sh` 246 (`make objc-test`, part of `make test`), on
+  programs built for 10.13, 11 and 14 with both fixup encodings, an ARC
+  program, a root class, a dylib and an assembly class with a relative
+  method list; against `/bin/true` and `/bin/false` in place of `quasar`
+  it failed 217 and 233 checks. The rest of the emulator's suite passed.
+  The validation's robustness run now includes these fixtures and
+  `inspect --objc`: 32 fixtures × 30 mutants, 3840 runs, all with a
+  defined status; `inspect --objc` reported a problem in 557 mutants
+  (`inspect` alone in 274). memcheck: 133 runs, no error.
+- **Found while testing:** llvm-objdump 18 does not follow chained fixups
+  in `--objc-meta-data` and does not decode protocols, so the comparison
+  with it uses dyld-info images and leaves protocols out; protocols are
+  checked against the source instead.
+- **Not done in O1:** reading the metadata from a mapped image after its
+  fixups (O2 decides whether the runtime uses these readers on memory or
+  the layouts only); `__objc_catlist2`; the shared cache's forms (direct
+  selectors, preoptimized lists), which do not occur in files.

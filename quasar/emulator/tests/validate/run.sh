@@ -15,7 +15,7 @@
 #   stability     the same programs and the threaded, framework and SDK
 #                 programs run many times; every run must give the first
 #                 run's output and status
-#   robustness    every Mach-O fixture mutated (mutate.nc); `quasar inspect`
+#   robustness    every Mach-O fixture mutated (mutate.nc); `quasar inspect` (plain, --symbols, --objc)
 #                 and `quasar deps` must end with a defined status (0, 4, 5
 #                 or 7), never a crash, an internal error or a hang
 #   memcheck      valgrind on the unit tests that run under it and on
@@ -155,7 +155,7 @@ is_macho() {
     return 1
 }
 : >fixtures.txt
-for d in macho run frameworks sdk-test; do
+for d in macho objc run frameworks sdk-test; do
     [ -d "$OUT/$d" ] || continue
     for f in "$OUT/$d"/*; do
         [ -f "$f" ] && is_macho "$f" && echo "$f" >>fixtures.txt
@@ -177,7 +177,7 @@ else
         i=0
         while [ "$i" -lt "$MUTANTS" ]; do
             m=mut/m$i
-            for cmd in "inspect" "inspect --symbols" "deps"; do
+            for cmd in "inspect" "inspect --symbols" "inspect --objc" "deps"; do
                 timeout 20 "$Q" $cmd "$m" >/dev/null 2>err.txt
                 st=$?
                 echo "$cmd $st" >>"$statuses"
@@ -209,28 +209,29 @@ if ! want memcheck; then
 elif ! command -v valgrind >/dev/null 2>&1; then
     skip memcheck "valgrind is not installed"
 else
-    for t in text error_log config host macho regions loader runtime frameworks sdk; do
+    for t in text error_log config host macho objc regions loader runtime frameworks sdk; do
         if [ -x "$OUT/test_$t" ]; then
             if valgrind -q --error-exitcode=99 --leak-check=no "$OUT/test_$t" >/dev/null 2>vg.txt; then ok; else bad "valgrind test_$t"; head -20 vg.txt; fi
         fi
     done
     n=0
     while read -r f; do
-        if valgrind -q --error-exitcode=99 "$Q" inspect --symbols "$f" >/dev/null 2>vg.txt; then ok; else
+        if valgrind -q --error-exitcode=99 "$Q" inspect --symbols --objc "$f" >/dev/null 2>vg.txt; then ok; else
             st=$?
             [ "$st" = 99 ] && { bad "valgrind inspect $f"; head -20 vg.txt; } || ok
         fi
         n=$((n + 1))
     done <fixtures.txt
-    # Mutants of the first fixtures, where the parser's error paths run.
-    head -5 fixtures.txt >few.txt
+    # Mutants of the first fixtures and of the first Objective-C ones,
+    # where the parsers' error paths run.
+    { head -5 fixtures.txt; grep '/objc/' fixtures.txt | head -5; } >few.txt
     seed=1000
     while read -r f; do
         rm -rf mut
         mkdir mut
         "$MUTATE" "$f" mut 10 "$seed" 2>/dev/null || continue
         for m in mut/*; do
-            valgrind -q --error-exitcode=99 "$Q" inspect --symbols "$m" >/dev/null 2>vg.txt
+            valgrind -q --error-exitcode=99 "$Q" inspect --symbols --objc "$m" >/dev/null 2>vg.txt
             if [ $? = 99 ]; then bad "valgrind inspect mutant $m of $f (seed $seed)"; head -20 vg.txt; else ok; fi
         done
         seed=$((seed + 1))

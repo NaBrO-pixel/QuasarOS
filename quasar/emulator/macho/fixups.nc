@@ -320,3 +320,42 @@ public result<u32, error.Error> chains(slice<const u8> f, const parse.Image& im,
     }
     return ok(n);
 }
+
+// ---- every fixup of an image ---------------------------------------------------------
+
+// The unslid address of the image's Mach header: the lowest address of a
+// segment that is not __PAGEZERO (DYLD_CHAINED_PTR_64_OFFSET targets are
+// offsets from it).
+public u64 header_address(const Segs& s) {
+    u64 low = ~u64(0);
+    for (u32 i = 0; i < s->count; i++) {
+        const Seg& g = &s->items[i];
+        if (g->vmsize == 0 || (g->vmaddr == 0 && g->filesize == 0 && g->initprot == 0 && g->maxprot == 0)) continue;
+        if (g->vmaddr < low) low = g->vmaddr;
+    }
+    return low == ~u64(0) ? 0 : low;
+}
+
+// Visits every fixup of the image, from LC_DYLD_CHAINED_FIXUPS if it has
+// one, else from LC_DYLD_INFO(_ONLY)'s rebase, bind, weak bind and lazy
+// bind streams; an image with neither has no fixups. Returns the count.
+public result<u32, error.Error> each(slice<const u8> f, const parse.Image& im, const Segs& s, const Visitor& v) {
+    u64 off = im->cmds;
+    optional<parse.Range> chained = none;
+    optional<parse.DyldInfo> info = none;
+    for (u32 i = 0; i < im->ncmds; i++) {
+        parse.Command c = parse.command(f, im, off, i);
+        off = off + u64(c.size);
+        if (c.cmd == format.LC_DYLD_CHAINED_FIXUPS) chained = some(try parse.linkedit(f, im, &c));
+        if (c.cmd == format.LC_DYLD_INFO || c.cmd == format.LC_DYLD_INFO_ONLY) info = some(try parse.dyld_info(f, im, &c));
+    }
+    if (chained is some(r)) return chains(f, im, s, r, header_address(s), v);
+    if (info is some(d)) {
+        u32 n = try rebases(f, im, s, d.rebase, v);
+        n = n + try binds(f, im, s, d.bind, false, v);
+        n = n + try binds(f, im, s, d.weak_bind, false, v);
+        n = n + try binds(f, im, s, d.lazy_bind, true, v);
+        return ok(n);
+    }
+    return ok(0);
+}

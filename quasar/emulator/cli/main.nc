@@ -38,9 +38,9 @@ void usage() {
     io.println("");
     io.println("Commands:");
     io.println("  info       version, build, host and the status of each subsystem");
-    io.println("  inspect [--symbols] [--arch NAME] PATH");
+    io.println("  inspect [--symbols] [--objc] [--arch NAME] PATH");
     io.println("             describe a Mach-O file or .app bundle: architectures, header,");
-    io.println("             load commands, segments, dependencies, symbols");
+    io.println("             load commands, segments, dependencies, symbols, Objective-C metadata");
     io.println("  run PATH [ARGS...]");
     io.println("             run a command-line x86_64 Mach-O program (or a bundle's executable);");
     io.println("             only programs within the documented subset load (docs/LOADING.md,");
@@ -232,7 +232,7 @@ void cmd_config(const config.Config& c) {
 
 // The arguments of `inspect`, from argv index first on.
 result<inspect.Options, error.Error> inspect_options(usize first) {
-    inspect.Options io2 = inspect.Options{.symbols = false, .arch = none, .path = ""};
+    inspect.Options io2 = inspect.Options{.symbols = false, .objc = false, .arch = none, .path = ""};
     bool have_path = false;
     usize n = env.args_len();
     usize i = first;
@@ -240,6 +240,8 @@ result<inspect.Options, error.Error> inspect_options(usize first) {
         str<'static> a = env.arg(i).unwrap();
         if (text.equals(a, "--symbols")) {
             io2.symbols = true;
+        } else if (text.equals(a, "--objc")) {
+            io2.objc = true;
         } else if (text.equals(a, "--arch")) {
             if (i + 1 >= n) return err(error.make(error.Kind.Usage, "--arch needs a value"));
             io2.arch = env.arg(i + 1);
@@ -255,7 +257,7 @@ result<inspect.Options, error.Error> inspect_options(usize first) {
         }
         i++;
     }
-    if (!have_path) return err(error.make(error.Kind.Usage, "inspect needs a path: quasar inspect [--symbols] [--arch NAME] PATH"));
+    if (!have_path) return err(error.make(error.Kind.Usage, "inspect needs a path: quasar inspect [--symbols] [--objc] [--arch NAME] PATH"));
     return ok(io2);
 }
 
