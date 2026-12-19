@@ -1,0 +1,9 @@
+Rex (Dog) says woof, at home yes
+Tom (Cat) says meow, at home yes
+Nemo (Animal) says ..., at home yes
+Rex is a dog: 1, an animal: 1, a cat: 0
+the shelter closes
+Nemo leaves
+Tom leaves
+Rex leaves
+Rex is gone

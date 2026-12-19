@@ -1,10 +1,10 @@
 # Objective-C runtime: requirements and decision (Phase 6 investigation)
 
-Status: **in progress.** O1 (the metadata reader) and O2 (classes and
-messages, with the assembly method cache and the SDK's libobjc) are done
-(§7.5). `quasar run` runs programs whose
-classes are their own: there is no `NSObject` before O3 and no Foundation
-class before O5. §1–§6 are the Phase 6 investigation; §7 is the
+Status: **in progress.** O1 (the metadata reader), O2 (classes and
+messages, with the assembly method cache and the SDK's libobjc) and O3
+(`NSObject`, memory management and ARC) are done (§7.5). `quasar run`
+runs programs that use the runtime and `NSObject`, with or without ARC;
+there is no Foundation class before O5. §1–§6 are the Phase 6 investigation; §7 is the
 implementation plan (2026-12-19), milestones O1–O7.
 
 This file records:
@@ -270,9 +270,11 @@ strong and weak properties, a `__weak` variable, a block,
 - **CoreFoundation objects** keep their own count at offset 12
   (FRAMEWORKS.md §2). Their classes are marked as bridged (OD-8), and
   `retain` and `release` go to `CFRetain` and `CFRelease`.
-- **Cost:** a hashed lookup and a lock on retain and release. It is
-  measured in O3. A faster form is planned only if the measurements show
-  a need.
+- **Cost:** a hashed lookup and a lock on retain and release. Measured
+  in O3 (§7.5): 42–77 ns per retain and release pair, which is slow
+  next to a message (2–4 ns) but scales across threads. A faster form
+  ((2) for the objects Quasar allocates, with the side table kept for
+  the rest) is left for when a real program shows the need.
 
 **OD-5. Dispatch.**
 - `objc_msgSend` and its variants are assembly. They:
@@ -544,3 +546,107 @@ the SDK (O2b, after it).
   filling the cache during `+initialize` (7 failures, all in the threads
   program) and not emptying caches on a method change (`capi` twice,
   `test_objcrt` 9).
+
+**O3, NSObject and memory management: done (2026-12-19).**
+- `objc/` (NovaC):
+  - `memory.nc`: the side tables of OD-4 (64 stripes, each lock on its
+    own cache line; an entry stays from an object's first retain until
+    it is freed), weak references (referent → slots, cleared when the
+    referent is destroyed; a weak load of a deallocating object gives
+    nil), associated objects with their five policies, per-thread
+    autorelease pools (a stack with boundaries, drained when a guest
+    thread ends), recursive `@synchronized` locks, the striped locks of
+    atomic properties, and a count of live objects.
+  - `nsobject.nc`: the root class `NSObject`, its metaclass and the
+    `NSObject` protocol in Quasar's memory, exported as
+    `_OBJC_CLASS_$_NSObject` and `_OBJC_METACLASS_$_NSObject`; the class
+    `Protocol` (a protocol's isa is now that class, as on macOS, so ARC
+    can retain one); 16 class and 27 instance methods (listed in the
+    file), with `.cxx_construct` run root first and `.cxx_destruct` leaf
+    first. No `-description` until NSString (O5).
+  - `arc.nc`: the ARC and runtime entry points, 43 functions:
+    `objc_retain`, `release`, `autorelease` and their return-value forms,
+    `objc_storeStrong`, the weak functions, `objc_alloc`,
+    `objc_allocWithZone`, `objc_alloc_init`, `objc_opt_new`, `self`,
+    `class`, `isKindOfClass`, `respondsToSelector`, `objc_getProperty`,
+    the `objc_setProperty` forms, `objc_copyStruct`, associations,
+    `objc_sync_enter`/`exit`, `objc_autoreleasePoolPush`/`Pop`,
+    `objc_constructInstance`, `objc_destructInstance`, `object_getIvar`
+    and `object_setIvar`. Classes that keep NSObject's `retain` and
+    `release` take a path that sends no message.
+  - `dispatch.nc`: `forwardingTargetForSelector:` (the new receiver is
+    written where the sender saved the old one; 16 hops at most), then
+    `doesNotRecognizeSelector:`, then the stop of OD-9.
+  - A weak reference to an object being deallocated, or to one whose
+    class overrides `retain` and answers NO to `allowsWeakReference`,
+    stops the program with macOS's message (as on macOS, a class that
+    keeps NSObject's `retain` is not asked).
+- libobjc now has 103 symbols. The SDK gains `objc/NSObject.h` and
+  `objc/objc-sync.h`, associations and two weak functions in
+  `objc/runtime.h`, and the sample `samples/objc/shelter.m` (ARC).
+- **Measured** (`make objc-bench`, `programs/bench-rr.m`, 2×10⁶
+  operations, three runs, nanoseconds per operation):
+
+  | | first build | locks padded, entries kept |
+  |---|---|---|
+  | `objc_retain` + `objc_release` | 58–77 | 42–71 |
+  | `retain` + `release` messages | 53–76 | 43–73 |
+  | `alloc` + `init` + `release` | 146–231 | 168–229 |
+  | `retain` + `autorelease`, then the pool popped | 71–122 | 96–126 |
+  | weak store + load | 154–231 | 186–209 |
+  | 4 threads, `objc_retain` + `objc_release`, wall time per pair per thread | 404–1246 | 68–74 |
+
+  The first build's stripe locks shared cache lines (16 to a line) and
+  every pair inserted and removed a table entry; padding the locks fixed
+  the scaling. A pair still costs a hashed lookup and a lock (OD-4), so
+  memory management is about 20 times the cost of a message; messages
+  were unchanged (2.5–3.5 ns on this run).
+- **Tests:** `test_objcrt` 94 (retain counts, deallocating once, weak
+  slots cleared, associations replaced and removed, pools nested and
+  popped twice, recursive locks, the live count);
+  `tests/objc/runtime.sh` 41:
+  - `arc.m` with `-fobjc-arc` for 10.13, 11 and 14 (and with chained
+    fixups): a retain cycle broken by a weak property, two weak variables
+    cleared on dealloc, `dealloc` order (subclass, then superclass, then
+    the ivars), nested pools, pools in 4 threads and threads with no pool
+    (drained when they end), `@synchronized` (nested) from 4 threads
+    reaching 80000, `objc_sync_exit` without the lock (-1), associations
+    with retain, copy and assign policies released with their owner,
+    atomic, nonatomic and copy properties and an atomic structure written
+    and read by 4 threads (never torn), `forwardingTargetForSelector:`,
+    `respondsToSelector:`, `isKindOfClass:`, `isMemberOfClass:`,
+    `isSubclassOfClass:`, `isEqual:`, `conformsToProtocol:`. Every
+    object counts itself, and the count must return to 0 after each part.
+  - `mrc.m` without ARC: `retainCount` through retains, releases and
+    nested pools, `copy`, `performSelector:withObject:`,
+    `methodForSelector:`, a class's `retainCount`, and a class overriding
+    `retain` and `release` (the ARC entry points send them).
+  - `weak.m`: weak references refused (status 134, macOS's message), and
+    allowed to a class that answers NO but keeps NSObject's `retain`.
+  - The `objc_alloc` program, refused in O2, now runs.
+
+  `tests/sdk/run.sh` 115: the new headers as C11, C++17 and Objective-C,
+  `shelter.m` with `-fobjc-arc` at -O0 and -O2, and a program using
+  NSString refused at link time. Five mutants were caught by
+  `runtime.sh`: weak references not cleared (4 failures), pools that
+  release nothing (5), no drain at thread end (4), associations not
+  released (4), `@synchronized` without its mutex (4). An atomic
+  structure copied under one lock instead of two was caught while
+  writing the tests (torn reads). The suite passed with an `-O0` build
+  too.
+- **Not as planned:** the plan asked for memcheck on the ARC programs.
+  There is no valgrind in the build environment, and the guest runs
+  inside Quasar's own process, so leaks are checked instead by the
+  programs' own counts (every object counts itself, and each part
+  checks the count returns to 0) and by the runtime's live count in
+  `test_objcrt`.
+- **Found while testing:** ARC retains what `objc_getProtocol` returns,
+  and a protocol had no class (fixed with `Protocol`); the capi program
+  now counts 6 classes (`NSObject` and `Protocol`).
+- **Left for later:** `objc_retainAutoreleasedReturnValue` does not
+  skip the pool as macOS's handshake does (the object is retained and
+  stays in the pool until it is popped: correct, slower); a custom
+  `retainWeakReference` is sent outside the weak table's lock;
+  `@synchronized` records are kept after their object is freed (a later
+  object at the same address reuses the record); `+description` and
+  `-description` wait for NSString (O5).

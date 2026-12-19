@@ -3,11 +3,9 @@
  *     quasar-cc -O2 -o zoo zoo.m -lobjc
  *     quasar run ./zoo
  *
- * Quasar's Objective-C runtime has no NSObject yet (docs/OBJC_RUNTIME.md
- * §7, milestone O3), so the program has its own root class and makes its
- * objects with class_createInstance. It also avoids method names clang
- * turns into calls to runtime functions that come with NSObject (alloc,
- * new, class, retain, release). */
+ * The program has a root class of its own and makes its objects with
+ * class_createInstance, to show the runtime's C functions; shelter.m does
+ * the same kind of thing with NSObject and ARC. */
 #include <stdio.h>
 #include <objc/message.h>
 #include <objc/runtime.h>

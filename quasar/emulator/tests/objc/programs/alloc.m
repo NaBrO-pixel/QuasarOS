@@ -1,5 +1,5 @@
-/* clang turns [X alloc] into a call to objc_alloc, which comes with
- * NSObject (milestone O3): until then the program is refused at load. */
+/* clang turns [X alloc] into a call to objc_alloc (milestone O3), which
+ * sends +alloc to a class that is not NSObject's: Thing's own +alloc. */
 #include "rt.h"
 
 @interface Thing : Root

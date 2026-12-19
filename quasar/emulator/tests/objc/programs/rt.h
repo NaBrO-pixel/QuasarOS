@@ -1,8 +1,8 @@
 /* The Objective-C runtime functions the runtime tests use, declared for
  * Quasar's tests from the public documentation of <objc/runtime.h> and
- * <objc/message.h> (no Apple header is used), and a minimal root class:
- * Quasar has no NSObject before milestone O3, so objects are made with
- * class_createInstance. Messages that clang would turn into runtime calls
+ * <objc/message.h> (no Apple header is used), and a minimal root class
+ * of the programs' own, whose objects are made with class_createInstance
+ * (the O2 programs; arc.m and mrc.m use NSObject). Messages that clang would turn into runtime calls
  * (alloc, new, class) are avoided: the programs are also built with
  * -fno-objc-convert-messages-to-runtime-calls. */
 #ifndef RT_H

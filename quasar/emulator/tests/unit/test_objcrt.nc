@@ -1,5 +1,6 @@
 // Unit tests of the Objective-C runtime's tables and C functions
-// (emulator.objc.classes, emulator.objc.api, emulator.objc.dispatch) in
+// (emulator.objc.classes, emulator.objc.api, emulator.objc.dispatch) and
+// of its memory management's side tables (emulator.objc.memory) in
 // host memory: classes made with objc_allocateClassPair, protocols built
 // here, implementations that are plain numbers (never called). Messages
 // to guest code are covered by tests/objc/runtime.sh.
@@ -8,6 +9,7 @@ import emulator.core.text;
 import emulator.objc.api;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
+import emulator.objc.memory;
 import emulator.tests.support.check;
 
 u64 c(str s) { return classes.copy_cstr(s); }
@@ -172,9 +174,83 @@ void test_protocols() {
     check.that(api.quasar_class_conformsToProtocol(k, p3) == 0, "protocols: does not conform");
 }
 
+// The side tables alone: no release is sent from here (memory's release
+// function is not set), so the values are plain numbers.
+void test_memory() {
+    memory.init();
+    u64 before = memory.live();
+    u64 o = memory.instance(0x1000, 16);
+    check.that(o != 0 && classes.rd(o) == 0x1000 && memory.live() == before + 1, "memory: instance");
+    check.that(memory.retain_count(o) == 1 && memory.flags(o) == 0, "memory: new object has one retain");
+    memory.retain(o);
+    memory.retain(o);
+    check.that(memory.retain_count(o) == 3, "memory: retained twice");
+    check.that(!memory.release(o) && !memory.release(o) && memory.retain_count(o) == 1, "memory: released twice");
+    check.that(memory.release(o), "memory: last release deallocates");
+    check.that(memory.deallocating(o) && !memory.try_retain(o), "memory: no retain while deallocating");
+    check.that(!memory.release(o), "memory: deallocates once");
+
+    u64 w = memory.instance(0x1000, 8);
+    u64 slot = classes.alloc(8);
+    u64 slot2 = classes.alloc(8);
+    check.that(memory.store_weak(slot, w) == w && memory.init_weak(slot2, w) == w, "weak: stored");
+    check.that((memory.flags(w) & memory.WEAKLY) != 0, "weak: object marked");
+    check.that(memory.load_weak_retained(slot, true) == w && memory.retain_count(w) == 2, "weak: load retains");
+    check.that(!memory.release(w), "weak: release the loaded retain");
+    check.that(memory.store_weak(slot, o) == 0 && classes.rd(slot) == 0, "weak: deallocating object stores nil");
+    check.that(memory.store_weak(slot, w) == w, "weak: stored again");
+    memory.clear(w);
+    check.that(classes.rd(slot) == 0 && classes.rd(slot2) == 0, "weak: cleared with the object");
+    check.that(memory.load_weak_retained(slot, true) == 0, "weak: loads nil after");
+
+    u64 a = memory.instance(0x1000, 8);
+    u64 k1 = 0x5000;
+    u64 k2 = 0x5008;
+    u64 pol = 0;
+    check.that(memory.set_association(a, k1, 0x7000, memory.RETAIN_NONATOMIC, &mut pol) == 0, "associations: first set");
+    check.that(memory.set_association(a, k2, 0x7100, memory.COPY, &mut pol) == 0, "associations: second key");
+    check.that((memory.flags(a) & memory.ASSOCIATED) != 0, "associations: object marked");
+    check.that(memory.get_association(a, k1, &mut pol) == 0x7000 && pol == memory.RETAIN_NONATOMIC, "associations: get");
+    check.that(memory.set_association(a, k1, 0x7200, memory.ASSIGN, &mut pol) == 0x7000 && pol == memory.RETAIN_NONATOMIC,
+               "associations: replaced, old value and policy returned");
+    check.that(memory.set_association(a, k1, 0, memory.ASSIGN, &mut pol) == 0x7200, "associations: removed");
+    check.that(memory.get_association(a, k1, &mut pol) == 0 && memory.get_association(a, k2, &mut pol) == 0x7100,
+               "associations: other key kept");
+    check.that(memory.get_association(a, 0x5010, &mut pol) == 0 && pol == 0, "associations: unknown key");
+    memory.clear(a);
+    check.that(memory.get_association(a, k2, &mut pol) == 0, "associations: removed with the object");
+
+    u64 d = memory.pool_depth();
+    u64 t1 = memory.pool_push();
+    memory.autorelease(0x9000);
+    u64 t2 = memory.pool_push();
+    memory.autorelease(0x9008);
+    memory.autorelease(0x9010);
+    check.that(memory.pool_depth() == d + 5 && memory.has_pool(), "pools: pushed and filled");
+    memory.pool_pop(t2);
+    check.that(memory.pool_depth() == d + 2, "pools: inner popped");
+    memory.pool_pop(t2);
+    check.that(memory.pool_depth() == d + 2, "pools: popping a popped pool does nothing");
+    memory.pool_pop(t1);
+    check.that(memory.pool_depth() == d, "pools: outer popped");
+
+    check.that(memory.sync_exit(a) == -1, "sync: exit without enter");
+    check.that(memory.sync_enter(a) == 0 && memory.sync_enter(a) == 0, "sync: entered twice (recursive)");
+    check.that(memory.sync_exit(a) == 0 && memory.sync_exit(a) == 0, "sync: exited twice");
+    check.that(memory.sync_exit(a) == -1, "sync: one exit too many");
+    check.that(memory.sync_enter(0) == 0 && memory.sync_exit(0) == 0, "sync: nil");
+
+    memory.clear(o);
+    memory.free_object(o);
+    memory.free_object(w);
+    memory.free_object(a);
+    check.that(memory.live() == before, "memory: freed");
+}
+
 int main(void) {
     test_selectors();
     test_classes();
     test_protocols();
+    test_memory();
     return check.finish("test_objcrt");
 }

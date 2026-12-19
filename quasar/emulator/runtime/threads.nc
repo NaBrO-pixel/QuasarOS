@@ -17,7 +17,9 @@
 //
 // Thread-specific data keys are glibc's; their destructors run when a
 // guest thread ends, on the guest's stack, before the thread's TSD block
-// is released (glibc would run them later, without it).
+// is released (glibc would run them later, without it). Then the
+// Objective-C objects left in the thread's autorelease pools are
+// released, also on the guest's stack.
 @mode(controlled) module emulator.runtime.threads;
 import emulator.core.error;
 import emulator.core.log;
@@ -28,6 +30,9 @@ import emulator.memory.space;
 import emulator.runtime.convert;
 import emulator.runtime.darwin;
 import emulator.runtime.libc;
+import emulator.libraries.cf.base;
+import emulator.objc.arc;
+import emulator.objc.memory;
 
 extern "C" {
     c_int pthread_create(u64* t, const c_void* attr, @callconv(c) u64 fn(u64) start, u64 arg);
@@ -185,6 +190,12 @@ result<u64, error.Error> thread_main(Start s) {
     if (r is err(f)) crash(f);
     u64 value = r.unwrap();
     run_destructors(stk.top);
+    // Objective-C objects autoreleased on this thread and not popped.
+    if (memory.has_pool()) {
+        u64[6] noargs = {0, 0, 0, 0, 0, 0};
+        auto drained = guest.call(base.fn_addr(arc.quasar_objc_thread_exit), &noargs, stk.top);
+        if (drained is err(f)) crash(f);
+    }
     unsafe { GUEST_THREAD = false; }
     auto g1 = guest.set_gs_base(0);
     auto g2 = space.unmap(stk.guard, stk.top - stk.guard);

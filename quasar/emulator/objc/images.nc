@@ -24,6 +24,7 @@ import emulator.core.error;
 import emulator.core.log;
 import emulator.macho.objc;
 import emulator.macho.parse;
+import emulator.objc.arc;
 import emulator.objc.classes;
 
 public constexpr u32 LOAD_SCHEDULED = 0x40;
@@ -309,6 +310,7 @@ result<void, error.Error> register_locked(slice<const u8> f, const objc.Reader& 
 // alone.
 public result<void, error.Error> register(slice<const u8> f, const parse.Image& im, u64 slide_by, u64 header, str path) {
     if (!objc.has_metadata(f, im)) return ok();
+    arc.init();
     auto opened = objc.Reader.open(f, im);
     if (opened.as_ref() is err(e)) return err(prefixed(*e, path));
     objc.Reader r = opened.unwrap();

@@ -18,6 +18,7 @@
 import emulator.core.text;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
+import emulator.objc.nsobject;
 
 extern "C" {
     c_void* calloc(usize n, usize size);
@@ -103,21 +104,10 @@ public extern "C" u64 quasar_class_getInstanceSize(u64 c) {
     return 0;
 }
 
-public extern "C" u64 quasar_class_createInstance(u64 c, u64 extra) {
-    if (c == 0 || !classes.is_class(c)) return 0;
-    u64 size = quasar_class_getInstanceSize(c) + extra;
-    if (size < 8) size = 8;
-    unsafe {
-        c_void* p = calloc(1, usize(size));
-        if (p == null) return 0;
-        u64 o = u64(addr(p));
-        classes.wr(o, c);
-        return o;
-    }
-}
+public extern "C" u64 quasar_class_createInstance(u64 c, u64 extra) { return nsobject.create(c, extra); }
 
 public extern "C" u64 quasar_object_dispose(u64 o) {
-    if (o != 0) unsafe { free(ptr_from_addr::<c_void>(usize(o))); }
+    nsobject.dispose(o);
     return 0;
 }
 

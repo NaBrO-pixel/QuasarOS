@@ -133,7 +133,7 @@ HEADERS="CoreFoundation/CoreFoundation.h CoreFoundation/CFBase.h CoreFoundation/
 CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h CoreFoundation/CFDate.h
 Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
 CoreGraphics/CGContext.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
-objc/objc.h objc/runtime.h objc/message.h"
+objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h"
 n=0
 for h in $HEADERS; do
     n=$((n + 1))
@@ -146,7 +146,7 @@ done
 [ -n "$CLANGXX" ] || echo "note: clang++ not found; C++ header checks skipped"
 # The Objective-C headers also as Objective-C, where id, Class and SEL are
 # the compiler's own types.
-for h in objc/objc.h objc/runtime.h objc/message.h; do
+for h in objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h; do
     n=$((n + 1))
     printf '#include <%s>\n' "$h" >"h$n.m"
     builds "header $h (Objective-C)" "$CC" -Wall -Wextra -Werror -pedantic -fsyntax-only "h$n.m"
@@ -207,6 +207,8 @@ expect "foundation.nc runs" 0 "$E/foundation-nc.txt" -- "$Q" run ./foundation-nc
 for o in -O0 -O2; do
     builds "zoo.m $o" "$CC" $o -Wall -Wextra -Werror -o "zoo$o" "$S/objc/zoo.m" -lobjc
     expect "zoo.m $o runs" 0 "$E/zoo.txt" -- "$Q" run "./zoo$o"
+    builds "shelter.m $o" "$CC" $o -fobjc-arc -Wall -Wextra -Werror -o "shelter$o" "$S/objc/shelter.m" -lobjc
+    expect "shelter.m $o runs" 0 "$E/shelter.txt" -- "$Q" run "./shelter$o"
 done
 # `quasar deps` agrees with what the linker recorded.
 expect "deps of a sample" 0 "$E/deps-hello.txt" -- "$Q" deps ./hello-O2
@@ -219,7 +221,7 @@ refused "missing function at link time" "undefined symbol: CFURLGetString" "$CC"
 refused "missing framework at link time" "undefined symbol: CFStringGetLength" "$CC" -o x "$S/c/hello.c" -framework CoreGraphics
 refused "unknown framework" "Metal" "$CC" -o x "$P/layout.c" -framework Metal
 refused "Objective-C without -lobjc" "objc_msgSend" "$CC" -o x "$S/objc/zoo.m"
-refused "objc_alloc (NSObject, milestone O3)" "objc_alloc" "$CC" -o x "$P/alloc.m" -lobjc
+refused "NSString (Foundation classes, milestone O5)" "undefined symbol: OBJC_CLASS_\$_NSString" "$CC" -o x "$P/nsstring.m" -lobjc
 builds "panic.nc" "$NC" -o panic-nc "$P/panic.nc"
 expect "panic.nc aborts" 134 "$E/panic-nc.txt" -- sh -c "exec '$Q' run ./panic-nc 2>&1"
 refused "missing binding" "no SDK module quasar.metal" "$NC" -o x "$P/missing-binding.nc"

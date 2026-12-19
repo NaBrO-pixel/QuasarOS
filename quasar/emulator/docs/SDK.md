@@ -64,7 +64,7 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 | Foundation (re-exports CoreFoundation) | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` |
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` |
-| libobjc (58 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
+| libobjc (103 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
 
 In all, 525 symbols. `quasar sdk info` prints the count for each library.
 
@@ -175,6 +175,13 @@ Objective-C. `objc_msgSend` is declared with its variadic prototype, to
 be called through a cast to the method's type. `.m` files go to
 `quasar-cc` like `.c` files, linked with `-lobjc`.
 
+`objc/NSObject.h` declares the root class `NSObject` and the `NSObject`
+protocol (Objective-C only; without `-description`, which needs
+NSString), and `objc/objc-sync.h` the functions `@synchronized` compiles
+to. Programs may use ARC (`-fobjc-arc`), weak references, `@autoreleasepool`,
+`@synchronized`, properties of every kind and associated objects
+(`objc_setAssociatedObject` in `objc/runtime.h`).
+
 ## 5. Samples
 
 | Sample | Shows |
@@ -184,6 +191,7 @@ be called through a cast to the method's type. `.m` files go to
 | `samples/c/draw.c` | a gray CoreGraphics bitmap context: rectangles, an ellipse, an inset hole, printed as text |
 | `samples/novac/hello.nc` | CoreFoundation from NovaC: `CFSTR`, splitting, sorting with an `extern "C"` comparator, joining, CFNumber descriptions |
 | `samples/novac/shapes.nc` | CoreGraphics from NovaC: a rotated CTM, transforms, a bitmap context, rectangle intersection |
+| `samples/objc/shelter.m` | Objective-C with NSObject and ARC: strong and weak properties, a weak variable cleared when its object goes, `@autoreleasepool`, `dealloc`, `isKindOfClass:` (`quasar-cc -fobjc-arc shelter.m -lobjc`) |
 | `samples/objc/zoo.m` | Objective-C: a root class of its own, inheritance, a protocol, a category, a method added with `class_addMethod` and sent with `objc_msgSend` (`quasar-cc zoo.m -lobjc`) |
 
 ## 6. What the SDK found in Quasar
@@ -268,11 +276,10 @@ parts that need the missing tool.
 
 ## 9. Not provided
 
-- Objective-C classes: no `NSObject` (OBJC_RUNTIME.md §7, milestone O3)
-  and no Foundation classes (O5). Methods named `alloc`, `new`, `class`,
-  `retain` or `release` make clang call runtime functions that come with
-  NSObject, such as `objc_alloc`, and linking fails on them; ARC and
-  `@synchronized` likewise. No NovaC bindings for the runtime yet.
+- Foundation classes (OBJC_RUNTIME.md §7, milestone O5): NSString,
+  NSArray and the rest; a program that uses one fails to link on its
+  class symbol (`OBJC_CLASS_$_NSString`). Blocks (O4) and
+  `@try`/`@catch` (O6) neither. No NovaC bindings for the runtime yet.
 - Swift.
 - C++ programs: there is no libc++ or C++ runtime. Linking with clang++
   fails with "library not found for -lc++" (checked in Phase 8). The

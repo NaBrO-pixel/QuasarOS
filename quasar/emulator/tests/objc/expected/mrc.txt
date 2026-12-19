@@ -1,0 +1,11 @@
+alloc: retainCount 1
+retain twice: 3
+release twice: 1, deallocs 0
+pools: 4
+inner popped: 2
+outer popped: 1
+copy: same 1, retainCount 2
+perform: 1, method 42
+class retainCount large 1
+released: deallocs 1
+custom: retains 1, releases 2, deallocs 2

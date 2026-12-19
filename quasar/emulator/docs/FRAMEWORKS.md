@@ -4,8 +4,8 @@ Status: **initial subsets**. Quasar serves small, tested parts of
 CoreFoundation, Foundation, CoreGraphics and AppKit to x86_64 Mach-O
 programs under `quasar run`. These are C-callable APIs only. Objective-C
 classes (`NSString`, `NSWindow` and the rest) are not available: the
-Objective-C runtime (OBJC_RUNTIME.md §7) runs classes and messages, but
-NSObject and the Foundation classes are later milestones (O3, O5). No Apple code, header, binary or asset is used. Everything
+Objective-C runtime (OBJC_RUNTIME.md §7) runs classes, messages and
+NSObject, but the Foundation classes are a later milestone (O5). No Apple code, header, binary or asset is used. Everything
 here is written in NovaC from Apple's public API documentation and checked
 against the behaviour that documentation describes.
 

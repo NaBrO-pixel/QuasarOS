@@ -1,6 +1,6 @@
 #!/bin/sh
 # Objective-C runtime tests: runtime.sh QUASAR WORKDIR
-# (docs/OBJC_RUNTIME.md §7, milestone O2).
+# (docs/OBJC_RUNTIME.md §7, milestones O2 and O3).
 #
 # Builds the Objective-C programs in programs/ with clang and LLVM's
 # ld64.lld for macOS 11 (some also for 10.13 and 14), against stand-in
@@ -8,13 +8,15 @@
 # SDK, header or binary: the stand-ins are generated C whose bodies never
 # run, since Quasar serves both install names). Each program runs under
 # `quasar run`, linked with dyld-info fixups and with chained fixups; its
-# output and exit status are checked against expected/. The programs make
-# objects with class_createInstance (programs/rt.h): there is no NSObject
-# before milestone O3.
+# output and exit status are checked against expected/. The O2 programs
+# make objects with class_createInstance (programs/rt.h); arc.m uses
+# NSObject under ARC (milestone O3), built for 10.13, 11 and 14, and mrc.m
+# and weak.m use it with manual retain and release (all with the SDK's
+# <objc/NSObject.h>).
 #
 # Negative cases: unknown selectors and @throw end the program with
-# macOS's messages and SIGABRT (134); an import that comes with a later
-# milestone (objc_alloc) is refused at load (5); damaged metadata (7),
+# macOS's messages and SIGABRT (134), as do weak references to an object
+# in its dealloc or to one whose class refuses them; damaged metadata (7),
 # garbage-collected images (5), Swift images (5) and a superclass that is
 # not a class (5) are refused.
 #
@@ -101,18 +103,27 @@ cc 11 "$P/base.m" base-v2.o -DBIG
 cc 11 "$P/slide.m" slide.o
 # Without -fno-objc-convert-messages-to-runtime-calls: imports objc_alloc.
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -O1 -ffreestanding -I"$INCLUDE" -I"$P" -c "$P/alloc.m" -o alloc.o
+# NSObject: ARC (clang's runtime calls on: objc_alloc_init and the like
+# for newer targets) and manual retain and release.
+OFLAGS="-O1 -ffreestanding -fno-builtin -Wall -Werror -I$INCLUDE"
+for t in 10.13 11 14; do
+    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions $OFLAGS -c "$P/arc.m" -o "arc-$t.o"
+done
+build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 $OFLAGS -c "$P/weak.m" -o weak.o
+build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 $OFLAGS -c "$P/mrc.m" -o mrc.o
 
-# libobjc's names go to the libobjc stand-in, the classes of base.m to
-# libbase, the rest to libSystem.
-$NM -u ./*.o 2>/dev/null | awk 'NF == 1 || NF == 2 { print $NF }' | grep '^_' | grep -v '^_OBJC_' | sort -u >undefined.txt
-grep -E '^_(objc_|sel_|class_|object_|method_|protocol_|ivar_)|^__objc_|^___objc_' undefined.txt >objc-names.txt
+# libobjc's names (NSObject's class included) go to the libobjc stand-in,
+# the classes of base.m to libbase, the rest to libSystem.
+$NM -u ./*.o 2>/dev/null | awk 'NF == 1 || NF == 2 { print $NF }' | grep '^_' | grep -Ev '^_OBJC_' | sort -u >undefined.txt
+$NM -u ./*.o 2>/dev/null | awk 'NF == 1 || NF == 2 { print $NF }' | grep -E '^_OBJC_(META)?CLASS_\$_NSObject$' | sort -u >>undefined.txt
+grep -E '^_(objc_|sel_|class_|object_|method_|protocol_|ivar_)|^__objc_|^___objc_|^_OBJC_' undefined.txt >objc-names.txt
 grep -vxF -f objc-names.txt undefined.txt >system-names.txt
 stub() {   # stub NAMES FILE: C definitions of the names
     : >"$2"
     i=0
     while read -r s; do
         case $s in
-            __objc_empty_cache|___stderrp|___stdoutp|___stdinp) echo "char d$i[64] __asm__(\"$s\");" >>"$2" ;;
+            __objc_empty_cache|___stderrp|___stdoutp|___stdinp|___stack_chk_guard|_OBJC_*) echo "char d$i[64] __asm__(\"$s\");" >>"$2" ;;
             *) echo "void f$i(void) __asm__(\"$s\"); void f$i(void) {}" >>"$2" ;;
         esac
         i=$((i + 1))
@@ -139,6 +150,12 @@ for n in $PROGRAMS alloc; do
     build $LINK -fixup_chains "$n.o" objc.dylib system.dylib -o "$n-chained"
 done
 build $LD -arch x86_64 -platform_version macos 10.13 10.13 basic-10.13.o objc.dylib system.dylib -o basic-10.13
+for t in 10.13 11 14; do
+    build $LD -arch x86_64 -platform_version macos "$t" "$t" "arc-$t.o" objc.dylib system.dylib -o "arc-$t"
+done
+build $LINK -fixup_chains arc-11.o objc.dylib system.dylib -o arc-chained
+build $LINK weak.o objc.dylib system.dylib -o weak
+build $LINK mrc.o objc.dylib system.dylib -o mrc
 build $LD -arch x86_64 -platform_version macos 14.0 14.0 basic-14.o objc.dylib system.dylib -o basic-14
 mkdir v1 v2
 build $LINK slide.o base-v1.dylib objc.dylib system.dylib -o v1/slide
@@ -171,10 +188,16 @@ for v in "" -chained; do
     expect "unknown-instance$v" 134 "$E/unknown-instance.txt" -- sh -c "exec '$Q' run ./unknown$v i 2>&1"
     expect "unknown-class$v" 134 "$E/unknown-class.txt" -- sh -c "exec '$Q' run ./unknown$v c 2>&1"
     expect "throw$v" 134 "$E/throw.txt" -- sh -c "exec '$Q' run ./throw$v 2>&1"
-    expect "alloc$v" 5 "$E/alloc.txt" -- "$Q" run "./alloc$v"
+    expect "alloc$v" 0 "$E/alloc.txt" -- "$Q" run "./alloc$v"
 done
 expect basic-10.13 0 "$E/basic.txt" -- "$Q" run ./basic-10.13
 expect basic-14 0 "$E/basic.txt" -- "$Q" run ./basic-14
+for n in arc-10.13 arc-11 arc-14 arc-chained; do
+    expect "$n" 0 "$E/arc.txt" -- "$Q" run "./$n"
+done
+expect mrc 0 "$E/mrc.txt" -- "$Q" run ./mrc
+expect weak-dealloc 134 "$E/weak-dealloc.txt" -- sh -c "exec '$Q' run ./weak d 2>&1"
+expect weak-refused 134 "$E/weak-refused.txt" -- sh -c "exec '$Q' run ./weak a 2>&1"
 # The threads program again, a few times: an ordering problem may not show
 # on every run.
 for k in 1 2 3 4 5; do

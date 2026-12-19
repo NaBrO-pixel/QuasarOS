@@ -423,7 +423,16 @@ public u64 cache_count(u64 c) {
 
 // ---- protocols ----------------------------------------------------------------------
 
+// The class of protocol objects (NSObject's Protocol, set up with it): a
+// protocol registered while it is known gets it as its isa, as on macOS,
+// so that ARC can retain and release protocols like other objects.
+static u64 PROTOCOL_CLASS = 0;
+public void set_protocol_class(u64 c) { unsafe { PROTOCOL_CLASS = c; } }
+
 public void register_protocol(u64 p) {
+    unsafe {
+        if (PROTOCOL_CLASS != 0 && rd(p) == 0) wr(p, PROTOCOL_CLASS);
+    }
     str<'static> n = cstr(rd(p + 8));
     str k = n;
     Tables& t = tables();

@@ -1,0 +1,25 @@
+cycle: owner set 1, live 2
+cycle: after scope live 0, weak child nil, dealloc order PC
+weak: before 1 1
+weak: after nil nil, order W
+dealloc order: dOI, live 0
+pools: inside inner live 2
+pools: after inner live 1, order 2
+pools: after outer live 0, order 1
+thread pools: live 0
+synchronized: 80000 (want 80000)
+sync exit without enter: -1
+sync nil: 0 0
+associated: strong s, copy d, assign a, order c
+associated: replaced, order s
+associated: unknown key nil
+associated: after owner live 0, order aXtd
+properties: strong same 1, copies n n (new objects 1 1)
+properties: after holder live 0, order Hnmn
+forwarding: ping 42
+responds: proxy 0, target 1, proxy init 1
+kind: proxy is Counted 1, Target 0, NSObject 1; member of Proxy 1, Counted 0
+class: Proxy, superclass Counted, subclass 1 0
+equal: self 1, other 0, conforms NSObject 1
+forwarding: live 0
+live at exit: 0

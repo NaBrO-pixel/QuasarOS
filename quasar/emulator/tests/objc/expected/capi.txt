@@ -17,4 +17,4 @@ ivars: x 1, y 1, x again 0
 before registering: found by name 0
 after: found 1, ivar after registering 0, size 20, offsets 8 16, ivar y
 point: sum 42, inherited f 201, class Point3, super Thing
-class list: 4 classes (at least 4: 1), Thing and Point3 in it 2
+class list: 6 classes (at least 4: 1), Thing and Point3 in it 2

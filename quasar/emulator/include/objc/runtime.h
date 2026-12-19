@@ -6,7 +6,8 @@
  * Differences from macOS: class_copyMethodList and objc_copyClassList
  * list in the runtime's table order; class_getMethodImplementation of a
  * selector nothing implements gives _objc_msgForward, which stops the
- * program as an unknown selector does (no forwarding before milestone
+ * program as an unknown selector does (forwardingTargetForSelector: works
+ * from milestone O3; forwardInvocation: needs NSInvocation, milestone
  * O5). */
 #ifndef QUASAR_OBJC_RUNTIME_H
 #define QUASAR_OBJC_RUNTIME_H
@@ -41,6 +42,8 @@ id class_createInstance(Class cls, size_t extraBytes);
 id object_dispose(id obj);
 Class object_getClass(id obj);
 Class object_setClass(id obj, Class cls);
+id object_getIvar(id obj, Ivar ivar);
+void object_setIvar(id obj, Ivar ivar, id value);
 
 /* Methods */
 Method class_getInstanceMethod(Class cls, SEL name);
@@ -75,6 +78,22 @@ Class objc_allocateClassPair(Class superclass, const char *name, size_t extraByt
 BOOL class_addIvar(Class cls, const char *name, size_t size, uint8_t alignment, const char *types);
 void objc_registerClassPair(Class cls);
 void objc_disposeClassPair(Class cls);
+
+/* Associated objects */
+typedef enum {
+    OBJC_ASSOCIATION_ASSIGN = 0,
+    OBJC_ASSOCIATION_RETAIN_NONATOMIC = 1,
+    OBJC_ASSOCIATION_COPY_NONATOMIC = 3,
+    OBJC_ASSOCIATION_RETAIN = 01401,
+    OBJC_ASSOCIATION_COPY = 01403
+} objc_AssociationPolicy;
+void objc_setAssociatedObject(id object, const void *key, id value, objc_AssociationPolicy policy);
+id objc_getAssociatedObject(id object, const void *key);
+void objc_removeAssociatedObjects(id object);
+
+/* Weak references (what ARC's __weak compiles to) */
+id objc_loadWeak(id *location);
+id objc_storeWeak(id *location, id obj);
 
 QUASAR_END
 

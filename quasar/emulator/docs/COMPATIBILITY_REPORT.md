@@ -108,11 +108,13 @@ Each row names the tests that show it.
 
 **Applications and languages:**
 
-- Objective-C: classes and messages work (milestone O2 of
-  OBJC_RUNTIME.md §7), tested on programs built with clang. There is no
-  NSObject (O3), so programs that use it, `alloc` through `objc_alloc`,
-  ARC or `@synchronized` are refused at load (status 5, naming the missing
-  symbols); exceptions cannot be caught (O6).
+- Objective-C: classes, messages, NSObject, ARC, weak references,
+  autorelease pools, `@synchronized` and associated objects work
+  (milestones O2 and O3 of OBJC_RUNTIME.md §7), tested on programs built
+  with clang. There are no Foundation classes (O5), so programs that use
+  NSString and the rest are refused at load (status 5, naming the
+  missing symbols); blocks come with O4, and exceptions cannot be caught
+  (O6).
 - AppKit beyond `NSBeep`, windows, events, drawing to a screen; Metal,
   OpenGL, CoreText, Core Animation, audio and video frameworks.
 - Swift: no runtime. Programs are refused.
@@ -243,8 +245,8 @@ test as working.
   milestones D1–D7 (`../../../docs/DESKTOP.md`). Not done: an installer,
   and publishing.
 - **Before applications can run:**
-  1. the rest of the Objective-C runtime: NSObject, memory management,
-     exceptions (OBJC_RUNTIME.md §7, O3–O7);
+  1. the rest of the Objective-C runtime: blocks and exceptions
+     (OBJC_RUNTIME.md §7, O4–O7);
   2. Foundation classes;
   3. thread-local variables;
   4. libc++;

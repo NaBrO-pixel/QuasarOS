@@ -1,9 +1,8 @@
 /* Quasar SDK: the basic Objective-C types (docs/OBJC_RUNTIME.md §7).
  * Written for Quasar from Apple's public documentation of the Objective-C
  * runtime; not an Apple header. Declares only what Quasar's libobjc
- * provides (link with -lobjc). There is no NSObject before milestone O3:
- * a program's classes need their own root class
- * (__attribute__((objc_root_class))). */
+ * provides (link with -lobjc). The root class NSObject is declared in
+ * <objc/NSObject.h>. */
 #ifndef QUASAR_OBJC_OBJC_H
 #define QUASAR_OBJC_OBJC_H
 
