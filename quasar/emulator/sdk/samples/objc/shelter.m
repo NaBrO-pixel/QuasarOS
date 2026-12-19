@@ -6,7 +6,8 @@
  *
  * A shelter keeps its animals; each animal points back to the shelter
  * weakly, so the two do not keep each other alive. When the shelter goes,
- * the animals go with it, and every dealloc says so. There is no
+ * the animals go with it, and every dealloc says so. A block counts the
+ * legs through a __block variable. There is no
  * Foundation (NSString, NSArray) in Quasar's runtime yet
  * (docs/OBJC_RUNTIME.md §7, milestone O5): names are C strings. */
 #include <stdio.h>
@@ -28,6 +29,7 @@
 }
 - (void)admit:(Animal *)animal;
 - (void)roll;
+- (void)each:(void (^)(Animal *animal))visit;
 @end
 
 @implementation Animal
@@ -64,6 +66,9 @@
                a.home == self ? "yes" : "no");
     }
 }
+- (void)each:(void (^)(Animal *animal))visit {
+    for (int i = 0; i < _count; i++) visit(_animals[i]);
+}
 - (void)dealloc { printf("the shelter closes\n"); }
 @end
 
@@ -79,6 +84,11 @@ int main(void) {
         [shelter roll];
         printf("Rex is a dog: %d, an animal: %d, a cat: %d\n", [rex isKindOfClass:[Dog class]],
                [rex isKindOfClass:[Animal class]], [rex isKindOfClass:[Cat class]]);
+        __block int legs = 0;
+        [shelter each:^(Animal *a) {
+            if ([a isKindOfClass:[Dog class]] || [a isKindOfClass:[Cat class]]) legs += 4;
+        }];
+        printf("legs: %d\n", legs);
     }
     printf("Rex is %s\n", rex ? "still here" : "gone");
     return 0;

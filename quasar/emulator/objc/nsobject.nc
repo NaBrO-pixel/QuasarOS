@@ -78,7 +78,7 @@ public u64 release_imp() { return base.fn_addr(quasar_NSObject_release); }
 public u64 autorelease_imp() { return base.fn_addr(quasar_NSObject_autorelease); }
 public u64 alloc_with_zone_imp() { return base.fn_addr(quasar_NSObject_allocWithZone); }
 
-void method(classes.State& s, str name, str types, u64 imp) {
+public void method(classes.State& s, str name, str types, u64 imp) {
     classes.put_method(s, classes.sel_intern_str(name), classes.copy_cstr(types), imp, false);
 }
 

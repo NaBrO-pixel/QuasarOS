@@ -5,7 +5,7 @@
 // resolves, and the count equals libsystem.count()).
 @mode(controlled) module emulator.loader.libsystem_names;
 
-public constexpr u32 COUNT = 245;
+public constexpr u32 COUNT = 257;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -254,6 +254,18 @@ public str<'static> name(u32 i) {
         case 242: return "_mach_continuous_time";
         case 243: return "_mach_timebase_info";
         case 244: return "__Unwind_Resume";
+        case 245: return "__Block_copy";
+        case 246: return "__Block_release";
+        case 247: return "__Block_object_assign";
+        case 248: return "__Block_object_dispose";
+        case 249: return "__Block_signature";
+        case 250: return "__Block_has_signature";
+        case 251: return "__Block_use_stret";
+        case 252: return "__Block_isDeallocating";
+        case 253: return "__Block_tryRetain";
+        case 254: return "__NSConcreteStackBlock";
+        case 255: return "__NSConcreteMallocBlock";
+        case 256: return "__NSConcreteGlobalBlock";
         default: return "";
     }
 }

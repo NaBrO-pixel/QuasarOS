@@ -133,7 +133,7 @@ HEADERS="CoreFoundation/CoreFoundation.h CoreFoundation/CFBase.h CoreFoundation/
 CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h CoreFoundation/CFDate.h
 Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
 CoreGraphics/CGContext.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
-objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h"
+objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h Block.h"
 n=0
 for h in $HEADERS; do
     n=$((n + 1))
@@ -146,7 +146,7 @@ done
 [ -n "$CLANGXX" ] || echo "note: clang++ not found; C++ header checks skipped"
 # The Objective-C headers also as Objective-C, where id, Class and SEL are
 # the compiler's own types.
-for h in objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h; do
+for h in objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/NSObject.h Block.h; do
     n=$((n + 1))
     printf '#include <%s>\n' "$h" >"h$n.m"
     builds "header $h (Objective-C)" "$CC" -Wall -Wextra -Werror -pedantic -fsyntax-only "h$n.m"

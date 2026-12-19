@@ -425,6 +425,30 @@ public void autorelease(u64 o) {
     unsafe { POOL = l; }
 }
 
+// The object objc_autoreleaseReturnValue last autoreleased on this
+// thread (0: none, or already taken).
+@thread_local static u64 RETURNED = 0;
+
+public void mark_returned(u64 o) { unsafe { RETURNED = o; } }
+
+// Whether o was the object just returned with objc_autoreleaseReturnValue
+// and is still the newest entry of this thread's pool: if so the entry is
+// removed (its reference now belongs to the caller).
+public bool take_returned(u64 o) {
+    u64 r = 0;
+    u64 l = 0;
+    unsafe {
+        r = RETURNED;
+        RETURNED = 0;
+        l = POOL;
+    }
+    if (o == 0 || r != o || l == 0) return false;
+    u64 n = list_len(l);
+    if (n == 0 || list_at(l, n - 1) != o) return false;
+    classes.wr(l, n - 1);
+    return true;
+}
+
 public u64 pool_push() {
     u64 l = 0;
     unsafe { l = POOL; }

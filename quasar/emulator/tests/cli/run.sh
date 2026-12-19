@@ -116,10 +116,10 @@ expect "deps non-bundle"   5 err "is a directory without Contents/Info.plist" --
 # sdk: information, symbol lists and stubs (the stubs themselves are
 # checked by tests/sdk/run.sh).
 : >"$T/file"   # a file, so no stubs can be written under it
-expect "sdk info"          0 out "libSystem  245  /usr/lib/libSystem.B.dylib" -- sdk info
+expect "sdk info"          0 out "libSystem  257  /usr/lib/libSystem.B.dylib" -- sdk info
 expect "sdk info CF"       0 out "CoreFoundation  127  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
-expect "sdk info objc"     0 out "libobjc  103  /usr/lib/libobjc.A.dylib" -- sdk info
-expect "sdk info total"    0 out "total: 570 symbols" -- sdk info
+expect "sdk info objc"     0 out "libobjc  104  /usr/lib/libobjc.A.dylib" -- sdk info
+expect "sdk info total"    0 out "total: 583 symbols" -- sdk info
 expect "sdk symbols"       0 out "_NSBeep" -- sdk symbols AppKit
 expect "sdk symbols lib"   0 out "_memset_pattern16" -- sdk symbols libSystem
 expect "sdk symbols objc"  0 out "_objc_msgSend" -- sdk symbols libobjc

@@ -1,0 +1,11 @@
+captured: thing retainCount 2, calls 41 42
+Block_copy of a heap block: same 1, retainCount 2
+retain: 3
+released twice: 1
+-copy: same 1
+thing kept by the block: deallocs 0, call 43
+last release: deallocs 1
+stack block class __NSStackBlock__, retain is itself 1
+copied: class __NSMallocBlock__, value 5, different 1
+global: class __NSGlobalBlock__, copy is itself 1
+Block_copy(NULL) 1

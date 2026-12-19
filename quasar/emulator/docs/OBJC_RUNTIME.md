@@ -1,10 +1,10 @@
 # Objective-C runtime: requirements and decision (Phase 6 investigation)
 
 Status: **in progress.** O1 (the metadata reader), O2 (classes and
-messages, with the assembly method cache and the SDK's libobjc) and O3
-(`NSObject`, memory management and ARC) are done (§7.5). `quasar run`
-runs programs that use the runtime and `NSObject`, with or without ARC;
-there is no Foundation class before O5. §1–§6 are the Phase 6 investigation; §7 is the
+messages, with the assembly method cache and the SDK's libobjc), O3
+(`NSObject`, memory management and ARC) and O4 (blocks) are done (§7.5).
+`quasar run` runs programs that use the runtime, `NSObject` and blocks,
+with or without ARC; there is no Foundation class before O5. §1–§6 are the Phase 6 investigation; §7 is the
 implementation plan (2026-12-19), milestones O1–O7.
 
 This file records:
@@ -643,10 +643,72 @@ the SDK (O2b, after it).
 - **Found while testing:** ARC retains what `objc_getProtocol` returns,
   and a protocol had no class (fixed with `Protocol`); the capi program
   now counts 6 classes (`NSObject` and `Protocol`).
-- **Left for later:** `objc_retainAutoreleasedReturnValue` does not
-  skip the pool as macOS's handshake does (the object is retained and
-  stays in the pool until it is popped: correct, slower); a custom
+- **Left for later:** `objc_retainAutoreleasedReturnValue` did not
+  skip the pool as macOS's handshake does (done in O4, below); a custom
   `retainWeakReference` is sent outside the weak table's lock;
   `@synchronized` records are kept after their object is freed (a later
   object at the same address reuses the record); `+description` and
   `-description` wait for NSString (O5).
+
+**O4, blocks: done (2026-12-19).**
+- `objc/blocks.nc` (NovaC), from clang's documentation of the block ABI:
+  `_Block_copy` (a stack block copied to the heap, its copy helper run;
+  a heap block counted; a global block returned as is), `_Block_release`
+  (the dispose helper and the memory with the last reference; weak
+  references to the block cleared), the latching count in bits 1–15 of
+  the flags, `__block` variables moved to the heap on the first copy
+  (the stack copy's forwarding pointer then points there; the keep and
+  destroy helpers run), `_Block_object_assign` and
+  `_Block_object_dispose` for objects, blocks, `__block` variables and
+  the caller forms, `_Block_signature`, `_Block_has_signature`,
+  `_Block_use_stret`, `_Block_isDeallocating`, `_Block_tryRetain`, and
+  libobjc's `objc_retainBlock`.
+- Blocks are objects: `_NSConcreteStackBlock`, `_NSConcreteMallocBlock`
+  and `_NSConcreteGlobalBlock` are the classes `__NSStackBlock__`,
+  `__NSMallocBlock__` and `__NSGlobalBlock__` (subclasses of `NSBlock`, a
+  subclass of `NSObject`). `copy`, `retain` and `release` go to the
+  functions above (a stack block's `retain` returns it, as on macOS);
+  `retainCount`, weak references and `isKindOfClass:` work.
+- The libSystem subset has 257 names (the 12 block names); libobjc 104.
+  The SDK gains `Block.h` (`Block_copy`, `Block_release`), and the
+  `shelter.m` sample uses a block with a `__block` variable.
+- **The return-value handover** (left from O3): macOS skips the
+  autorelease of a returned object and the caller's retain when the
+  caller's code shows it retains the result at once. Quasar reads no
+  code: `objc_autoreleaseReturnValue` marks the object it autoreleases,
+  and `objc_retainAutoreleasedReturnValue` (and `claim`) of that same
+  object, while it is still the newest entry of the thread's pool, takes
+  the entry back and skips the retain; `unsafeClaim` releases it. The
+  effect is macOS's: an object returned this way dies when its last
+  owner lets go, not when the pool is popped (the blocks test shows it:
+  a weakly captured object is gone at once).
+- **Tests:** `test_objcrt` 113 (heap copies counted and freed, global
+  blocks untouched, a latched count, a `__block` variable moved, shared
+  and released, the caller forms, the handover taken once and not after
+  another autorelease); `tests/objc/runtime.sh` 46:
+  - `blocks.m` with `-fobjc-arc` for 10.13, 11 and 14 (and chained
+    fixups): counters and adders returned from functions and called
+    after their frames are gone, a captured object kept by its block and
+    released with it, a `__block` integer shared by two blocks and its
+    frame, a `__block` object replaced from a block and one released with
+    the last block, a weakly captured object, a block capturing a block,
+    a global block, the three classes, a block in a `copy` property, a
+    weak reference to a block cleared when it goes; every object counted
+    back to 0.
+  - `blocks-mrc.m` without ARC: `Block_copy` and `Block_release`,
+    `retain`, `release` and `copy` sent to blocks, a heap block's
+    `retainCount`, the copy and dispose helpers retaining and releasing a
+    captured object, a stack block's `retain`, a global block's copy, and
+    NULL.
+
+  `tests/sdk/run.sh` 118 (`Block.h` as C11, C++17 and Objective-C, the
+  sample's block). Six mutants were caught: no copy helper (5 failures),
+  no forwarding pointer (4), no dispose helper (5), no handover (4), and
+  `__block` variables never freed (4, after a test was added for it: the
+  first run of that mutant passed every test). The suite passed with an
+  `-O0` build too.
+- **Left for later:** a weak load of a heap block races with its last
+  release on another thread (the block's own count is checked without
+  the weak table's lock); `_Block_extended_layout` and the layout
+  strings are not read (the helpers do the work); `NSBlock`'s
+  `-description` waits for NSString (O5).

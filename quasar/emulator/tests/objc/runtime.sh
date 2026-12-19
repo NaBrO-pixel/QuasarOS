@@ -12,7 +12,8 @@
 # make objects with class_createInstance (programs/rt.h); arc.m uses
 # NSObject under ARC (milestone O3), built for 10.13, 11 and 14, and mrc.m
 # and weak.m use it with manual retain and release (all with the SDK's
-# <objc/NSObject.h>).
+# <objc/NSObject.h>); blocks.m (ARC) and blocks-mrc.m use blocks
+# (milestone O4, with <Block.h>).
 #
 # Negative cases: unknown selectors and @throw end the program with
 # macOS's messages and SIGABRT (134), as do weak references to an object
@@ -111,6 +112,11 @@ for t in 10.13 11 14; do
 done
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 $OFLAGS -c "$P/weak.m" -o weak.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 $OFLAGS -c "$P/mrc.m" -o mrc.o
+# Blocks (milestone O4): under ARC for each target, and without ARC.
+for t in 10.13 11 14; do
+    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc $OFLAGS -c "$P/blocks.m" -o "blocks-$t.o"
+done
+build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 $OFLAGS -c "$P/blocks-mrc.m" -o blocks-mrc.o
 
 # libobjc's names (NSObject's class included) go to the libobjc stand-in,
 # the classes of base.m to libbase, the rest to libSystem.
@@ -123,7 +129,7 @@ stub() {   # stub NAMES FILE: C definitions of the names
     i=0
     while read -r s; do
         case $s in
-            __objc_empty_cache|___stderrp|___stdoutp|___stdinp|___stack_chk_guard|_OBJC_*) echo "char d$i[64] __asm__(\"$s\");" >>"$2" ;;
+            __objc_empty_cache|___stderrp|___stdoutp|___stdinp|___stack_chk_guard|_OBJC_*|__NSConcrete*) echo "char d$i[64] __asm__(\"$s\");" >>"$2" ;;
             *) echo "void f$i(void) __asm__(\"$s\"); void f$i(void) {}" >>"$2" ;;
         esac
         i=$((i + 1))
@@ -156,6 +162,11 @@ done
 build $LINK -fixup_chains arc-11.o objc.dylib system.dylib -o arc-chained
 build $LINK weak.o objc.dylib system.dylib -o weak
 build $LINK mrc.o objc.dylib system.dylib -o mrc
+for t in 10.13 11 14; do
+    build $LD -arch x86_64 -platform_version macos "$t" "$t" "blocks-$t.o" objc.dylib system.dylib -o "blocks-$t"
+done
+build $LINK -fixup_chains blocks-11.o objc.dylib system.dylib -o blocks-chained
+build $LINK blocks-mrc.o objc.dylib system.dylib -o blocks-mrc
 build $LD -arch x86_64 -platform_version macos 14.0 14.0 basic-14.o objc.dylib system.dylib -o basic-14
 mkdir v1 v2
 build $LINK slide.o base-v1.dylib objc.dylib system.dylib -o v1/slide
@@ -196,6 +207,10 @@ for n in arc-10.13 arc-11 arc-14 arc-chained; do
     expect "$n" 0 "$E/arc.txt" -- "$Q" run "./$n"
 done
 expect mrc 0 "$E/mrc.txt" -- "$Q" run ./mrc
+for n in blocks-10.13 blocks-11 blocks-14 blocks-chained; do
+    expect "$n" 0 "$E/blocks.txt" -- "$Q" run "./$n"
+done
+expect blocks-mrc 0 "$E/blocks-mrc.txt" -- "$Q" run ./blocks-mrc
 expect weak-dealloc 134 "$E/weak-dealloc.txt" -- sh -c "exec '$Q' run ./weak d 2>&1"
 expect weak-refused 134 "$E/weak-refused.txt" -- sh -c "exec '$Q' run ./weak a 2>&1"
 # The threads program again, a few times: an ordering problem may not show

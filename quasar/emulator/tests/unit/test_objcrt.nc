@@ -1,12 +1,14 @@
 // Unit tests of the Objective-C runtime's tables and C functions
-// (emulator.objc.classes, emulator.objc.api, emulator.objc.dispatch) and
-// of its memory management's side tables (emulator.objc.memory) in
+// (emulator.objc.classes, emulator.objc.api, emulator.objc.dispatch), of
+// its memory management's side tables (emulator.objc.memory) and of the
+// block runtime's counting (emulator.objc.blocks) in
 // host memory: classes made with objc_allocateClassPair, protocols built
 // here, implementations that are plain numbers (never called). Messages
 // to guest code are covered by tests/objc/runtime.sh.
 @mode(controlled) module test_objcrt;
 import emulator.core.text;
 import emulator.objc.api;
+import emulator.objc.blocks;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
 import emulator.objc.memory;
@@ -247,10 +249,97 @@ void test_memory() {
     check.that(memory.live() == before, "memory: freed");
 }
 
+u32 flags_of(u64 a) { unsafe { return *ptr_from_addr::<u32>(usize(a)); } }
+void set_flags(u64 a, u32 v) { unsafe { *ptr_from_addr::<u32>(usize(a)) = v; } }
+
+// Block literals and __block variables built here, without copy or
+// dispose helpers (those are guest code).
+void test_blocks() {
+    u64 desc = classes.alloc(16);
+    classes.wr(desc + 8, 48);                  // size
+    u64 lit = classes.alloc(48);
+    classes.wr(lit, blocks.stack_class());
+    classes.wr(lit + 16, 0x1234);              // invoke
+    classes.wr(lit + 24, desc);
+    classes.wr(lit + 32, 0xabcd);              // a captured scalar
+    u64 h = blocks.quasar_Block_copy(lit);
+    check.that(h != 0 && h != lit && classes.rd(h) == blocks.malloc_class(), "blocks: copied to the heap");
+    check.that((flags_of(h + 8) & blocks.NEEDS_FREE) != 0 && (flags_of(h + 8) & blocks.REFCOUNT_MASK) == 2,
+               "blocks: one reference");
+    check.that(classes.rd(h + 16) == 0x1234 && classes.rd(h + 32) == 0xabcd, "blocks: contents copied");
+    check.that(blocks.quasar_Block_copy(h) == h && (flags_of(h + 8) & blocks.REFCOUNT_MASK) == 4, "blocks: copy of a heap block counts");
+    blocks.quasar_Block_release(h);
+    check.that((flags_of(h + 8) & blocks.REFCOUNT_MASK) == 2 && blocks.quasar_Block_isDeallocating(h) == 0, "blocks: released once");
+    check.that(blocks.quasar_Block_tryRetain(h) == 1, "blocks: tryRetain while alive");
+    blocks.quasar_Block_release(h);
+    blocks.quasar_Block_release(h);            // the last: freed
+    check.that(blocks.quasar_Block_copy(0) == 0, "blocks: copy of NULL");
+    blocks.quasar_Block_release(0);
+
+    u64 glob = classes.alloc(48);
+    classes.wr(glob, blocks.global_class());
+    set_flags(glob + 8, blocks.IS_GLOBAL);
+    classes.wr(glob + 24, desc);
+    check.that(blocks.quasar_Block_copy(glob) == glob && flags_of(glob + 8) == blocks.IS_GLOBAL, "blocks: global block not copied");
+    blocks.quasar_Block_release(glob);
+    check.that(flags_of(glob + 8) == blocks.IS_GLOBAL, "blocks: global block not released");
+
+    // A latched count stays.
+    u64 desc2 = classes.alloc(16);
+    classes.wr(desc2 + 8, 32);
+    u64 lit2 = classes.alloc(32);
+    classes.wr(lit2 + 24, desc2);
+    u64 h2 = blocks.quasar_Block_copy(lit2);
+    set_flags(h2 + 8, blocks.NEEDS_FREE | blocks.REFCOUNT_MASK);
+    blocks.quasar_Block_release(h2);
+    u64 again = blocks.quasar_Block_copy(h2);
+    check.that((flags_of(h2 + 8) & blocks.REFCOUNT_MASK) == blocks.REFCOUNT_MASK, "blocks: latched count stays");
+
+    // A __block int on the "stack": {isa, forwarding, flags, size, value}.
+    u64 v = classes.alloc(32);
+    classes.wr(v + 8, v);
+    set_flags(v + 20, 28);
+    set_flags(v + 24, 41);
+    u64 slot = classes.alloc(8);
+    blocks.quasar_Block_object_assign(slot, v, i32(blocks.FIELD_IS_BYREF));
+    u64 c = classes.rd(slot);
+    check.that(c != 0 && c != v && classes.rd(v + 8) == c && classes.rd(c + 8) == c, "byref: moved, forwarding set");
+    check.that(flags_of(c + 24) == 41 && (flags_of(c + 16) & blocks.REFCOUNT_MASK) == 4, "byref: value copied, two references");
+    u64 slot2 = classes.alloc(8);
+    blocks.quasar_Block_object_assign(slot2, v, i32(blocks.FIELD_IS_BYREF));
+    check.that(classes.rd(slot2) == c && (flags_of(c + 16) & blocks.REFCOUNT_MASK) == 6, "byref: second block shares it");
+    blocks.quasar_Block_object_dispose(v, i32(blocks.FIELD_IS_BYREF));
+    blocks.quasar_Block_object_dispose(c, i32(blocks.FIELD_IS_BYREF));
+    check.that((flags_of(c + 16) & blocks.REFCOUNT_MASK) == 2, "byref: released twice");
+    blocks.quasar_Block_object_dispose(c, i32(blocks.FIELD_IS_BYREF));   // freed
+
+    u64 caller = classes.alloc(8);
+    blocks.quasar_Block_object_assign(caller, 0x4440, i32(blocks.BYREF_CALLER | blocks.FIELD_IS_OBJECT));
+    check.that(classes.rd(caller) == 0x4440, "byref caller: object copied as is");
+}
+
+void test_returned() {
+    memory.init();
+    u64 t = memory.pool_push();
+    memory.autorelease(0x8800);
+    memory.mark_returned(0x8800);
+    check.that(memory.take_returned(0x8800) && memory.pool_depth() == 1, "handover: taken from the pool");
+    check.that(!memory.take_returned(0x8800), "handover: once");
+    memory.autorelease(0x8810);
+    memory.mark_returned(0x8810);
+    memory.autorelease(0x8820);
+    check.that(!memory.take_returned(0x8810) && memory.pool_depth() == 3, "handover: not when something was autoreleased after");
+    memory.mark_returned(0x8830);
+    check.that(!memory.take_returned(0x8820), "handover: not for another object");
+    memory.pool_pop(t);
+}
+
 int main(void) {
     test_selectors();
     test_classes();
     test_protocols();
     test_memory();
+    test_blocks();
+    test_returned();
     return check.finish("test_objcrt");
 }

@@ -4,10 +4,9 @@
 //
 // retain, release and autorelease go straight to the side tables when
 // the object's class does not override them (its method is NSObject's);
-// otherwise the message is sent. The return-value handshake of
-// objc_autoreleaseReturnValue and objc_retainAutoreleasedReturnValue is
-// not optimised: the value is autoreleased and retained again, which has
-// the same effect.
+// otherwise the message is sent. A value returned with
+// objc_autoreleaseReturnValue and taken at once with
+// objc_retainAutoreleasedReturnValue skips the pool, as on macOS (below).
 @mode(controlled) module emulator.objc.arc;
 import emulator.libraries.cf.base;
 import emulator.objc.classes;
@@ -55,11 +54,31 @@ public extern "C" u64 quasar_objc_autorelease(u64 o) {
 }
 
 public extern "C" u64 quasar_objc_retainAutorelease(u64 o) { return quasar_objc_autorelease(quasar_objc_retain(o)); }
-public extern "C" u64 quasar_objc_autoreleaseReturnValue(u64 o) { return quasar_objc_autorelease(o); }
-public extern "C" u64 quasar_objc_retainAutoreleaseReturnValue(u64 o) { return quasar_objc_retainAutorelease(o); }
-public extern "C" u64 quasar_objc_retainAutoreleasedReturnValue(u64 o) { return quasar_objc_retain(o); }
-public extern "C" u64 quasar_objc_claimAutoreleasedReturnValue(u64 o) { return quasar_objc_retain(o); }
-public extern "C" u64 quasar_objc_unsafeClaimAutoreleasedReturnValue(u64 o) { return o; }
+// The return-value handover. macOS skips the autorelease and the retain
+// when the caller's code shows it will retain the result at once; Quasar
+// gets the same effect without reading code: the callee's autorelease is
+// marked, and when the caller retains that same object while it is still
+// the newest entry of this thread's pool, the entry is taken back and the
+// retain skipped (the reference passes from the pool to the caller).
+public extern "C" u64 quasar_objc_autoreleaseReturnValue(u64 o) {
+    u64 r = quasar_objc_autorelease(o);
+    memory.mark_returned(o);
+    return r;
+}
+public extern "C" u64 quasar_objc_retainAutoreleaseReturnValue(u64 o) {
+    return quasar_objc_autoreleaseReturnValue(quasar_objc_retain(o));
+}
+public extern "C" u64 quasar_objc_retainAutoreleasedReturnValue(u64 o) {
+    if (memory.take_returned(o)) return o;
+    return quasar_objc_retain(o);
+}
+public extern "C" u64 quasar_objc_claimAutoreleasedReturnValue(u64 o) { return quasar_objc_retainAutoreleasedReturnValue(o); }
+// The caller does not keep the result: when the handover applies, the
+// reference it would have taken is dropped at once.
+public extern "C" u64 quasar_objc_unsafeClaimAutoreleasedReturnValue(u64 o) {
+    if (memory.take_returned(o)) quasar_objc_release(o);
+    return o;
+}
 
 public extern "C" void quasar_objc_storeStrong(u64 slot, u64 v) {
     u64 old = classes.rd(slot);

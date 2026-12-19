@@ -1,0 +1,19 @@
+counters: 11 12 101 13
+adder: 42
+captured object: 42, live 1
+after release: live 0
+shared: 5 5
+__block object: 3, live 1
+__block object released: live 0
+weak capture: 9, after release -1
+block capturing a block: 10
+global block: 144, class __NSGlobalBlock__
+heap block class __NSMallocBlock__, kind of NSObject 1
+literal class __NSMallocBlock__
+copy property: 4, class __NSMallocBlock__
+copy of a heap block is itself: 1
+weak block while held: 1
+weak block after: nil
+__block object read: 4, live 1
+__block object freed with its blocks: live 0
+live at exit: 0
