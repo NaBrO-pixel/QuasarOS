@@ -1,0 +1,220 @@
+#!/bin/sh
+# Objective-C runtime tests: runtime.sh QUASAR WORKDIR
+# (docs/OBJC_RUNTIME.md §7, milestone O2).
+#
+# Builds the Objective-C programs in programs/ with clang and LLVM's
+# ld64.lld for macOS 11 (some also for 10.13 and 14), against stand-in
+# libraries carrying the install names of libSystem and libobjc (no Apple
+# SDK, header or binary: the stand-ins are generated C whose bodies never
+# run, since Quasar serves both install names). Each program runs under
+# `quasar run`, linked with dyld-info fixups and with chained fixups; its
+# output and exit status are checked against expected/. The programs make
+# objects with class_createInstance (programs/rt.h): there is no NSObject
+# before milestone O3.
+#
+# Negative cases: unknown selectors and @throw end the program with
+# macOS's messages and SIGABRT (134); an import that comes with a later
+# milestone (objc_alloc) is refused at load (5); damaged metadata (7),
+# garbage-collected images (5), Swift images (5) and a superclass that is
+# not a class (5) are refused.
+#
+# Needs clang, ld64.lld, llvm-nm and llvm-objdump (LLVM 18 names are tried
+# first) on an x86_64 host; without them it prints SKIP and exits 0.
+set -u
+Q=$1
+W=$2
+HERE=$(cd "$(dirname "$0")" && pwd)
+INCLUDE=$(cd "$HERE/../../include" && pwd)
+pass=0
+fail=0
+
+tool() {
+    for n in "$1-18" "$1"; do
+        if command -v "$n" >/dev/null 2>&1; then echo "$n"; return 0; fi
+    done
+    return 1
+}
+CLANG=$(tool clang) && LD=$(tool ld64.lld) && NM=$(tool llvm-nm) && OBJDUMP=$(tool llvm-objdump) || {
+    echo "SKIP: Objective-C runtime tests need clang, ld64.lld, llvm-nm and llvm-objdump"
+    exit 0
+}
+if [ "$(uname -m)" != x86_64 ]; then
+    echo "SKIP: Objective-C runtime tests need an x86_64 host"
+    exit 0
+fi
+
+case $Q in /*) ;; *) Q=$(pwd)/$Q ;; esac
+rm -rf "$W"
+mkdir -p "$W"
+cd "$W" || exit 1
+
+ok() { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); echo "FAIL: $*"; }
+build() {
+    "$@" >build.log 2>&1 || { echo "FAIL: fixture build: $*"; cat build.log; exit 1; }
+}
+
+# expect NAME STATUS FILE -- COMMAND...: the command exits with STATUS and
+# prints FILE (stdout and stderr together); when FILE has lines starting
+# with "~", each of those is a fixed string that must appear instead.
+expect() {
+    name=$1 want=$2 file=$3
+    shift 4
+    "$@" >out.txt 2>&1
+    got=$?
+    if [ "$got" -ne "$want" ]; then
+        bad "$name: status $got, want $want"
+        sed 's/^/  | /' out.txt | head -20
+        return
+    fi
+    if grep -q '^~' "$file"; then
+        miss=0
+        while IFS= read -r line; do
+            case $line in "~"*) grep -qF -- "${line#\~}" out.txt || { miss=1; echo "  missing: ${line#\~}"; } ;; esac
+        done <"$file"
+        if [ $miss -eq 0 ]; then ok; else bad "$name: output"; sed 's/^/  | /' out.txt | head -20; fi
+    elif cmp -s "$file" out.txt; then
+        ok
+    else
+        bad "$name: output differs"
+        diff "$file" out.txt | head -20
+    fi
+}
+
+P=$HERE/programs
+E=$HERE/expected
+FLAGS="-fobjc-runtime=macosx-11.0 -fno-objc-convert-messages-to-runtime-calls -O1 -ffreestanding -fno-builtin -Wall -Werror -I$INCLUDE -I$P"
+cc() {   # cc TARGET SOURCE OBJECT [FLAGS...]
+    t=$1 s=$2 o=$3
+    shift 3
+    build "$CLANG" -target "x86_64-apple-macos$t" $FLAGS "$@" -c "$s" -o "$o"
+}
+
+# ---- programs and their stand-in libraries ----------------------------------------
+
+PROGRAMS="basic order returns capi threads unknown throw"
+for n in $PROGRAMS; do cc 11 "$P/$n.m" "$n.o"; done
+cc 10.13 "$P/basic.m" basic-10.13.o
+cc 14 "$P/basic.m" basic-14.o
+cc 11 "$P/base.m" base-v1.o
+cc 11 "$P/base.m" base-v2.o -DBIG
+cc 11 "$P/slide.m" slide.o
+# Without -fno-objc-convert-messages-to-runtime-calls: imports objc_alloc.
+build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -O1 -ffreestanding -I"$INCLUDE" -I"$P" -c "$P/alloc.m" -o alloc.o
+
+# libobjc's names go to the libobjc stand-in, the classes of base.m to
+# libbase, the rest to libSystem.
+$NM -u ./*.o 2>/dev/null | awk 'NF == 1 || NF == 2 { print $NF }' | grep '^_' | grep -v '^_OBJC_' | sort -u >undefined.txt
+grep -E '^_(objc_|sel_|class_|object_|method_|protocol_|ivar_)|^__objc_|^___objc_' undefined.txt >objc-names.txt
+grep -vxF -f objc-names.txt undefined.txt >system-names.txt
+stub() {   # stub NAMES FILE: C definitions of the names
+    : >"$2"
+    i=0
+    while read -r s; do
+        case $s in
+            __objc_empty_cache|___stderrp|___stdoutp|___stdinp) echo "char d$i[64] __asm__(\"$s\");" >>"$2" ;;
+            *) echo "void f$i(void) __asm__(\"$s\"); void f$i(void) {}" >>"$2" ;;
+        esac
+        i=$((i + 1))
+    done <"$1"
+}
+stub objc-names.txt objc.c
+stub system-names.txt system.c
+echo 'void stub_binder(void) __asm__("dyld_stub_binder"); void stub_binder(void) {}' >>system.c
+LINK="$LD -arch x86_64 -platform_version macos 11.0 11.0"
+lib() {   # lib NAME INSTALL_NAME OBJECT...
+    n=$1 i=$2
+    shift 2
+    build $LINK -dylib -install_name "$i" "$@" -o "$n.dylib"
+}
+build "$CLANG" -target x86_64-apple-macos11 -w -c objc.c -o objc-stub.o
+build "$CLANG" -target x86_64-apple-macos11 -w -c system.c -o system-stub.o
+lib objc /usr/lib/libobjc.A.dylib objc-stub.o
+lib system /usr/lib/libSystem.B.dylib system-stub.o
+lib base-v1 @executable_path/libbase.dylib base-v1.o objc.dylib system.dylib
+lib base-v2 @executable_path/libbase.dylib base-v2.o objc.dylib system.dylib
+
+for n in $PROGRAMS alloc; do
+    build $LINK "$n.o" objc.dylib system.dylib -o "$n"
+    build $LINK -fixup_chains "$n.o" objc.dylib system.dylib -o "$n-chained"
+done
+build $LD -arch x86_64 -platform_version macos 10.13 10.13 basic-10.13.o objc.dylib system.dylib -o basic-10.13
+build $LD -arch x86_64 -platform_version macos 14.0 14.0 basic-14.o objc.dylib system.dylib -o basic-14
+mkdir v1 v2
+build $LINK slide.o base-v1.dylib objc.dylib system.dylib -o v1/slide
+build $LINK -fixup_chains slide.o base-v1.dylib objc.dylib system.dylib -o v1/slide-chained
+cp v1/slide v1/slide-chained v2/
+cp base-v1.dylib v1/libbase.dylib
+cp base-v2.dylib v2/libbase.dylib
+# A libbase whose class symbols are plain data: Sub's superclass is then
+# not a class.
+cat >fake-base.c <<'CEOF'
+char base[40] __asm__("_OBJC_CLASS_$_Base");
+char base_meta[40] __asm__("_OBJC_METACLASS_$_Base");
+char root_meta[40] __asm__("_OBJC_METACLASS_$_Root");
+CEOF
+build "$CLANG" -target x86_64-apple-macos11 -c fake-base.c -o fake-base.o
+mkdir v3
+lib v3/libbase @executable_path/libbase.dylib fake-base.o
+cp v1/slide v3/
+
+# ---- running them -------------------------------------------------------------------
+
+for v in "" -chained; do
+    expect "basic$v" 0 "$E/basic.txt" -- "$Q" run "./basic$v"
+    expect "order$v" 0 "$E/order.txt" -- "$Q" run "./order$v"
+    expect "returns$v" 0 "$E/returns.txt" -- "$Q" run "./returns$v"
+    expect "capi$v" 0 "$E/capi.txt" -- "$Q" run "./capi$v"
+    expect "threads$v" 0 "$E/threads.txt" -- "$Q" run "./threads$v"
+    expect "slide-v1$v" 0 "$E/slide-v1.txt" -- "$Q" run "./v1/slide$v"
+    expect "slide-v2$v" 0 "$E/slide-v2.txt" -- "$Q" run "./v2/slide$v"
+    expect "unknown-instance$v" 134 "$E/unknown-instance.txt" -- sh -c "exec '$Q' run ./unknown$v i 2>&1"
+    expect "unknown-class$v" 134 "$E/unknown-class.txt" -- sh -c "exec '$Q' run ./unknown$v c 2>&1"
+    expect "throw$v" 134 "$E/throw.txt" -- sh -c "exec '$Q' run ./throw$v 2>&1"
+    expect "alloc$v" 5 "$E/alloc.txt" -- "$Q" run "./alloc$v"
+done
+expect basic-10.13 0 "$E/basic.txt" -- "$Q" run ./basic-10.13
+expect basic-14 0 "$E/basic.txt" -- "$Q" run ./basic-14
+# The threads program again, a few times: an ordering problem may not show
+# on every run.
+for k in 1 2 3 4 5; do
+    expect "threads (run $k)" 0 "$E/threads.txt" -- "$Q" run ./threads
+done
+
+# quasar deps names the runtime.
+"$Q" deps ./basic >deps.txt 2>&1
+if grep -qF "needs /usr/lib/libobjc.A.dylib: Quasar's Objective-C runtime" deps.txt &&
+   grep -qF "_objc_msgSend  libobjc (Quasar)" deps.txt; then ok; else bad "deps: libobjc"; sed 's/^/  | /' deps.txt | head -20; fi
+
+# ---- damaged and unsupported images ----------------------------------------------------
+
+# The file offset of section NAME of FILE.
+section_offset() {
+    "$OBJDUMP" --macho --private-headers "$1" |
+        awk -v s="$2" '$1 == "sectname" && $2 == s { f = 1 } f && $1 == "offset" { print $2; exit }'
+}
+# poke FILE OFFSET HEXBYTES: writes the bytes at OFFSET.
+poke() {
+    printf "$(echo "$3" | sed 's/../& /g' | awk '{ h = "0123456789abcdef"; for (i = 1; i <= NF; i++) printf "\\%03o", (index(h, substr($i, 1, 1)) - 1) * 16 + index(h, substr($i, 2, 1)) - 1 }')" |
+        dd of="$1" bs=1 seek="$2" conv=notrunc 2>/dev/null
+}
+printf '~Objective-C metadata\n~lies outside\n' >bad-classlist.txt
+cp basic bad-classlist
+poke bad-classlist "$(section_offset bad-classlist __objc_classlist)" efbeadde00000000
+expect bad-classlist 7 bad-classlist.txt -- "$Q" run ./bad-classlist
+
+printf '~the superclass of Sub is not an Objective-C class Quasar knows\n' >fake-base.txt
+expect fake-base 5 fake-base.txt -- "$Q" run ./v3/slide
+
+printf '~garbage collection\n' >gc.txt
+cp basic gc
+poke gc $(($(section_offset gc __objc_imageinfo) + 4)) 02000000
+expect gc 5 gc.txt -- "$Q" run ./gc
+
+printf '~Swift\n' >swift.txt
+cp basic swift
+poke swift $(($(section_offset swift __objc_imageinfo) + 4)) 00050000
+expect swift 5 swift.txt -- "$Q" run ./swift
+
+echo "Objective-C runtime tests: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

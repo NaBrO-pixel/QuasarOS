@@ -3,9 +3,9 @@
 Status: **initial subsets**. Quasar serves small, tested parts of
 CoreFoundation, Foundation, CoreGraphics and AppKit to x86_64 Mach-O
 programs under `quasar run`. These are C-callable APIs only. Objective-C
-classes (`NSString`, `NSWindow` and the rest) are not available: they need
-the Objective-C runtime, which is investigated in OBJC_RUNTIME.md and not
-implemented. No Apple code, header, binary or asset is used. Everything
+classes (`NSString`, `NSWindow` and the rest) are not available: the
+Objective-C runtime (OBJC_RUNTIME.md §7) runs classes and messages, but
+NSObject and the Foundation classes are later milestones (O3, O5). No Apple code, header, binary or asset is used. Everything
 here is written in NovaC from Apple's public API documentation and checked
 against the behaviour that documentation describes.
 
@@ -211,7 +211,8 @@ caller-provided or Quasar-allocated memory.
 
 Only `NSBeep`. It writes BEL to standard error when that is a terminal.
 Every AppKit class, and so every window, menu, view and event, needs the
-Objective-C runtime and a window-system backend. Neither exists yet.
+NSObject and the Foundation classes (OBJC_RUNTIME.md §7, O3 and O5) and a
+window-system backend. Neither exists yet.
 Programs that import any other AppKit symbol are refused with the list of
 missing symbols.
 
@@ -287,5 +288,5 @@ through a hidden pointer.
     - `CFRelease(NULL)` stops with the message and status 134;
     - a program importing `_CFURLGetString` is refused (status 5), and
       `quasar deps` marks the import `MISSING`;
-    - an Objective-C program is refused with a pointer to
-      OBJC_RUNTIME.md.
+    - an Objective-C root class with a class method (`objc-class`) runs
+      and exits 42 (the runtime's own tests are `tests/objc/runtime.sh`).

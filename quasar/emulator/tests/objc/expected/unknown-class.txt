@@ -1,0 +1,3 @@
+~before
+~+[Thing frobnicate]: unrecognized selector sent to class 0x
+~*** Terminating app due to uncaught exception 'NSInvalidArgumentException', reason: '+[Thing frobnicate]: unrecognized selector sent to class 0x

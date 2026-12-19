@@ -38,6 +38,10 @@ void print_found(const image.Process& p, u32 idx, const image.Import& im) {
             io.println("    {}  {} (Quasar)", im->name, frameworks.name(image.framework_of(d)));
             return;
         }
+        if (d == image.DEP_LIBOBJC) {
+            io.println("    {}  libobjc (Quasar)", im->name);
+            return;
+        }
         if (libsystem.provider(im->name) is some(v)) {
             io.println("    {}  libSystem ({})", im->name, v);
             return;
@@ -89,6 +93,8 @@ public result<i32, error.Error> run(str path) {
                 io.println("  needs {}{}: Quasar's libSystem subset", name, weak);
             } else if (image.is_framework_dep(d)) {
                 io.println("  needs {}{}: Quasar's {} subset", name, weak, frameworks.name(image.framework_of(d)));
+            } else if (d == image.DEP_LIBOBJC) {
+                io.println("  needs {}{}: Quasar's Objective-C runtime", name, weak);
             } else if (d == image.DEP_MISSING) {
                 io.println("  needs {}{}: not found (its symbols resolve to 0)", name, weak);
             } else {

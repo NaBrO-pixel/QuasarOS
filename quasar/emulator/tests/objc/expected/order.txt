@@ -1,0 +1,12 @@
++load A
++load B
++load A (Late)
+constructor
+main
++initialize A (self A)
++initialize B
+hello B
+hello B
++initialize A (self C)
+hello C
+hello A

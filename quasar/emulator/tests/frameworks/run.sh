@@ -134,7 +134,7 @@ cat cf.c foundation.c >foundation-all.c
 lib foundation-all $FW/Foundation.framework/Versions/C/Foundation
 build $LINK foundation.o foundation-all.dylib appkit.dylib system.dylib -o foundation-only
 
-# Objective-C metadata: refused until there is an Objective-C runtime.
+# An Objective-C class (docs/OBJC_RUNTIME.md, milestone O2).
 build $CLANG -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -c "$HERE/programs/objc-class.m" -o objc-class.o
 build $LINK objc-class.o system.dylib -o objc-class -undefined dynamic_lookup
 
@@ -153,7 +153,7 @@ for v in "" -chained; do
 done
 expect foundation-reexports-cf 0 "$E/foundation.txt" -- "$Q" run ./foundation-only
 expect deps-frameworks 0 "$E/deps-frameworks.txt" -- "$Q" deps ./foundation-only
-expect objc-refused 5 "$E/objc-refused.txt" -- "$Q" run ./objc-class
+expect objc-class 42 "$E/objc-class.txt" -- "$Q" run ./objc-class
 
 echo "framework tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

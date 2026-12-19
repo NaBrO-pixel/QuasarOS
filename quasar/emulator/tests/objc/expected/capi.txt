@@ -1,0 +1,20 @@
+selectors: registered 1, uid 1, name f:
+class Thing; missing 1; meta 0 1; metaclass by name 1; superclass Root; size 8
+f 101
+add existing f: 0
+add h: 1, responds 1 0
+h 10
+replaced f (old one returned 1): f 2
+restored f: 101
+exchanged: f 201, g 101
+set g: 6, previous was the original f 1
+method f: name 1, types q24@0:8q16, implementation 1
+class method create found 1, instance method create found 0
+method list: 3 methods, f: g: h: among them 3, ends with 0 1
+resolved: 42 2 42 after 2 resolutions
+pair: made 1, name taken 1
+ivars: x 1, y 1, x again 0
+before registering: found by name 0
+after: found 1, ivar after registering 0, size 20, offsets 8 16, ivar y
+point: sum 42, inherited f 201, class Point3, super Thing
+class list: 4 classes (at least 4: 1), Thing and Point3 in it 2

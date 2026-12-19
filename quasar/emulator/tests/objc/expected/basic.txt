@@ -1,0 +1,11 @@
+creature says ... on 4 legs
+dog says woof on 4 legs
+bird says tweet on 2 legs
+hello from dog (super: creature)
+kinds: Animal, Dog, Bird (from a category)
+weight 2.5, pair 1 2
+Dog adopts Greeter 1, Animal adopts Greeter 0, Animal adopts Named 1
+Greeter includes Named 1, Named includes Greeter 0
+protocol Greeter found by name: 1
+classes: Dog < Animal < Root; Bird's class is Bird
+nil: 0 0 0 0 1

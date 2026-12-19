@@ -76,8 +76,9 @@ the rest of QuasarOS.
 - **Not yet:**
   - Only small programs within the subsets in `docs/LOADING.md`,
     `docs/RUNTIME.md` and `docs/FRAMEWORKS.md` run. Quasar cannot run
-    macOS applications: there is no Objective-C runtime, so no Foundation
-    or AppKit class, and no window system.
+    macOS applications. The Objective-C runtime runs programs' own classes
+    and messages (docs/OBJC_RUNTIME.md §7.5), but there is no NSObject,
+    Foundation or AppKit class yet, and no window system.
 - **Integration (after Phase 8):** the emulator installs with
   `make install` ([docs/INSTALL.md](docs/INSTALL.md)), and QuasarOS packages
   it for Debian 13 (`../../docs/INTEGRATION.md`). `quasar list` and
@@ -114,6 +115,7 @@ The `make` targets:
 | `make framework-test` | builds C programs against `include/` with clang and ld64.lld and runs them under `quasar run` with Quasar's frameworks; prints SKIP if those tools are missing |
 | `make run-test` | builds small Mach-O programs with clang and ld64.lld and runs them under `quasar run`; prints SKIP if those tools are missing |
 | `make macho-test` | builds Mach-O fixtures with clang and ld64.lld and compares `quasar inspect` with llvm-objdump and llvm-nm; prints SKIP if those tools are missing |
+| `make objc-runtime-test` | builds Objective-C programs with clang and ld64.lld and runs them under `quasar run` (classes, messages, `+load`/`+initialize`, the C runtime functions, threads, unknown selectors); prints SKIP if those tools are missing |
 | `make objc-test` | builds Objective-C fixtures with clang and ld64.lld and checks `quasar inspect --objc` against their source and llvm-objdump; prints SKIP if those tools are missing |
 | `make repro-check` | builds twice in separate directories and compares the binaries |
 | `make clean` | removes `build/out/` |

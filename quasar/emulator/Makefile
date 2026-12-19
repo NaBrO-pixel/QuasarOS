@@ -32,11 +32,11 @@ NC := $(NCC) -Werror $(NCFLAGS) --module-path $(ROOT) --module-path $(GEN)
 # glibc's libm: CoreGraphics' rotations (sin, cos) and rounding.
 LIBS := -lm
 
-SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime $(HERE)/libraries $(HERE)/graphics $(HERE)/cocoa -name '*.nc')
-UNIT_TESTS := text error_log config host macho objc regions memory cpu trap loader registry runtime frameworks sdk
+SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime $(HERE)/libraries $(HERE)/graphics $(HERE)/cocoa $(HERE)/objc -name '*.nc')
+UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: install install-emulator install-sdk install-test all test unit-test interop-test cli-test macho-test objc-test run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
+.PHONY: install install-emulator install-sdk install-test all test unit-test interop-test cli-test macho-test objc-test objc-runtime-test run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
 	validate validate-suite coverage
 
 all: $(OUT)/quasar
@@ -83,6 +83,9 @@ macho-test: $(OUT)/quasar
 
 objc-test: $(OUT)/quasar
 	sh $(HERE)/tests/objc/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/objc)
+
+objc-runtime-test: $(OUT)/quasar
+	sh $(HERE)/tests/objc/runtime.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/objc-runtime)
 
 # Builds small x86_64 Mach-O programs the same way and runs them under
 # `quasar run` (prints SKIP without the tools or on a non-x86_64 host).
@@ -138,7 +141,7 @@ sdk-test: sdk
 framework-test: $(OUT)/quasar
 	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
 
-test: unit-test interop-test cli-test macho-test objc-test run-test apps-test framework-test sdk-test install-test
+test: unit-test interop-test cli-test macho-test objc-test objc-runtime-test run-test apps-test framework-test sdk-test install-test
 
 # A scratch install under $(OUT)/install-test (tests/install/run.sh).
 install-test: $(OUT)/quasar sdk

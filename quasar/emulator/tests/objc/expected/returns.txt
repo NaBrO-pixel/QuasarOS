@@ -1,0 +1,9 @@
+pair 5 6; point 1.5 3; mixed 10 2.5
+big 7 8 9 10; class big 2 4 6 8
+half 4.5; third 3; long double 4.5
+complex long double 2 -2
+sum 385; dsum 192.5
+mix 1038
+variadic 12
+super: big 7 8 9 1010; class big -2 8; long double 5.5; half 104.5
+nil: 0 0; 0 0; 0 0; 0 0; 0 0 0

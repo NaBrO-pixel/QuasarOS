@@ -59,13 +59,13 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 
 | Library | Install name |
 |---|---|
-| libSystem (244 symbols) | `/usr/lib/libSystem.B.dylib` |
+| libSystem (245 symbols) | `/usr/lib/libSystem.B.dylib` |
 | CoreFoundation | `/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation` |
 | Foundation (re-exports CoreFoundation) | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` |
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` |
 
-In all, 466 symbols. `quasar sdk info` prints the count for each library.
+In all, 467 symbols. `quasar sdk info` prints the count for each library.
 
 - **Text stubs.** The stubs are TAPI v4 `.tbd` files that ld64.lld reads.
   They are generated from the tables `quasar run` resolves symbols with:
@@ -97,7 +97,7 @@ In all, 466 symbols. `quasar sdk info` prints the count for each library.
 **C headers.**
 
 - The framework headers declare exactly the functions in FRAMEWORKS.md.
-- The libSystem headers declare 126 of the subset's 244 names: the
+- The libSystem headers declare 126 of the subset's 245 names: the
   commonly used parts of stdio, stdlib, string, math, errno, fcntl
   and unistd.
   - Not declared, though callable: the pthread, signal, stat, dirent,

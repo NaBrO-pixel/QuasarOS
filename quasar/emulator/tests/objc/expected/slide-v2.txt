@@ -1,0 +1,1 @@
+base 321, mine 7, size 40

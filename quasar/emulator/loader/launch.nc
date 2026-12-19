@@ -8,8 +8,9 @@
 //   onto that stack;
 // - a thread-specific-data page whose first slot points to itself, as
 //   the %gs base;
-// - the initializers of every image (dependencies first), called as
-//   initializer(argc, argv, envp, apple, NULL);
+// - for every image (dependencies first): the +load methods of its
+//   Objective-C classes and categories (objc.images), then its
+//   initializers, called as initializer(argc, argv, envp, apple, NULL);
 // - main(argc, argv, envp, apple); its return value is the exit status.
 //
 // The runtime (docs/RUNTIME.md) is set up first: the process state behind
@@ -28,6 +29,7 @@ import emulator.memory.regions;
 import emulator.memory.space;
 import emulator.system.host;
 import emulator.loader.image;
+import emulator.objc.images;
 import emulator.runtime.syscalls;
 import emulator.runtime.sysinfo;
 import emulator.runtime.threads;
@@ -177,6 +179,21 @@ result<void, error.Error> run_initializer(u64 ctx, u64 fnp) {
     return ok();
 }
 
+result<void, error.Error> run_load(u64 ctx, u64 imp, u64 cls) {
+    unsafe {
+        Runner& r = &mut *ptr_from_addr::<Runner>(usize(ctx));
+        u64[6] a = {cls, images.sel_load(), 0, 0, 0, 0};
+        log.trace("calling +load 0x{:x} of class 0x{:x}", imp, cls);
+        r->calls++;
+        auto res = guest.call(imp, &a, r->st.sp);
+        if (res is err(f)) {
+            r->status = crashed(&*r->p, f, "a +load method");
+            return err(error.make(error.Kind.Check, "+load crashed"));
+        }
+    }
+    return ok();
+}
+
 // Loads the executable at path and runs it with argv[0] = path and then
 // args; returns its exit status.
 public result<i32, error.Error> run(str path, slice<const str<'static>> args) {
@@ -208,6 +225,11 @@ public result<i32, error.Error> run(str path, slice<const str<'static>> args) {
     u32[16] order = {};
     u32 n = image.init_order(&p, &mut order);
     for (u32 k = 0; k < n; k++) {
+        auto loaded = images.loads(p.images[order[k]].header, u64(addr(&mut r)), run_load);
+        if (loaded is err(e)) {
+            if (r.status != 0) return ok(r.status);
+            return err(e);
+        }
         auto ran = image.initializers(&p.images[order[k]], u64(addr(&mut r)), run_initializer);
         if (ran is err(e)) {
             if (r.status != 0) return ok(r.status);
@@ -215,7 +237,7 @@ public result<i32, error.Error> run(str path, slice<const str<'static>> args) {
         }
     }
     u64 entry = p.images[0].header + p.images[0].entryoff;
-    log.debug("{} initializers run; entering main at 0x{:x}", r.calls, entry);
+    log.debug("{} +load methods and initializers run; entering main at 0x{:x}", r.calls, entry);
     u64[6] a = {st.argc, st.argv, st.envp, st.apple, 0, 0};
     auto res = guest.call(entry, &a, st.sp);
     if (res is err(f)) {

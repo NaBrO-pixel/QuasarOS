@@ -5,7 +5,7 @@
 // resolves, and the count equals libsystem.count()).
 @mode(controlled) module emulator.loader.libsystem_names;
 
-public constexpr u32 COUNT = 244;
+public constexpr u32 COUNT = 245;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -253,6 +253,7 @@ public str<'static> name(u32 i) {
         case 241: return "_mach_absolute_time";
         case 242: return "_mach_continuous_time";
         case 243: return "_mach_timebase_info";
+        case 244: return "__Unwind_Resume";
         default: return "";
     }
 }

@@ -19,6 +19,8 @@
 import core.ffi;
 import emulator.core.text;
 import emulator.loader.shims;
+import emulator.libraries.cf.base;
+import emulator.objc.dispatch;
 import emulator.runtime.symbols;
 
 extern "C" {
@@ -154,8 +156,9 @@ static u64 STACK_GUARD = 0;
 
 public bool is_libsystem(str name) { return text.equals(name, install_name()); }
 
-// The table, the runtime shims, ___stack_chk_guard and _atexit.
-public u32 count() { return N + symbols.COUNT + 2; }
+// The table, the runtime shims, ___stack_chk_guard, _atexit and
+// __Unwind_Resume.
+public u32 count() { return N + symbols.COUNT + 3; }
 
 // The address of the Darwin symbol name in Quasar's libSystem subset.
 public optional<u64> resolve(str name) {
@@ -169,6 +172,9 @@ public optional<u64> resolve(str name) {
             return some(u64(addr(&mut STACK_GUARD)));
         }
     }
+    // Reached only while an exception unwinds, which Quasar cannot do yet
+    // (docs/OBJC_RUNTIME.md OD-7): it stops the program with a message.
+    if (text.equals(name, "__Unwind_Resume")) return some(base.fn_addr(dispatch.quasar_objc_unwind_resume));
     if (shims.address(name) is some(a)) return some(a);
     if (symbols.lookup(name) is some(a)) return some(a);
     if (host_name(name) is some(host)) {
@@ -189,6 +195,7 @@ public optional<u64> resolve(str name) {
 // "glibc" (bound directly), or none.
 public optional<str<'static>> provider(str name) {
     if (text.equals(name, "___stack_chk_guard") || shims.address(name).is_some()) return some("Quasar");
+    if (text.equals(name, "__Unwind_Resume")) return some("Quasar: stops the program, exceptions are not unwound yet");
     if (text.equals(name, "dyld_stub_binder")) return some("Quasar: never called, binding is done at load");
     if (symbols.lookup(name).is_some()) return some("Quasar runtime");
     if (host_name(name).is_some() && resolve(name).is_some()) return some("glibc");

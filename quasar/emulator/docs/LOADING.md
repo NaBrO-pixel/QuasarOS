@@ -102,12 +102,22 @@ images and 32 dependencies per image are supported.
   to the message limit) with status 5, so the report shows everything the
   program needs and Quasar lacks.
 
+### Objective-C
+
+Images with Objective-C metadata (`__objc_*` sections) are loaded, and
+`/usr/lib/libobjc.A.dylib` is served by Quasar's runtime
+(OBJC_RUNTIME.md §7). After all fixups and before the protections are
+set, each image's metadata is checked and registered with the runtime,
+dependencies first. Before an image's initializers run, its `+load`
+methods do.
+
 ### Refused content
 
 | Content | Why |
 |---|---|
 | thread-local variables (`S_THREAD_LOCAL_*` sections) | Darwin TLV descriptors need `_tlv_bootstrap` and per-thread storage (not done yet; RUNTIME.md §12) |
-| Objective-C metadata (`__objc_*` sections, `__OBJC` segment) | needs the Objective-C runtime (investigated in OBJC_RUNTIME.md, not implemented) |
+| the old Objective-C runtime's `__OBJC` segment | 32-bit macOS only; not supported (OBJC_RUNTIME.md) |
+| Objective-C metadata that is damaged, or built for garbage collection or with Swift | status 7, or 5 (OBJC_RUNTIME.md §7.5) |
 | Swift metadata (`__swift*` sections) | needs the Swift runtime; not scheduled |
 
 ### Start-up

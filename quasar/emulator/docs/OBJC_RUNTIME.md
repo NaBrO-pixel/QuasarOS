@@ -1,9 +1,11 @@
 # Objective-C runtime: requirements and decision (Phase 6 investigation)
 
-Status: **planned, not implemented.** `quasar run` refuses programs
-that contain Objective-C metadata, with status 5 and a pointer to this
-file. §1–§6 are the Phase 6 investigation; §7 is the implementation plan
-(2026-12-19), milestones O1–O7. O1 (the metadata reader) is done (§7.5).
+Status: **in progress.** O1 (the metadata reader) is done, and O2
+(classes and messages) is implemented except the assembly method cache
+and the SDK's libobjc stubs (§7.5). `quasar run` runs programs whose
+classes are their own: there is no `NSObject` before O3 and no Foundation
+class before O5. §1–§6 are the Phase 6 investigation; §7 is the
+implementation plan (2026-12-19), milestones O1–O7.
 
 This file records:
 
@@ -418,3 +420,76 @@ application runs and is tested.
   fixups (O2 decides whether the runtime uses these readers on memory or
   the layouts only); `__objc_catlist2`; the shared cache's forms (direct
   selectors, preoptimized lists), which do not occur in files.
+
+**O2, classes and messages: implemented except the cache fast path
+(2026-12-19).**
+- `objc/` (NovaC; the message senders are module assembly, LD-003):
+  - `classes.nc`: the tables, under one lock. A selector is the address
+    of the first copy of its name seen. A class's runtime state is a
+    host structure that its two cache words point to (OD-3): method table
+    (categories' methods override the class's), lookup cache, flags,
+    sizes, protocols, `+initialize` state. Every method-table change
+    empties every cache.
+  - `images.nc`: registration of one image. Its metadata is first read in
+    full with the O1 reader, so damaged metadata stops the load with
+    status 7, and garbage-collected or Swift images with status 5. Then
+    in memory: selector references uniqued in place, protocols
+    registered, classes realized (superclass first, also across images;
+    metaclasses), ivar offsets slid when a superclass from another image
+    has grown (a superclass must be a registered class or one the image
+    lists), categories attached, `+load` methods queued (classes in
+    `__objc_nlclslist` order, each after its superclass, then categories).
+  - `dispatch.nc`: `objc_msgSend`, `_stret`, `_fpret`, `_fp2ret`,
+    `objc_msgSendSuper`, `objc_msgSendSuper2` and their `_stret` forms
+    (OD-5 steps 1, 2 and 5: every argument register saved, the NovaC slow
+    path called). The slow path: `+initialize` (once, superclasses first,
+    other threads wait on a condition variable, the initializing thread
+    goes on), the method tables through the cache,
+    `+resolveInstanceMethod:` and `+resolveClassMethod:`, then the
+    unknown-selector stop of OD-9. `objc_exception_throw`,
+    `__objc_personality_v0` and `_Unwind_Resume` stop the program as OD-7
+    says.
+  - `api.nc`: 49 functions of `<objc/runtime.h>`: selectors, class and
+    object queries, `class_createInstance`, adding, replacing and
+    exchanging methods, `class_copyMethodList`, the class list,
+    protocols, ivars, `objc_allocateClassPair`, `class_addIvar`,
+    `objc_registerClassPair`, `objc_disposeClassPair`.
+  - `libobjc.nc`: the 58 symbols of `/usr/lib/libobjc.A.dylib`, which the
+    loader serves like libSystem (`quasar deps` shows "Quasar's
+    Objective-C runtime"). `_Unwind_Resume` joined the libSystem subset
+    (245 names).
+- The loader accepts `__objc_*` sections, registers each image after its
+  fixups and before its protections (dependencies first), and runs an
+  image's `+load` methods before its initializers. The old runtime's
+  `__OBJC` segment and Swift sections are still refused.
+- **Tests:** `test_objcrt` 54 (the tables and the C functions in host
+  memory); `tests/objc/runtime.sh` 34 (`make objc-runtime-test`, part of
+  `make test`): inheritance, categories (adding and replacing), `super`,
+  class methods, protocols, nil receivers, `+load` and `+initialize`
+  order, returns in every register class and in memory with their super
+  forms, 10 integer and 10 floating-point arguments, a structure on the
+  stack, a variadic method, the C functions (including resolution and a
+  class made at run time), 4 threads messaging while one adds methods,
+  ivar sliding across a dylib, unknown selectors to an instance and to a
+  class (macOS's two lines, status 134), `@throw` (134), an `objc_alloc`
+  import refused (5), damaged, garbage-collected and Swift images (7, 5,
+  5), and a superclass that is not a class (5); both fixup encodings, and macOS 10.13 and 14 builds. The
+  programs make objects with `class_createInstance`: there is no
+  `NSObject` yet. `objc-class` now runs and exits 42. Against `/bin/true`
+  and `/bin/false` the runtime tests failed all of their checks (33
+  of 33 for both; 34 of 34 for `/bin/true` after the superclass check was
+  added). Three mutants of the
+  runtime were caught: no ivar sliding (2 failures), no waiting for
+  another thread's `+initialize` and no superclass-first `+load` (9).
+  The suite passed with an `-O0` build too.
+- **Found while testing:** the first `sel_registerName` before the
+  tables existed was not recorded (found by `test_objcrt`, fixed);
+  `class_replaceMethod` changed an existing method's type encoding,
+  which macOS keeps (fixed). Quasar's `printf("%p", NULL)` prints
+  `(nil)` (glibc's form) where macOS prints `0x0`: a libSystem
+  difference, not fixed here.
+- **Not done in O2 yet:** the assembly cache probe of OD-5 and its
+  measurement; the SDK's `libobjc.tbd` and headers (OD-8); `+load` of
+  classes in images that dlopen loads (Quasar has no dlopen);
+  `class_copyMethodList` and `objc_copyClassList` give the tables' order,
+  not the compiled one.

@@ -7,15 +7,16 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
 ## Summary
 
 - **Quasar cannot run macOS applications.** No graphical application,
-  Objective-C program, Swift program, C++ program or program built by
-  Apple's toolchain has been run. Objective-C classes, AppKit and a window
-  system are not implemented.
+  Swift program, C++ program or program built by Apple's toolchain has
+  been run. Objective-C programs built with clang run when their classes
+  are their own (OBJC_RUNTIME.md §7.5); NSObject, the Foundation and
+  AppKit classes and a window system are not implemented.
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
   or NovaC, built with clang and ld64.lld, either:
   - against Quasar's SDK;
   - or against the documented subsets, with a stand-in libSystem.
 
-  These programs may use the documented subsets of libSystem (244
+  These programs may use the documented subsets of libSystem (245
   symbols) and of the C interfaces of CoreFoundation, Foundation,
   CoreGraphics and AppKit (222 symbols). Within those subsets, every
   check below passes.
@@ -107,9 +108,11 @@ Each row names the tests that show it.
 
 **Applications and languages:**
 
-- Objective-C: no runtime. Programs with Objective-C metadata are refused
-  at load with status 5. Options and a recommendation are in
-  OBJC_RUNTIME.md.
+- Objective-C: classes and messages work (milestone O2 of
+  OBJC_RUNTIME.md §7), tested on programs built with clang. There is no
+  NSObject (O3), so programs that use it, `alloc` through `objc_alloc`,
+  ARC or `@synchronized` are refused at load (status 5, naming the missing
+  symbols); exceptions cannot be caught (O6).
 - AppKit beyond `NSBeep`, windows, events, drawing to a screen; Metal,
   OpenGL, CoreText, Core Animation, audio and video frameworks.
 - Swift: no runtime. Programs are refused.
@@ -240,7 +243,8 @@ test as working.
   milestones D1–D7 (`../../../docs/DESKTOP.md`). Not done: an installer,
   and publishing.
 - **Before applications can run:**
-  1. an Objective-C runtime (OBJC_RUNTIME.md);
+  1. the rest of the Objective-C runtime: NSObject, memory management,
+     exceptions (OBJC_RUNTIME.md §7, O3–O7);
   2. Foundation classes;
   3. thread-local variables;
   4. libc++;

@@ -10,13 +10,19 @@
 //   (pointer formats 2 and 6); every bind, lazy ones included, is bound at
 //   load time;
 // - dependencies: /usr/lib/libSystem.B.dylib, served by Quasar's own subset
-//   (loader.libsystem); the CoreFoundation, Foundation, CoreGraphics and
+//   (loader.libsystem); /usr/lib/libobjc.A.dylib, served by Quasar's
+//   Objective-C runtime (objc.libobjc, docs/OBJC_RUNTIME.md); the
+//   CoreFoundation, Foundation, CoreGraphics and
 //   AppKit frameworks, served by Quasar's subsets (libraries.frameworks,
 //   docs/FRAMEWORKS.md); and Mach-O dylibs found through @executable_path,
 //   @loader_path or @rpath. Other system libraries and frameworks are not
 //   available; a weak dependency that is missing is skipped;
-// - no thread-local variables, Objective-C or Swift metadata, re-exports,
-//   symbol resolvers or encrypted segments.
+// - Objective-C metadata of the modern runtime (__objc_* sections), which
+//   is registered with the runtime (objc.images) after the fixups, each
+//   image after its dependencies;
+// - no thread-local variables, metadata of the old Objective-C runtime
+//   (an __OBJC segment), Swift metadata, re-exports, symbol resolvers or
+//   encrypted segments.
 @mode(controlled) module emulator.loader.image;
 import emulator.core.error;
 import emulator.core.log;
@@ -27,6 +33,8 @@ import emulator.macho.fixups;
 import emulator.macho.format;
 import emulator.macho.parse;
 import emulator.memory.regions;
+import emulator.objc.images;
+import emulator.objc.libobjc;
 import emulator.memory.space;
 import emulator.system.mapfile;
 import emulator.loader.libsystem;
@@ -46,6 +54,7 @@ public constexpr usize PATH_MAX = 1024;
 // A dependency slot: an image index, or one of these.
 public constexpr i32 DEP_LIBSYSTEM = -1;
 public constexpr i32 DEP_MISSING = -2;   // a weak dependency that is not there
+public constexpr i32 DEP_LIBOBJC = -3;    // Quasar's Objective-C runtime
 // A framework Quasar provides: DEP_FRAMEWORK - its frameworks id.
 public constexpr i32 DEP_FRAMEWORK = -16;
 
@@ -184,7 +193,7 @@ result<bool, error.Error> locate(const Process& p, u32 li, str name, text.Fixed&
         // An install path on macOS (/usr/lib/..., /System/Library/...): only
         // libSystem and the frameworks are provided, and the caller handled them.
         return err(error.make(error.Kind.Unsupported,
-            "{} depends on {}, which Quasar does not provide (it provides subsets of {} and of the CoreFoundation, Foundation, CoreGraphics and AppKit frameworks, and loads dylibs found through @executable_path, @loader_path or @rpath)",
+            "{} depends on {}, which Quasar does not provide (it provides subsets of {}, libobjc and the CoreFoundation, Foundation, CoreGraphics and AppKit frameworks, and loads dylibs found through @executable_path, @loader_path or @rpath)",
             m->path(), name, libsystem.install_name()));
     }
     return ok(is_file(out->as_str()));
@@ -213,7 +222,7 @@ result<parse.Arch, error.Error> pick_x86_64(slice<const u8> f, str path) {
 result<void, error.Error> check_sections(slice<const u8> f, const parse.Image& im, const parse.Segment& g, str path) {
     str seg = bytes.name16(f, usize(g->name));
     if (text.starts_with(seg, "__OBJC")) {
-        return err(error.make(error.Kind.Unsupported, "{} contains Objective-C (segment {}), which needs the Objective-C runtime (not implemented yet: docs/OBJC_RUNTIME.md)", path, seg));
+        return err(error.make(error.Kind.Unsupported, "{} contains metadata of the old Objective-C runtime (segment {}), which is not supported (docs/OBJC_RUNTIME.md)", path, seg));
     }
     for (u32 i = 0; i < g->nsects; i++) {
         parse.Section s = parse.section(f, im, g, i);
@@ -221,9 +230,6 @@ result<void, error.Error> check_sections(slice<const u8> f, const parse.Image& i
         u32 t = s.flags & format.SECTION_TYPE;
         if (t == format.S_THREAD_LOCAL_REGULAR || t == format.S_THREAD_LOCAL_ZEROFILL || t == format.S_THREAD_LOCAL_VARIABLES) {
             return err(error.make(error.Kind.Unsupported, "{} uses thread-local variables (section {},{}), which are not supported yet", path, seg, name));
-        }
-        if (text.starts_with(name, "__objc_")) {
-            return err(error.make(error.Kind.Unsupported, "{} contains Objective-C metadata (section {},{}), which needs the Objective-C runtime (not implemented yet: docs/OBJC_RUNTIME.md)", path, seg, name));
         }
         if (text.starts_with(name, "__swift")) {
             return err(error.make(error.Kind.Unsupported, "{} contains Swift metadata (section {},{}), which is not supported", path, seg, name));
@@ -422,6 +428,10 @@ result<void, error.Error> link_deps(Process& p, u32 idx) {
             p->images[idx].deps[k] = DEP_LIBSYSTEM;
             continue;
         }
+        if (text.equals(name, libobjc.install_name())) {
+            p->images[idx].deps[k] = DEP_LIBOBJC;
+            continue;
+        }
         if (frameworks.find(name) is some(fw)) {
             p->images[idx].deps[k] = DEP_FRAMEWORK - i32(fw);
             continue;
@@ -474,6 +484,7 @@ public result<optional<u64>, error.Error> resolve(const Process& p, u32 idx, i64
         i32 d = m->deps[usize(ord - 1)];
         if (d == DEP_LIBSYSTEM) return ok(libsystem.resolve(name));
         if (d == DEP_MISSING) return ok(none);
+        if (d == DEP_LIBOBJC) return ok(libobjc.lookup(name));
         if (is_framework_dep(d)) return ok(frameworks.resolve(framework_of(d), name));
         return exported(p, u32(d), name);
     }
@@ -486,6 +497,7 @@ public result<optional<u64>, error.Error> resolve(const Process& p, u32 idx, i64
             if (a.is_some()) return ok(a);
         }
         if (libsystem.resolve(name) is some(a)) return ok(some(a));
+        if (libobjc.lookup(name) is some(a)) return ok(some(a));
         return ok(frameworks.any(name));
     }
     return err(error.invalid("{}: unknown special library ordinal {} for {}", m->path(), ord, name));
@@ -591,6 +603,15 @@ public result<void, error.Error> load(Process& p, str path) {
     if (main_index != 0) return err(error.make(error.Kind.Internal, "load: the process was not empty"));
     try link_deps(p, 0);
     for (u32 i = 0; i < p->count; i++) try link(p, i);
+    // Objective-C metadata, dependencies first, while the pages are still
+    // writable (the runtime rewrites selector references, ivar offsets and
+    // the classes' cache words).
+    u32[16] order = {};
+    u32 n = init_order(p, &mut order);
+    for (u32 k = 0; k < n; k++) {
+        const Image& m = &p->images[order[k]];
+        try images.register(m->file(), &m->im, m->slide, m->header, m->path());
+    }
     for (u32 i = 0; i < p->count; i++) try protect(&p->images[i]);
     log.debug("{} images, {} rebases, {} binds", p->count, p->rebases, p->binds);
     return ok();

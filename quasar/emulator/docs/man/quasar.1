@@ -16,8 +16,9 @@ CoreGraphics and AppKit, are served by Quasar's own implementation over
 glibc. No Apple code or binary is used.
 .PP
 Only small command-line programs that stay within the documented subsets
-run. Graphical applications, Objective-C, Swift and C++ programs, and
-programs built with Apple's toolchain do not run. What works and what does
+run. Objective-C programs run when their classes are their own (there is
+no NSObject or Foundation class yet). Graphical applications, Swift and
+C++ programs, and programs built with Apple's toolchain do not run. What works and what does
 not is listed in
 .IR COMPATIBILITY_REPORT.md ,
 installed with the package documentation.

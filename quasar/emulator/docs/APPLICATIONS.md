@@ -7,7 +7,8 @@ applications are installed, and which program to run for a name.
 What it does not change: Quasar still runs only command-line x86_64 Mach-O
 programs within the documented subsets (LOADING.md, RUNTIME.md,
 FRAMEWORKS.md). A graphical macOS application installed this way is listed,
-but it does not run: there is no Objective-C runtime and no window system
+but it does not run: the Objective-C runtime has no NSObject or
+Foundation classes yet (OBJC_RUNTIME.md §7) and there is no window system
 (COMPATIBILITY_REPORT.md §6).
 
 ## 1. Model
