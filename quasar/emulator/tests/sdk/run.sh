@@ -217,6 +217,8 @@ for o in -O0 -O2; do
     expect "shelter.m $o runs" 0 "$E/shelter.txt" -- "$Q" run "./shelter$o"
     builds "library.m $o" "$CC" $o -fobjc-arc -Wall -Wextra -Werror -o "library$o" "$S/objc/library.m" -framework Foundation -lobjc
     expect "library.m $o runs" 0 "$E/library.txt" -- "$Q" run "./library$o"
+    builds "tasks.m $o" "$CC" $o -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions -Wall -Wextra -Werror -o "tasks$o" "$S/objc/tasks.m" -framework Foundation -lobjc
+    expect "tasks.m $o runs" 0 "$E/tasks.txt" -- "$Q" run "./tasks$o"
 done
 # `quasar deps` agrees with what the linker recorded.
 expect "deps of a sample" 0 "$E/deps-hello.txt" -- "$Q" deps ./hello-O2
@@ -229,6 +231,10 @@ refused "missing function at link time" "undefined symbol: CFURLGetString" "$CC"
 refused "missing framework at link time" "undefined symbol: CFStringGetLength" "$CC" -o x "$S/c/hello.c" -framework CoreGraphics
 refused "unknown framework" "Metal" "$CC" -o x "$P/layout.c" -framework Metal
 refused "Objective-C without -lobjc" "objc_msgSend" "$CC" -o x "$S/objc/zoo.m"
+refused "@try with exceptions turned off" "Objective-C exceptions disabled" "$CC" -fobjc-arc -fno-objc-exceptions -c -o x.o "$S/objc/tasks.m"
+# (Without -fobjc-arc: with it, clang's Darwin driver adds -framework
+# Foundation by itself, as on macOS.)
+refused "@try without -framework Foundation" "undefined symbol: OBJC_CLASS_\$_NSException" "$CC" -o x "$S/objc/tasks.m" -lobjc
 refused "NSString without -framework Foundation" "undefined symbol: OBJC_CLASS_\$_NSString" "$CC" -o x "$P/nsstring.m" -lobjc
 builds "panic.nc" "$NC" -o panic-nc "$P/panic.nc"
 expect "panic.nc aborts" 134 "$E/panic-nc.txt" -- sh -c "exec '$Q' run ./panic-nc 2>&1"

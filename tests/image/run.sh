@@ -62,6 +62,25 @@ cat > "$TD/Hello.app/Contents/Info.plist" <<'EOF'
 </dict>
 </plist>
 EOF
+# Notes.app: an Objective-C program (classes, ARC, blocks, Foundation,
+# exceptions), started from the launcher in the guest
+# (docs/OBJC_RUNTIME.md, milestone O7).
+"$S/bin/quasar-cc" -O2 -fobjc-arc -fobjc-exceptions -Wall -Wextra -Werror -o "$TD/notes" "$HERE/notes.m" \
+    -framework Foundation -lobjc >"$W/cc-notes.log" 2>&1 \
+    || { echo "FAIL: building the Objective-C test program"; cat "$W/cc-notes.log"; exit 1; }
+mkdir -p "$TD/Notes.app/Contents/MacOS"
+mv "$TD/notes" "$TD/Notes.app/Contents/MacOS/notes"
+cat > "$TD/Notes.app/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key>
+  <string>notes</string>
+  <key>CFBundleIdentifier</key>
+  <string>org.quasaros.test.notes</string>
+</dict>
+</plist>
+EOF
 cp "$HERE/guest-checks.sh" "$TD/"
 PASSWORD=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
 # The desktop test user's password; hexadecimal, so the host can type it.

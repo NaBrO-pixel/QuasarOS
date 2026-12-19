@@ -147,10 +147,10 @@ committed with this record.
 | Step | Result |
 |---|---|
 | `novac` build: unit tests | 4479 checks passed |
-| `novac` build: test programs (sanitizers) | 516 passed, 0 failed. Skipped: aarch64 and riscv64 (no cross toolchains or QEMU in the chroot), x86_64-novaris (no LibNovaC) |
+| `novac` build: test programs (sanitizers) | 518 passed, 0 failed. Skipped: aarch64 and riscv64 (no cross toolchains or QEMU in the chroot), x86_64-novaris (no LibNovaC) |
 | `novac` build: install tests | 12 passed |
-| Quasar build: emulator unit tests | 771 checks in 14 programs, all passed |
-| Quasar build: interop, CLI, Mach-O, program, application, framework, SDK tests | 1, 82, 49, 54, 35, 17, 87 passed |
+| Quasar build: emulator unit tests | 963 checks in 16 programs, all passed |
+| Quasar build: interop, CLI, Mach-O, Objective-C (`tests/objc`, `runtime.sh`), program, application, framework, SDK tests | 1, 86, 49, 246, 69, 54, 35, 17, 145 passed (`runtime.sh` has 70 since `missing.m` was added after this run; that run is in docs/OBJC_RUNTIME.md §7.5, O7) |
 | Quasar build: install tests | 25 passed |
 | Quasar build: integration tests | 27 passed; the 3 checks of the live registration were skipped (binfmt_misc's register file was not writable in this run's chroot); the package tests below make them |
 | Quasar build: desktop tests | `test_entry` 76, `test_theme` 37, `test_settings` 129, `test_files` 113, `test_launcher` 75, `test_toplevels` 39, `test_dock` 71, `run.sh` 62 (with `desktop-file-validate`), `theme.sh` 45, `session.sh` 81, `units.sh` 40, `settings.sh` 81, `files.sh` 98, `launcher.sh` 71 passed |

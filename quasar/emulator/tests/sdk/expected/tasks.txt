@@ -1,0 +1,10 @@
+added    Write the report (12h)
+refused  NSInvalidArgumentException: a task needs a title
+refused  NSInvalidArgumentException: Review: -2 hours
+added    Plan the release (20h)
+too much Rewrite everything needs 30h, 8h left
+added    Tidy up (8h)
+6 attempts, 3 tasks, 40 of 40 hours booked
+caught   NSRangeException
+passing on: Holiday needs 100h, 0h left
+outer handler got Overbooked

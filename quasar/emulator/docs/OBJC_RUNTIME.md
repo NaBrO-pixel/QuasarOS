@@ -1,12 +1,15 @@
 # Objective-C runtime: requirements and decision (Phase 6 investigation)
 
-Status: **in progress.** O1 (the metadata reader), O2 (classes and
-messages, with the assembly method cache and the SDK's libobjc), O3
-(`NSObject`, memory management and ARC), O4 (blocks) and O5
-(Foundation's classes over CoreFoundation, forwarding) and O6
-(exceptions: `@try`, `@catch`, `@finally`) are done (§7.5). `quasar run`
-runs programs that use the runtime, `NSObject`, blocks, exceptions and
-Foundation's basic classes, with or without ARC.
+Status: **milestones O1–O7 done** (§7.5): the metadata reader, classes
+and messages (with the assembly method cache and the SDK's libobjc),
+`NSObject`, memory management and ARC, blocks, Foundation's basic
+classes over CoreFoundation with forwarding, exceptions (`@try`,
+`@catch`, `@finally`), and validation with the SDK and the image.
+`quasar run` runs programs that use the runtime, `NSObject`, blocks,
+exceptions and Foundation's basic classes, with or without ARC; which
+programs run and which do not is in COMPATIBILITY_REPORT.md §2a. Quasar
+still runs no general macOS application: AppKit's classes, the rest of
+Foundation and a window system are planned, not started.
 §1–§6 are the Phase 6 investigation; §7 is the
 implementation plan (2026-12-19), milestones O1–O7.
 
@@ -905,3 +908,41 @@ the SDK (O2b, after it).
   or `objc_setUncaughtExceptionHandler`. C++ exceptions are not served.
   DWARF expressions in CFI (`DW_CFA_def_cfa_expression` and the like) end
   the walk, which then counts as uncaught.
+
+**O7, validation and SDK: done (2026-12-19).**
+- **SDK:** the headers (`objc/*.h` with `objc/objc-exception.h`,
+  `Block.h`, `Foundation/NS*.h`) and `libobjc.tbd` were finished in
+  O2–O6; `quasar-cc` builds `.m` files. A new sample, `tasks.m`, shows
+  exceptions (SDK.md §5). `tests/sdk` (145) builds and runs `zoo.m`,
+  `shelter.m`, `library.m` and `tasks.m` at -O0 and -O2 and refuses
+  `@try` with `-fno-objc-exceptions` and `tasks.m` linked without
+  `-framework Foundation`.
+  - Finding: with `-fobjc-arc`, clang's Darwin driver adds `-framework
+    Foundation -lobjc` to the link by itself (as on macOS), so that
+    negative case is built without ARC.
+- **Negative case added:** `missing.m` uses NSDate and NSFileManager,
+  links against a stand-in Foundation that has them, and is refused at
+  load with status 5: `2 symbols are not available:
+  _OBJC_CLASS_$_NSDate, _OBJC_CLASS_$_NSFileManager`
+  (`tests/objc/runtime.sh`, 70).
+- **Image test:** `tests/image/notes.m` is built with the packaged SDK
+  into `Notes.app` on the test disk. In the booted image, `quasar list`
+  shows it and `quasar open` runs it; in the desktop session QuasarOS
+  Launcher starts it in foot under its app ID and it writes its report
+  to the user's home (IMAGE.md §5). One run of
+  `scripts/image-in-chroot.sh` with packages built from this tree (before
+  `missing.m` was added): boot 1 161 and boot 2 165 guest checks passed
+  (the eight new ones in each), 49 host-side checks passed, two builds
+  identical. The screen dump of the session shows the Notes window with
+  the program's output.
+- **Report:** COMPATIBILITY_REPORT.md §2a lists which Objective-C
+  programs run, which stop as on macOS and which are refused, each with
+  its test, and what has not been tried. API_COMPATIBILITY_MATRIX.md
+  points to it.
+- **Full suite** (`make test`) passed after these changes: unit tests,
+  CLI 86, objc 246, runtime 70, run 54, apps 35, framework 17, SDK 145,
+  install 25.
+- **Not done (planned):** AppKit's classes, the rest of Foundation
+  (NSDate, NSURL, NSError, NSFileManager, run loops), C++ and
+  Objective-C++, `NSSetUncaughtExceptionHandler`. No application
+  distributed for macOS has been run.

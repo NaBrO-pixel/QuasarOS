@@ -9,9 +9,9 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
 - **Quasar cannot run macOS applications.** No graphical application,
   Swift program, C++ program or program built by Apple's toolchain has
   been run. Objective-C programs built with clang run when they use
-  their own classes, NSObject, blocks and Foundation's basic classes
-  (OBJC_RUNTIME.md §7.5); AppKit's classes and a window system are not
-  implemented.
+  their own classes, NSObject, blocks, exceptions and Foundation's basic
+  classes (§2a, OBJC_RUNTIME.md §7.5); AppKit's classes and a window
+  system are not implemented.
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
   or NovaC, built with clang and ld64.lld, either:
   - against Quasar's SDK;
@@ -104,6 +104,48 @@ Each row names the tests that show it.
 | Headers | 347 declarations, every one provided by Quasar; compile as C11 and C++17 with `-pedantic`; struct layouts match | `tests/sdk` (87), `test_sdk` (9) |
 | SDK builds | C and NovaC programs compile, link and run; mistakes are reported at compile or link time | `tests/sdk` |
 | CLI | `info`, `doctor`, `config`, `inspect`, `run`, `deps`, `sdk`, every documented exit status | `tests/cli` (71) |
+
+## 2a. Objective-C programs (2026-12-19, OBJC_RUNTIME.md §7, O7)
+
+Which Objective-C programs run, as of milestone O7. Each line names the
+tests that show it; the programs are built with clang 18 and ld64.lld
+(no Apple SDK, header or binary), for x86_64.
+
+**Run** (output and exit status checked):
+
+| Kind of program | Tests |
+|---|---|
+| Classes of its own: a root class, inheritance, protocols, categories, class and instance methods, `+initialize` and `+load` order, struct and floating-point returns, the C runtime API (`class_addMethod`, `objc_msgSend` by hand) | `tests/objc/runtime.sh` (basic, order, returns, capi, alloc), SDK sample `zoo.m` |
+| `NSObject` with ARC or manual retain and release, weak references, autorelease pools, `@synchronized`, associated objects | `runtime.sh` (arc, mrc, weak), SDK sample `shelter.m` |
+| Threads sending messages and filling method caches | `runtime.sh` (threads, 4 runs) |
+| Blocks (stack, heap and global; `__block`; captured objects) | `runtime.sh` (blocks, blocks-mrc) |
+| Foundation's basic classes: NSString, NSNumber, NSNull, NSArray, NSDictionary, NSData and their mutable forms, enumeration, literals, NSLog, toll-free bridging | `runtime.sh` (foundation), SDK sample `library.m` |
+| Forwarding through `-forwardInvocation:` for every kind of argument and return value, NSInvocation, NSMethodSignature | `runtime.sh` (forward) |
+| Exceptions: `@try`, `@catch`, `@finally`, `@throw;`, Foundation's exceptions, across blocks, forwarding and threads | `runtime.sh` (exceptions), SDK sample `tasks.m` |
+| Binaries for macOS 10.13, 11 and 14, with and without chained fixups; classes whose superclass is in another image and grew (non-fragile ivars) | `runtime.sh` (the -10.13, -14 and -chained variants, slide-v1, slide-v2) |
+| An application bundle, `Notes.app`, built with the packaged SDK, installed in the image, listed by `quasar list`, run by `quasar open` and started from QuasarOS Launcher in the desktop session | image test (docs/IMAGE.md §5) |
+
+**Stopped as on macOS** (exit status 134, macOS's message): an unknown
+selector without Foundation, an exception no `@catch` takes, a weak
+reference to an object in its `dealloc` or whose class refuses them
+(`runtime.sh`: unknown, throw, foundation-errors, weak-dealloc,
+weak-refused).
+
+**Refused at load** (status 5 or 7, with the reason):
+
+| Program | Status | Test |
+|---|---|---|
+| uses a Foundation class Quasar does not have (NSDate, NSFileManager, NSURL, ...) | 5, naming the missing symbols | `runtime.sh` (missing-classes) |
+| garbage-collected image | 5 | `runtime.sh` (gc) |
+| Swift | 5 | `runtime.sh` (swift) |
+| superclass that is not an Objective-C class Quasar knows | 5 | `runtime.sh` (fake-base) |
+| damaged class list | 7 | `runtime.sh` (bad-classlist) |
+
+**Does not run, not tested:** AppKit's classes (`NSApplication`,
+`NSWindow`: no window system, FRAMEWORKS.md), Objective-C++ and C++
+(no libc++), arm64 code, programs built by Apple's toolchain against
+Apple's SDK (not tried: Quasar may not use Apple's SDK). No application
+distributed for macOS has been run.
 
 ## 3. What does not work
 

@@ -22,8 +22,9 @@
 # (foundation-errors.m) end the program with
 # macOS's messages and SIGABRT (134), as do weak references to an object
 # in its dealloc or to one whose class refuses them; damaged metadata (7),
-# garbage-collected images (5), Swift images (5) and a superclass that is
-# not a class (5) are refused.
+# garbage-collected images (5), Swift images (5), a superclass that is
+# not a class (5) and Foundation classes Quasar lacks (missing.m, 5) are
+# refused.
 #
 # Needs clang, ld64.lld, llvm-nm and llvm-objdump (LLVM 18 names are tried
 # first) on an x86_64 host; without them it prints SKIP and exits 0.
@@ -128,6 +129,7 @@ for t in 10.13 11 14; do
 done
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-exceptions $OFLAGS -c "$P/foundation-errors.m" -o foundation-errors.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/forward.m" -o forward.o
+build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/missing.m" -o missing.o
 # Exceptions (milestone O6), for 10.13, 11 and 14.
 for t in 10.13 11 14; do
     build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/exceptions.m" -o "exceptions-$t.o"
@@ -198,6 +200,7 @@ done
 build $LINK -fixup_chains foundation-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o foundation-chained
 build $LINK foundation-errors.o foundation.dylib cf.dylib objc.dylib system.dylib -o foundation-errors
 build $LINK forward.o foundation.dylib cf.dylib objc.dylib system.dylib -o forward
+build $LINK missing.o foundation.dylib cf.dylib objc.dylib system.dylib -o missing
 build $LINK -fixup_chains forward.o foundation.dylib cf.dylib objc.dylib system.dylib -o forward-chained
 for t in 10.13 11 14; do
     build $LD -arch x86_64 -platform_version macos "$t" "$t" "exceptions-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "exceptions-$t"
@@ -293,6 +296,9 @@ expect bad-classlist 7 bad-classlist.txt -- "$Q" run ./bad-classlist
 
 printf '~the superclass of Sub is not an Objective-C class Quasar knows\n' >fake-base.txt
 expect fake-base 5 fake-base.txt -- "$Q" run ./v3/slide
+
+printf '~_OBJC_CLASS_$_NSDate\n~_OBJC_CLASS_$_NSFileManager\n' >missing.txt
+expect missing-classes 5 missing.txt -- sh -c "exec '$Q' run ./missing 2>&1"
 
 printf '~garbage collection\n' >gc.txt
 cp basic gc

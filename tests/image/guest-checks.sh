@@ -111,6 +111,16 @@ check "entry runs the installed quasar" grep -qx 'Exec="/usr/bin/quasar" open "o
 check "quasar list" sh -c "quasar list --tsv | grep -q '^Hello	org.quasaros.test.hello		x86_64	/usr/local/lib/quasar/Applications/Hello.app	'"
 out=$(quasar open org.quasaros.test.hello Ada 2>/dev/null)
 case $out in "Hello, Ada! (3 characters)"*) ok "quasar open" ;; *) bad "quasar open" "$out" ;; esac
+# The Objective-C bundle (notes.m) runs and writes its report to $HOME.
+NOTES="notes: 1:read Middlemarch, 2:call Ada, 3:water the plants | caught: NSRangeException | runtime: Quasar Objective-C"
+cp -R "$T/Notes.app" /usr/local/lib/quasar/Applications/
+check "quasar list shows the Objective-C bundle" wait_for 30 sh -c "quasar list --tsv | grep -q '^Notes	org.quasaros.test.notes	'"
+rm -f /root/notes-report.txt
+out=$(HOME=/root quasar open org.quasaros.test.notes 2>/dev/null)
+if [ "$out" = "$NOTES" ]; then ok "quasar open of the Objective-C bundle"; else bad "quasar open of the Objective-C bundle" "$out"; fi
+check "the Objective-C bundle wrote its report" grep -qxF "$NOTES" /root/notes-report.txt
+rm -f /root/notes-report.txt
+rm -r /usr/local/lib/quasar/Applications/Notes.app
 rm -r /usr/local/lib/quasar/Applications/Hello.app
 check "entry goes when the bundle is removed" wait_for 60 sh -c "! test -e $E"
 rm -r /usr/local/lib/quasar
@@ -477,6 +487,34 @@ host sleep 2
 host key meta_l-q
 check "Files closes" wait_for 30 sh -c "! pgrep -u $TU -x quasaros-files"
 pkill -u "$TU" -x quasaros-files
+
+# ---- An Objective-C application (docs/OBJC_RUNTIME.md O7) ---------------------------------
+# Notes.app (tests/image/notes.m) is installed now, after the dumps whose
+# lists are checked, and the launcher starts it like Hello. It writes its
+# report to the user's home, since the terminal's text cannot be read.
+nt makoctl dismiss --all >/dev/null 2>&1
+rm -f "$H/notes-report.txt"
+cp -R "$T/Notes.app" /usr/local/lib/quasar/Applications/
+check "the Objective-C bundle gets an entry" wait_for 60 test -f "$H/.local/share/applications/quasar-org.quasaros.test.notes.desktop"
+host sleep 3
+nt makoctl dismiss --all >/dev/null 2>&1
+host key meta_l-spc
+check "launcher opens for the Objective-C bundle" wait_for 30 pgrep -u "$TU" -x quasaros-launch
+host sleep 3
+host type notes
+host sleep 2
+host key ret
+check "launcher starts the Objective-C application in foot under its app ID" wait_for 60 pgrep -u "$TU" -f "^foot --title Notes --app-id quasar.org.quasaros.test.notes --hold quasar run /usr/local/lib/quasar/Applications/Notes.app\$"
+if wait_for 120 grep -qxF "$NOTES" "$H/notes-report.txt"; then ok "the Objective-C application ran to the end in the session"; else
+    bad "the Objective-C application ran to the end in the session" "$(cat "$H/notes-report.txt" 2>&1)"
+fi
+check "its report belongs to the user" test "$(stat -c %U "$H/notes-report.txt" 2>/dev/null)" = "$TU"
+host sleep 2
+host screendump objc-$V
+pkill -u "$TU" -f "^foot --title Notes "
+rm -r /usr/local/lib/quasar/Applications/Notes.app "$H/notes-report.txt"
+check "the Objective-C bundle's entry goes" wait_for 60 test ! -e "$H/.local/share/applications/quasar-org.quasaros.test.notes.desktop"
+nt makoctl dismiss --all >/dev/null 2>&1
 
 # About: the system's own description of itself.
 us quasaros-settings --print about > /tmp/qs-about 2>&1
