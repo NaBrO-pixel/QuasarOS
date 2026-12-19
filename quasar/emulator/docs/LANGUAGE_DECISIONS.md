@@ -126,7 +126,7 @@ not only by reading documentation.
 | — | unit tests | NovaC | Implemented (Phase 1) |
 | LD-001 | C side of the interop test | C | Implemented (test only) |
 | LD-002 | Variadic libSystem entry points that translate arguments | NovaC (C not needed so far) | `open`, `openat`, `fcntl` implemented in Phase 5; `ioctl` planned (§LD-002) |
-| LD-003 | Objective-C runtime | C/Objective-C or C++ (planned, undecided) | Phase 6 |
+| LD-003 | Objective-C runtime | NovaC with module-asm trampolines (planned: OBJC_RUNTIME.md §7, OD-1) | Phase 6, plan 2026-12-19 |
 | LD-004 | Unwinding for guest exceptions | C++ (planned, undecided) | Phase 6 |
 | LD-005 | Graphics bindings (Vulkan/OpenGL/Wayland) | Planned: NovaC over C ABI first | Phase 6 |
 
@@ -213,6 +213,9 @@ The original plan, kept for reference:
 
 ### LD-003: Objective-C runtime (investigated in Phase 6)
 
+- **Plan (2026-12-19):** NovaC in `quasar/emulator/objc/`, with the
+  dispatch trampolines in module-level assembly; no other language
+  (OBJC_RUNTIME.md §7, OD-1, milestones O1–O7).
 - **Phase 6 outcome:** the requirements and options are in
   OBJC_RUNTIME.md. The recommendation is a NovaC runtime built in stages,
   with `objc_msgSend` as a module-asm trampoline, and libobjc2 (MIT) as

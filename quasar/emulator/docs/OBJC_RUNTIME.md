@@ -1,8 +1,9 @@
 # Objective-C runtime: requirements and decision (Phase 6 investigation)
 
-Status: **investigated, not implemented.** `quasar run` refuses programs
+Status: **planned, not implemented.** `quasar run` refuses programs
 that contain Objective-C metadata, with status 5 and a pointer to this
-file. Implementation is scheduled after Phase 8's validation (see §6).
+file. §1–§6 are the Phase 6 investigation; §7 is the implementation plan
+(2026-12-19), milestones O1–O7.
 
 This file records:
 
@@ -169,3 +170,208 @@ The milestones given for this project put SDK work (Phase 7) and
 validation (Phase 8) before integration. Phase 6 asks for an investigation
 of the Objective-C requirements, which this file is. Stage 1 above is the
 first implementation step after Phase 8.
+
+## 7. Implementation plan (2026-12-19)
+
+The plan carries out §4's recommendation (a NovaC runtime, built in
+stages). It adds what was checked again before planning, the decisions
+the stages need, and milestones O1–O7 with their tests. The milestones
+are done in order; each ends with tests and a verification record, as in
+the other phases.
+
+### 7.1 Checked again before planning
+
+clang 18 (Debian 13), x86_64, `-target x86_64-apple-macos10.13`, `macos11`
+and `macos14`, on two probe programs: a class hierarchy with a category, a
+protocol, `super` calls, `+load` and a property; and an ARC program with
+strong and weak properties, a `__weak` variable, a block,
+`@autoreleasepool` and `@synchronized`.
+
+- **Sections:** as in §1, plus `__objc_ivar`, `__objc_superrefs`,
+  `__objc_protolist`, `__objc_nlclslist` and `__objc_catlist`.
+- **Method lists:** absolute (entry size 24) for all three targets.
+  clang 18 did not emit relative method lists for x86_64. Binaries from
+  other compilers may contain them, so the reader must accept both; its
+  tests for relative lists use fixtures built by hand.
+- **Imports of the class program:** `_objc_msgSend`,
+  `_objc_msgSendSuper2`, `__objc_empty_cache`, and the classes it does not
+  define (`_OBJC_CLASS_$_Root`, `_OBJC_METACLASS_$_Root`).
+- **Imports of the ARC program:**
+  - `_objc_alloc` (10.13), or `_objc_alloc_init` (11 and 14);
+  - `_objc_retain`, `_objc_release`, `_objc_autoreleaseReturnValue`,
+    `_objc_storeStrong`;
+  - `_objc_initWeak`, `_objc_storeWeak`, `_objc_loadWeakRetained`,
+    `_objc_destroyWeak`;
+  - `_objc_getProperty`, `_objc_setProperty_atomic`;
+  - `_objc_autoreleasePoolPush`, `_objc_autoreleasePoolPop`;
+  - `_objc_retainBlock`, `__NSConcreteStackBlock`;
+  - `_objc_sync_enter`, `_objc_sync_exit`.
+- **`@synchronized` also imports `__Unwind_Resume` and
+  `___objc_personality_v0`**, for the cleanup that releases the lock if an
+  exception passes. So a program that never throws still needs both
+  symbols to load. This matters for the order of the milestones (OD-7).
+
+### 7.2 Decisions
+
+**OD-1. Language.**
+- **Choice:** NovaC, in a new directory `quasar/emulator/objc/`, with
+  module-level assembly for the dispatch trampolines. This is how
+  `libraries/variadic.nc` already writes its register-preserving entry
+  points.
+- **Not C, C++ or Objective-C**, so LD-003 needs no exception to the
+  NovaC rule. If a milestone finds something NovaC cannot express, it is
+  recorded in LANGUAGE_DECISIONS.md before any other language is used.
+
+**OD-2. Sources.**
+- **Used:** the metadata as the compiler emits it, read with
+  `llvm-objdump --objc-meta-data` (§1, §7.1); LLVM's own sources
+  (Apache-2.0 with the LLVM exception) for the layouts clang writes and
+  for the block ABI notes; Apple's public runtime and Foundation
+  documentation.
+- **Not used:** objc4 (APSL-2.0) or any other Apple source, unless the
+  owner decides on the APSL first (INTEGRATION.md §4).
+- **libobjc2 (MIT):** may be read for algorithms. No code is copied
+  unless the licence of that file has been checked and its notice is
+  kept, as for the protocol XML in `desktop/wayland/`.
+
+**OD-3. Where a class's runtime state lives.**
+- **Options:**
+  1. replace the class's `data` pointer with a runtime structure, as
+     objc4 does;
+  2. a side table from class address to state;
+  3. the class's two `cache` words, which the compiler fills with
+     `__objc_empty_cache` and 0 and which only the runtime reads.
+- **Choice:** (3). The `cache` words point to the runtime's state for the
+  class: its realized method table, method cache, flags and
+  `+initialize` state. `data` keeps pointing to the compiler's read-only
+  data. The state is found in one load, with no lock, and the guest's
+  metadata is left as compiled.
+- **Against (1):** the guest's own pages would be rewritten, and every
+  reader would need to tell both forms apart. **Against (2):** a lookup
+  on every message.
+
+**OD-4. An object's header and reference counts.**
+- **Options:**
+  1. a packed ("non-pointer") `isa` with an inline count, as objc4 on
+     macOS;
+  2. a hidden word before each object;
+  3. side tables keyed by object address, in stripes, each with its own
+     lock.
+- **Choice:** (3). `isa` is a plain class pointer. A side-table entry
+  holds the extra retain count and the flags *weakly referenced*, *has
+  associated objects* and *deallocating*. Objects that never had an extra
+  retain have no entry.
+- **Why:** it works for every object, including those that a guest
+  allocates itself and then gives a class (`object_setClass` on its own
+  memory, which (2) would break). Code that reads `isa` directly gets a
+  real class (which (1) would break).
+- **CoreFoundation objects** keep their own count at offset 12
+  (FRAMEWORKS.md §2). Their classes are marked as bridged (OD-8), and
+  `retain` and `release` go to `CFRetain` and `CFRelease`.
+- **Cost:** a hashed lookup and a lock on retain and release. It is
+  measured in O3. A faster form is planned only if the measurements show
+  a need.
+
+**OD-5. Dispatch.**
+- `objc_msgSend` and its variants are assembly. They:
+  1. return zeros for a nil receiver (`rax`, `rdx`, `xmm0` and `xmm1`);
+  2. load the class from `isa`, and its state from `cache` (OD-3);
+  3. look the selector up in the class's cache;
+  4. on a hit, jump to the method with every argument register as it
+     came;
+  5. on a miss, save every argument register (including `xmm0`–`xmm7`
+     and `rax`), call the NovaC slow path, restore them and jump.
+- **The slow path:** `+initialize` first; then the method tables of the
+  class and its superclasses; then `+resolveInstanceMethod:` or
+  `+resolveClassMethod:`; then forwarding (OD-9). It fills the cache.
+- **Thread safety:** a cache is never changed in place. It is replaced
+  by a larger copy, published with one atomic store, and the old copy is
+  kept until the process ends (bounded by the number of times caches
+  grow). Readers take no lock.
+- **The order of work:** O2 first writes steps 1, 2 and 5 only, with a
+  hash table looked up in NovaC. The assembly cache probe (steps 3 and 4)
+  comes when O2's tests pass, and is measured against that first
+  version.
+- **Variants:** `objc_msgSend`, `objc_msgSendSuper`,
+  `objc_msgSendSuper2`, the `_stret` forms of all three, `objc_msgSend_fpret`
+  and `objc_msgSend_fp2ret` (x86_64 `long double` and its complex form).
+
+**OD-6. Tagged pointers.** None. Quasar's Foundation (O5) never makes
+them, and the dispatch treats every non-nil receiver as an object
+pointer. A program that builds tagged pointers by hand is out of scope.
+
+**OD-7. Exceptions before unwinding exists (LD-004).**
+- `objc_exception_throw` prints the uncaught-exception message macOS
+  prints (`*** Terminating app due to uncaught exception '<name>',
+  reason: '<reason>'`) and stops the program with SIGABRT (status 134).
+- `__Unwind_Resume` and `___objc_personality_v0` are provided. They are
+  reached only while an exception unwinds, which cannot happen yet. If
+  either is reached, it stops the program with a message that names
+  LD-004.
+- So programs that use `@synchronized` or `@try` load and run while
+  nothing is thrown. Throwing ends the program, as an uncaught exception
+  does on macOS.
+- `@catch` that works needs an unwinder. That is O6 and its own decision
+  (§7.4).
+
+**OD-8. Libraries and install names.**
+- `/usr/lib/libobjc.A.dylib` is served by Quasar, like libSystem
+  (`loader/libsystem.nc`). Its exports are the runtime's functions and
+  the classes `NSObject` (O3), with their `_OBJC_CLASS_$_` and
+  `_OBJC_METACLASS_$_` symbols.
+- The block entry points (`_Block_copy`, `_Block_release`,
+  `_Block_object_assign`, `_Block_object_dispose`, `_NSConcrete*Block`)
+  join the libSystem subset, where macOS has them.
+- Foundation's classes (O5) are exported by Quasar's Foundation, which
+  already re-exports CoreFoundation.
+- The SDK gains `libobjc.tbd` and its own headers: `objc/objc.h`,
+  `objc/runtime.h`, `objc/message.h`, `objc/NSObject.h` and `Block.h`
+  (O2–O4), then Foundation's class headers (O5). They are written from
+  the public documentation. No Apple header is copied. `quasar-cc`
+  accepts `.m` files.
+
+**OD-9. Unknown selectors.** When nothing handles a message, Quasar
+prints what macOS prints (`-[Class selector]: unrecognized selector sent
+to instance 0x...`) and treats it as an uncaught exception (OD-7). Full
+forwarding (`forwardInvocation:`) needs `NSInvocation` and method
+signatures. It comes with O5; `forwardingTargetForSelector:` comes in O3.
+
+**OD-10. Not planned.**
+- Swift (its runtime is separate; §5).
+- Garbage-collected images (the image-info flag is refused with
+  status 5).
+- 32-bit and arm64 code (CPU_AND_MEMORY.md).
+- Tagged pointers (OD-6).
+- Loading another image's classes at run time with `dlopen`, which the
+  loader does not support yet.
+
+### 7.3 Milestones
+
+| Milestone | Content | Tests that prove it |
+|---|---|---|
+| O1 Metadata reader | `macho/objc.nc`, pure: image info, class lists, `class_t`, `class_ro_t`, method lists (absolute and relative), ivars, properties, protocols, categories, selector and class references, `+load` lists. Every pointer is checked against the image's segments. `quasar inspect --objc` prints what it read. The loader still refuses (status 5). | Unit tests on objects compiled from probe programs, compared with `llvm-objdump --objc-meta-data`. Relative method lists from fixtures built by hand. Malformed metadata gives status 7 and never crashes: the mutation run of VALIDATION.md extended to the new sections, with memcheck. |
+| O2 Classes and messages | `objc/`: selector table; class registry; realization (superclasses across images, metaclasses, method tables with categories attached, ivar offsets slid for superclasses of other sizes); protocols; `+load` in order; `+initialize` on the first message, once, thread-safe; `objc_msgSend` and its variants (OD-5); the C runtime API of §2.3 except what needs NSObject; `libobjc.A.dylib` served (OD-8); `__Unwind_Resume`, the personality and `objc_exception_throw` as in OD-7; the loader registers each image's metadata before its initializers. | `objc-class` runs and exits 42 (today: refused). Programs with inheritance, categories, `super`, class methods, protocols, `+load` and `+initialize` order, ivar sliding, structure and `double` returns (`_stret`, `_fpret`), many arguments in registers and on the stack, nil receivers. Messaging from 4 threads at once. Unknown selectors give macOS's message. C runtime API tests (`class_addMethod`, `method_exchangeImplementations`, `objc_allocateClassPair`). |
+| O3 NSObject and memory | `NSObject` (class and protocol methods); `alloc`, `init`, `new`, `dealloc`, `retain`, `release`, `autorelease`, `retainCount`; side tables (OD-4); ARC entry points (§7.1 and `objc_opt_*`, `objc_retainAutoreleasedReturnValue`, `objc_claimAutoreleasedReturnValue`); weak references; per-thread autorelease pools; associated objects; `objc_sync_enter`/`exit`; `objc_getProperty` and `objc_setProperty_*`; `forwardingTargetForSelector:`. | ARC programs from C sources compiled with `-fobjc-arc` for 10.13, 11 and 14: retain cycles broken by weak references, weak variables cleared on dealloc, `dealloc` order, autorelease pools nested and per thread, `@synchronized` from 4 threads, associated objects released with their owner. memcheck finds no leak in them. Measurements of message and retain/release costs, recorded. |
+| O4 Blocks | The block runtime (clang's Block ABI): stack, global and heap blocks; copy and dispose helpers; `__block` variables; blocks as objects (`retain`, `release`, `copy` messages). | Programs with blocks that capture scalars, objects (strong and weak) and `__block` variables, copied, stored and called after their frame returns, under ARC and manual counting. |
+| O5 Foundation classes | `NSString` (with `@"..."` constants over `CFSTR`), `NSMutableString`, `NSNumber`, `NSArray`, `NSDictionary`, `NSData` and their mutable forms, as classes over the CF types with toll-free bridging both ways; `NSAutoreleasePool`; `description` and `NSLog` with `%@`; fast enumeration; `NSException` and `@throw` (uncaught, OD-7); `NSMethodSignature`, `NSInvocation` and `forwardInvocation:`. | The CF tests of FRAMEWORKS.md repeated through the classes; bridged objects passed both ways (`CFArrayGetCount` on an `NSArray`, `count` on a `CFArrayRef`); `for ... in`; literals (`@[]`, `@{}`, `@42`); a forwarding proxy; an uncaught `@throw` prints macOS's message. |
+| O6 Exceptions | `@try`, `@catch`, `@finally` and C++-style cleanups through the guest's `__unwind_info` and `__eh_frame`. Starts with LD-004's decision (§7.4). | Throw and catch across frames, `@finally`, rethrow, an exception crossing `@synchronized` (the lock is released), an uncaught one still ending as in OD-7. |
+| O7 Validation and SDK | The SDK's headers and `libobjc.tbd`, Objective-C samples, `quasar-cc` with `.m`; COMPATIBILITY_REPORT.md and API_COMPATIBILITY_MATRIX.md updated; a test bundle written in Objective-C added to the image test. | The SDK builds the samples, and they run. The image test starts the Objective-C bundle from the launcher. The report says which Objective-C programs run and which do not. |
+
+After O7, Quasar still runs no general macOS application. AppKit's classes
+and a window system bridge are the next stage (§6 of
+COMPATIBILITY_REPORT.md lists the rest), and no claim is made before an
+application runs and is tested.
+
+### 7.4 Owner and later decisions
+
+- **LD-004, the unwinder (before O6).** Options: LLVM's libunwind
+  (C++, Apache-2.0 with the LLVM exception), built for the host and
+  driven over the guest's tables, which needs an exception to the NovaC
+  rule; or an unwinder in NovaC that reads `__unwind_info` compact
+  encodings and DWARF CFI from `__eh_frame`. Recommendation for then: the
+  NovaC unwinder, because the guest's tables are Mach-O and the parsing
+  code is close to `macho/`. The decision is taken when O6 starts, after
+  a prototype shows the size of the DWARF part.
+- **APSL (OD-2).** Not needed for this plan. If the owner accepts the
+  APSL later, objc4's behaviour could be compared directly; until then
+  it is not read.
