@@ -9,9 +9,11 @@
 typedef void *pthread_t;
 int pthread_create(pthread_t *thread, const void *attr, void *(*start)(void *), void *arg);
 int pthread_join(pthread_t thread, void **value);
+pthread_t pthread_self(void);
 
 static volatile int initializations;
 static volatile int ready;
+static pthread_t volatile owner;
 
 @interface Slow : Root
 - (long)add:(long)a :(long)b;
@@ -20,11 +22,16 @@ static volatile int ready;
 @implementation Slow
 + (void)initialize {
     initializations++;
+    owner = pthread_self();
+    /* A message to the class being initialized, from the thread running
+     * +initialize: it must not fill the cache, or the other threads would
+     * skip waiting for +initialize (twice: then returns a wrong value). */
+    if ([self twice:1] != 2) initializations += 100;
     usleep(200000);
     ready = 1;
 }
 - (long)add:(long)a :(long)b { return ready ? a + b : -1000000; }
-+ (long)twice:(long)x { return 2 * x; }
++ (long)twice:(long)x { return ready || pthread_self() == owner ? 2 * x : -1000000; }
 @end
 
 @interface Grow : Root

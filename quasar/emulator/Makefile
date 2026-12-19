@@ -36,7 +36,7 @@ SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(
 UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: install install-emulator install-sdk install-test all test unit-test interop-test cli-test macho-test objc-test objc-runtime-test run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
+.PHONY: install install-emulator install-sdk install-test all test unit-test interop-test cli-test macho-test objc-test objc-runtime-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
 	validate validate-suite coverage
 
 all: $(OUT)/quasar
@@ -86,6 +86,11 @@ objc-test: $(OUT)/quasar
 
 objc-runtime-test: $(OUT)/quasar
 	sh $(HERE)/tests/objc/runtime.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/objc-runtime)
+
+# Message costs (not a test; docs/OBJC_RUNTIME.md §7.5). BASE=another
+# quasar to compare with.
+objc-bench: $(OUT)/quasar
+	sh $(HERE)/tests/objc/bench.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/objc-bench) $(BASE)
 
 # Builds small x86_64 Mach-O programs the same way and runs them under
 # `quasar run` (prints SKIP without the tools or on a non-x86_64 host).

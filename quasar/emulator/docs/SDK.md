@@ -64,21 +64,23 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 | Foundation (re-exports CoreFoundation) | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` |
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` |
+| libobjc (58 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
 
-In all, 467 symbols. `quasar sdk info` prints the count for each library.
+In all, 525 symbols. `quasar sdk info` prints the count for each library.
 
 - **Text stubs.** The stubs are TAPI v4 `.tbd` files that ld64.lld reads.
   They are generated from the tables `quasar run` resolves symbols with:
   - `loader/libsystem_names.nc`, kept in step with the libSystem lookups
     by `tests/unit/test_sdk.nc`;
-  - `libraries/frameworks.nc`.
+  - `libraries/frameworks.nc`;
+  - `objc/libobjc.nc`, the Objective-C runtime's exports.
 
   A program that links against them imports only symbols Quasar provides.
   A missing function is an error at link time, not when the program runs.
 - **Re-export.** Foundation's stub re-exports CoreFoundation, as on
   macOS. ld64.lld finds the re-exported library at the sysroot path of its
   install name, so each stub is written at its install-name path as well
-  as at the short path that `-lSystem` and `-framework` search.
+  as at the short path that `-lSystem`, `-lobjc` and `-framework` search.
 - **`quasar-cc`** runs clang with:
   - `-target x86_64-apple-macos11`;
   - `-isysroot lib/stubs` and `--ld-path` set to ld64.lld;
@@ -164,6 +166,15 @@ A NovaC program's entry point is `extern "C" i32 main()`. NovaC does not
 accept parameters on `main`, so a program reads its arguments through
 other means, such as `getenv`.
 
+**Objective-C headers.** `objc/objc.h`, `objc/runtime.h` and
+`objc/message.h` declare the types (`id`, `Class`, `SEL`, `IMP`, `BOOL`,
+`Method`, `Ivar`, `Protocol`, `struct objc_super`) and the runtime
+functions Quasar's libobjc provides, written from Apple's public
+documentation of the runtime. They compile as C11, C++17 and
+Objective-C. `objc_msgSend` is declared with its variadic prototype, to
+be called through a cast to the method's type. `.m` files go to
+`quasar-cc` like `.c` files, linked with `-lobjc`.
+
 ## 5. Samples
 
 | Sample | Shows |
@@ -173,6 +184,7 @@ other means, such as `getenv`.
 | `samples/c/draw.c` | a gray CoreGraphics bitmap context: rectangles, an ellipse, an inset hole, printed as text |
 | `samples/novac/hello.nc` | CoreFoundation from NovaC: `CFSTR`, splitting, sorting with an `extern "C"` comparator, joining, CFNumber descriptions |
 | `samples/novac/shapes.nc` | CoreGraphics from NovaC: a rotated CTM, transforms, a bitmap context, rectangle intersection |
+| `samples/objc/zoo.m` | Objective-C: a root class of its own, inheritance, a protocol, a category, a method added with `class_addMethod` and sent with `objc_msgSend` (`quasar-cc zoo.m -lobjc`) |
 
 ## 6. What the SDK found in Quasar
 
@@ -256,7 +268,12 @@ parts that need the missing tool.
 
 ## 9. Not provided
 
-- Objective-C (OBJC_RUNTIME.md), and Swift.
+- Objective-C classes: no `NSObject` (OBJC_RUNTIME.md §7, milestone O3)
+  and no Foundation classes (O5). Methods named `alloc`, `new`, `class`,
+  `retain` or `release` make clang call runtime functions that come with
+  NSObject, such as `objc_alloc`, and linking fails on them; ARC and
+  `@synchronized` likewise. No NovaC bindings for the runtime yet.
+- Swift.
 - C++ programs: there is no libc++ or C++ runtime. Linking with clang++
   fails with "library not found for -lc++" (checked in Phase 8). The
   headers compile as C++ (tested).

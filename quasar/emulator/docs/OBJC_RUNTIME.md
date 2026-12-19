@@ -1,8 +1,8 @@
 # Objective-C runtime: requirements and decision (Phase 6 investigation)
 
-Status: **in progress.** O1 (the metadata reader) is done, and O2
-(classes and messages) is implemented except the assembly method cache
-and the SDK's libobjc stubs (§7.5). `quasar run` runs programs whose
+Status: **in progress.** O1 (the metadata reader) and O2 (classes and
+messages, with the assembly method cache and the SDK's libobjc) are done
+(§7.5). `quasar run` runs programs whose
 classes are their own: there is no `NSObject` before O3 and no Foundation
 class before O5. §1–§6 are the Phase 6 investigation; §7 is the
 implementation plan (2026-12-19), milestones O1–O7.
@@ -290,6 +290,10 @@ strong and weak properties, a `__weak` variable, a block,
   by a larger copy, published with one atomic store, and the old copy is
   kept until the process ends (bounded by the number of times caches
   grow). Readers take no lock.
+  - As implemented (§7.5, O2b): a table also takes new entries in place,
+    each written implementation first and selector last, into a bucket
+    that was empty; nothing in a table is ever changed or removed. Only
+    growing and emptying replace a table.
 - **The order of work:** O2 first writes steps 1, 2 and 5 only, with a
   hash table looked up in NovaC. The assembly cache probe (steps 3 and 4)
   comes when O2's tests pass, and is measured against that first
@@ -421,8 +425,9 @@ application runs and is tested.
   the layouts only); `__objc_catlist2`; the shared cache's forms (direct
   selectors, preoptimized lists), which do not occur in files.
 
-**O2, classes and messages: implemented except the cache fast path
-(2026-12-19).**
+**O2, classes and messages: done (2026-12-19).** First the runtime with
+the NovaC slow path only (O2a, below), then the assembly method cache and
+the SDK (O2b, after it).
 - `objc/` (NovaC; the message senders are module assembly, LD-003):
   - `classes.nc`: the tables, under one lock. A selector is the address
     of the first copy of its name seen. A class's runtime state is a
@@ -488,8 +493,54 @@ application runs and is tested.
   which macOS keeps (fixed). Quasar's `printf("%p", NULL)` prints
   `(nil)` (glibc's form) where macOS prints `0x0`: a libSystem
   difference, not fixed here.
-- **Not done in O2 yet:** the assembly cache probe of OD-5 and its
-  measurement; the SDK's `libobjc.tbd` and headers (OD-8); `+load` of
-  classes in images that dlopen loads (Quasar has no dlopen);
-  `class_copyMethodList` and `objc_copyClassList` give the tables' order,
-  not the compiled one.
+- **Left for later:** `+load` of classes in images that dlopen loads
+  (Quasar has no dlopen); `class_copyMethodList` and `objc_copyClassList`
+  give the tables' order, not the compiled one.
+
+**O2b: the method cache and the SDK (2026-12-19).**
+- **The cache (OD-5 steps 3 and 4).** Each class's runtime block starts
+  with a pointer to its cache: `{mask, count, buckets}`, 16-byte buckets
+  `{selector, implementation}`, probed forward from
+  `(selector >> 3) & mask` to the first empty bucket; the last bucket is
+  always empty, so a probe ends without wrapping. Every message sender
+  probes it in assembly with `r10` and `r11` only (no register the
+  caller passes is touched) and jumps to the implementation on a hit; a
+  class without Quasar's tag, or a miss, takes the slow path as before.
+  - Tables are only added to, implementation before selector; a full one
+    is copied into one twice its size and published with one release
+    store. A method-table change publishes a shared empty table. Old
+    tables are kept until the process ends (bounded by the number of
+    grows and flushes).
+  - The slow path fills a cache only when the receiver's class is
+    initialized, so a hit never runs a method before `+initialize` has
+    finished on another thread.
+- **Measured** (`make objc-bench BASE=...`, `tests/objc/bench.sh`, 2×10⁷
+  calls each, three runs, 4-core host, nanoseconds per call):
+
+  | | slow path only (O2a) | with the cache |
+  |---|---|---|
+  | C call through a function pointer | 1.6–1.8 | 1.6–1.7 |
+  | instance message | 20.6–23.7 | 2.0–2.6 |
+  | class message | 19.3–23.1 | 2.1–2.2 |
+  | message whose method sends to `super` | 41.9–50.6 | 4.5–5.0 |
+  | 4 threads at once, wall time per message per thread | 422–524 | 3.1–4.5 |
+
+  The slow path takes the runtime's lock on every message, so threads
+  queue on it; with the cache they do not take it.
+- **SDK (OD-8).** `quasar sdk` lists libobjc (58 symbols) and writes its
+  stub at `usr/lib/libobjc.A.tbd` and `usr/lib/libobjc.tbd` (`-lobjc`).
+  New headers `objc/objc.h`, `objc/runtime.h` and `objc/message.h`,
+  written from the public documentation, declare only what libobjc
+  provides. `quasar-cc` builds `.m` files; `samples/objc/zoo.m` is the
+  sample.
+- **Tests:** `test_objcrt` 60 (the cache: no fill on request, emptied by a
+  change, 40 selectors through growth, every entry found in the published
+  table); `tests/objc/runtime.sh` 34, with the threads program now
+  sending to its class from its `+initialize` and checking that other
+  threads see no method before it finishes; `tests/sdk/run.sh` 105 (the
+  libobjc stubs, the three headers as C11, C++17 and Objective-C, every
+  declaration provided, `zoo.m` at -O0 and -O2, linking without `-lobjc`
+  and an `objc_alloc` import refused). Two more mutants were caught:
+  filling the cache during `+initialize` (7 failures, all in the threads
+  program) and not emptying caches on a method change (`capi` twice,
+  `test_objcrt` 9).

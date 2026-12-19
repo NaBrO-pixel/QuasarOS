@@ -118,9 +118,11 @@ expect "deps non-bundle"   5 err "is a directory without Contents/Info.plist" --
 : >"$T/file"   # a file, so no stubs can be written under it
 expect "sdk info"          0 out "libSystem  245  /usr/lib/libSystem.B.dylib" -- sdk info
 expect "sdk info CF"       0 out "CoreFoundation  127  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
-expect "sdk info total"    0 out "total: 467 symbols" -- sdk info
+expect "sdk info objc"     0 out "libobjc  58  /usr/lib/libobjc.A.dylib" -- sdk info
+expect "sdk info total"    0 out "total: 525 symbols" -- sdk info
 expect "sdk symbols"       0 out "_NSBeep" -- sdk symbols AppKit
 expect "sdk symbols lib"   0 out "_memset_pattern16" -- sdk symbols libSystem
+expect "sdk symbols objc"  0 out "_objc_msgSend" -- sdk symbols libobjc
 expect "sdk no subcommand" 2 err "sdk needs a subcommand: info, symbols LIBRARY or stubs DIR" -- sdk
 expect "sdk unknown"       2 err "unknown sdk subcommand 'build'" -- sdk build
 expect "sdk info extra"    2 err "'sdk info' takes no arguments" -- sdk info x

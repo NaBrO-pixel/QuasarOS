@@ -1,6 +1,6 @@
 #!/bin/sh
-# quasar-cc: compile and link C programs for `quasar run` with the Quasar
-# SDK (docs/SDK.md §3). Arguments are clang's; for example
+# quasar-cc: compile and link C and Objective-C programs for `quasar run`
+# with the Quasar SDK (docs/SDK.md §3; Objective-C needs -lobjc). Arguments are clang's; for example
 #
 #     quasar-cc -O2 -o hello hello.c -framework CoreFoundation
 #

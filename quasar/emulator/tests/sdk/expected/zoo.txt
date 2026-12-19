@@ -1,0 +1,5 @@
+the animal has 6 legs and says ...
+the dog has 4 legs and says woof
+the bird has 2 legs and says tweet
+the Dog wags its tail
+Dog adopts Noisy through Animal: yes

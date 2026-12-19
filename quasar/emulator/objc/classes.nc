@@ -3,11 +3,26 @@
 // method lookup.
 //
 // Classes are the compiler's class_t objects in guest memory (or ones the
-// runtime makes). Their runtime state is a host structure (State) that
-// the class's two cache words point to (OD-3): word 16 holds the State's
+// runtime makes). Their runtime state lives in a host block that the
+// class's two cache words point to (OD-3): word 16 holds the block's
 // address and word 24 the MAGIC tag; the compiler leaves them as
 // `__objc_empty_cache` and 0 and only the runtime reads them. class_ro_t
 // and the method lists stay as compiled.
+//
+// The block: word 0 is the class's method cache (below), read by the
+// message senders' assembly without a lock; the State follows at offset
+// BLOCK_STATE.
+//
+// A method cache (OD-5) is a table {mask, count, buckets[mask + 1]} of
+// 16-byte buckets {selector, implementation}; a selector's home bucket is
+// (selector >> 3) & mask, and a probe goes forward to the first empty
+// bucket. The last bucket is always kept empty, so a probe never wraps.
+// A table is only ever added to: the implementation is written before the
+// selector, so a reader that sees a selector sees its implementation.
+// A full table is replaced by a copy twice its size, published with one
+// release store; a flush publishes the shared empty table. Replaced
+// tables are kept until the process ends, since a reader may still be in
+// one.
 //
 // A selector is the address of its name; sel_intern makes one address per
 // name (the first seen), and the image registration rewrites every
@@ -88,7 +103,6 @@ public struct State {
     public u64 ivars;            // the ivar list (class_ro_t's), or 0
     public u64 init_thread;      // the thread running +initialize
     Map<u64, u64, Heap> methods; // selector -> method record (own and categories')
-    Map<u64, u64, Heap> cache;   // selector -> implementation (own or inherited)
     Vec<u64, Heap> protocols;    // protocol_t addresses
     Vec<u64, Heap> ivars_added;  // ivar_t records class_addIvar made
 }
@@ -164,7 +178,7 @@ public bool is_class(u64 c) { return c != 0 && rd(c + 24) == MAGIC && rd(c + 16)
 
 public optional<State&'static> state(u64 c) {
     if (!is_class(c)) return none;
-    unsafe { return some(&mut *ptr_from_addr::<State>(usize(rd(c + 16)))); }
+    unsafe { return some(&mut *ptr_from_addr::<State>(usize(rd(c + 16) + BLOCK_STATE))); }
 }
 
 public u64 superclass(u64 c) { return rd(c + 8); }
@@ -180,18 +194,19 @@ public str<'static> name(u64 c) {
 
 // A State for class c, attached to its cache words (LOCK held).
 public State&'static attach(u64 c, u64 name_addr, u32 flags) {
-    u8* p = Heap.new().alloc(sizeof(State), alignof(State));
+    u8* p = Heap.new().alloc(usize(BLOCK_STATE) + sizeof(State), 16);
     if (addr(p) == 0) panic("objc: out of memory");
+    u64 block = u64(addr(p));
+    wr(block, empty_cache());
     unsafe {
-        State* s = ptr_cast::<State*>(p);
+        State* s = ptr_from_addr::<State>(usize(block + BLOCK_STATE));
         ptr_write::<State>(s, State{.cls = c, .name = name_addr, .flags = flags, .instance_start = 0, .instance_size = 0,
                                     .ro = 0, .ivars = 0, .init_thread = 0,
                                     .methods = Map::<u64, u64, Heap>.with(Heap.new()),
-                                    .cache = Map::<u64, u64, Heap>.with(Heap.new()),
                                     .protocols = Vec::<u64, Heap>.with(Heap.new()),
                                     .ivars_added = Vec::<u64, Heap>.with(Heap.new())});
-        tables()->states.push(u64(addr(s)));
-        wr(c + 16, u64(addr(s)));
+        tables()->states.push(block);
+        wr(c + 16, block);
         wr(c + 24, MAGIC);
         return &mut *s;
     }
@@ -302,28 +317,108 @@ public u64 own_method(u64 c, u64 sel) {
     return 0;
 }
 
-// The implementation of sel for instances of class c, or 0 (LOCK held).
-public u64 lookup(u64 c, u64 sel) {
-    if (state(c) is some(s)) {
-        if (s->cache.get(&sel) is some(i)) return *i;
-        u64 m = find_method(c, sel);
-        if (m == 0) return 0;
-        u64 imp = rd(m + 16);
-        s->cache.insert(sel, imp);
-        return imp;
+// The implementation of sel for instances of class c, or 0; with fill,
+// it goes into c's cache (LOCK held). The dispatch fills a cache only
+// once the receiver's class is initialized, so the assembly's cache hits
+// never skip +initialize.
+public u64 lookup(u64 c, u64 sel, bool fill) {
+    if (!is_class(c)) return 0;
+    u64 block = rd(c + 16);
+    u64 hit = cache_find(rd(block), sel);
+    if (hit != 0) return hit;
+    u64 m = find_method(c, sel);
+    if (m == 0) return 0;
+    u64 imp = rd(m + 16);
+    if (fill && imp != 0) cache_fill(block, sel, imp);
+    return imp;
+}
+
+// Empties every class's cache (after any method table change).
+public void flush() {
+    Tables& t = tables();
+    for (usize i = 0; i < t->states.len(); i++) publish(*t->states.at(i), empty_cache());
+}
+
+// ---- method caches ------------------------------------------------------------------
+
+public constexpr u64 BLOCK_STATE = 16;
+constexpr u64 FIRST_BUCKETS = 8;
+
+// The shared empty cache: mask 1, two empty buckets.
+static u64[6] EMPTY = {1, 0, 0, 0, 0, 0};
+public u64 empty_cache() { unsafe { return u64(addr(&EMPTY)); } }
+
+void publish(u64 block, u64 table) {
+    unsafe { atomic_store::<u64>(ptr_from_addr::<u64>(usize(block)), table, release); }
+}
+
+// The implementation cached for sel in table t, or 0.
+public u64 cache_find(u64 t, u64 sel) {
+    u64 mask = rd(t);
+    u64 i = (sel >> 3) & mask;
+    while (i <= mask) {
+        u64 b = t + 16 + 16 * i;
+        u64 k = rd(b);
+        if (k == sel) return rd(b + 8);
+        if (k == 0) return 0;
+        i++;
     }
     return 0;
 }
 
-// Empties every class's lookup cache (after any method table changes).
-public void flush() {
-    Tables& t = tables();
-    for (usize i = 0; i < t->states.len(); i++) {
-        unsafe {
-            State& s = &mut *ptr_from_addr::<State>(usize(*t->states.at(i)));
-            s->cache.clear();
+// Adds sel to table t unless that would fill its last bucket; false then.
+bool cache_put(u64 t, u64 sel, u64 imp) {
+    u64 mask = rd(t);
+    u64 i = (sel >> 3) & mask;
+    while (i < mask) {
+        u64 b = t + 16 + 16 * i;
+        u64 k = rd(b);
+        if (k == sel) return true;
+        if (k == 0) {
+            unsafe {
+                atomic_store::<u64>(ptr_from_addr::<u64>(usize(b + 8)), imp, release);
+                atomic_store::<u64>(ptr_from_addr::<u64>(usize(b)), sel, release);
+            }
+            wr(t + 8, rd(t + 8) + 1);
+            return true;
         }
+        i++;
     }
+    return false;
+}
+
+// A table of n buckets (a power of 2) holding t's entries, or 0 if they
+// do not fit.
+u64 cache_copy(u64 t, u64 n) {
+    u64 nt = alloc(usize(16 + 16 * n));
+    wr(nt, n - 1);
+    u64 mask = rd(t);
+    for (u64 i = 0; i <= mask; i++) {
+        u64 b = t + 16 + 16 * i;
+        if (rd(b) != 0 && !cache_put(nt, rd(b), rd(b + 8))) return 0;
+    }
+    return nt;
+}
+
+// Adds sel to the cache of the class whose block is block (LOCK held).
+public void cache_fill(u64 block, u64 sel, u64 imp) {
+    u64 t = rd(block);
+    if (t != empty_cache() && (rd(t + 8) + 1) * 4 <= (rd(t) + 1) * 3 && cache_put(t, sel, imp)) return;
+    u64 n = t == empty_cache() ? FIRST_BUCKETS : (rd(t) + 1) * 2;
+    while (true) {
+        u64 nt = cache_copy(t, n);
+        if (nt != 0 && cache_put(nt, sel, imp)) {
+            publish(block, nt);
+            return;
+        }
+        n = n * 2;
+    }
+}
+
+// The number of selectors in class c's cache (for the tests).
+public u64 cache_count(u64 c) {
+    if (!is_class(c)) return 0;
+    return rd(rd(rd(c + 16)) + 8);
 }
 
 // ---- protocols ----------------------------------------------------------------------

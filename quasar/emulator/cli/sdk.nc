@@ -8,7 +8,8 @@
 //                                SDK root (usr/lib, System/Library/Frameworks)
 //
 // Everything printed or written comes from the same tables the loader
-// resolves symbols with (loader.libsystem_names, libraries.frameworks), so
+// resolves symbols with (loader.libsystem_names, libraries.frameworks,
+// objc.libobjc), so
 // a program linked against the stubs imports only what `quasar run` serves.
 @mode(controlled) module emulator.cli.sdk;
 import core.ffi;
@@ -21,21 +22,40 @@ import emulator.core.text;
 import emulator.loader.libsystem;
 import emulator.loader.libsystem_names;
 import emulator.libraries.frameworks;
+import emulator.objc.libobjc;
 
 extern "C" {
     c_int mkdir(const c_char* path, u32 mode);
 }
 
-// Libraries: 0 is libSystem, 1 + id are the frameworks.
-constexpr u32 LIBRARIES = 1 + frameworks.COUNT;
+// Libraries: 0 is libSystem, 1 + id are the frameworks, LIBOBJC is the
+// Objective-C runtime.
+constexpr u32 LIBOBJC = 1 + frameworks.COUNT;
+constexpr u32 LIBRARIES = 2 + frameworks.COUNT;
 
-str<'static> library_name(u32 lib) { return lib == 0 ? "libSystem" : frameworks.name(lib - 1); }
+str<'static> library_name(u32 lib) {
+    if (lib == 0) return "libSystem";
+    if (lib == LIBOBJC) return "libobjc";
+    return frameworks.name(lib - 1);
+}
 
-str<'static> library_install_name(u32 lib) { return lib == 0 ? libsystem.install_name() : frameworks.install_name(lib - 1); }
+str<'static> library_install_name(u32 lib) {
+    if (lib == 0) return libsystem.install_name();
+    if (lib == LIBOBJC) return libobjc.install_name();
+    return frameworks.install_name(lib - 1);
+}
 
-u32 library_count(u32 lib) { return lib == 0 ? libsystem_names.COUNT : frameworks.symbol_count(lib - 1); }
+u32 library_count(u32 lib) {
+    if (lib == 0) return libsystem_names.COUNT;
+    if (lib == LIBOBJC) return libobjc.COUNT;
+    return frameworks.symbol_count(lib - 1);
+}
 
-str<'static> library_symbol(u32 lib, u32 i) { return lib == 0 ? libsystem_names.name(i) : frameworks.symbol(lib - 1, i); }
+str<'static> library_symbol(u32 lib, u32 i) {
+    if (lib == 0) return libsystem_names.name(i);
+    if (lib == LIBOBJC) return libobjc.name(i);
+    return frameworks.symbol(lib - 1, i);
+}
 
 optional<u32> find_library(str n) {
     for (u32 l = 0; l < LIBRARIES; l++) {
@@ -57,6 +77,7 @@ void info() {
     io.println("  Foundation re-exports CoreFoundation.");
     io.println("");
     io.println("Targets: x86_64 Mach-O executables for `quasar run` (macOS 11 or later)");
+    io.println("Objective-C: the runtime's functions and message senders (-lobjc, <objc/runtime.h>); no NSObject or Foundation classes yet (docs/OBJC_RUNTIME.md)");
     io.println("Not provided: Objective-C classes, C++ (libc++), other frameworks (docs/FRAMEWORKS.md)");
 }
 
@@ -118,13 +139,15 @@ result<void, error.Error> stubs(str root) {
         String<Heap> body = tbd(l);
         String<Heap> p = String::<Heap>.from(root, Heap.new());
         str install = library_install_name(l);
-        if (l == 0) install = install.sub(0, install.len - 6);   // without ".dylib", as ld64.lld looks
+        if (l == 0 || l == LIBOBJC) install = install.sub(0, install.len - 6);   // without ".dylib", as ld64.lld looks
         p.push_str(install);
         p.push_str(".tbd");
         try write(p.as_str(), body.as_str());
         String<Heap> q = String::<Heap>.from(root, Heap.new());
         if (l == 0) {
             q.push_str("/usr/lib/libSystem.tbd");
+        } else if (l == LIBOBJC) {
+            q.push_str("/usr/lib/libobjc.tbd");
         } else {
             str n = frameworks.name(l - 1);
             q.push_str("/System/Library/Frameworks/");
@@ -149,12 +172,12 @@ public result<i32, error.Error> run(slice<const str<'static>> args) {
         return ok(0);
     }
     if (text.equals(sub, "symbols")) {
-        if (args.len != 2) return err(error.make(error.Kind.Usage, "sdk symbols needs one library: libSystem, CoreFoundation, Foundation, CoreGraphics or AppKit"));
+        if (args.len != 2) return err(error.make(error.Kind.Usage, "sdk symbols needs one library: libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit or libobjc"));
         if (find_library(args[1]) is some(l)) {
             for (u32 i = 0; i < library_count(l); i++) io.println("{}", library_symbol(l, i));
             return ok(0);
         }
-        return err(error.make(error.Kind.Usage, "unknown library '{}': libSystem, CoreFoundation, Foundation, CoreGraphics or AppKit", args[1]));
+        return err(error.make(error.Kind.Usage, "unknown library '{}': libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit or libobjc", args[1]));
     }
     if (text.equals(sub, "stubs")) {
         if (args.len != 2) return err(error.make(error.Kind.Usage, "sdk stubs needs one directory: quasar sdk stubs DIR"));

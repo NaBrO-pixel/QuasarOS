@@ -116,6 +116,7 @@ The `make` targets:
 | `make run-test` | builds small Mach-O programs with clang and ld64.lld and runs them under `quasar run`; prints SKIP if those tools are missing |
 | `make macho-test` | builds Mach-O fixtures with clang and ld64.lld and compares `quasar inspect` with llvm-objdump and llvm-nm; prints SKIP if those tools are missing |
 | `make objc-runtime-test` | builds Objective-C programs with clang and ld64.lld and runs them under `quasar run` (classes, messages, `+load`/`+initialize`, the C runtime functions, threads, unknown selectors); prints SKIP if those tools are missing |
+| `make objc-bench` | measures message costs (`BASE=` another quasar to compare with); prints numbers, not a test |
 | `make objc-test` | builds Objective-C fixtures with clang and ld64.lld and checks `quasar inspect --objc` against their source and llvm-objdump; prints SKIP if those tools are missing |
 | `make repro-check` | builds twice in separate directories and compares the binaries |
 | `make clean` | removes `build/out/` |

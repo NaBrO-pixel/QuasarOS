@@ -12,9 +12,22 @@ import emulator.tests.support.check;
 
 u64 c(str s) { return classes.copy_cstr(s); }
 u64 sel(str s) { return api.quasar_sel_registerName(c(s)); }
+// The selector "mx" followed by two letters from i.
+u64 nth(u32 i) {
+    u64 n = classes.alloc(8);
+    unsafe {
+        u8* p = ptr_from_addr::<u8>(usize(n));
+        *p = 'm';
+        *(p + 1) = 'x';
+        *(p + 2) = u8(u32(97) + i % 26);
+        *(p + 3) = u8(u32(97) + i / 26);
+    }
+    return api.quasar_sel_registerName(n);
+}
+
 u64 lookup(u64 k, u64 s) {
     classes.LOCK.lock();
-    u64 i = classes.lookup(k, s);
+    u64 i = classes.lookup(k, s, true);
     classes.LOCK.unlock();
     return i;
 }
@@ -79,6 +92,37 @@ void test_classes() {
     check.that(api.quasar_class_respondsToSelector(sub, sel("absent")) == 0, "methods: absent selector");
     check.that(api.quasar_class_getMethodImplementation(sub, sel("absent")) == dispatch.msgForward(), "methods: absent gives _objc_msgForward");
     check.that(api.quasar_class_getInstanceMethod(0, s) == 0 && api.quasar_class_addMethod(0, s, 1, 0) == 0, "methods: Nil class");
+
+    // The cache: filled on request, emptied by any method change, grown
+    // past its first 8 buckets.
+    u64 cached = classes.cache_count(sub);
+    check.that(lookup(sub, s) == 0x5000 && classes.cache_count(sub) == cached, "cache: a second lookup adds nothing");
+    u64 unfilled = sel("unfilled");
+    classes.LOCK.lock();
+    u64 x = classes.lookup(sub, unfilled, false);
+    classes.LOCK.unlock();
+    check.that(x == 0 && classes.cache_count(sub) == cached, "cache: not filled without fill");
+    for (u32 i = 0; i < 40; i++) {
+        u64 si = nth(i);
+        if (i == 0) api.quasar_class_addMethod(root, si, 0x7000, c("v@:"));
+    }
+    check.that(classes.cache_count(sub) == 0, "cache: emptied by class_addMethod");
+    u32 good = 0;
+    for (u32 i = 0; i < 40; i++) {
+        u64 si = nth(i);
+        api.quasar_class_addMethod(sub, si, 0x8000 + u64(i), c("v@:"));
+    }
+    for (u32 i = 0; i < 40; i++) {
+        if (lookup(sub, nth(i)) == 0x8000 + u64(i)) good++;
+    }
+    check.that(good == 40, "cache: 40 selectors through growth");
+    check.that(classes.cache_count(sub) == 40, "cache: 40 entries after growth");
+    good = 0;
+    for (u32 i = 0; i < 40; i++) {
+        u64 si = nth(i);
+        if (classes.cache_find(classes.rd(classes.rd(sub + 16)), si) == 0x8000 + u64(i)) good++;
+    }
+    check.that(good == 40, "cache: every entry found in the published table");
 
     // A message: +initialize (none here) is done once, then the method.
     u64 o = api.quasar_class_createInstance(sub, 0);

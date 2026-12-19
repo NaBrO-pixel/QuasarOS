@@ -5,7 +5,11 @@
 // (module assembly needs a kernel-mode module). For a nil receiver they
 // return zeros: rax, rdx, xmm0 and xmm1, and also 0.0 on the x87 stack
 // for the _fpret and _fp2ret forms; the _stret forms return the buffer
-// without writing it. Otherwise they save every argument register (rdi,
+// without writing it. Otherwise they look the selector up in the class's
+// method cache (QUASAR_PROBE, using only r10 and r11; the table's layout
+// is in emulator.objc.classes) and on a hit jump to the implementation.
+// A class Quasar does not know (no MAGIC tag) and a miss take the slow
+// path: they save every argument register (rdi,
 // rsi, rdx, rcx, r8, r9, rax for a variadic callee's vector count and
 // xmm0-xmm7) in a 192-byte frame, call the NovaC slow path for the
 // implementation, restore the registers, drop the frame and jump to the
@@ -22,8 +26,9 @@
 // superclasses first, other threads waiting until it is done); then the
 // method tables of the class and its superclasses, through the class's
 // cache; then +resolveInstanceMethod: or +resolveClassMethod:; then the
-// unknown-selector stop (OD-9). The assembly cache probe of OD-5 comes
-// later (O2b), measured against this.
+// unknown-selector stop (OD-9). It fills the cache only once the
+// receiver's class is initialized, so a cache hit never runs a method of a
+// class whose +initialize has not finished.
 @mode(kernel) module emulator.objc.dispatch;
 import std.io;
 import std.sync.{condvar};
@@ -31,14 +36,15 @@ import emulator.libraries.cf.base;
 import emulator.objc.classes;
 
 asm(".macro QUASAR_SAVE\n  push %rbp\n  mov %rsp, %rbp\n  sub $192, %rsp\n  mov %rdi, 0(%rsp)\n  mov %rsi, 8(%rsp)\n  mov %rdx, 16(%rsp)\n  mov %rcx, 24(%rsp)\n  mov %r8, 32(%rsp)\n  mov %r9, 40(%rsp)\n  mov %rax, 48(%rsp)\n  movaps %xmm0, 64(%rsp)\n  movaps %xmm1, 80(%rsp)\n  movaps %xmm2, 96(%rsp)\n  movaps %xmm3, 112(%rsp)\n  movaps %xmm4, 128(%rsp)\n  movaps %xmm5, 144(%rsp)\n  movaps %xmm6, 160(%rsp)\n  movaps %xmm7, 176(%rsp)\n.endm\n.macro QUASAR_RESTORE\n  mov %rax, %r11\n  mov 0(%rsp), %rdi\n  mov 8(%rsp), %rsi\n  mov 16(%rsp), %rdx\n  mov 24(%rsp), %rcx\n  mov 32(%rsp), %r8\n  mov 40(%rsp), %r9\n  mov 48(%rsp), %rax\n  movaps 64(%rsp), %xmm0\n  movaps 80(%rsp), %xmm1\n  movaps 96(%rsp), %xmm2\n  movaps 112(%rsp), %xmm3\n  movaps 128(%rsp), %xmm4\n  movaps 144(%rsp), %xmm5\n  movaps 160(%rsp), %xmm6\n  movaps 176(%rsp), %xmm7\n  leave\n.endm\n.macro QUASAR_BEGIN name\n.text\n.globl \\name\n.type \\name, @function\n.p2align 4\n\\name:\n.endm\n.macro QUASAR_END name\n.size \\name, . - \\name\n.endm\n");
-asm("QUASAR_BEGIN quasar_objc_msgSend\n  test %rdi, %rdi\n  je 1f\n  QUASAR_SAVE\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  xor %eax, %eax\n  xor %edx, %edx\n  xorps %xmm0, %xmm0\n  xorps %xmm1, %xmm1\n  ret\nQUASAR_END quasar_objc_msgSend\n");
-asm("QUASAR_BEGIN quasar_objc_msgSend_fpret\n  test %rdi, %rdi\n  je 1f\n  QUASAR_SAVE\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  xor %eax, %eax\n  xor %edx, %edx\n  xorps %xmm0, %xmm0\n  xorps %xmm1, %xmm1\n  fldz\n  ret\nQUASAR_END quasar_objc_msgSend_fpret\n");
-asm("QUASAR_BEGIN quasar_objc_msgSend_fp2ret\n  test %rdi, %rdi\n  je 1f\n  QUASAR_SAVE\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  xor %eax, %eax\n  xor %edx, %edx\n  xorps %xmm0, %xmm0\n  xorps %xmm1, %xmm1\n  fldz\n  fldz\n  ret\nQUASAR_END quasar_objc_msgSend_fp2ret\n");
-asm("QUASAR_BEGIN quasar_objc_msgSend_stret\n  test %rsi, %rsi\n  je 1f\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  mov %rdi, %rax\n  ret\nQUASAR_END quasar_objc_msgSend_stret\n");
-asm("QUASAR_BEGIN quasar_objc_msgSendSuper\n  QUASAR_SAVE\n  xor %edx, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rdi), %rdi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper\n");
-asm("QUASAR_BEGIN quasar_objc_msgSendSuper2\n  QUASAR_SAVE\n  mov $1, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rdi), %rdi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper2\n");
-asm("QUASAR_BEGIN quasar_objc_msgSendSuper_stret\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  xor %edx, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rsi), %rsi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper_stret\n");
-asm("QUASAR_BEGIN quasar_objc_msgSendSuper2_stret\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  mov $1, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rsi), %rsi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper2_stret\n");
+asm(".macro QUASAR_PROBE sel, slow\n  movabs $0x434a424f72617351, %r11\n  cmp %r11, 24(%r10)\n  jne \\slow\n  mov 16(%r10), %r10\n  mov (%r10), %r10\n  mov \\sel, %r11\n  shr $3, %r11\n  and (%r10), %r11\n  shl $4, %r11\n  lea 16(%r10,%r11), %r11\n2:\n  cmp (%r11), \\sel\n  je 3f\n  cmpq $0, (%r11)\n  je \\slow\n  add $16, %r11\n  jmp 2b\n3:\n.endm\n");
+asm("QUASAR_BEGIN quasar_objc_msgSend\n  test %rdi, %rdi\n  je 1f\n  mov (%rdi), %r10\n  QUASAR_PROBE %rsi, 4f\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  xor %eax, %eax\n  xor %edx, %edx\n  xorps %xmm0, %xmm0\n  xorps %xmm1, %xmm1\n  ret\nQUASAR_END quasar_objc_msgSend\n");
+asm("QUASAR_BEGIN quasar_objc_msgSend_fpret\n  test %rdi, %rdi\n  je 1f\n  mov (%rdi), %r10\n  QUASAR_PROBE %rsi, 4f\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  xor %eax, %eax\n  xor %edx, %edx\n  xorps %xmm0, %xmm0\n  xorps %xmm1, %xmm1\n  fldz\n  ret\nQUASAR_END quasar_objc_msgSend_fpret\n");
+asm("QUASAR_BEGIN quasar_objc_msgSend_fp2ret\n  test %rdi, %rdi\n  je 1f\n  mov (%rdi), %r10\n  QUASAR_PROBE %rsi, 4f\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  xor %eax, %eax\n  xor %edx, %edx\n  xorps %xmm0, %xmm0\n  xorps %xmm1, %xmm1\n  fldz\n  fldz\n  ret\nQUASAR_END quasar_objc_msgSend_fp2ret\n");
+asm("QUASAR_BEGIN quasar_objc_msgSend_stret\n  test %rsi, %rsi\n  je 1f\n  mov (%rsi), %r10\n  QUASAR_PROBE %rdx, 4f\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  call quasar_objc_lookup\n  QUASAR_RESTORE\n  jmp *%r11\n1:\n  mov %rdi, %rax\n  ret\nQUASAR_END quasar_objc_msgSend_stret\n");
+asm("QUASAR_BEGIN quasar_objc_msgSendSuper\n  mov 8(%rdi), %r10\n  QUASAR_PROBE %rsi, 4f\n  mov 0(%rdi), %rdi\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov $0, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rdi), %rdi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper\n");
+asm("QUASAR_BEGIN quasar_objc_msgSendSuper2\n  mov 8(%rdi), %r10\n  mov 8(%r10), %r10\n  test %r10, %r10\n  je 4f\n  QUASAR_PROBE %rsi, 4f\n  mov 0(%rdi), %rdi\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov $1, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rdi), %rdi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper2\n");
+asm("QUASAR_BEGIN quasar_objc_msgSendSuper_stret\n  mov 8(%rsi), %r10\n  QUASAR_PROBE %rdx, 4f\n  mov 0(%rsi), %rsi\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  mov $0, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rsi), %rsi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper_stret\n");
+asm("QUASAR_BEGIN quasar_objc_msgSendSuper2_stret\n  mov 8(%rsi), %r10\n  mov 8(%r10), %r10\n  test %r10, %r10\n  je 4f\n  QUASAR_PROBE %rdx, 4f\n  mov 0(%rsi), %rsi\n  jmp *8(%r11)\n4:\n  QUASAR_SAVE\n  mov %rsi, %rdi\n  mov %rdx, %rsi\n  mov $1, %edx\n  call quasar_objc_lookup_super\n  QUASAR_RESTORE\n  mov 0(%rsi), %rsi\n  jmp *%r11\nQUASAR_END quasar_objc_msgSendSuper2_stret\n");
 
 extern "C" {
     static u8 quasar_objc_msgSend;
@@ -88,19 +94,19 @@ public u64 implementation(u64 receiver, u64 c, u64 sel) {
     if (!classes.is_class(c)) unknown_class(receiver, c);
     u64 target = class_of(receiver);
     classes.LOCK.lock();
-    u64 imp = classes.lookup(c, sel);
     bool ready = initialized(target);
+    u64 imp = classes.lookup(c, sel, ready);
     classes.LOCK.unlock();
     if (!ready) {
         initialize(target);
         classes.LOCK.lock();
-        imp = classes.lookup(c, sel);
+        imp = classes.lookup(c, sel, initialized(target));
         classes.LOCK.unlock();
     }
     if (imp != 0) return imp;
     if (resolve(target, c, sel)) {
         classes.LOCK.lock();
-        imp = classes.lookup(c, sel);
+        imp = classes.lookup(c, sel, initialized(target));
         classes.LOCK.unlock();
         if (imp != 0) return imp;
     }
@@ -154,7 +160,7 @@ public void initialize(u64 c) {
     u64 sel = classes.tables()->sel_initialize;
     // +initialize is inherited: a class without its own runs its
     // superclass's again, as on macOS.
-    u64 imp = classes.lookup(classes.isa(c), sel);
+    u64 imp = classes.lookup(classes.isa(c), sel, false);
     classes.LOCK.unlock();
     if (imp != 0) base.call2(imp, c, sel);
     classes.LOCK.lock();
@@ -172,7 +178,7 @@ bool resolve(u64 target, u64 c, u64 sel) {
     u64 rsel = meta ? classes.tables()->sel_resolve_class : classes.tables()->sel_resolve_instance;
     u64 cls = meta ? target : c;
     u64 imp = 0;
-    if (rsel != sel && classes.is_class(cls)) imp = classes.lookup(classes.isa(cls), rsel);
+    if (rsel != sel && classes.is_class(cls)) imp = classes.lookup(classes.isa(cls), rsel, false);
     classes.LOCK.unlock();
     if (imp == 0) return false;
     base.call3(imp, cls, rsel, sel);
