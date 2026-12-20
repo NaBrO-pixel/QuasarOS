@@ -4,20 +4,22 @@
 // not resolve), the data/function split used by the SDK's link stubs,
 // and the CoreFoundation internals: numbers and their lossy conversions,
 // string encodings and the encodings refused, comparison, search and
-// hashing, retain counts, and dictionaries.
+// hashing, retain counts, dictionaries, sets and bags.
 @mode(controlled) module test_frameworks;
 import emulator.libraries.frameworks;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.buf;
 import emulator.libraries.cf.number;
+import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.libraries.cf.dictionary;
+import emulator.libraries.cf.set;
 import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 127, "CoreFoundation: 127 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 51, "Foundation: 51 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 165, "CoreFoundation: 165 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 65, "Foundation: 65 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -179,10 +181,59 @@ void test_dictionary() {
     check.that(base.release(d), "dictionary: freed");
 }
 
+// CFSet and CFBag with no callbacks: values are compared as pointers.
+void test_sets() {
+    u64[4] vs = {16, 32, 16, 48};
+    u64 p = u64(addr(&vs[0]));
+    u64 s = set.quasar_CFSetCreate(0, p, 4, 0);
+    check.that(base.type_of(s) == base.TYPE_SET, "set: type");
+    check.that(set.quasar_CFSetGetCount(s) == 3, "set: a duplicate counts once");
+    check.that(set.quasar_CFSetContainsValue(s, 48) && !set.quasar_CFSetContainsValue(s, 64), "set: membership");
+    check.that(set.quasar_CFSetGetCountOfValue(s, 16) == 1 && set.quasar_CFSetGetCountOfValue(s, 8) == 0, "set: count of a value");
+    u64[3] out = {};
+    set.quasar_CFSetGetValues(s, u64(addr(&out[0])));
+    check.that(out[0] == 16 && out[1] == 32 && out[2] == 48, "set: values in insertion order");
+    check.that(set.quasar_CFSetCreate(0, 0, 2, 0) == 0, "set: values missing for a count is refused");
+    check.that(set.quasar_CFSetCreate(0, p, -1, 0) == 0, "set: a negative count is refused");
+    u64 m = set.quasar_CFSetCreateMutableCopy(0, 0, s);
+    set.quasar_CFSetReplaceValue(m, 64);
+    check.that(set.quasar_CFSetGetCount(m) == 3, "set: replace does not add");
+    set.quasar_CFSetSetValue(m, 64);
+    check.that(set.quasar_CFSetGetCount(m) == 4, "set: set adds");
+    for (u64 i = 1; i <= 300; i++) set.quasar_CFSetAddValue(m, 1000 + i * 8);
+    check.that(set.quasar_CFSetGetCount(m) == 304, "set: grows");
+    set.quasar_CFSetRemoveValue(m, 32);
+    set.quasar_CFSetRemoveValue(m, 33);
+    check.that(set.quasar_CFSetGetCount(m) == 303 && !set.quasar_CFSetContainsValue(m, 32), "set: remove (absent ignored)");
+    check.that(!object.equal(s, m), "set: unequal sets");
+    set.quasar_CFSetRemoveAllValues(m);
+    check.that(set.quasar_CFSetGetCount(m) == 0, "set: remove all");
+    check.that(base.release(m), "set: mutable copy freed");
+    u64 c = set.quasar_CFSetCreateCopy(0, s);
+    check.that(object.equal(s, c), "set: copy is equal");
+    check.that(base.release(c) && base.release(s), "set: freed");
+
+    u64 b = set.quasar_CFBagCreate(0, p, 4, 0);
+    check.that(base.type_of(b) == base.TYPE_BAG, "bag: type");
+    check.that(set.quasar_CFBagGetCount(b) == 4, "bag: every occurrence counts");
+    check.that(set.quasar_CFBagGetCountOfValue(b, 16) == 2, "bag: two of 16");
+    u64 mb = set.quasar_CFBagCreateMutableCopy(0, 0, b);
+    set.quasar_CFBagAddValue(mb, 32);
+    set.quasar_CFBagRemoveValue(mb, 16);
+    check.that(set.quasar_CFBagGetCountOfValue(mb, 16) == 1 && set.quasar_CFBagGetCountOfValue(mb, 32) == 2, "bag: add and remove one occurrence");
+    set.quasar_CFBagRemoveValue(mb, 16);
+    check.that(!set.quasar_CFBagContainsValue(mb, 16), "bag: the last occurrence removed");
+    u64[3] bout = {};
+    set.quasar_CFBagGetValues(mb, u64(addr(&bout[0])));
+    check.that(bout[0] == 32 && bout[1] == 32 && bout[2] == 48, "bag: values with repeats");
+    check.that(base.release(mb) && base.release(b), "bag: freed");
+}
+
 i32 main() {
     test_tables();
     test_numbers();
     test_strings();
     test_dictionary();
+    test_sets();
     return check.finish("test_frameworks");
 }

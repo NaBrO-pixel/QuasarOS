@@ -329,3 +329,39 @@ results, mutants, measurements, differences from macOS.
   so the generator sorts it (the first run missed U+FB03's uppercase
   form).
 - Not yet used by NSString: that is F1d.
+
+**F1b, sets (2026-12-20).**
+- `libraries/cf/set.nc`: `CFSet` and `CFBag`, 17 functions each, and the
+  four callback constants, on the dictionary's hash table (`dictionary.nc`
+  now makes tables of any type); a bag keeps a count per value. 38 more
+  CoreFoundation symbols (165).
+- `objc/fset.nc`: `NSSet`, `NSMutableSet` and `NSCountedSet`, bridged
+  with `CFSet` (`__NSCFSet`) and, in Quasar only, `CFBag`
+  (`__NSCFBag`); `NSOrderedSet` and `NSMutableOrderedSet` (an array for
+  the order and a set for membership); `NSIndexSet` and
+  `NSMutableIndexSet` (sorted, merged ranges); `-objectsAtIndexes:`,
+  `-indexesOfObjectsPassingTest:` and `-removeObjectsAtIndexes:` on
+  arrays. `+setWithObjects:` and `-initWithObjects:` are variadic entry
+  points (`fvarargs.nc`). 7 classes exported (Foundation 65 symbols; 680
+  in all). SDK headers `CFSet.h`, `CFBag.h`, `NSSet.h`, `NSOrderedSet.h`,
+  `NSIndexSet.h`.
+- Tests: `test_frameworks` +23 (sets and bags with pointer callbacks:
+  duplicates, insertion order, refused arguments, replace versus set,
+  growth, removal, equality, occurrence counts); `tests/objc/programs/sets.m`
+  for 10.13, 11 and 14 and with chained fixups (`runtime.sh` 74): set
+  algebra, fast and block enumeration with stop, counted sets, bridging
+  both ways with `CFSet` and `CFBag`, ordered-set editing, index-set
+  merging, removal, shifting and queries, and 14 errors caught by name
+  (nil elements, immutable receivers, mutation during enumeration,
+  indexes out of range, `NSNotFound` and overflowing ranges).
+- Mutants: 10 of 10 caught (index-range merging of touching ranges, the
+  deletion a downward shift makes, the `NSNotFound` range check, ordered
+  sets accepting a duplicate, replacement by an object present elsewhere,
+  `CFBagGetCount` as distinct values, mutation detection during for-in,
+  counted sets made as plain sets, the subset test, the bounds check of
+  `-objectsAtIndexes:`).
+- Choices Apple does not document: element order is insertion order;
+  replacing an ordered-set element by an object present at another index
+  does nothing; `-minusSet:` on a counted set removes one occurrence per
+  object; descriptions of ordered sets and index sets follow the forms in
+  `fset.nc`'s header comment.

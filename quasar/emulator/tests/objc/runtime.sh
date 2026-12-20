@@ -130,6 +130,11 @@ done
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-exceptions $OFLAGS -c "$P/foundation-errors.m" -o foundation-errors.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/forward.m" -o forward.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/missing.m" -o missing.o
+# Sets, ordered sets and index sets (docs/FOUNDATION.md F1): under ARC
+# with exceptions for each target.
+for t in 10.13 11 14; do
+    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/sets.m" -o "sets-$t.o"
+done
 # Exceptions (milestone O6), for 10.13, 11 and 14.
 for t in 10.13 11 14; do
     build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/exceptions.m" -o "exceptions-$t.o"
@@ -198,6 +203,10 @@ for t in 10.13 11 14; do
     build $LD -arch x86_64 -platform_version macos "$t" "$t" "foundation-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "foundation-$t"
 done
 build $LINK -fixup_chains foundation-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o foundation-chained
+for t in 10.13 11 14; do
+    build $LD -arch x86_64 -platform_version macos "$t" "$t" "sets-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "sets-$t"
+done
+build $LINK -fixup_chains sets-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o sets-chained
 build $LINK foundation-errors.o foundation.dylib cf.dylib objc.dylib system.dylib -o foundation-errors
 build $LINK forward.o foundation.dylib cf.dylib objc.dylib system.dylib -o forward
 build $LINK missing.o foundation.dylib cf.dylib objc.dylib system.dylib -o missing
@@ -252,6 +261,10 @@ done
 expect blocks-mrc 0 "$E/blocks-mrc.txt" -- "$Q" run ./blocks-mrc
 for n in foundation-10.13 foundation-11 foundation-14 foundation-chained; do
     expect "$n" 0 "$E/foundation.txt" -- "$Q" run "./$n"
+done
+for n in sets-10.13 sets-11 sets-14 sets-chained; do
+    # stderr has the unknown selectors' log lines, with addresses.
+    expect "$n" 0 "$E/sets.txt" -- sh -c "exec '$Q' run ./$n 2>/dev/null"
 done
 for k in t r i m n c f s a u w; do
     expect "foundation-errors $k" 134 "$E/foundation-errors-$k.txt" -- sh -c "exec '$Q' run ./foundation-errors $k 2>&1"

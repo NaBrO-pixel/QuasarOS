@@ -51,9 +51,18 @@ public constexpr u32 NSAUTORELEASEPOOL = 18;
 public constexpr u32 NSENUMERATOR = 19;
 public constexpr u32 NSMETHODSIGNATURE = 20;
 public constexpr u32 NSINVOCATION = 21;
-public constexpr u32 COUNT = 22;
+public constexpr u32 NSSET = 22;
+public constexpr u32 NSMUTABLESET = 23;
+public constexpr u32 NSCFSET = 24;
+public constexpr u32 NSCOUNTEDSET = 25;
+public constexpr u32 NSCFBAG = 26;
+public constexpr u32 NSORDEREDSET = 27;
+public constexpr u32 NSMUTABLEORDEREDSET = 28;
+public constexpr u32 NSINDEXSET = 29;
+public constexpr u32 NSMUTABLEINDEXSET = 30;
+public constexpr u32 COUNT = 31;
 
-static u64[24] CLASSES = {};
+static u64[48] CLASSES = {};
 
 public u64 cls(u32 id) { unsafe { return CLASSES[usize(id)]; } }
 public void set_cls(u32 id, u64 c) { unsafe { CLASSES[usize(id)] = c; } }

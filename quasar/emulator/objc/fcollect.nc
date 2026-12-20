@@ -32,7 +32,7 @@ public constexpr u64 NOT_FOUND = 0x7fffffffffffffff;
 
 // ---- helpers ------------------------------------------------------------------------------
 
-u64 empty_array(bool mutable) {
+public u64 empty_array(bool mutable) {
     if (mutable) return array.quasar_CFArrayCreateMutable(0, 0, object.array_callbacks());
     return array.quasar_CFArrayCreate(0, 0, 0, object.array_callbacks());
 }
@@ -40,7 +40,7 @@ u64 empty_dictionary(bool mutable) {
     if (mutable) return dictionary.quasar_CFDictionaryCreateMutable(0, 0, object.copy_key_callbacks(), object.value_callbacks());
     return dictionary.quasar_CFDictionaryCreate(0, 0, 0, 0, object.copy_key_callbacks(), object.value_callbacks());
 }
-bool mutable(u64 o) { return (base.flags(o) & base.MUTABLE) != 0; }
+public bool mutable(u64 o) { return (base.flags(o) & base.MUTABLE) != 0; }
 bool array_class_mutable(u64 c) {
     u64 m = fbase.cls(fbase.NSMUTABLEARRAY);
     return c == m || classes.superclass(c) == m;
@@ -51,7 +51,7 @@ bool dict_class_mutable(u64 c) {
 }
 bool placeholder_mutable(u64 o, u32 id) { return fbase.placeholder(o) && fbase.kind_of(o, fbase.cls(id)); }
 
-void raise_text(u32 name, str a, u64 n1, str b, u64 n2, str c) {
+public void raise_text(u32 name, str a, u64 n1, str b, u64 n2, str c) {
     buf.Buf t = buf.make();
     buf.text(&mut t, a);
     buf.unsigned(&mut t, n1);
@@ -61,7 +61,7 @@ void raise_text(u32 name, str a, u64 n1, str b, u64 n2, str c) {
     fbase.raise_cf(name, string.from_ascii(t.p, t.len));
 }
 
-void need_mutable(u64 o, str what) {
+public void need_mutable(u64 o, str what) {
     if (!mutable(o)) {
         u64 m = string.empty_mutable();
         string.append_str(m, "Attempt to mutate immutable object with ");
@@ -70,7 +70,7 @@ void need_mutable(u64 o, str what) {
     }
 }
 
-void need_index(u64 a, u64 i, str what) {
+public void need_index(u64 a, u64 i, str what) {
     u64 n = u64(array.count(a));
     if (i < n) return;
     buf.Buf t = buf.make();
@@ -99,7 +99,7 @@ void need_object(u64 o, str what) {
 }
 
 // A new array (+1) of n objects at p, none nil.
-u64 array_of(bool m, u64 p, u64 n) {
+public u64 array_of(bool m, u64 p, u64 n) {
     for (u64 i = 0; i < n; i++) {
         if (base.load64(p + i * 8) == 0) {
             raise_text(fbase.INVALID_ARGUMENT, "*** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[", i, "]", 0, "");
@@ -150,7 +150,7 @@ extern "C" u64 quasar_NSMutableArray_initWithCapacity(u64 o, u64 cmd, u64 n) {
 
 // The va_list forms of +arrayWithObjects: and -initWithObjects: (nil
 // ends the list).
-u64 list_of(bool m, u64 first, u64 va) {
+public u64 list_of(bool m, u64 first, u64 va) {
     u64 a = empty_array(true);
     u64 o = first;
     while (o != 0) {
@@ -225,7 +225,7 @@ extern "C" u64 quasar_NSArray_mutableCopy(u64 a, u64 cmd) { return array.quasar_
 extern "C" u64 quasar_NSArray_mutableCopyWithZone(u64 a, u64 cmd, u64 z) { return array.quasar_CFArrayCreateMutableCopy(0, 0, a); }
 
 // Blocks: invoke is the word at +16 of a block literal.
-u64 invoke(u64 block) { return classes.rd(block + 16); }
+public u64 invoke(u64 block) { return classes.rd(block + 16); }
 
 extern "C" void quasar_NSArray_enumerateObjectsUsingBlock(u64 a, u64 cmd, u64 block) {
     i64 n = array.count(a);
@@ -326,7 +326,7 @@ extern "C" void quasar_NSMutableArray_sortUsingComparator(u64 a, u64 cmd, u64 bl
 
 // state: {state, itemsPtr, mutationsPtr, extra[5]}. Up to len objects from
 // index state->state, copied into buf.
-u64 enumerate(u64 st, u64 bufp, u64 len, u64 items, u64 n, u64 mutation_word) {
+public u64 enumerate(u64 st, u64 bufp, u64 len, u64 items, u64 n, u64 mutation_word) {
     u64 i = base.load64(st);
     if (i == 0) base.store64(st + 16, mutation_word != 0 ? mutation_word : st + 24);
     u64 k = 0;
@@ -360,7 +360,7 @@ public extern "C" void quasar_objc_enumerationMutation(u64 o) {
 // ---- NSEnumerator -------------------------------------------------------------------------
 
 // An enumerator: isa, an array (retained), the next index.
-u64 enumerator_of(u64 a) {
+public u64 enumerator_of(u64 a) {
     u64 e = nsobject.create(fbase.cls(fbase.NSENUMERATOR), 0);
     classes.wr(e + 8, a);
     classes.wr(e + 16, 0);

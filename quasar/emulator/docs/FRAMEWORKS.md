@@ -114,8 +114,13 @@ Behaviour and limits:
   `<0102 ...>`, booleans as `true`/`false`, and null as `<null>`. The exact
   text of descriptions is not specified by Apple and is not guaranteed to
   match macOS character for character.
+- **Sets and bags** (FOUNDATION.md F1): `CFSet` and `CFBag` (17
+  functions each, `kCFTypeSetCallBacks`, `kCFCopyStringSetCallBacks` and
+  the bag forms) share the dictionary's hash table; a bag counts each
+  value's occurrences, and `CFBagGetCount` is their total. Values come
+  back in insertion order, an order Apple does not document.
 - **Not available:** `CFRunLoop`, `CFURL`, `CFDate`/`CFTimeZone`/
-  `CFCalendar` objects, `CFSet`, `CFBag`, `CFTree`, `CFAttributedString`,
+  `CFCalendar` objects, `CFTree`, `CFAttributedString`,
   `CFLocale`, `CFNumberFormatter`, property-list reading and writing,
   `CFBundle`, `CFPreferences`, `CFUUID`, `CFError`, `CFStream`,
   `CFNotificationCenter`, toll-free bridging.
@@ -161,7 +166,10 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   `NSNull`, `NSArray`, `NSMutableArray`, `NSDictionary`,
   `NSMutableDictionary`, `NSData`, `NSMutableData`, `NSEnumerator`,
   `NSException`, `NSAutoreleasePool`, `NSMethodSignature`,
-  `NSInvocation`; the exception names `NSInvalidArgumentException`,
+  `NSInvocation`, and from F1 `NSSet`, `NSMutableSet`, `NSCountedSet`
+  (bridged with `CFSet`, and in Quasar `NSCountedSet` with `CFBag`),
+  `NSOrderedSet`, `NSMutableOrderedSet`, `NSIndexSet` and
+  `NSMutableIndexSet`; the exception names `NSInvalidArgumentException`,
   `NSRangeException`, `NSGenericException` and
   `NSInternalInconsistencyException`.
 - Literals (`@"..."`, `@42`, `@[]`, `@{}`), subscripting, `for ... in`,
@@ -171,7 +179,7 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   collection (so messages say `__NSCFArray`), `%@` of a CF boolean
   prints `true` (`-description` of `@YES` is `1`). Foundation's
   exceptions can be caught with `@try`/`@catch` (O6).
-- The rest of Foundation (sets, dates, files, URLs, property lists,
+- The rest of Foundation (dates, files, URLs, property lists,
   defaults, archiving, run loops, KVC/KVO, formatters, ...) is planned in
   FOUNDATION.md, milestones F1–F8.
 

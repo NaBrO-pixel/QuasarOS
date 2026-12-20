@@ -1,0 +1,84 @@
+count 3 contains a 1 z 0 member c
+a b c
+subset 1 0 intersects 1 equal 1 0
+a b q
+a b x
+for-in sum 294
+block stopped after 2
+b c
+one {(
+    only
+)}
+empty 0 any nil 1
+classes 1 0
+b c d
+b d e
+b e
+a b
+after array 3
+frozen 3 emptied 0
+tags 2 contains red 1
+tag blue
+tag red
+counted 2 x 3 y 1 z 0
+then x 2 y 2
+is counted 1 mutable set 1
+CFSetGetCount 2 contains 1
+bridged 2 from CF from ObjC
+type ids 1
+bag 3 k 2 counted k 2
+ordered 3: c a b
+first c last b [1] a index b 2 z 1
+for-in c
+for-in a
+for-in b
+reverse b
+reverse a
+reverse c
+a b c
+{(
+    c,
+    a,
+    b
+)}
+z c b d
+y z b d tail
+z b d tail y w
+last index 5 equal 1 0
+emptied 0
+tags 1
+[5: 3 5 10-12]
+[10: 3-12]
+[8: 3-6 8-10 21]
+first 3 last 21 >5 6 >=7 8 <3 1 <=7 6
+contains 4 1 7 0 range 3-6 1 5-8 0 intersects 7 0 count in 0-9 6
+copy equal 1 mutable 0
+[8: 3-6 10-12 23]
+[6: 3-4 8-10 21]
+[9: 0-4 8-10 21]
+[8: 0-1 3-4 8-10 21]
+contains other 0
+sum to 3 4
+[0:]
+[1: 9]
+[8: 3-6 8-10 21]
+[0:]
+a b e
+[2: 0 4]
+c d
+set add nil: NSInvalidArgumentException
+set immutable: NSInvalidArgumentException
+set mutated while enumerating: NSGenericException
+set from nil element: NSInvalidArgumentException
+set with a non-collection: NSInvalidArgumentException
+ordered index: NSRangeException
+ordered insert beyond: NSRangeException
+ordered add nil: NSInvalidArgumentException
+ordered immutable: NSInvalidArgumentException
+index NSNotFound: NSInvalidArgumentException
+index range overflows: NSInvalidArgumentException
+index immutable: NSInvalidArgumentException
+objectsAtIndexes beyond: NSRangeException
+removeObjectsAtIndexes beyond: NSRangeException
+after errors 0 1
+live 0

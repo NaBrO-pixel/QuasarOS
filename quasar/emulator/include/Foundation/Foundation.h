@@ -22,6 +22,9 @@
 #include <Foundation/NSEnumerator.h>
 #include <Foundation/NSArray.h>
 #include <Foundation/NSDictionary.h>
+#include <Foundation/NSSet.h>
+#include <Foundation/NSOrderedSet.h>
+#include <Foundation/NSIndexSet.h>
 #include <Foundation/NSData.h>
 #include <Foundation/NSException.h>
 #include <Foundation/NSAutoreleasePool.h>

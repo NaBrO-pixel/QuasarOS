@@ -17,6 +17,7 @@ import emulator.objc.dispatch;
 import emulator.objc.fbase;
 import emulator.objc.fcollect;
 import emulator.objc.fmethod;
+import emulator.objc.fset;
 import emulator.objc.fstring;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -29,7 +30,8 @@ static u64[8] KEEP = {};
 
 bool bridged_type(u64 t) {
     return t == base.TYPE_STRING || t == base.TYPE_NUMBER || t == base.TYPE_BOOLEAN || t == base.TYPE_NULL ||
-           t == base.TYPE_ARRAY || t == base.TYPE_DICTIONARY || t == base.TYPE_DATA;
+           t == base.TYPE_ARRAY || t == base.TYPE_DICTIONARY || t == base.TYPE_DATA ||
+           t == base.TYPE_SET || t == base.TYPE_BAG;
 }
 
 public void init() {
@@ -59,6 +61,7 @@ public void init() {
     fvalue.install();
     fcollect.install();
     fmethod.install();
+    fset.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -74,13 +77,15 @@ public void init() {
     fbase.im(fbase.cls(fbase.NSARRAY), "initWithObjects:", "@24@0:8@16", fvarargs.entry(fvarargs.INIT_WITH_OBJECTS));
     fbase.cm(fbase.cls(fbase.NSDICTIONARY), "dictionaryWithObjectsAndKeys:", "@24@0:8@16", fvarargs.entry(fvarargs.DICTIONARY_WITH_OBJECTS_AND_KEYS));
     fbase.cm(fbase.cls(fbase.NSEXCEPTION), "raise:format:", "v32@0:8@16@24", fvarargs.entry(fvarargs.RAISE_FORMAT));
+    fbase.cm(fbase.cls(fbase.NSSET), "setWithObjects:", "@24@0:8@16", fvarargs.entry(fvarargs.SET_WITH_OBJECTS));
+    fbase.im(fbase.cls(fbase.NSSET), "initWithObjects:", "@24@0:8@16", fvarargs.entry(fvarargs.SET_INIT_WITH_OBJECTS));
     classes.LOCK.unlock();
 }
 
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 16;
+constexpr u32 NCLASSES = 23;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -98,7 +103,14 @@ u32 class_id(u32 i) {
         case 12: return fbase.NSAUTORELEASEPOOL;
         case 13: return fbase.NSENUMERATOR;
         case 14: return fbase.NSMETHODSIGNATURE;
-        default: return fbase.NSINVOCATION;
+        case 15: return fbase.NSINVOCATION;
+        case 16: return fbase.NSSET;
+        case 17: return fbase.NSMUTABLESET;
+        case 18: return fbase.NSCOUNTEDSET;
+        case 19: return fbase.NSORDEREDSET;
+        case 20: return fbase.NSMUTABLEORDEREDSET;
+        case 21: return fbase.NSINDEXSET;
+        default: return fbase.NSMUTABLEINDEXSET;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -118,7 +130,14 @@ str<'static> class_symbol(u32 i) {
         case 12: return "_OBJC_CLASS_$_NSAutoreleasePool";
         case 13: return "_OBJC_CLASS_$_NSEnumerator";
         case 14: return "_OBJC_CLASS_$_NSMethodSignature";
-        default: return "_OBJC_CLASS_$_NSInvocation";
+        case 15: return "_OBJC_CLASS_$_NSInvocation";
+        case 16: return "_OBJC_CLASS_$_NSSet";
+        case 17: return "_OBJC_CLASS_$_NSMutableSet";
+        case 18: return "_OBJC_CLASS_$_NSCountedSet";
+        case 19: return "_OBJC_CLASS_$_NSOrderedSet";
+        case 20: return "_OBJC_CLASS_$_NSMutableOrderedSet";
+        case 21: return "_OBJC_CLASS_$_NSIndexSet";
+        default: return "_OBJC_CLASS_$_NSMutableIndexSet";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -138,7 +157,14 @@ str<'static> meta_symbol(u32 i) {
         case 12: return "_OBJC_METACLASS_$_NSAutoreleasePool";
         case 13: return "_OBJC_METACLASS_$_NSEnumerator";
         case 14: return "_OBJC_METACLASS_$_NSMethodSignature";
-        default: return "_OBJC_METACLASS_$_NSInvocation";
+        case 15: return "_OBJC_METACLASS_$_NSInvocation";
+        case 16: return "_OBJC_METACLASS_$_NSSet";
+        case 17: return "_OBJC_METACLASS_$_NSMutableSet";
+        case 18: return "_OBJC_METACLASS_$_NSCountedSet";
+        case 19: return "_OBJC_METACLASS_$_NSOrderedSet";
+        case 20: return "_OBJC_METACLASS_$_NSMutableOrderedSet";
+        case 21: return "_OBJC_METACLASS_$_NSIndexSet";
+        default: return "_OBJC_METACLASS_$_NSMutableIndexSet";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -152,8 +178,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 37;
-constexpr u32 EHTYPE = 36;
+public constexpr u32 COUNT = 51;
+constexpr u32 EHTYPE = 50;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.
