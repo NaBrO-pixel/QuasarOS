@@ -26,6 +26,9 @@
 #include <Foundation/NSOrderedSet.h>
 #include <Foundation/NSIndexSet.h>
 #include <Foundation/NSCharacterSet.h>
+#include <Foundation/NSError.h>
+#include <Foundation/NSUUID.h>
+#include <Foundation/NSSortDescriptor.h>
 #include <Foundation/NSData.h>
 #include <Foundation/NSException.h>
 #include <Foundation/NSAutoreleasePool.h>
@@ -46,6 +49,20 @@ extern const CFStringRef NSInvalidArgumentException;
 extern const CFStringRef NSRangeException;
 extern const CFStringRef NSGenericException;
 extern const CFStringRef NSInternalInconsistencyException;
+/* NSError's domains and user-info keys (NSError.h declares them for
+ * Objective-C); they are the strings of CFError's constants. */
+extern const CFStringRef NSCocoaErrorDomain;
+extern const CFStringRef NSPOSIXErrorDomain;
+extern const CFStringRef NSOSStatusErrorDomain;
+extern const CFStringRef NSMachErrorDomain;
+extern const CFStringRef NSLocalizedDescriptionKey;
+extern const CFStringRef NSLocalizedFailureReasonErrorKey;
+extern const CFStringRef NSLocalizedRecoverySuggestionErrorKey;
+extern const CFStringRef NSUnderlyingErrorKey;
+extern const CFStringRef NSURLErrorKey;
+extern const CFStringRef NSFilePathErrorKey;
+extern const CFStringRef NSDebugDescriptionErrorKey;
+extern const CFStringRef NSLocalizedFailureErrorKey;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);

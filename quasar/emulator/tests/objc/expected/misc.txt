@@ -1,0 +1,55 @@
+domain QuasarTest code 42 info 0
+The operation couldn’t be completed. (QuasarTest error 42.)
+No such file | Check the name. | /tmp/missing | reason nil 1
+The operation couldn’t be completed. The disk is full.
+underlying 1
+constants NSPOSIXErrorDomain NSLocalizedDescription NSUnderlyingError
+bridged keys 1 1
+CF code 2 domain NSPOSIXErrorDomain
+from CF: NSOSStatusErrorDomain -43 kind 1
+The operation couldn’t be completed. (NSOSStatusErrorDomain error -43.)
+equal 1 0 copy same 1
+Error Domain=QuasarTest Code=42 "The operation couldn’t be completed. (QuasarTest error 42.)"
+range 3 4 type {_NSRange=QQ}
+NSRange: {3, 4}
+point 1.5 -2
+NSPoint: {1.5, -2}
+size 640 480
+NSSize: {640, 480}
+rect 10 20 300.25 400 type {CGRect={CGPoint=dd}{CGSize=dd}}
+NSRect: {{10, 20}, {300.25, 400}}
+pointer 7
+nonretained 1
+struct 1 2.5 z type {?=idc}
+<01000000 02000000>
+equal 1 0 0 0
+in a set 1
+E621E1F8-C36C-495A-93FC-0C247A3E6E5F
+bytes e6 21 5f
+equal 1 hash 1 compare 0
+random differ 1 length 36 version 4
+bad 1 1 1
+order -1 1
+CF round trip 1
+Fig apple banana fig pear
+apple banana Fig fig pear
+banana apple pear Fig fig
+banana apple pear Fig fig
+Fig fig pear apple banana
+properties key nil 1 ascending 1 0 selector caseInsensitiveCompare: comparator 1
+compare -1 1
+pear Fig apple fig banana
+Bob25 Al25 Ann30 Cid30 Bea30
+Bob25 Al25 Cid30 Bea30 Ann30
+Cid30 Bob25 Bea30 Ann30 Al25
+key age
+error nil domain: NSInvalidArgumentException
+error user info not a dictionary: NSInvalidArgumentException
+value of an unknown type: NSInvalidArgumentException
+value getValue:size: too small: NSInvalidArgumentException
+sort with a non-descriptor: NSInvalidArgumentException
+sort an immutable array: NSInvalidArgumentException
+sort by a key without key-value coding: NSInvalidArgumentException
+comparator nil: NSInvalidArgumentException
+uuid compare with a string: NSInvalidArgumentException
+done

@@ -1,14 +1,37 @@
-/* Quasar SDK: NSValue and NSNumber (docs/OBJC_RUNTIME.md §7, milestone O5).
+/* Quasar SDK: NSValue and NSNumber (docs/OBJC_RUNTIME.md §7, milestone O5;
+ * NSValue's structures: docs/FOUNDATION.md F1).
  * Written for Quasar from Apple's public documentation of Foundation; not
  * an Apple header. Declares only what Quasar implements. */
 #ifndef QUASAR_NSVALUE_H
 #define QUASAR_NSVALUE_H
 
 #include <Foundation/NSObjCRuntime.h>
+#include <Foundation/NSGeometry.h>
 
 @class NSString;
 
 @interface NSValue : NSObject
+/* Any type whose encoding is one type Quasar can size (as
+ * NSMethodSignature); others raise NSInvalidArgumentException. */
++ (NSValue *)valueWithBytes:(const void *)value objCType:(const char *)type;
++ (NSValue *)value:(const void *)value withObjCType:(const char *)type;
+- (instancetype)initWithBytes:(const void *)value objCType:(const char *)type;
++ (NSValue *)valueWithRange:(NSRange)range;
++ (NSValue *)valueWithPoint:(NSPoint)point;
++ (NSValue *)valueWithSize:(NSSize)size;
++ (NSValue *)valueWithRect:(NSRect)rect;
++ (NSValue *)valueWithPointer:(const void *)pointer;
++ (NSValue *)valueWithNonretainedObject:(id)anObject;
+@property (readonly) const char *objCType;
+- (void)getValue:(void *)value;
+- (void)getValue:(void *)value size:(NSUInteger)size;
+@property (readonly) NSRange rangeValue;
+@property (readonly) NSPoint pointValue;
+@property (readonly) NSSize sizeValue;
+@property (readonly) NSRect rectValue;
+@property (readonly) void *pointerValue;
+@property (readonly) id nonretainedObjectValue;
+- (BOOL)isEqualToValue:(NSValue *)value;
 @end
 
 @interface NSNumber : NSValue

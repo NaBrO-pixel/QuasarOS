@@ -63,7 +63,10 @@ public constexpr u32 NSMUTABLEINDEXSET = 30;
 public constexpr u32 NSCHARACTERSET = 31;
 public constexpr u32 NSMUTABLECHARACTERSET = 32;
 public constexpr u32 NSCFCHARACTERSET = 33;
-public constexpr u32 COUNT = 34;
+public constexpr u32 NSERROR = 34;
+public constexpr u32 NSUUID = 35;
+public constexpr u32 NSSORTDESCRIPTOR = 36;
+public constexpr u32 COUNT = 37;
 
 static u64[48] CLASSES = {};
 

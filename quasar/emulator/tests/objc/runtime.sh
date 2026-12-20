@@ -130,12 +130,13 @@ done
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-exceptions $OFLAGS -c "$P/foundation-errors.m" -o foundation-errors.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/forward.m" -o forward.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/missing.m" -o missing.o
-# Sets, ordered sets, index sets and character sets (docs/FOUNDATION.md
-# F1): under ARC
+# Sets, ordered sets, index sets, character sets, and errors, values,
+# UUIDs and sort descriptors (docs/FOUNDATION.md F1): under ARC
 # with exceptions for each target.
 for t in 10.13 11 14; do
     build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/sets.m" -o "sets-$t.o"
     build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/charsets.m" -o "charsets-$t.o"
+    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/misc.m" -o "misc-$t.o"
 done
 # Exceptions (milestone O6), for 10.13, 11 and 14.
 for t in 10.13 11 14; do
@@ -148,7 +149,7 @@ done
 $NM -u ./*.o 2>/dev/null | awk 'NF == 1 || NF == 2 { print $NF }' | grep '^_' | grep -Ev '^_OBJC_' | sort -u >undefined.txt
 $NM -u ./*.o 2>/dev/null | awk 'NF == 1 || NF == 2 { print $NF }' | grep -E '^_OBJC_((META)?CLASS|EHTYPE)_\$_NS|^_OBJC_EHTYPE_id$' | sort -u >>undefined.txt
 grep -E '^_(objc_|sel_|class_|object_|method_|protocol_|ivar_)|^__objc_|^___objc_|^_OBJC_(META)?CLASS_\$_NSObject$|^_OBJC_EHTYPE_id$' undefined.txt >objc-names.txt
-grep -E '^_(_*CF|kCF)' undefined.txt >cf-names.txt
+grep -E '^_(_*CF|kCF)|^___NS(Array|Dictionary)0__$' undefined.txt >cf-names.txt
 grep -E '^_NS|^_OBJC_((META)?CLASS|EHTYPE)_\$_NS' undefined.txt | grep -vxF -f objc-names.txt >foundation-names.txt
 cat objc-names.txt cf-names.txt foundation-names.txt | grep -vxF -f - undefined.txt >system-names.txt
 stub() {   # stub NAMES FILE: C definitions of the names
@@ -208,9 +209,11 @@ build $LINK -fixup_chains foundation-11.o foundation.dylib cf.dylib objc.dylib s
 for t in 10.13 11 14; do
     build $LD -arch x86_64 -platform_version macos "$t" "$t" "sets-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "sets-$t"
     build $LD -arch x86_64 -platform_version macos "$t" "$t" "charsets-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "charsets-$t"
+    build $LD -arch x86_64 -platform_version macos "$t" "$t" "misc-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "misc-$t"
 done
 build $LINK -fixup_chains sets-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o sets-chained
 build $LINK -fixup_chains charsets-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o charsets-chained
+build $LINK -fixup_chains misc-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o misc-chained
 build $LINK foundation-errors.o foundation.dylib cf.dylib objc.dylib system.dylib -o foundation-errors
 build $LINK forward.o foundation.dylib cf.dylib objc.dylib system.dylib -o forward
 build $LINK missing.o foundation.dylib cf.dylib objc.dylib system.dylib -o missing
@@ -272,6 +275,10 @@ for n in sets-10.13 sets-11 sets-14 sets-chained; do
 done
 for n in charsets-10.13 charsets-11 charsets-14 charsets-chained; do
     expect "$n" 0 "$E/charsets.txt" -- "$Q" run "./$n"
+done
+for n in misc-10.13 misc-11 misc-14 misc-chained; do
+    # stderr has the unknown selector's log line, with an address.
+    expect "$n" 0 "$E/misc.txt" -- sh -c "exec '$Q' run ./$n 2>/dev/null"
 done
 for k in t r i m n c f s a u w; do
     expect "foundation-errors $k" 134 "$E/foundation-errors-$k.txt" -- sh -c "exec '$Q' run ./foundation-errors $k 2>&1"

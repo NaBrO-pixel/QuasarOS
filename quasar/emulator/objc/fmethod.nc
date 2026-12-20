@@ -739,3 +739,15 @@ public void install() {
     fbase.im(iv, "invokeWithTarget:", "v24@0:8@16", base.fn_addr(quasar_NSInvocation_invokeWithTarget));
     fbase.im(iv, "dealloc", "v16@0:8", base.fn_addr(quasar_NSInvocation_dealloc));
 }
+
+// The size of the single type encoded at t (a C string), or BAD when t is
+// not exactly one type (NSValue, docs/FOUNDATION.md F1).
+public u64 type_size(u64 t) {
+    if (t == 0) return BAD;
+    u64[2] out = {};
+    u64 stop = 0;
+    unsafe { stop = walk(t, 0, 0, 0, u64(addr(&mut out[0])), 0); }
+    if (stop == BAD || ch(t, stop) != 0) return BAD;
+    return out[0];
+}
+public u64 bad() { return BAD; }

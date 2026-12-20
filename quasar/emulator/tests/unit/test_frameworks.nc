@@ -4,7 +4,8 @@
 // not resolve), the data/function split used by the SDK's link stubs,
 // and the CoreFoundation internals: numbers and their lossy conversions,
 // string encodings and the encodings refused, comparison, search and
-// hashing, retain counts, dictionaries, sets and bags, character sets.
+// hashing, retain counts, dictionaries, sets and bags, character sets,
+// errors and UUIDs.
 @mode(controlled) module test_frameworks;
 import emulator.libraries.frameworks;
 import emulator.libraries.cf.base;
@@ -17,12 +18,14 @@ import emulator.libraries.cf.set;
 import emulator.libraries.cf.charset;
 import emulator.libraries.cf.data as cfdata;
 import emulator.libraries.cf.unicode;
+import emulator.libraries.cf.error;
+import emulator.libraries.cf.uuid;
 import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 186, "CoreFoundation: 186 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 69, "Foundation: 69 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 216, "CoreFoundation: 216 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 87, "Foundation: 87 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -81,7 +84,7 @@ void test_tables() {
     for (u32 i = 0; i < frameworks.symbol_count(frameworks.CORE_FOUNDATION); i++) {
         if (frameworks.is_data(frameworks.symbol(frameworks.CORE_FOUNDATION, i))) data++;
     }
-    check.that(data > 0 && data < 30, "data: a handful of CoreFoundation symbols are variables");
+    check.that(data > 0 && data < 50, "data: a handful of CoreFoundation symbols are variables");
 }
 
 void test_numbers() {
@@ -110,6 +113,21 @@ void test_numbers() {
     b.len = 0;
     number.double_text(1.0 / 3.0, &mut b);
     check.str_eq(buf.view(&b), "0.3333333333333333", "number: 1/3 round-trips");
+    b.len = 0;
+    number.double_text(10.0, &mut b);
+    check.str_eq(buf.view(&b), "10", "number: 10 without an exponent");
+    b.len = 0;
+    number.double_text(640.0, &mut b);
+    check.str_eq(buf.view(&b), "640", "number: 640 without an exponent");
+    b.len = 0;
+    number.double_text(-1.0e15, &mut b);
+    check.str_eq(buf.view(&b), "-1000000000000000", "number: -1e15 written out");
+    b.len = 0;
+    number.double_text(1.0e16, &mut b);
+    check.str_eq(buf.view(&b), "1e+16", "number: 1e16 keeps its exponent");
+    b.len = 0;
+    number.double_text(0.00001, &mut b);
+    check.str_eq(buf.view(&b), "1e-05", "number: small numbers keep their exponent");
     buf.release(&mut b);
 
     check.that(base.type_of(number.true_obj()) == base.TYPE_BOOLEAN, "boolean: type");
@@ -340,6 +358,116 @@ void test_charsets() {
     check.that(base.release(big) && base.release(small) && base.release(inv) && base.release(m), "charset: freed (2)");
 }
 
+bool text_is(u64 s, str want) {
+    u64 w = string.from_str(want);
+    bool r = object.equal(s, w);
+    object.release(w);
+    return r;
+}
+
+void test_errors() {
+    u64 dom = string.from_str("QuasarTest");
+    u64 e = error.quasar_CFErrorCreate(0, dom, 42, 0);
+    check.that(base.type_of(e) == error.TYPE && error.quasar_CFErrorGetCode(e) == 42, "error: type and code");
+    check.that(object.equal(error.quasar_CFErrorGetDomain(e), dom), "error: domain");
+    u64 d = error.quasar_CFErrorCopyDescription(e);
+    check.that(text_is(d, "The operation couldn’t be completed. (QuasarTest error 42.)"), "error: description from domain and code");
+    object.release(d);
+    check.that(error.quasar_CFErrorCopyFailureReason(e) == 0, "error: no failure reason");
+    u64 info = error.quasar_CFErrorCopyUserInfo(e);
+    check.that(dictionary.count(info) == 0, "error: empty user info");
+    object.release(info);
+    u64 neg = error.quasar_CFErrorCreate(0, dom, -7, 0);
+    u64 nd = error.quasar_CFErrorCopyDescription(neg);
+    check.that(text_is(nd, "The operation couldn’t be completed. (QuasarTest error -7.)"), "error: a negative code");
+    object.release(nd);
+
+    u64[2] ks = {error.constant(error.LOCALIZED_FAILURE_REASON), error.constant(error.LOCALIZED_RECOVERY_SUGGESTION)};
+    u64 why = string.from_str("the disk is full");
+    u64 fix = string.from_str("free some space");
+    u64[2] vs = {why, fix};
+    u64 r = error.quasar_CFErrorCreateWithUserInfoKeysAndValues(0, dom, 3, u64(addr(&ks[0])), u64(addr(&vs[0])), 2);
+    u64 rd = error.quasar_CFErrorCopyDescription(r);
+    check.that(text_is(rd, "The operation couldn’t be completed. the disk is full"), "error: description from the failure reason");
+    object.release(rd);
+    u64 fr = error.quasar_CFErrorCopyFailureReason(r);
+    u64 rs = error.quasar_CFErrorCopyRecoverySuggestion(r);
+    check.that(fr == why && rs == fix, "error: failure reason and recovery suggestion");
+    object.release(fr);
+    object.release(rs);
+    u64[1] lk = {error.constant(error.LOCALIZED_DESCRIPTION)};
+    u64 said = string.from_str("Could not save.");
+    u64[1] lv = {said};
+    u64 l = error.quasar_CFErrorCreateWithUserInfoKeysAndValues(0, dom, 3, u64(addr(&lk[0])), u64(addr(&lv[0])), 1);
+    u64 ld = error.quasar_CFErrorCopyDescription(l);
+    check.that(text_is(ld, "Could not save."), "error: the localized description wins");
+    object.release(ld);
+    u64 e2 = error.quasar_CFErrorCreate(0, dom, 42, 0);
+    check.that(object.equal(e, e2) && !object.equal(e, neg) && !object.equal(e, r), "error: equality by domain, code and user info");
+    u64 e3 = error.quasar_CFErrorCreateWithUserInfoKeysAndValues(0, dom, 42, u64(addr(&lk[0])), u64(addr(&lv[0])), 1);
+    check.that(!object.equal(e, e3), "error: same domain and code, other user info: not equal");
+    object.release(e3);
+    u64 desc = object.describe(r);
+    check.that(string.length(desc) > 0 && string.at(desc, 0) == u16('E'), "error: CFCopyDescription");
+    object.release(desc);
+    check.that(text_is(error.constant(error.DOMAIN_POSIX), "NSPOSIXErrorDomain") && text_is(error.constant(error.LOCALIZED_DESCRIPTION), "NSLocalizedDescription"), "error: the constants' strings");
+    check.that(base.load64(error.cell(error.DOMAIN_COCOA)) == error.constant(error.DOMAIN_COCOA), "error: data symbols hold the strings");
+    object.release(e2);
+    object.release(l);
+    object.release(said);
+    object.release(r);
+    object.release(why);
+    object.release(fix);
+    object.release(neg);
+    object.release(e);
+    object.release(dom);
+}
+
+void test_uuids() {
+    // RFC 9562's example of a version 4 UUID is not fixed; this is a value
+    // in its 8-4-4-4-12 form.
+    u64 s = string.from_str("f81d4fae-7dec-11d0-a765-00a0c91e6bf6");
+    u64 u = uuid.quasar_CFUUIDCreateFromString(0, s);
+    check.that(u != 0 && base.type_of(u) == uuid.TYPE, "uuid: parsed");
+    u64 t = uuid.quasar_CFUUIDCreateString(0, u);
+    check.that(text_is(t, "F81D4FAE-7DEC-11D0-A765-00A0C91E6BF6"), "uuid: written in uppercase");
+    uuid.Bytes b = uuid.quasar_CFUUIDGetUUIDBytes(u);
+    check.that((b.lo & 0xff) == 0xf8 && (b.hi >> 56) == 0xf6, "uuid: bytes in order");
+    u64 again = uuid.quasar_CFUUIDCreateFromUUIDBytes(0, b);
+    check.that(object.equal(u, again), "uuid: from its bytes");
+    u64 w = uuid.quasar_CFUUIDCreateWithBytes(0, 0xf8, 0x1d, 0x4f, 0xae, 0x7d, 0xec, 0x11, 0xd0, 0xa7, 0x65, 0x00, 0xa0, 0xc9, 0x1e, 0x6b, 0xf6);
+    check.that(object.equal(u, w) && object.hash(u) == object.hash(w), "uuid: from 16 arguments, equal and same hash");
+    u64 c1 = uuid.quasar_CFUUIDGetConstantUUIDWithBytes(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+    u64 c2 = uuid.quasar_CFUUIDGetConstantUUIDWithBytes(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16);
+    u64 c3 = uuid.quasar_CFUUIDGetConstantUUIDWithBytes(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17);
+    check.that(c1 == c2 && c1 != c3, "uuid: constants are shared per value");
+    check.that(!base.release(c1), "uuid: constants are immortal");
+    u64 r1 = uuid.quasar_CFUUIDCreate(0);
+    u64 r2 = uuid.quasar_CFUUIDCreate(0);
+    check.that(!object.equal(r1, r2), "uuid: two random UUIDs differ");
+    check.that((base.load8(uuid.bytes(r1) + 6) >> 4) == 4 && (base.load8(uuid.bytes(r1) + 8) >> 6) == 2, "uuid: version 4, variant 10");
+    // Refused strings.
+    u64[5] bad = {string.from_str("f81d4fae7dec11d0a76500a0c91e6bf6"), string.from_str("f81d4fae-7dec-11d0-a765-00a0c91e6bfg"),
+                  string.from_str("f81d4fae-7dec-11d0-a765_00a0c91e6bf6"), string.from_str("{f81d4fae-7dec-11d0-a765-00a0c91e6bf6}"),
+                  string.from_str("")};
+    bool none_parsed = true;
+    for (usize i = 0; i < 5; i++) {
+        if (uuid.quasar_CFUUIDCreateFromString(0, bad[i]) != 0) none_parsed = false;
+        object.release(bad[i]);
+    }
+    check.that(none_parsed, "uuid: no dashes, a non-hex digit, a misplaced dash, braces and the empty string are refused");
+    u64 d = object.describe(u);
+    check.that(string.length(d) > 40, "uuid: CFCopyDescription");
+    object.release(d);
+    object.release(r1);
+    object.release(r2);
+    object.release(w);
+    object.release(again);
+    object.release(t);
+    object.release(u);
+    object.release(s);
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -347,5 +475,7 @@ i32 main() {
     test_dictionary();
     test_sets();
     test_charsets();
+    test_errors();
+    test_uuids();
     return check.finish("test_frameworks");
 }

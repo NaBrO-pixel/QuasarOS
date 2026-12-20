@@ -173,7 +173,10 @@ public i64 compare(u64 a, u64 b) {
     return x < y ? -1 : (x > y ? 1 : 0);
 }
 
-// The shortest decimal text that reads back as d.
+// The shortest decimal text that reads back as d. %g writes an exponent
+// once it is at least the precision (10 at precision 1 is "1e+01"); an
+// exponent from 0 to 15 is written out instead ("10", "640"), as larger
+// precisions would.
 public void double_text(f64 d, buf.Buf& b) {
     u8[40] tmp = {};
     for (c_int prec = 1; prec <= 17; prec++) {
@@ -182,11 +185,30 @@ public void double_text(f64 d, buf.Buf& b) {
             f64 back = strtod(&tmp[0], null);
             if (back == d || prec == 17 || d != d) {
                 usize n = usize(k);
+                i32 x = exponent_of(&tmp[0], n);
+                if (x >= c_int(prec) && x <= 15) {
+                    k = snprintf(&mut tmp[0], 40, "%.*g".as_ptr(), c_int(x + 1), d);
+                    n = usize(k);
+                }
                 for (usize i = 0; i < n && i < 39; i++) buf.byte(b, tmp[i]);
                 return;
             }
         }
     }
+}
+
+// The decimal exponent written after 'e' in the n bytes at p, or -1000.
+i32 exponent_of(const u8* p, usize n) {
+    unsafe {
+        for (usize i = 0; i < n; i++) {
+            if (p[i] != u8('e')) continue;
+            bool neg = i + 1 < n && p[i + 1] == u8('-');
+            i32 v = 0;
+            for (usize j = i + 2; j < n; j++) v = v * 10 + i32(p[j] - u8('0'));
+            return neg ? -v : v;
+        }
+    }
+    return -1000;
 }
 
 // ---- booleans and null -----------------------------------------------------------

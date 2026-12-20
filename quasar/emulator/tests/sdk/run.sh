@@ -162,10 +162,11 @@ for h in $HEADERS; do printf '#include <%s>\n' "$h"; done >all.c
 if [ "$(wc -l <declared.txt)" -gt 300 ]; then ok; else bad "headers: only $(wc -l <declared.txt) declarations found"; fi
 comm -23 declared.txt provided.txt >extra.txt
 if [ -s extra.txt ]; then bad "headers declare what Quasar does not provide:"; sed 's/^/  | /' extra.txt; else ok; fi
-# Each framework symbol is declared, except the string class word that
-# clang's CFSTR refers to by itself.
+# Each framework symbol is declared, except those clang refers to by
+# itself: the string class word (CFSTR) and the empty collections of the
+# literals @[] and @{} (macOS 11 and later).
 cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt | sed 's/^_//' | sort -u |
-    grep -v -E '^OBJC_((META)?CLASS|EHTYPE)_\$_' | comm -23 - declared.txt | grep -v -x '__CFConstantStringClassReference' >undeclared.txt
+    grep -v -E '^OBJC_((META)?CLASS|EHTYPE)_\$_' | comm -23 - declared.txt | grep -v -x -e '__CFConstantStringClassReference' -e '__NSArray0__' -e '__NSDictionary0__' >undeclared.txt
 if [ -s undeclared.txt ]; then bad "framework symbols without a declaration:"; sed 's/^/  | /' undeclared.txt; else ok; fi
 # Each Objective-C class Foundation exports has an @interface.
 sed -n 's/^_OBJC_CLASS_\$_//p' sym-Foundation.txt | while read -r c; do

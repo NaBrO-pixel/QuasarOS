@@ -13,10 +13,12 @@
 import emulator.core.text;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.charset;
+import emulator.libraries.cf.error;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
 import emulator.objc.fbase;
 import emulator.objc.fcharset;
+import emulator.objc.fmisc;
 import emulator.objc.fcollect;
 import emulator.objc.fmethod;
 import emulator.objc.fset;
@@ -33,7 +35,7 @@ static u64[8] KEEP = {};
 bool bridged_type(u64 t) {
     return t == base.TYPE_STRING || t == base.TYPE_NUMBER || t == base.TYPE_BOOLEAN || t == base.TYPE_NULL ||
            t == base.TYPE_ARRAY || t == base.TYPE_DICTIONARY || t == base.TYPE_DATA ||
-           t == base.TYPE_SET || t == base.TYPE_BAG || t == charset.TYPE;
+           t == base.TYPE_SET || t == base.TYPE_BAG || t == charset.TYPE || t == error.TYPE;
 }
 
 public void init() {
@@ -65,6 +67,7 @@ public void init() {
     fmethod.install();
     fset.install();
     fcharset.install();
+    fmisc.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -88,7 +91,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 25;
+constexpr u32 NCLASSES = 28;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -115,7 +118,10 @@ u32 class_id(u32 i) {
         case 21: return fbase.NSINDEXSET;
         case 22: return fbase.NSMUTABLEINDEXSET;
         case 23: return fbase.NSCHARACTERSET;
-        default: return fbase.NSMUTABLECHARACTERSET;
+        case 24: return fbase.NSMUTABLECHARACTERSET;
+        case 25: return fbase.NSERROR;
+        case 26: return fbase.NSUUID;
+        default: return fbase.NSSORTDESCRIPTOR;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -144,7 +150,10 @@ str<'static> class_symbol(u32 i) {
         case 21: return "_OBJC_CLASS_$_NSIndexSet";
         case 22: return "_OBJC_CLASS_$_NSMutableIndexSet";
         case 23: return "_OBJC_CLASS_$_NSCharacterSet";
-        default: return "_OBJC_CLASS_$_NSMutableCharacterSet";
+        case 24: return "_OBJC_CLASS_$_NSMutableCharacterSet";
+        case 25: return "_OBJC_CLASS_$_NSError";
+        case 26: return "_OBJC_CLASS_$_NSUUID";
+        default: return "_OBJC_CLASS_$_NSSortDescriptor";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -173,7 +182,10 @@ str<'static> meta_symbol(u32 i) {
         case 21: return "_OBJC_METACLASS_$_NSIndexSet";
         case 22: return "_OBJC_METACLASS_$_NSMutableIndexSet";
         case 23: return "_OBJC_METACLASS_$_NSCharacterSet";
-        default: return "_OBJC_METACLASS_$_NSMutableCharacterSet";
+        case 24: return "_OBJC_METACLASS_$_NSMutableCharacterSet";
+        case 25: return "_OBJC_METACLASS_$_NSError";
+        case 26: return "_OBJC_METACLASS_$_NSUUID";
+        default: return "_OBJC_METACLASS_$_NSSortDescriptor";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -187,8 +199,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 55;
-constexpr u32 EHTYPE = 54;
+public constexpr u32 COUNT = 61;
+constexpr u32 EHTYPE = 60;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.

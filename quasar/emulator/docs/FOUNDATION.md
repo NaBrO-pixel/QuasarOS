@@ -396,3 +396,43 @@ results, mutants, measurements, differences from macOS.
 - Differences: `NSCharacterSet`'s description is Quasar's
   (`<CFCharacterSet Items(U+0041-U+005A)>`); ranges past U+10FFFF raise
   `NSInvalidArgumentException` (Apple documents no behaviour).
+
+**F1c-2, errors, values, UUIDs, sort descriptors (2026-12-20).**
+- `libraries/cf/error.nc`: `CFError` (9 functions, 11 constants),
+  bridged with `NSError` (`__NSCFError`). Descriptions follow CFError's
+  documented order (localized description; else "The operation couldn’t
+  be completed." with the failure reason, or with the domain and code);
+  the exact macOS text is to be recorded under OW-1.
+- `libraries/cf/uuid.nc`: `CFUUID` (8 functions): random version 4 UUIDs
+  from getrandom(2), the 16-argument and `CFUUIDBytes` forms, uppercase
+  strings, refusal of anything but 8-4-4-4-12 hexadecimal, shared
+  constants.
+- `objc/fmisc.nc`: `NSError`; `NSValue` with `NSRange`, `NSPoint`,
+  `NSSize`, `NSRect` (returned through `objc_msgSend_stret`), pointers,
+  non-retained objects and any type NSMethodSignature's parser can size;
+  `NSUUID`; `NSSortDescriptor` with selectors and comparators (keys send
+  `-valueForKey:`, which waits for F6), a stable merge sort for
+  `-sortedArrayUsingDescriptors:` and `-sortUsingDescriptors:`; Foundation's
+  12 error domain and key constants. `__NSArray0__` and
+  `__NSDictionary0__` (CoreFoundation), which clang's `@[]` and `@{}`
+  load for macOS 11 and later: found when the test program's `@[]` was
+  refused at load. 216 CoreFoundation and 87 Foundation symbols, 753 in
+  all. SDK headers `CFError.h`, `CFUUID.h`, `NSError.h`, `NSUUID.h`,
+  `NSSortDescriptor.h`, `NSGeometry.h`, and `NSValue.h` extended.
+- Fixed while testing: CF's shortest number text wrote 10 as "1e+01" and
+  640 as "6.4e+02" (`%.1g`), so `NSNumber`'s and `NSValue`'s descriptions
+  of such doubles did too; exponents from 0 to 15 are now written out.
+  A negative error code panicked converting to u64; it is stored as its
+  two's-complement bits.
+- Tests: `test_frameworks` 176 (+30: errors, UUIDs, number texts);
+  `tests/objc/programs/misc.m` for 10.13, 11, 14 and chained fixups
+  (`runtime.sh` 82) with 9 errors caught by name; `tests/sdk` checks the
+  new headers in C, C++ and Objective-C.
+- Mutants: 15 of 15 caught, two after adding tests (errors that differ
+  only in user info; values with equal bytes and different types).
+- Seen once in the full run, not caused by F1: `basic-chained` refused
+  with "0x7fffffe00000-0x7fffffe01000 is already in use": the kernel's
+  randomized vDSO/vvar placement can cover the commpage's fixed address.
+  Six reruns passed. Recommended fix (not in F1): when the reservation
+  fails, re-execute with address randomization disabled
+  (personality(ADDR_NO_RANDOMIZE)).

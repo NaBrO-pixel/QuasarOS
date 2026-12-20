@@ -126,11 +126,19 @@ Behaviour and limits:
   they are shared and immortal. The bitmap representation is the
   documented one (8192 bytes for plane 0, then a plane byte and 8192 bytes
   per other plane).
+- **Errors and UUIDs** (FOUNDATION.md F1): `CFError` (9 functions and
+  the 11 `kCFError...` constants, whose strings are NSError's: the domain
+  `kCFErrorDomainPOSIX` is "NSPOSIXErrorDomain"), toll-free bridged with
+  `NSError`; `CFUUID` (8 functions: random version 4 UUIDs, bytes,
+  uppercase strings, shared constants).
+- **Empty literals:** `__NSArray0__` and `__NSDictionary0__`, cells
+  holding an immortal empty array and dictionary, which clang's `@[]` and
+  `@{}` load when targeting macOS 11 and later.
 - **Not available:** `CFRunLoop`, `CFURL`, `CFDate`/`CFTimeZone`/
   `CFCalendar` objects, `CFTree`, `CFAttributedString`,
   `CFLocale`, `CFNumberFormatter`, property-list reading and writing,
-  `CFBundle`, `CFPreferences`, `CFUUID`, `CFError`, `CFStream`,
-  `CFNotificationCenter`, toll-free bridging.
+  `CFBundle`, `CFPreferences`, `CFStream`,
+  `CFNotificationCenter` (toll-free bridging is in §5a).
 
 ## 4. Format strings
 
@@ -177,7 +185,11 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   (bridged with `CFSet`, and in Quasar `NSCountedSet` with `CFBag`),
   `NSOrderedSet`, `NSMutableOrderedSet`, `NSIndexSet` and
   `NSMutableIndexSet`, `NSCharacterSet` and `NSMutableCharacterSet`
-  (bridged with `CFCharacterSet`); the exception names `NSInvalidArgumentException`,
+  (bridged with `CFCharacterSet`), `NSError` (bridged with `CFError`),
+  `NSUUID` and `NSSortDescriptor`, with `NSValue` holding structures
+  (`NSRange`, `NSPoint`, `NSSize`, `NSRect`, pointers, any C type whose
+  encoding can be sized) and the error domains and keys; the exception
+  names `NSInvalidArgumentException`,
   `NSRangeException`, `NSGenericException` and
   `NSInternalInconsistencyException`.
 - Literals (`@"..."`, `@42`, `@[]`, `@{}`), subscripting, `for ... in`,
