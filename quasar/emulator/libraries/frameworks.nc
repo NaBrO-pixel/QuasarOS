@@ -25,6 +25,10 @@ import emulator.libraries.cf.string;
 import emulator.libraries.foundation;
 import emulator.libraries.variadic;
 import emulator.objc.fclasses;
+import emulator.objc.memory;
+import emulator.core.text;
+import emulator.system.host;
+import std.io;
 import emulator.objc.fmisc;
 
 public constexpr u32 CORE_FOUNDATION = 0;
@@ -77,6 +81,21 @@ public void init() {
     bitmap.init();
     // Foundation's classes over the CF types (docs/OBJC_RUNTIME.md §7, O5).
     fclasses.init();
+    // The leak check (docs/FOUNDATION.md §4): with QUASAR_LEAK_CHECK=1,
+    // the objects still alive are reported on stderr when the process exits.
+    if (host.env("QUASAR_LEAK_CHECK") is some(v)) {
+        if (text.equals(v, "1")) {
+            unsafe { atexit(quasar_leak_report); }
+        }
+    }
+}
+
+extern "C" {
+    c_int atexit(@callconv(c) void fn() f);
+}
+
+extern "C" void quasar_leak_report() {
+    io.eprintln("quasar: live objects at exit: CoreFoundation {}, Objective-C {}", base.live_objects(), memory.live());
 }
 
 optional<u64> core_foundation(str n) {

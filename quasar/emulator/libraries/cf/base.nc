@@ -32,6 +32,11 @@ extern "C" {
     void abort();
 }
 
+// Heap objects made by create and not yet freed (the leak check of
+// docs/FOUNDATION.md §4: libraries.frameworks reports it at exit).
+static u64 LIVE_OBJECTS = 0;
+public u64 live_objects() { unsafe { return atomic_load::<u64>(&LIVE_OBJECTS, relaxed); } }
+
 public struct Header {
     public u64 isa;
     public u32 flags;
@@ -176,6 +181,7 @@ public u64 create(u64 type, usize size, u32 flags) {
         h->isa = class_word(type);
         h->flags = flags | HEAP;
         h->rc = 1;
+        atomic_fetch_add::<u64>(&mut LIVE_OBJECTS, 1, relaxed);
         return u64(addr(p));
     }
 }
@@ -266,7 +272,11 @@ public void mem_free(u64 p) {
     unsafe { free(ptr_from_addr::<c_void>(usize(p))); }
 }
 
-public void free_object(u64 o) { mem_free(o); }
+public void free_object(u64 o) {
+    if (o == 0) return;
+    unsafe { atomic_fetch_sub::<u64>(&mut LIVE_OBJECTS, 1, relaxed); }
+    mem_free(o);
+}
 
 public void fatal_in(str function, str msg) {
     unsafe {

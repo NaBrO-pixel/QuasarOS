@@ -13,10 +13,11 @@
 # NSObject under ARC (milestone O3), built for 10.13, 11 and 14, and mrc.m
 # and weak.m use it with manual retain and release (all with the SDK's
 # <objc/NSObject.h>); blocks.m (ARC) and blocks-mrc.m use blocks
-# (milestone O4, with <Block.h>); foundation.m (ARC, for 10.13, 11 and
-# 14), forward.m (ARC) and foundation-errors.m use Foundation's classes
-# (milestone O5, with <Foundation/Foundation.h>), linked against
-# stand-ins for CoreFoundation and Foundation as well.
+# (milestone O4, with <Block.h>); forward.m (ARC) and foundation-errors.m
+# use Foundation's classes (milestone O5, with <Foundation/Foundation.h>),
+# linked against stand-ins for CoreFoundation and Foundation as well. The
+# programs of Foundation's classes themselves (foundation.m and F1's) are
+# in tests/foundation, built with the SDK.
 #
 # Negative cases: unknown selectors, @throw and Foundation's exceptions
 # (foundation-errors.m) end the program with
@@ -122,23 +123,12 @@ for t in 10.13 11 14; do
     build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc $OFLAGS -c "$P/blocks.m" -o "blocks-$t.o"
 done
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 $OFLAGS -c "$P/blocks-mrc.m" -o blocks-mrc.o
-# Foundation's classes (milestone O5): under ARC for each target, and
-# without ARC for the errors, NSLog and NSAutoreleasePool.
-for t in 10.13 11 14; do
-    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc $OFLAGS -c "$P/foundation.m" -o "foundation-$t.o"
-done
+# Foundation's classes (milestone O5) without ARC for the errors, NSLog
+# and NSAutoreleasePool; the programs of Foundation's classes themselves
+# are in tests/foundation (docs/FOUNDATION.md §4).
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-exceptions $OFLAGS -c "$P/foundation-errors.m" -o foundation-errors.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/forward.m" -o forward.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/missing.m" -o missing.o
-# Sets, ordered sets, index sets, character sets, and errors, values,
-# UUIDs and sort descriptors (docs/FOUNDATION.md F1): under ARC
-# with exceptions for each target.
-for t in 10.13 11 14; do
-    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/sets.m" -o "sets-$t.o"
-    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/charsets.m" -o "charsets-$t.o"
-    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/misc.m" -o "misc-$t.o"
-    build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/text.m" -o "text-$t.o"
-done
 # Exceptions (milestone O6), for 10.13, 11 and 14.
 for t in 10.13 11 14; do
     build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/exceptions.m" -o "exceptions-$t.o"
@@ -203,20 +193,6 @@ for t in 10.13 11 14; do
 done
 build $LINK -fixup_chains blocks-11.o objc.dylib system.dylib -o blocks-chained
 build $LINK blocks-mrc.o objc.dylib system.dylib -o blocks-mrc
-for t in 10.13 11 14; do
-    build $LD -arch x86_64 -platform_version macos "$t" "$t" "foundation-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "foundation-$t"
-done
-build $LINK -fixup_chains foundation-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o foundation-chained
-for t in 10.13 11 14; do
-    build $LD -arch x86_64 -platform_version macos "$t" "$t" "sets-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "sets-$t"
-    build $LD -arch x86_64 -platform_version macos "$t" "$t" "charsets-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "charsets-$t"
-    build $LD -arch x86_64 -platform_version macos "$t" "$t" "misc-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "misc-$t"
-    build $LD -arch x86_64 -platform_version macos "$t" "$t" "text-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "text-$t"
-done
-build $LINK -fixup_chains sets-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o sets-chained
-build $LINK -fixup_chains charsets-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o charsets-chained
-build $LINK -fixup_chains misc-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o misc-chained
-build $LINK -fixup_chains text-11.o foundation.dylib cf.dylib objc.dylib system.dylib -o text-chained
 build $LINK foundation-errors.o foundation.dylib cf.dylib objc.dylib system.dylib -o foundation-errors
 build $LINK forward.o foundation.dylib cf.dylib objc.dylib system.dylib -o forward
 build $LINK missing.o foundation.dylib cf.dylib objc.dylib system.dylib -o missing
@@ -269,23 +245,6 @@ for n in blocks-10.13 blocks-11 blocks-14 blocks-chained; do
     expect "$n" 0 "$E/blocks.txt" -- "$Q" run "./$n"
 done
 expect blocks-mrc 0 "$E/blocks-mrc.txt" -- "$Q" run ./blocks-mrc
-for n in foundation-10.13 foundation-11 foundation-14 foundation-chained; do
-    expect "$n" 0 "$E/foundation.txt" -- "$Q" run "./$n"
-done
-for n in sets-10.13 sets-11 sets-14 sets-chained; do
-    # stderr has the unknown selectors' log lines, with addresses.
-    expect "$n" 0 "$E/sets.txt" -- sh -c "exec '$Q' run ./$n 2>/dev/null"
-done
-for n in charsets-10.13 charsets-11 charsets-14 charsets-chained; do
-    expect "$n" 0 "$E/charsets.txt" -- "$Q" run "./$n"
-done
-for n in misc-10.13 misc-11 misc-14 misc-chained; do
-    # stderr has the unknown selector's log line, with an address.
-    expect "$n" 0 "$E/misc.txt" -- sh -c "exec '$Q' run ./$n 2>/dev/null"
-done
-for n in text-10.13 text-11 text-14 text-chained; do
-    expect "$n" 0 "$E/text.txt" -- "$Q" run "./$n"
-done
 for k in t r i m n c f s a u w; do
     expect "foundation-errors $k" 134 "$E/foundation-errors-$k.txt" -- sh -c "exec '$Q' run ./foundation-errors $k 2>&1"
 done

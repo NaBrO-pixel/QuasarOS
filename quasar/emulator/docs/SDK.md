@@ -208,6 +208,7 @@ only when built with `-fobjc-arc-exceptions`, as on macOS.
 | `samples/novac/shapes.nc` | CoreGraphics from NovaC: a rotated CTM, transforms, a bitmap context, rectangle intersection |
 | `samples/objc/shelter.m` | Objective-C with NSObject and ARC: strong and weak properties, a weak variable cleared when its object goes, `@autoreleasepool`, `dealloc`, `isKindOfClass:`, a block with a `__block` variable (`quasar-cc -fobjc-arc shelter.m -lobjc`) |
 | `samples/objc/library.m` | Objective-C with Foundation under ARC: an NSMutableArray of objects, counts in an NSMutableDictionary, sorting with a block, literals, for-in, `-description` (`quasar-cc -fobjc-arc library.m -framework Foundation -lobjc`) |
+| `samples/objc/glossary.m` | Objective-C with F1's Foundation classes under ARC: `NSScanner`, character sets for trimming and splitting, `NSCountedSet`, `NSOrderedSet`, an `NSSortDescriptor` comparator that folds case and accents, path methods, `NSError` (`quasar-cc -fobjc-arc -fobjc-exceptions glossary.m -framework Foundation -lobjc`) |
 | `samples/objc/tasks.m` | Objective-C exceptions under ARC: `+raise:format:`, `@throw` of an NSException subclass, `@catch` by class, `@finally`, Foundation's NSRangeException, `@throw;` to an outer handler (`quasar-cc -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions tasks.m -framework Foundation -lobjc`) |
 | `samples/objc/zoo.m` | Objective-C: a root class of its own, inheritance, a protocol, a category, a method added with `class_addMethod` and sent with `objc_msgSend` (`quasar-cc zoo.m -lobjc`) |
 

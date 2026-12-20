@@ -116,6 +116,12 @@ objc-test: $(OUT)/quasar
 objc-runtime-test: $(OUT)/quasar
 	sh $(HERE)/tests/objc/runtime.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/objc-runtime)
 
+# Foundation's classes (docs/FOUNDATION.md §4), built with the SDK's
+# quasar-cc for 10.13, 11 and 14, -O0 and -O2, ARC and manual retain and
+# release, with chained fixups, and the leak check.
+foundation-test: sdk
+	sh $(HERE)/tests/foundation/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/foundation)
+
 # Message costs (not a test; docs/OBJC_RUNTIME.md §7.5). BASE=another
 # quasar to compare with.
 objc-bench: $(OUT)/quasar
@@ -175,7 +181,7 @@ sdk-test: sdk
 framework-test: $(OUT)/quasar
 	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
 
-test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test run-test apps-test framework-test sdk-test install-test
+test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test foundation-test run-test apps-test framework-test sdk-test install-test
 
 # A scratch install under $(OUT)/install-test (tests/install/run.sh).
 install-test: $(OUT)/quasar sdk

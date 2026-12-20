@@ -1,0 +1,22 @@
+the set owns a
+dealloc a
+set count 0
+bag count of b 1
+dealloc b
+bag emptied
+released the mutable ordered set; its copy owns c
+dealloc c
+the error owns its user info
+dealloc d
+value gives it back: 1
+dealloc f
+a nonretained value does not keep f
+the descriptor's comparator owns k
+dealloc k
+scanner kept its own copy: scanned
+array released; the autoreleased pick still owns g
+copied set has x: 1
+dealloc h
+draining
+dealloc g
+drained

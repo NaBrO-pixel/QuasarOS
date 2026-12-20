@@ -119,7 +119,8 @@ tests that show it; the programs are built with clang 18 and ld64.lld
 | `NSObject` with ARC or manual retain and release, weak references, autorelease pools, `@synchronized`, associated objects | `runtime.sh` (arc, mrc, weak), SDK sample `shelter.m` |
 | Threads sending messages and filling method caches | `runtime.sh` (threads, 4 runs) |
 | Blocks (stack, heap and global; `__block`; captured objects) | `runtime.sh` (blocks, blocks-mrc) |
-| Foundation's basic classes: NSString, NSNumber, NSNull, NSArray, NSDictionary, NSData and their mutable forms, enumeration, literals, NSLog, toll-free bridging | `runtime.sh` (foundation), SDK sample `library.m` |
+| Foundation's basic classes: NSString, NSNumber, NSNull, NSArray, NSDictionary, NSData and their mutable forms, enumeration, literals, NSLog, toll-free bridging | `tests/foundation` (foundation), SDK sample `library.m` |
+| F1's classes: sets, counted, ordered and index sets, character sets, NSError, NSUUID, NSValue structures, NSSortDescriptor, NSScanner, NSString's Unicode case mapping, normalization, encodings and path methods; ownership under manual retain and release; no leak per round | `tests/foundation` (sets, charsets, misc, text, mrc, leaks; 10.13, 11, 14, -O0, chained), SDK sample `glossary.m` |
 | Forwarding through `-forwardInvocation:` for every kind of argument and return value, NSInvocation, NSMethodSignature | `runtime.sh` (forward) |
 | Exceptions: `@try`, `@catch`, `@finally`, `@throw;`, Foundation's exceptions, across blocks, forwarding and threads | `runtime.sh` (exceptions), SDK sample `tasks.m` |
 | Binaries for macOS 10.13, 11 and 14, with and without chained fixups; classes whose superclass is in another image and grew (non-fragile ivars) | `runtime.sh` (the -10.13, -14 and -chained variants, slide-v1, slide-v2) |

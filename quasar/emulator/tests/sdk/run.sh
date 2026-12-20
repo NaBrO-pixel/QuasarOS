@@ -220,6 +220,8 @@ for o in -O0 -O2; do
     expect "library.m $o runs" 0 "$E/library.txt" -- "$Q" run "./library$o"
     builds "tasks.m $o" "$CC" $o -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions -Wall -Wextra -Werror -o "tasks$o" "$S/objc/tasks.m" -framework Foundation -lobjc
     expect "tasks.m $o runs" 0 "$E/tasks.txt" -- "$Q" run "./tasks$o"
+    builds "glossary.m $o" "$CC" $o -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions -Wall -Wextra -Werror -o "glossary$o" "$S/objc/glossary.m" -framework Foundation -lobjc
+    expect "glossary.m $o runs" 0 "$E/glossary.txt" -- "$Q" run "./glossary$o"
 done
 # `quasar deps` agrees with what the linker recorded.
 expect "deps of a sample" 0 "$E/deps-hello.txt" -- "$Q" deps ./hello-O2

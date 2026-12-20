@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 in progress** (2026-12-20); plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20; record in §7); F2 next. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -491,3 +491,47 @@ results, mutants, measurements, differences from macOS.
 - Mutants: 21 of 21 caught, three after adding tests (a common prefix
   ending inside a surrogate pair, an exponent marker without digits,
   scanning up to a string found at the current location).
+
+**F1e, the Foundation suite, the leak check and the SDK; F1 closed
+(2026-12-20).**
+- `tests/foundation/` (`make foundation-test`, part of `make test`):
+  foundation.m (O5's classes, moved from `tests/objc`) and F1's sets.m,
+  charsets.m, misc.m and text.m (moved too) are built with the SDK's
+  `quasar-cc` for macOS 10.13, 11 and 14 at -O2, for 11 at -O0 and with
+  chained fixups, under ARC with exceptions; mrc.m checks the ownership of
+  F1's classes under manual retain and release at -O0 and -O2 (what sets,
+  counted and ordered sets, errors, values, sort descriptors' comparators,
+  scanners and arrays picked by index sets keep, and when they let go,
+  seen through dealloc order); leaks.m is the leak check. 59 tests.
+  `tests/objc/runtime.sh` keeps the runtime's own programs (66 tests).
+- The leak check. Valgrind cannot run `quasar run` (the commpage and guest
+  stacks are at fixed addresses, which its address-space manager
+  refuses: VALIDATION.md), so Quasar counts its objects instead:
+  `libraries/cf/base.nc` counts heap CF objects made and freed,
+  `objc/memory.nc` Objective-C instances, and with `QUASAR_LEAK_CHECK=1`
+  the counts left at exit are printed on stderr. leaks.m uses every F1
+  class (and NSString's F1d methods) for 1 round and for 300 rounds, each
+  round in its own autorelease pool; the counts must be equal (they are 21
+  CF objects, the predefined character sets and other caches made once, and
+  0 Objective-C instances), so no round leaks. Without the variable nothing
+  is printed (checked).
+- SDK: the sample `samples/objc/glossary.m` (NSScanner, character sets,
+  NSCountedSet, NSOrderedSet, sorting with a comparator that folds case
+  and accents, path methods, NSError), built at -O0 and -O2 in
+  `tests/sdk` (158). Headers for F1: `CFSet.h`, `CFBag.h`,
+  `CFCharacterSet.h`, `CFError.h`, `CFUUID.h`, `NSSet.h`,
+  `NSOrderedSet.h`, `NSIndexSet.h`, `NSCharacterSet.h`, `NSError.h`,
+  `NSUUID.h`, `NSSortDescriptor.h`, `NSGeometry.h`, `NSScanner.h`, and
+  `NSString.h`, `NSValue.h`, `CFString.h` extended.
+- Mutants: 7 of 7 caught by `tests/foundation` alone: four leaks that
+  only the leak check sees (a mutable copy not released by the case
+  methods, a scanner's string, path components, the free counter itself),
+  an error that does not release its user info (mrc.m's dealloc order),
+  and two F1d mutants re-run against the moved programs.
+- F1 in all: 222 CoreFoundation and 89 Foundation symbols (761 with
+  libSystem's and libobjc's); 29 exported Foundation classes. What F1 does
+  not do, recorded where it applies: locale-specific case mapping and
+  comparison (the root locale only), full case folding in comparisons
+  ("ß" and "ss" differ), transliteration in lossy conversions,
+  `NSSortDescriptor` keys on objects without `valueForKey:` (key-value
+  coding is F6), symbolic links in `stringByStandardizingPath` (F3).

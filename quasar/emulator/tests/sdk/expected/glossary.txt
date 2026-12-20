@@ -1,0 +1,9 @@
+skipped: No colon in "broken line without a colon"
+4 terms, in the order read: Café résumé naïve Coffee
+sorted ignoring case and accents:
+  CAFÉ: a small restaurant serving coffee
+  COFFEE: a drink made from roasted seeds
+  NAÏVE: showing a lack of experience
+  RÉSUMÉ: a summary of a career
+"a" appears 5 times; "of" 2 times
+would write ~/glossaries/words.txt (extension txt)
