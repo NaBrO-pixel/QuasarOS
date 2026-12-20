@@ -7,7 +7,7 @@
 ~full name is set: 1
 ~documents: 1 ~/Documents
 ~application support: 3
-~  ~/Library/Application Support
+~  /quasar-test/Library/Application Support
 ~  /Library/Application Support
 ~  /System/Library/Application Support
 ~caches expanded: 1

@@ -1,0 +1,66 @@
+scheme https host example.org port 8443 user us er password pw
+path /a/b c/d.tar.gz query x=1&y=%26 fragment frag
+last d.tar.gz ext gz components /|a|b c|d.tar.gz
+resource //us%20er:pw@example.org:8443/a/b%20c/d.tar.gz?x=1&y=%26#frag file 0 dir 0
+ipv6 ::1 80 path / dir 1
+mailto mailto host (nil) path someone@example.org resource someone@example.org
+no path '' components 0
+'g' -> http://a/b/c/g
+'../g' -> http://a/b/g
+'?y' -> http://a/b/c/d;p?y
+'#s' -> http://a/b/c/d;p?q#s
+'//g' -> http://g
+'../../../g' -> http://a/g
+'g;x?y#s' -> http://a/b/c/g;x?y#s
+'' -> http://a/b/c/d;p?q
+relative x/y?z base http://a/b/c/d;p?q path /b/c/x/y relativePath x/y query z
+description x/y?z -- http://a/b/c/d;p?q
+absoluteURL base 1 equal 1 0
+append http://h/a/b/c%20d?q#f
+append dir http://h/a/b/c/?q#f
+delete http://h/a/?q#f http://h/a/ file:///../
+extension /tmp/archive.tar.gz.bak /tmp/archive.tar file:///tmp/dir/
+standardized http://h/a/c/
+file file:///tmp/a%20b/%C3%BCn%C3%AF%23.txt path /tmp/a b/ünï#.txt file 1
+representation /tmp/a b/ünï#.txt
+small buffer 0
+dir file:///tmp/x/ file:///
+relative sub/ dir 1 base is cwd 1 path ends 1
+append existing dir 1 file 0
+components file:///usr/lib/
+representation url file:///a%20b
+not a file 1
+components https u h.example 8080 /p q a=1&b=x=y&c top
+encoded /p%20q a=1&b=x%3Dy&c
+item a = 1
+item b = x=y
+item c = (nil)
+rebuilt https://u@[::1]/new%20path/%C3%BC?k%26%3D=v%26=+%20&flag#a%20b
+url https://u@[::1]/new%20path/%C3%BC?k%26%3D=v%26=+%20&flag#a%20b
+empty host file:/x
+with host file:///x
+relative path with a host (nil)
+resolved http://h/a/x?q
+copy http://h/a/x?q
+item equal 1 0
+query a%20b/c?d%23e&f=%C3%BC
+path a%20b/c%3Fd%23e&f=%C3%BC
+host a%20b%2Fc%3Fd%23e&f=%C3%BC
+user a%3Ab%40c
+decode a bü bad (nil) (nil)
+sets 0 1 0
+CF 1 /a%20b/c.txt /a b/c.txt q=%41 q=A c.txt txt ?q=%41#f h port -1
+strict a%20b/c.txt 1 decomposable 1 0
+CF file file:///tmp/x%20y/ 1 /tmp/x y
+CF more file:///etc/hosts file:///tmp/x%20y/z a%20b%26c a b%26 bad 1 hfs 1
+refused 1 1 1 1 1
+nil string: NSInvalidArgumentException
+nil path: NSInvalidArgumentException
+empty path: NSInvalidArgumentException
+bad base: NSInvalidArgumentException
+bad scheme: NSInvalidArgumentException
+bad encoded path: NSInvalidArgumentException
+bad escape: NSInvalidArgumentException
+negative port: NSInvalidArgumentException
+bad query items: NSInvalidArgumentException
+bad allowed set: NSInvalidArgumentException

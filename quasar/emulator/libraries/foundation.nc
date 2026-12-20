@@ -202,6 +202,20 @@ str<'static> search_path(u64 dir) {
     return "";
 }
 
+// FD-4: the directory that stands for the user's ~/Library (the
+// configuration's library, default <prefix>/Library), or empty for
+// $HOME/Library. Set by the command line before the program starts.
+static u8[4096] LIBRARY = {};
+static usize LIBRARY_LEN = 0;
+public void set_library(str p) {
+    if (p.len >= 4096) return;
+    unsafe {
+        for (usize i = 0; i < p.len; i++) LIBRARY[i] = p[i];
+        LIBRARY_LEN = p.len;
+    }
+}
+public str<'static> library() { unsafe { str<'static> s = &LIBRARY; return s.sub(0, LIBRARY_LEN); } }
+
 static u64[64] SEARCH_KEYS = {};
 static u64[64] SEARCH_RESULTS = {};
 static usize SEARCH_COUNT = 0;
@@ -227,7 +241,12 @@ public extern "C" u64 quasar_NSSearchPathForDirectoriesInDomains(u64 dir, u64 do
             if (bit != 1 && home_only) continue;
             if (bit == 8 && dir != 5 && dir != 13 && dir != 14) continue;
             u64 m = string.empty_mutable();
-            if (bit == 1) {
+            bool in_library = bit == 1 && (dir == 5 || dir == 13 || dir == 14) && library().len > 0;
+            if (in_library) {
+                // Always absolute: "~/Library" would name the wrong place.
+                string.append_str(m, library());
+                string.append_str(m, rel.sub(7, rel.len));
+            } else if (bit == 1) {
                 string.append_str(m, expand ? home_text() : "~");
                 string.append_str(m, "/");
             } else if (bit == 2) {
@@ -235,7 +254,7 @@ public extern "C" u64 quasar_NSSearchPathForDirectoriesInDomains(u64 dir, u64 do
             } else {
                 string.append_str(m, "/System/");
             }
-            string.append_str(m, rel);
+            if (!in_library) string.append_str(m, rel);
             u64 s = string.from_units(string.chars(m), string.length(m));
             array.append(a, s);
             object.release(s);

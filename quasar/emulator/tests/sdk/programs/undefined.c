@@ -3,8 +3,8 @@
  * at run time. */
 #include <CoreFoundation/CoreFoundation.h>
 
-extern CFStringRef CFURLGetString(const void *url);
+extern const void *CFRunLoopGetCurrent(void);
 
 int main(void) {
-    return CFURLGetString(NULL) != NULL;
+    return CFRunLoopGetCurrent() != NULL;
 }

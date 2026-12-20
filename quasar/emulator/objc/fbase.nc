@@ -80,7 +80,11 @@ public constexpr u32 NSISO8601DATEFORMATTER = 47;
 public constexpr u32 NSLOCALE = 48;
 public constexpr u32 NSCFLOCALE = 49;
 public constexpr u32 NSPROCESSINFO = 50;
-public constexpr u32 COUNT = 51;
+public constexpr u32 NSURL = 51;
+public constexpr u32 NSCFURL = 52;
+public constexpr u32 NSURLCOMPONENTS = 53;
+public constexpr u32 NSURLQUERYITEM = 54;
+public constexpr u32 COUNT = 55;
 
 static u64[COUNT] CLASSES = {};
 

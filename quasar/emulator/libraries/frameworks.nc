@@ -25,6 +25,7 @@ import emulator.libraries.cf.date;
 import emulator.libraries.cf.timezone;
 import emulator.libraries.cf.calendar;
 import emulator.libraries.cf.locale;
+import emulator.libraries.cf.url;
 import emulator.libraries.cf.string;
 import emulator.libraries.foundation;
 import emulator.libraries.variadic;
@@ -87,6 +88,7 @@ public void init() {
     timezone.init();
     calendar.init();
     locale.init();
+    url.init();
     geometry.init();
     bitmap.init();
     // Foundation's classes over the CF types (docs/OBJC_RUNTIME.md §7, O5).
@@ -123,6 +125,7 @@ optional<u64> core_foundation(str n) {
     if (timezone.lookup(n) is some(a)) return some(a);
     if (calendar.lookup(n) is some(a)) return some(a);
     if (locale.lookup(n) is some(a)) return some(a);
+    if (url.lookup(n) is some(a)) return some(a);
     if (fmisc.empty_lookup(n) is some(a)) return some(a);
     if (format.lookup(n) is some(a)) return some(a);
     return variadic.core_foundation(n);
@@ -161,7 +164,7 @@ public optional<u64> any(str n) {
 // and the tests.
 public u32 symbol_count(u32 id) {
     if (id == CORE_FOUNDATION) {
-        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + fmisc.NEMPTY + format.COUNT + 2;
+        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + url.COUNT + fmisc.NEMPTY + format.COUNT + 2;
     }
     if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT;
     if (id == CORE_GRAPHICS) return geometry.COUNT + bitmap.COUNT;
@@ -199,6 +202,8 @@ public str<'static> symbol(u32 id, u32 i) {
         k = k - calendar.COUNT;
         if (k < locale.COUNT) return locale.name(k);
         k = k - locale.COUNT;
+        if (k < url.COUNT) return url.name(k);
+        k = k - url.COUNT;
         if (k < fmisc.NEMPTY) return fmisc.empty_name(k);
         k = k - fmisc.NEMPTY;
         if (k < format.COUNT) return format.name(k);

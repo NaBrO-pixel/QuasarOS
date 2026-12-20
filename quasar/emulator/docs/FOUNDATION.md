@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process; records in §7); F3 next. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3a done** (FD-4, URLs); F3b next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -758,3 +758,71 @@ results, mutants, measurements, differences from macOS.
   Perl can start a program with such an entry, so it is untested.
 - Counts after F2: 287 CoreFoundation and 124 Foundation symbols (861 in
   all); 38 exported Foundation classes.
+
+**F3a, the library directory and URLs (2026-12-20).**
+- FD-4 applied as the owner decided (OW-2, (b)): a new `library`
+  configuration key (an absolute path; default `<prefix>/Library`, so
+  `~/.local/share/quasar/Library`), shown by `quasar config`.
+  `NSSearchPathForDirectoriesInDomains` returns the user's Library,
+  Caches and Application Support directories under it, always as
+  absolute paths (a "~/Library" path would name the wrong directory);
+  home folders (Documents, Desktop, ...) stay under `$HOME`. Nothing
+  creates the directories.
+- `libraries/cf/url.nc`: `CFURL` (31 functions). A URL is its string and
+  an optional base. Parsing follows RFC 3986 (Appendix B's split, with
+  the character set checked: a character outside it, "%" without two
+  hexadecimal digits, a bad scheme, "[" or "]" outside the host, a
+  second "#", or a port that is not digits gives NULL); resolution is §5.2.2 with §5.2.4's
+  dot-segment removal and §5.3's recomposition. File URLs are
+  "file://" and the percent-encoded path; a directory ends in "/";
+  relative paths are relative to the current directory's URL, as
+  `CFURLCreateWithFileSystemPath` documents. Only the POSIX path style
+  (others give NULL); `CFURLCreateStringByAddingPercentEscapes` only for
+  UTF-8.
+- `objc/furl.nc`: `NSURL` (bridged with `CFURL`), `NSURLComponents`,
+  `NSURLQueryItem`, `-[NSString stringByAddingPercentEncodingWithAllowedCharacters:]`,
+  `-stringByRemovingPercentEncoding`, and NSCharacterSet's six URL sets.
+  Headers: `CFURL.h`, `NSURL.h`.
+- Tests: `test_frameworks`: all of RFC 3986 §5.4's normal (23) and
+  abnormal (19) resolution examples, ten malformed references, parts of
+  a URL with user, password, an IPv6 host, a port, an escaped path, a
+  query and a fragment, a path that is not UTF-8, file URLs.
+  `tests/foundation/programs/url.m` in all five builds: parts, relative
+  URLs and their description, path edits, file URLs (non-ASCII and "#"
+  in names, a relative path, `URLByAppendingPathComponent:` asking the
+  file system), components (decoded and encoded parts, query items,
+  IPv6 hosts, recomposition and the cases that cannot form a URL,
+  resolving against a base), percent encoding with each set, CFURL's
+  functions and bridging. Negative: five refused strings, and nil or
+  empty strings, a base that is not a URL, a bad scheme, invalid encoded
+  parts, a negative port, query items that are not items and a character
+  set that is not one raise `NSInvalidArgumentException`. The leak check
+  covers URLs and components. `tests/frameworks`: the search paths with
+  a configured library; `tests/cli` and `test_config`: the `library` key.
+  The negative fixtures that used `CFURLGetString` as a missing function
+  now use `CFRunLoopGetCurrent` (F5).
+- Differences, recorded: strings that are not URI references give nil
+  for every SDK (macOS 14 percent-encodes them for programs built with
+  its SDK); resolution is RFC 3986's (CFURL's own differs in corner
+  cases, OW-1); `URLByDeletingLastPathComponent` of "file:///" gives
+  "file:///../"; `NSURLComponents.queryItems` encodes "&" and "=" in
+  names and "&" in values (what macOS does with them is unconfirmed,
+  OW-1); the URL character sets are the RFC 3986 sets per component,
+  with ";" left out of the path set; paths are not converted to
+  Unicode's decomposed form; `URLByStandardizingPath` only removes dot
+  segments (no symbolic links, no /private).
+- Counts: 318 CoreFoundation and 130 Foundation symbols (898 in all);
+  41 exported Foundation classes.
+- Mutants: 22 (with one more re-run). 17 caught at first, 14 by
+  `tests/foundation` and three by `test_frameworks` alone (a second "#",
+  a bad scheme, removing "./" and "../" in the middle). Of the five
+  left: merging with a base whose path is empty ("http://h" + "g"),
+  CFURL equality with and without a base, and an unpaired surrogate in
+  percent-encoding got tests in `test_frameworks` and are caught now;
+  the extension's "k > 1" loop bound is equivalent (the check after the
+  loop decides), and the check that a relative path's first segment has
+  no ":" could not be reached (the scheme search takes any such ":"
+  first), so it was removed. The IPv6 host's brackets, whose first
+  mutant missed its pattern, were re-run and are caught. The library
+  key's mapping is caught by `tests/frameworks` (the search paths), which
+  the mutant harness does not run; it was checked by hand.

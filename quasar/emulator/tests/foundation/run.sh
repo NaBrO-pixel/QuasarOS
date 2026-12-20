@@ -82,7 +82,9 @@ expect() {
 }
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in foundation sets charsets misc text dates calendar locale; do
+# url.m needs a subdirectory "sub" of the working directory.
+mkdir -p sub
+for prog in foundation sets charsets misc text dates calendar locale url; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done

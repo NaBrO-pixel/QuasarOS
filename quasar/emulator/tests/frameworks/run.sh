@@ -77,6 +77,9 @@ LINK="$LD -arch x86_64 -platform_version macos 11.0 11.0"
 
 # ---- programs and their stand-in libraries ----------------------------------------
 
+# FD-4: a fixed library directory for the search-path checks.
+mkdir -p "$W"
+printf 'library = /quasar-test/Library\n' >"$W/lib.conf"
 PROGRAMS="cf-strings cf-collections foundation graphics misuse-release missing-symbol"
 for n in $PROGRAMS; do
     build $CC "$HERE/programs/$n.c" -o "$n.o"
@@ -145,13 +148,13 @@ for v in "" -chained; do
     expect "cf-strings$v" 0 "$E/cf-strings.txt" -- "$Q" run "./cf-strings$v"
     expect "cf-collections$v" 0 "$E/cf-collections.txt" -- "$Q" run "./cf-collections$v"
     expect "graphics$v" 0 "$E/graphics.txt" -- "$Q" run "./graphics$v"
-    expect "foundation$v" 0 "$E/foundation.txt" -- "$Q" run "./foundation$v"
+    expect "foundation$v" 0 "$E/foundation.txt" -- env QUASAR_CONFIG="$W/lib.conf" WANT_LIBRARY=/quasar-test/Library "$Q" run "./foundation$v"
     # CoreFoundation's own reaction to CFRelease(NULL) is to stop the program.
     expect "misuse-release$v" 134 "$E/misuse-release.txt" -- sh -c "exec '$Q' run ./misuse-release$v 2>&1"
     expect "missing-symbol$v" 5 "$E/missing-symbol.txt" -- "$Q" run "./missing-symbol$v"
     expect "deps-missing-symbol$v" 5 "$E/deps-missing-symbol.txt" -- "$Q" deps "./missing-symbol$v"
 done
-expect foundation-reexports-cf 0 "$E/foundation.txt" -- "$Q" run ./foundation-only
+expect foundation-reexports-cf 0 "$E/foundation.txt" -- env QUASAR_CONFIG="$W/lib.conf" WANT_LIBRARY=/quasar-test/Library "$Q" run ./foundation-only
 expect deps-frameworks 0 "$E/deps-frameworks.txt" -- "$Q" deps ./foundation-only
 expect objc-class 42 "$E/objc-class.txt" -- "$Q" run ./objc-class
 

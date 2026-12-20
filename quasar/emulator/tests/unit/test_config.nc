@@ -77,6 +77,13 @@ int main(void) {
                "well-formed macOS versions are accepted");
     rejects("macos.version = 13", "t.conf:1: macos.version '13' is not a version such as 11.6 or 12.0.1");
     rejects("macos.version = 12.0\nmacos.version = 12.1", "t.conf:2: duplicate key 'macos.version'");
+    // library (FD-4): an absolute path, empty until the CLI derives it.
+    config.Config lib = config.defaults(none, some("/h"));
+    check.that(lib.library.is_empty() && config.apply_text(&mut lib, "library = /srv/Library", "t.conf").is_ok(), "library accepted");
+    check.str_eq(lib.library.as_str(), "/srv/Library", "library applied");
+    check.that(lib.library_from == config.Source.File, "library source: file");
+    rejects("library = Library", "t.conf:1: library must be an absolute path");
+    rejects("library = /a\nlibrary = /b", "t.conf:2: duplicate key 'library'");
 
     config.Config m = config.defaults(none, some("/h"));
     auto missing = config.load_file(&mut m, "/nonexistent/quasar.conf", false);

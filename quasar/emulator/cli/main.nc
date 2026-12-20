@@ -22,6 +22,7 @@ import emulator.loader.registry;
 import emulator.system.dirs;
 import emulator.system.mapfile;
 import emulator.runtime.sysinfo;
+import emulator.libraries.foundation;
 import alloc.vec.{Vec};
 import std.heap.{Heap};
 import emulator.buildinfo;
@@ -161,6 +162,12 @@ result<void, error.Error> load(const Options& o, config.Config& c) {
         c->log_level = log.from_rank(r > 4 ? 4 : r);
         c->log_level_from = config.Source.CommandLine;
     }
+    // FD-4: ~/Library is <prefix>/Library unless configured.
+    if (c->library.is_empty() && !c->prefix.is_empty()) {
+        if (!(c->library.push(c->prefix.as_str()) && c->library.push("/Library"))) {
+            return err(error.make(error.Kind.Config, "the default library directory is longer than {} bytes", text.FIXED_MAX));
+        }
+    }
     if (c->applications.is_empty()) {
         text.Fixed exe = text.Fixed.empty();
         if (!dirs.self_exe(&mut exe)) exe.clear();
@@ -232,6 +239,11 @@ void cmd_config(const config.Config& c) {
         io.println("# applications is not set (no prefix and no installation directory)");
     } else {
         io.println("applications = {}    # {}", c->applications.as_str(), config.source_name(c->applications_from));
+    }
+    if (c->library.is_empty()) {
+        io.println("# library is not set (no prefix): ~/Library is $HOME/Library");
+    } else {
+        io.println("library = {}    # {}", c->library.as_str(), config.source_name(c->library_from));
     }
     io.println("macos.version = {}    # {}", c->macos_version.as_str(), config.source_name(c->macos_version_from));
 }
@@ -427,6 +439,7 @@ i32 run() {
         return inspect.run(&io2);
     }
     sysinfo.set_product_version(c.macos_version.as_str());
+    foundation.set_library(c.library.as_str());
     if (text.equals(cmd, "run")) return cmd_run(o.command + 1);
     if (text.equals(cmd, "deps")) return cmd_deps(o.command + 1);
     if (text.equals(cmd, "list")) return cmd_list(&c, o.command + 1);

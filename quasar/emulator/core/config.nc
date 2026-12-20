@@ -41,6 +41,8 @@ public struct Config {
     public Source applications_from;
     public text.Fixed macos_version;   // the macOS version programs see (FOUNDATION.md FD-9)
     public Source macos_version_from;
+    public text.Fixed library;   // where ~/Library is (FOUNDATION.md FD-4); empty means <prefix>/Library
+    public Source library_from;
     public text.Fixed file;     // the file that was read, or empty
 }
 
@@ -83,6 +85,7 @@ public Config defaults(optional<str> xdg_data, optional<str> home) {
         .guest_arch = GuestArch.X86_64, .guest_arch_from = Source.Default,
         .applications = text.Fixed.empty(), .applications_from = Source.Default,
         .macos_version = text.Fixed.empty(), .macos_version_from = Source.Default,
+        .library = text.Fixed.empty(), .library_from = Source.Default,
         .file = text.Fixed.empty(),
     };
     bool v = c.macos_version.set(default_macos_version());
@@ -143,6 +146,7 @@ public result<void, error.Error> apply_text(Config& c, str src, str file) {
     bool seen_arch = false;
     bool seen_apps = false;
     bool seen_macos = false;
+    bool seen_library = false;
     while (pos < src.len) {
         line++;
         str rest = src.sub(pos, src.len);
@@ -191,6 +195,16 @@ public result<void, error.Error> apply_text(Config& c, str src, str file) {
                 return err(error.make(error.Kind.Config, "{}:{}: applications is longer than {} bytes", file, line, text.FIXED_MAX));
             }
             c->applications_from = Source.File;
+        } else if (text.equals(key, "library")) {
+            if (seen_library) return err(error.make(error.Kind.Config, "{}:{}: duplicate key 'library'", file, line));
+            seen_library = true;
+            if (!text.starts_with(value, "/")) {
+                return err(error.make(error.Kind.Config, "{}:{}: library must be an absolute path", file, line));
+            }
+            if (!c->library.set(value)) {
+                return err(error.make(error.Kind.Config, "{}:{}: library is longer than {} bytes", file, line, text.FIXED_MAX));
+            }
+            c->library_from = Source.File;
         } else if (text.equals(key, "macos.version")) {
             if (seen_macos) return err(error.make(error.Kind.Config, "{}:{}: duplicate key 'macos.version'", file, line));
             seen_macos = true;

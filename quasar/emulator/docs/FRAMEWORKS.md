@@ -156,7 +156,10 @@ Behaviour and limits:
   `LANGUAGE`. Every locale's data (separators, quotation marks,
   calendar) is `en_US_POSIX`'s; only the measurement system follows the
   region (FOUNDATION.md FD-6).
-- **Not available:** `CFRunLoop`, `CFURL`, `CFTree`, `CFAttributedString`,
+- **URLs (F3a):** `CFURL` (31 functions): RFC 3986 parsing and
+  resolution, the parts of a URL, path edits, file system paths (POSIX
+  style only) and percent escapes (FOUNDATION.md §7, F3a).
+- **Not available:** `CFRunLoop`, `CFTree`, `CFAttributedString`,
   `CFNumberFormatter`, property-list reading and writing,
   `CFBundle`, `CFPreferences`, `CFStream`,
   `CFNotificationCenter` (toll-free bridging is in §5a).
@@ -211,7 +214,8 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   `NSTimeZone` (bridged with `CFDate` and `CFTimeZone`), (F2b) `NSCalendar`
   (bridged with `CFCalendar`), `NSDateComponents`, `NSDateInterval`,
   `NSFormatter` and `NSISO8601DateFormatter`, (F2c) `NSLocale` (bridged
-  with `CFLocale`), (F2d) `NSProcessInfo`, with `NSValue` holding structures
+  with `CFLocale`), (F2d) `NSProcessInfo`, (F3a) `NSURL` (bridged with
+  `CFURL`), `NSURLComponents` and `NSURLQueryItem`, with `NSValue` holding structures
   (`NSRange`, `NSPoint`, `NSSize`, `NSRect`, pointers, any C type whose
   encoding can be sized) and the error domains and keys; the exception
   names `NSInvalidArgumentException`,
@@ -236,16 +240,17 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
 | `NSHomeDirectory` | `$HOME`, else the password database |
 | `NSTemporaryDirectory` | `$TMPDIR` with a trailing `/`, else `/tmp/` |
 | `NSUserName`, `NSFullUserName` | the password database (full name: GECOS up to the first comma) |
-| `NSSearchPathForDirectoriesInDomains` | macOS directory names (`~/Library/Application Support`, `/Library/Caches`, ...) for the user, local and system domains; `~` expanded on request |
+| `NSSearchPathForDirectoriesInDomains` | macOS directory names (`/Library/Caches`, `~/Documents`, ...) for the user, local and system domains; `~` expanded on request. The user's Library directories are under the configured `library` (default `<prefix>/Library`, FOUNDATION.md FD-4), always as absolute paths |
 | `NSUnionRange`, `NSIntersectionRange` | as documented; disjoint ranges intersect to `{0, 0}` |
 | `NSPageSize`, `NSLogPageSize`, `NSRoundUpToMultipleOfPageSize`, `NSRoundDownToMultipleOfPageSize`, `NSRealMemoryAvailable` | from the host |
 
 - Strings returned by these functions are cached and immortal. They are
   CFStrings, which is what toll-free bridged `NSString *` values are on
   macOS.
-- Search paths are macOS-style paths. They do not exist on a Linux host
-  unless a program creates them. Mapping them onto host directories is
-  part of the later filesystem work (ARCHITECTURE.md).
+- Search paths are macOS-style paths, except the user's Library (FD-4).
+  They do not exist on a Linux host unless a program creates them. Paths
+  a program builds by hand (`$HOME/Library`, `/Users/...`) are not
+  translated.
 - The `NSRange` helpers that are inline functions in the headers
   (`NSMakeRange`, `NSMaxRange`, `NSLocationInRange`, `NSEqualRanges`) are
   provided by Quasar's header, not exported.
@@ -308,7 +313,7 @@ above, written for Quasar from the public documentation:
 
 - `CoreFoundation/CoreFoundation.h`, with `CFBase.h`, `CFString.h`,
   `CFArray.h`, `CFDictionary.h`, `CFNumber.h`, `CFData.h`, `CFDate.h`,
-  `CFTimeZone.h`, `CFCalendar.h`, `CFLocale.h` and the F1 headers;
+  `CFTimeZone.h`, `CFCalendar.h`, `CFLocale.h`, `CFURL.h` and the F1 headers;
 - `Foundation/Foundation.h`: in C, the functions with `CFStringRef` for
   `NSString *`; in Objective-C, the classes of §5a (`NSString.h`,
   `NSArray.h` and the others) and the functions with `NSString *`;
@@ -373,7 +378,7 @@ through a hidden pointer.
     unsupported formats.
   - Negative cases:
     - `CFRelease(NULL)` stops with the message and status 134;
-    - a program importing `_CFURLGetString` is refused (status 5), and
+    - a program importing `_CFRunLoopGetCurrent` is refused (status 5), and
       `quasar deps` marks the import `MISSING`;
     - an Objective-C root class with a class method (`objc-class`) runs
       and exits 42 (the runtime's own tests are `tests/objc/runtime.sh`).

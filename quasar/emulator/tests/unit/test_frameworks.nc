@@ -7,7 +7,8 @@
 // hashing, retain counts, dictionaries, sets and bags, character sets,
 // errors and UUIDs, the calendar arithmetic of dates, and POSIX time
 // zone rules, the calendar (fields, composing, adding, differences), and
-// locale identifiers (canonical forms, refusals, parts, keys).
+// locale identifiers (canonical forms, refusals, parts, keys), and URLs
+// (RFC 3986's parsing and its §5.4 resolution examples).
 @mode(controlled) module test_frameworks;
 import std.heap.{Heap};
 import alloc.vec.{Vec};
@@ -29,12 +30,13 @@ import emulator.libraries.cf.date;
 import emulator.libraries.cf.timezone;
 import emulator.libraries.cf.calendar;
 import emulator.libraries.cf.locale;
+import emulator.libraries.cf.url;
 import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 287, "CoreFoundation: 287 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 124, "Foundation: 124 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 318, "CoreFoundation: 318 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 130, "Foundation: 130 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -58,7 +60,7 @@ void test_tables() {
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_CFRelease").is_some(), "Foundation re-exports _CFRelease");
     check.that(frameworks.resolve(frameworks.CORE_GRAPHICS, "_CFRelease").is_none(), "CoreGraphics does not");
     check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_NSLog").is_none(), "CoreFoundation has no _NSLog");
-    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_CFURLGetString").is_none(), "unimplemented: _CFURLGetString");
+    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_CFRunLoopGetCurrent").is_none(), "unimplemented: _CFRunLoopGetCurrent");
     check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "CFRelease").is_none(), "no match without the underscore");
     check.that(frameworks.any("_CGRectUnion").is_some(), "flat lookup finds _CGRectUnion");
     check.that(frameworks.any("_CGRectMake").is_none(), "_CGRectMake is a header inline, not a symbol");
@@ -71,7 +73,7 @@ void test_tables() {
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSInvocation").is_some(), "and NSInvocation's metaclass");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSInvalidArgumentException").is_some(), "and the exception names");
     check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_OBJC_CLASS_$_NSString").is_none(), "CoreFoundation has no NSString class");
-    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSURL").is_none(), "unimplemented: NSURL");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSRunLoop").is_none(), "unimplemented: NSRunLoop");
     check.that(frameworks.is_data("_OBJC_CLASS_$_NSArray"), "data: a class object");
     check.that(frameworks.is_data("_NSRangeException"), "data: an exception name");
     check.that(frameworks.is_data("_OBJC_EHTYPE_$_NSException"), "data: NSException's @catch type (O6)");
@@ -768,6 +770,107 @@ void test_locale() {
     object.release(de);
 }
 
+// The absolute string of ref resolved against base_text.
+bool resolves(u64 b, str<'static> ref, str want) {
+    u64 u = url.from_text(ref, b);
+    if (u == 0) return false;
+    buf.Buf o = buf.make();
+    url.absolute_into(u, &mut o);
+    bool ok = base.same(buf.view(&o), want);
+    buf.release(&mut o);
+    object.release(u);
+    return ok;
+}
+
+void test_url() {
+    u64 b = url.from_text("http://a/b/c/d;p?q", 0);
+    check.that(b != 0, "url: the RFC 3986 base parses");
+    // RFC 3986 §5.4.1, normal examples.
+    str<'static>[23] nref = {"g:h", "g", "./g", "g/", "/g", "//g", "?y", "g?y", "#s", "g#s", "g?y#s", ";x", "g;x", "g;x?y#s", "", ".",
+                             "./", "..", "../", "../g", "../..", "../../", "../../g"};
+    str<'static>[23] nwant = {"g:h", "http://a/b/c/g", "http://a/b/c/g", "http://a/b/c/g/", "http://a/g", "http://g", "http://a/b/c/d;p?y",
+                              "http://a/b/c/g?y", "http://a/b/c/d;p?q#s", "http://a/b/c/g#s", "http://a/b/c/g?y#s", "http://a/b/c/;x",
+                              "http://a/b/c/g;x", "http://a/b/c/g;x?y#s", "http://a/b/c/d;p?q", "http://a/b/c/", "http://a/b/c/",
+                              "http://a/b/", "http://a/b/", "http://a/b/g", "http://a/", "http://a/", "http://a/g"};
+    u32 bad = 0;
+    for (usize i = 0; i < 23; i++) {
+        if (!resolves(b, nref[i], nwant[i])) bad++;
+    }
+    check.that(bad == 0, "url: RFC 3986 §5.4.1 normal examples");
+    // §5.2.3: a base with an authority and an empty path merges as "/".
+    u64 bare = url.from_text("http://h", 0);
+    check.that(resolves(bare, "g", "http://h/g") && resolves(bare, "./x/../y", "http://h/y"), "url: merging with an empty base path");
+    object.release(bare);
+    // Percent-encoding: a surrogate pair is one scalar; an unpaired one is refused.
+    u16[3] pair = {0x61, 0xd83d, 0xde00};
+    u64 ps = 0;
+    unsafe { ps = string.from_units(u64(addr(&pair[0])), 3); }
+    u64 pe = url.encode_allowed(ps, url.url_set(url.SET_PATH));
+    buf.Buf pb = buf.make();
+    if (pe != 0) string.utf8(pe, &mut pb);
+    check.that(pe != 0 && base.same(buf.view(&pb), "a%F0%9F%98%80"), "url: a surrogate pair encodes as one scalar");
+    buf.release(&mut pb);
+    if (pe != 0) object.release(pe);
+    object.release(ps);
+    u64 lone = 0;
+    unsafe { lone = string.from_units(u64(addr(&pair[0])), 2); }
+    check.that(url.encode_allowed(lone, url.url_set(url.SET_PATH)) == 0, "url: an unpaired surrogate is not encoded");
+    object.release(lone);
+    // CFURL equality: the strings and the bases (none equals only none).
+    u64 rel = url.from_text("g", b);
+    u64 alone = url.from_text("g", 0);
+    u64 rel2 = url.from_text("g", b);
+    check.that(!object.equal(rel, alone) && !object.equal(alone, rel) && object.equal(rel, rel2), "url: equality compares the bases");
+    object.release(rel);
+    object.release(alone);
+    object.release(rel2);
+    // §5.4.2, abnormal examples.
+    str<'static>[19] aref = {"../../../g", "../../../../g", "/./g", "/../g", "g.", ".g", "g..", "..g", "./../g", "./g/.", "g/./h", "g/../h",
+                             "g;x=1/./y", "g;x=1/../y", "g?y/./x", "g?y/../x", "g#s/./x", "g#s/../x", "http:g"};
+    str<'static>[19] awant = {"http://a/g", "http://a/g", "http://a/g", "http://a/g", "http://a/b/c/g.", "http://a/b/c/.g", "http://a/b/c/g..",
+                              "http://a/b/c/..g", "http://a/b/g", "http://a/b/c/g/", "http://a/b/c/g/h", "http://a/b/c/h", "http://a/b/c/g;x=1/y",
+                              "http://a/b/c/y", "http://a/b/c/g?y/./x", "http://a/b/c/g?y/../x", "http://a/b/c/g#s/./x", "http://a/b/c/g#s/../x",
+                              "http:g"};
+    bad = 0;
+    for (usize i = 0; i < 19; i++) {
+        if (!resolves(b, aref[i], awant[i])) bad++;
+    }
+    check.that(bad == 0, "url: RFC 3986 §5.4.2 abnormal examples");
+    object.release(b);
+    // Refused references.
+    str<'static>[10] refused = {"http://a b", "%zz", "a%2", "1http:x", ":x", "http://[::1", "http://h:8a/", "a]b", "x#y#z", "a:b/c:d e"};
+    bool all = true;
+    for (usize i = 0; i < 10; i++) {
+        if (url.parse(refused[i]).is_some()) all = false;
+    }
+    check.that(all, "url: malformed references are refused");
+    check.that(url.parse("a:b").is_some() && url.parse("").is_some() && url.parse("x/y:z").is_some(), "url: odd but valid references");
+    // Parts.
+    u64 u = url.from_text("http://us%20er:pw@[::1]:8080/p/a%20b/?q=1#f", 0);
+    check.that(u != 0 && text_is(url.part(u, url.P_HOST, true), "::1") && url.port(u) == 8080 &&
+                   text_is(url.part(u, url.P_USER, true), "us er") && text_is(url.part(u, url.P_PASSWORD, true), "pw") &&
+                   text_is(url.part(u, url.P_PATH, true), "/p/a b") && text_is(url.part(u, url.P_QUERY, true), "q=1") &&
+                   text_is(url.part(u, url.P_FRAGMENT, true), "f") && url.has_directory_path(u),
+               "url: the parts of a URL, decoded where NSURL decodes them");
+    object.release(u);
+    u64 bad_utf8 = url.from_text("http://h/%FF", 0);
+    check.that(bad_utf8 != 0 && url.part(bad_utf8, url.P_PATH, true) == 0, "url: a path that is not UTF-8 once decoded has no path string");
+    object.release(bad_utf8);
+    // File URLs.
+    u64 f = url.file_url("/tmp/a b/c#d", 0);
+    buf.Buf o = buf.make();
+    url.absolute_into(f, &mut o);
+    check.that(base.same(buf.view(&o), "file:///tmp/a%20b/c%23d"), "url: file URLs escape what a path may not hold");
+    buf.release(&mut o);
+    buf.Buf fp = buf.make();
+    check.that(url.file_path_into(f, &mut fp) && base.same(buf.view(&fp), "/tmp/a b/c#d"), "url: and give the path back");
+    buf.release(&mut fp);
+    object.release(f);
+    u64 d = url.file_url("/", -1);
+    check.that(d != 0 && url.has_directory_path(d), "url: the root is a directory");
+    object.release(d);
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -781,5 +884,6 @@ i32 main() {
     test_dates();
     test_calendar();
     test_locale();
+    test_url();
     return check.finish("test_frameworks");
 }

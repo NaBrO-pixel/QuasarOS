@@ -26,7 +26,9 @@ int main(void) {
     printf("application support: %ld\n", (long)CFArrayGetCount(lib));
     for (long i = 0; i < CFArrayGetCount(lib); i++) printf("  %s\n", text(CFArrayGetValueAtIndex(lib, i), a, sizeof a));
     CFArrayRef caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, 1);
-    snprintf(b, sizeof b, "%s/Library/Caches", getenv("HOME"));
+    /* FD-4: the user's Library is the configured library (run.sh sets
+     * WANT_LIBRARY to it). */
+    snprintf(b, sizeof b, "%s/Caches", getenv("WANT_LIBRARY") ? getenv("WANT_LIBRARY") : "");
     printf("caches expanded: %d\n", strcmp(text(CFArrayGetValueAtIndex(caches, 0), a, sizeof a), b) == 0);
 
     NSRange u = NSUnionRange(NSMakeRange(2, 3), NSMakeRange(8, 2));

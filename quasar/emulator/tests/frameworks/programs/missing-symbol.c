@@ -2,6 +2,6 @@
  * must be refused at load time, naming it. */
 #include <CoreFoundation/CoreFoundation.h>
 
-CFStringRef CFURLGetString(const void *url);
+const void *CFRunLoopGetCurrent(void);
 
-int main(void) { return CFURLGetString(0) != 0; }
+int main(void) { return CFRunLoopGetCurrent() != 0; }

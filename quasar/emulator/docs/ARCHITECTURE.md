@@ -224,6 +224,7 @@ Lookup order:
 | `log.level` | error, warn, info, debug, trace | warn |
 | `prefix` | absolute path | `$XDG_DATA_HOME/quasar`, else `$HOME/.local/share/quasar` |
 | `guest.arch` | x86_64 | x86_64 |
+| `library` | absolute path: the directory that stands for `~/Library` | `<prefix>/Library` (FOUNDATION.md FD-4) |
 | `macos.version` | `MAJOR.MINOR[.PATCH]`, major 10–99 (`$QUASAR_MACOS_VERSION` overrides) | 11.6 (FOUNDATION.md FD-9) |
 
 `quasar config` prints the effective value of each key and where it came

@@ -65,6 +65,12 @@ expect "-q"                0 out "log.level = error    # command line" -- -q con
 expect "debug log"         0 err "quasar: debug: configuration file: none" -- --log-level debug config
 EXTRA_ENV="QUASAR_LOG=debug" expect "QUASAR_LOG" 0 out "log.level = debug    # environment" -- config
 expect "macos.version"     0 out "macos.version = 11.6    # default" -- config
+# FD-4: the library directory, <prefix>/Library by default.
+expect "library default"   0 out "library = $T/home/.local/share/quasar/Library    # default" -- config
+printf 'library = /srv/lib\n' >"$T/lib.conf"
+expect "library file"      0 out "library = /srv/lib    # file" -- --config "$T/lib.conf" config
+printf 'library = rel\n' >"$T/badlib.conf"
+expect "library relative"  3 err "library must be an absolute path" -- --config "$T/badlib.conf" config
 EXTRA_ENV="QUASAR_MACOS_VERSION=12.3.1" expect "QUASAR_MACOS_VERSION" 0 out "macos.version = 12.3.1    # environment" -- config
 EXTRA_ENV="QUASAR_MACOS_VERSION=12" expect "bad QUASAR_MACOS_VERSION" 3 err "QUASAR_MACOS_VERSION '12' is not a version" -- config
 EXTRA_ENV="QUASAR_CONFIG=$F/valid.conf" expect "QUASAR_CONFIG" 0 out "# file: $F/valid.conf" -- config
@@ -120,10 +126,10 @@ expect "deps non-bundle"   5 err "is a directory without Contents/Info.plist" --
 # checked by tests/sdk/run.sh).
 : >"$T/file"   # a file, so no stubs can be written under it
 expect "sdk info"          0 out "libSystem  257  /usr/lib/libSystem.B.dylib" -- sdk info
-expect "sdk info CF"       0 out "CoreFoundation  287  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
-expect "sdk info Foundation" 0 out "Foundation  124  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
+expect "sdk info CF"       0 out "CoreFoundation  318  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
+expect "sdk info Foundation" 0 out "Foundation  130  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
 expect "sdk info objc"     0 out "libobjc  112  /usr/lib/libobjc.A.dylib" -- sdk info
-expect "sdk info total"    0 out "total: 861 symbols" -- sdk info
+expect "sdk info total"    0 out "total: 898 symbols" -- sdk info
 expect "sdk symbols"       0 out "_NSBeep" -- sdk symbols AppKit
 expect "sdk symbols lib"   0 out "_memset_pattern16" -- sdk symbols libSystem
 expect "sdk symbols objc"  0 out "_objc_msgSend" -- sdk symbols libobjc

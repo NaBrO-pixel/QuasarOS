@@ -95,6 +95,17 @@ static void round_once(int i) {
                pref.count > 0, country.UTF8String, g.length > 36, env.count > 0, (unsigned long)args.count, [ver hasPrefix:@"Version "]);
     }
     CFRelease(cfl);
+    // F3a: URLs.
+    NSURL *base = [NSURL URLWithString:@"http://h/a/b?q"];
+    NSURL *rel = [NSURL URLWithString:@"../c%20d#f" relativeToURL:base];
+    NSURL *file = [[NSURL fileURLWithPath:@"/tmp/x y"] URLByAppendingPathComponent:@"z" isDirectory:NO];
+    NSURLComponents *uc = [NSURLComponents componentsWithURL:rel resolvingAgainstBaseURL:YES];
+    uc.queryItems = @[ [NSURLQueryItem queryItemWithName:@"k" value:@"v w"] ];
+    NSString *enc = [@"a b" stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet];
+    if (i == 0) {
+        printf("%s %s %s %s %s %lu\n", rel.absoluteString.UTF8String, rel.path.UTF8String, file.fileSystemRepresentation, uc.string.UTF8String,
+               enc.stringByRemovingPercentEncoding.UTF8String, (unsigned long)rel.pathComponents.count);
+    }
 }
 
 int main(int argc, char **argv) {
