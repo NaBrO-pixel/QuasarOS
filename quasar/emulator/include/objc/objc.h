@@ -22,11 +22,13 @@ typedef signed char BOOL;
 #define YES ((BOOL)1)
 #define NO ((BOOL)0)
 
+/* A null pointer of no particular type, as on macOS, so nil also passes
+ * where a pointer to an object pointer is wanted (NSError **). */
 #ifndef nil
-#define nil ((id)0)
+#define nil ((void *)0)
 #endif
 #ifndef Nil
-#define Nil ((Class)0)
+#define Nil ((void *)0)
 #endif
 
 SEL sel_registerName(const char *name);

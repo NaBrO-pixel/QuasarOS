@@ -92,6 +92,28 @@ extern const CFStringRef NSLocaleQuotationBeginDelimiterKey;
 extern const CFStringRef NSLocaleQuotationEndDelimiterKey;
 extern const CFStringRef NSLocaleAlternateQuotationBeginDelimiterKey;
 extern const CFStringRef NSLocaleAlternateQuotationEndDelimiterKey;
+/* NSFileManager's attribute keys and NSFileHandle's exception name
+ * (NSFileManager.h and NSFileHandle.h declare them for Objective-C). */
+extern const CFStringRef NSFileHandleOperationException;
+extern const CFStringRef NSFileType;
+extern const CFStringRef NSFileSize;
+extern const CFStringRef NSFileModificationDate;
+extern const CFStringRef NSFileCreationDate;
+extern const CFStringRef NSFilePosixPermissions;
+extern const CFStringRef NSFileOwnerAccountID;
+extern const CFStringRef NSFileGroupOwnerAccountID;
+extern const CFStringRef NSFileOwnerAccountName;
+extern const CFStringRef NSFileGroupOwnerAccountName;
+extern const CFStringRef NSFileReferenceCount;
+extern const CFStringRef NSFileSystemNumber;
+extern const CFStringRef NSFileSystemFileNumber;
+extern const CFStringRef NSFileTypeDirectory;
+extern const CFStringRef NSFileTypeRegular;
+extern const CFStringRef NSFileTypeSymbolicLink;
+extern const CFStringRef NSFileTypeCharacterSpecial;
+extern const CFStringRef NSFileTypeBlockSpecial;
+extern const CFStringRef NSFileTypeSocket;
+extern const CFStringRef NSFileTypeUnknown;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);
@@ -105,28 +127,7 @@ QuasarNSStringRef NSTemporaryDirectory(void);
 QuasarNSStringRef NSUserName(void);
 QuasarNSStringRef NSFullUserName(void);
 
-typedef NSUInteger NSSearchPathDirectory;
-enum {
-    NSApplicationDirectory = 1,
-    NSDeveloperDirectory = 4,
-    NSLibraryDirectory = 5,
-    NSDocumentDirectory = 9,
-    NSDesktopDirectory = 12,
-    NSCachesDirectory = 13,
-    NSApplicationSupportDirectory = 14,
-    NSDownloadsDirectory = 15,
-    NSMoviesDirectory = 17,
-    NSMusicDirectory = 18,
-    NSPicturesDirectory = 19
-};
-typedef NSUInteger NSSearchPathDomainMask;
-enum {
-    NSUserDomainMask = 1,
-    NSLocalDomainMask = 2,
-    NSNetworkDomainMask = 4,
-    NSSystemDomainMask = 8,
-    NSAllDomainsMask = 0x0ffff
-};
+#include <Foundation/NSPathUtilities.h>
 /* macOS locations (~/Documents, /Library/...), not translated to Linux ones. */
 QuasarNSArrayRef NSSearchPathForDirectoriesInDomains(NSSearchPathDirectory directory, NSSearchPathDomainMask domainMask,
                                                Boolean expandTilde);
@@ -138,5 +139,11 @@ NSUInteger NSRoundDownToMultipleOfPageSize(NSUInteger bytes);
 unsigned long long NSRealMemoryAvailable(void);
 
 CF_EXTERN_C_END
+
+#ifdef __OBJC__
+/* The file classes (F3b). */
+#include <Foundation/NSFileManager.h>
+#include <Foundation/NSFileHandle.h>
+#endif
 
 #endif

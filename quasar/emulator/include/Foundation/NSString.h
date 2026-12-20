@@ -34,6 +34,8 @@ enum {
 @class NSArray;
 @class NSCharacterSet;
 @class NSData;
+@class NSError;
+@class NSURL;
 
 @interface NSString : NSObject
 + (instancetype)string;
@@ -136,6 +138,14 @@ enum {
 @property (readonly, copy) NSString *stringByStandardizingPath;
 @property (readonly) const char *fileSystemRepresentation;
 - (BOOL)getFileSystemRepresentation:(char *)cname maxLength:(NSUInteger)max;
+/* Files and file URLs (F3b). */
++ (instancetype)stringWithContentsOfFile:(NSString *)path encoding:(NSStringEncoding)enc error:(NSError **)error;
++ (instancetype)stringWithContentsOfFile:(NSString *)path usedEncoding:(NSStringEncoding *)enc error:(NSError **)error;
++ (instancetype)stringWithContentsOfURL:(NSURL *)url encoding:(NSStringEncoding)enc error:(NSError **)error;
+- (instancetype)initWithContentsOfFile:(NSString *)path encoding:(NSStringEncoding)enc error:(NSError **)error;
+- (instancetype)initWithContentsOfURL:(NSURL *)url encoding:(NSStringEncoding)enc error:(NSError **)error;
+- (BOOL)writeToFile:(NSString *)path atomically:(BOOL)useAuxiliaryFile encoding:(NSStringEncoding)enc error:(NSError **)error;
+- (BOOL)writeToURL:(NSURL *)url atomically:(BOOL)useAuxiliaryFile encoding:(NSStringEncoding)enc error:(NSError **)error;
 @end
 
 @interface NSMutableString : NSString

@@ -1,0 +1,108 @@
+shared 1
+mkdir -p: ok 1 no error
+mkdir -p again: ok 1 no error
+mkdir existing: ok 0 NSCocoaErrorDomain 516 path ftree/a b under NSPOSIXErrorDomain 17
+mkdir no parent: ok 0 NSCocoaErrorDomain 4 path ftree/x/y under NSPOSIXErrorDomain 2
+mkdir 0700: ok 1 no error
+mode 700
+exists 1 dir 1 missing 0 nil 0
+write atomic 1
+read 9 equal 1
+leftover 2
+missing (nil)
+read missing: ok 0 NSCocoaErrorDomain 260 path ftree/none under NSPOSIXErrorDomain 2
+without overwriting: ok 0 NSCocoaErrorDomain 516 path ftree/a b/data.bin under NSPOSIXErrorDomain 17
+atomic without overwriting: ok 0 NSCocoaErrorDomain 516 path ftree/a b/data.bin under NSPOSIXErrorDomain 17
+write no dir: ok 0 NSCocoaErrorDomain 4 path ftree/none/x under NSPOSIXErrorDomain 2
+write under a file: ok 0 NSCocoaErrorDomain 512 path ftree/a b/data.bin/x under NSPOSIXErrorDomain 20
+read a directory: ok 0 NSCocoaErrorDomain 256 path ftree/a b under NSPOSIXErrorDomain 21
+mutable 10
+mutable init 11
+nil path: NSInvalidArgumentException
+write text: ok 1 no error
+read equal 1 length 15
+used 4 equal 1
+read as ASCII: ok 0 NSCocoaErrorDomain 261 path ftree/a b/ü/t.txt under - 0
+write as ASCII: ok 0 NSCocoaErrorDomain 517 path ftree/ascii.txt under - 0
+not written 0
+bom hi used 94000100
+init missing: ok 0 NSCocoaErrorDomain 260 path ftree/none under NSPOSIXErrorDomain 2
+mutable 16
+unknown encoding: ok 0 NSCocoaErrorDomain 261 path ftree/le.txt under - 0
+type NSFileTypeRegular size 9 links 1
+same type 1 date 1 owner 1
+set 1 mode 640 mtime 1700000000.5
+dir NSFileTypeDirectory
+attributes missing: ok 0 NSCocoaErrorDomain 260 path ftree/none under NSPOSIXErrorDomain 2
+set missing: ok 0 NSCocoaErrorDomain 4 path ftree/none under NSPOSIXErrorDomain 2
+readable 1 writable 1 executable 0 deletable 1
+no permission 1 code 257 under 13
+contents .hidden|B|data.bin|ü
+subpaths .hidden|B|data.bin|ü|ü/deep|ü/deep/z|ü/t.txt
+subpathsAtPath deep|deep/z|t.txt
+list missing: ok 0 NSCocoaErrorDomain 260 path ftree/none under NSPOSIXErrorDomain 2
+list a file: ok 0 NSCocoaErrorDomain 260 path ftree/a b/data.bin under NSPOSIXErrorDomain 20
+  1 .hidden NSFileTypeRegular
+  1 B NSFileTypeRegular
+  1 data.bin NSFileTypeRegular
+  1 ü NSFileTypeDirectory
+enumerator missing (nil)
+urls 3 B:0 data.bin:0 ü:1
+nil directory: NSInvalidArgumentException
+symlink: ok 1 no error
+destination a b/data.bin
+link type NSFileTypeSymbolicLink exists 1
+destination of a file: ok 0 NSCocoaErrorDomain 256 path ftree/a b/data.bin under NSPOSIXErrorDomain 22
+dangling exists 0 attributes 1
+hard link: ok 1 no error
+links 2
+link missing: ok 0 NSCocoaErrorDomain 4 path ftree/none under NSPOSIXErrorDomain 2
+symlink exists: ok 0 NSCocoaErrorDomain 516 path ftree/link under NSPOSIXErrorDomain 17
+copy tree: ok 1 no error
+copied .hidden|B|data.bin|ü|ü/deep|ü/deep/z|ü/t.txt
+same 1 mode 640
+differ 0
+copy onto existing: ok 0 NSCocoaErrorDomain 516 path ftree/copy under NSPOSIXErrorDomain 17
+copy missing: ok 0 NSCocoaErrorDomain 260 path ftree/none under NSPOSIXErrorDomain 2
+copy link 1 a b/data.bin
+move: ok 1 no error
+old 0 new 1
+move missing: ok 0 NSCocoaErrorDomain 4 path ftree/none under NSPOSIXErrorDomain 2
+move onto existing: ok 0 NSCocoaErrorDomain 516 path ftree/a b under NSPOSIXErrorDomain 17
+remove tree: ok 1 no error
+removed 0
+remove missing: ok 0 NSCocoaErrorDomain 4 path ftree/moved under NSPOSIXErrorDomain 2
+remove dangling 1
+create 1 contents abc mode 600 empty 1
+create in missing 0 contents missing (nil)
+nil copy: NSInvalidArgumentException
+write url: ok 1 no error
+read url über
+data url 5
+read http: ok 0 NSCocoaErrorDomain 262 path (nil) under - 0
+write http: ok 0 NSCocoaErrorDomain 518 path (nil) under - 0
+remove http: ok 0 NSCocoaErrorDomain 518 path (nil) under - 0
+copy url 1 move url 1 remove url 1
+mkdir url 1
+caches 1 file 1 dir 1 suffix 1
+temporary file 1 dir 1
+home 1
+change 1 now 1 relative 1 back 1 missing 0
+display data.bin /
+representation 8 ftree/ü
+missing handle (nil)
+offset 11 end 11 after truncate 5
+write after close: NSFileHandleOperationException
+offset after close: NSFileHandleOperationException
+read3 hel offset 3 rest lo at end 0
+write to a read handle: NSFileHandleOperationException
+new api seek 1 read el offset 3 end 5
+new api write to a read handle: ok 0 NSCocoaErrorDomain 512 path (nil) under NSPOSIXErrorDomain 9
+close 1 again 1
+read closed: ok 0 NSCocoaErrorDomain 256 path (nil) under NSPOSIXErrorDomain 9
+update hello!
+pipe available pipe fd 1 eof 0
+null 0 same 1
+handle url missing 0 code 260 absolute path 1
+handle url 1
+cleanup 1

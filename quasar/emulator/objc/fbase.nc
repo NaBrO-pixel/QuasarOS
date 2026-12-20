@@ -84,7 +84,10 @@ public constexpr u32 NSURL = 51;
 public constexpr u32 NSCFURL = 52;
 public constexpr u32 NSURLCOMPONENTS = 53;
 public constexpr u32 NSURLQUERYITEM = 54;
-public constexpr u32 COUNT = 55;
+public constexpr u32 NSFILEMANAGER = 55;
+public constexpr u32 NSDIRECTORYENUMERATOR = 56;
+public constexpr u32 NSFILEHANDLE = 57;
+public constexpr u32 COUNT = 58;
 
 static u64[COUNT] CLASSES = {};
 
@@ -279,15 +282,17 @@ public constexpr u32 INVALID_ARGUMENT = 0;
 public constexpr u32 RANGE = 1;
 public constexpr u32 GENERIC = 2;
 public constexpr u32 INTERNAL_INCONSISTENCY = 3;
-public constexpr u32 NAMES = 4;
-static u64[4] NAME_CELLS = {};
+public constexpr u32 FILE_HANDLE_OPERATION = 4;
+public constexpr u32 NAMES = 5;
+static u64[5] NAME_CELLS = {};
 
 public str<'static> name_text(u32 i) {
     switch (i) {
         case 0: return "NSInvalidArgumentException";
         case 1: return "NSRangeException";
         case 2: return "NSGenericException";
-        default: return "NSInternalInconsistencyException";
+        case 3: return "NSInternalInconsistencyException";
+        default: return "NSFileHandleOperationException";
     }
 }
 public u64 name_cell(u32 i) { unsafe { return u64(addr(&NAME_CELLS[usize(i)])); } }

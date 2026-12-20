@@ -35,6 +35,8 @@ import emulator.objc.fdate;
 import emulator.objc.fcalendar;
 import emulator.objc.flocale;
 import emulator.objc.fprocess;
+import emulator.objc.ffile;
+import emulator.objc.fhandle;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -89,6 +91,8 @@ public void init() {
     flocale.install();
     fprocess.install();
     furl.install();
+    ffile.install();
+    fhandle.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -112,7 +116,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 41;
+constexpr u32 NCLASSES = 44;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -155,7 +159,10 @@ u32 class_id(u32 i) {
         case 37: return fbase.NSPROCESSINFO;
         case 38: return fbase.NSURL;
         case 39: return fbase.NSURLCOMPONENTS;
-        default: return fbase.NSURLQUERYITEM;
+        case 40: return fbase.NSURLQUERYITEM;
+        case 41: return fbase.NSFILEMANAGER;
+        case 42: return fbase.NSDIRECTORYENUMERATOR;
+        default: return fbase.NSFILEHANDLE;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -200,7 +207,10 @@ str<'static> class_symbol(u32 i) {
         case 37: return "_OBJC_CLASS_$_NSProcessInfo";
         case 38: return "_OBJC_CLASS_$_NSURL";
         case 39: return "_OBJC_CLASS_$_NSURLComponents";
-        default: return "_OBJC_CLASS_$_NSURLQueryItem";
+        case 40: return "_OBJC_CLASS_$_NSURLQueryItem";
+        case 41: return "_OBJC_CLASS_$_NSFileManager";
+        case 42: return "_OBJC_CLASS_$_NSDirectoryEnumerator";
+        default: return "_OBJC_CLASS_$_NSFileHandle";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -245,7 +255,10 @@ str<'static> meta_symbol(u32 i) {
         case 37: return "_OBJC_METACLASS_$_NSProcessInfo";
         case 38: return "_OBJC_METACLASS_$_NSURL";
         case 39: return "_OBJC_METACLASS_$_NSURLComponents";
-        default: return "_OBJC_METACLASS_$_NSURLQueryItem";
+        case 40: return "_OBJC_METACLASS_$_NSURLQueryItem";
+        case 41: return "_OBJC_METACLASS_$_NSFileManager";
+        case 42: return "_OBJC_METACLASS_$_NSDirectoryEnumerator";
+        default: return "_OBJC_METACLASS_$_NSFileHandle";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -253,14 +266,15 @@ str<'static> name_symbol(u32 i) {
         case 0: return "_NSInvalidArgumentException";
         case 1: return "_NSRangeException";
         case 2: return "_NSGenericException";
-        default: return "_NSInternalInconsistencyException";
+        case 3: return "_NSInternalInconsistencyException";
+        default: return "_NSFileHandleOperationException";
     }
 }
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 87;
-constexpr u32 EHTYPE = 86;
+public constexpr u32 COUNT = 94;
+constexpr u32 EHTYPE = 93;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.

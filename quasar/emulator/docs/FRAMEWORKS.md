@@ -215,12 +215,15 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   (bridged with `CFCalendar`), `NSDateComponents`, `NSDateInterval`,
   `NSFormatter` and `NSISO8601DateFormatter`, (F2c) `NSLocale` (bridged
   with `CFLocale`), (F2d) `NSProcessInfo`, (F3a) `NSURL` (bridged with
-  `CFURL`), `NSURLComponents` and `NSURLQueryItem`, with `NSValue` holding structures
+  `CFURL`), `NSURLComponents` and `NSURLQueryItem`, (F3b) `NSFileManager`,
+  `NSDirectoryEnumerator` and `NSFileHandle` (with `NSData` and `NSString`
+  reading and writing files and file URLs), with `NSValue` holding structures
   (`NSRange`, `NSPoint`, `NSSize`, `NSRect`, pointers, any C type whose
   encoding can be sized) and the error domains and keys; the exception
   names `NSInvalidArgumentException`,
-  `NSRangeException`, `NSGenericException` and
-  `NSInternalInconsistencyException`.
+  `NSRangeException`, `NSGenericException`,
+  `NSInternalInconsistencyException` and `NSFileHandleOperationException`;
+  the file attribute keys (`NSFileType`, `NSFileSize` ...).
 - Literals (`@"..."`, `@42`, `@[]`, `@{}`), subscripting, `for ... in`,
   block enumeration and sorting, and forwarding through
   `-forwardInvocation:` work.

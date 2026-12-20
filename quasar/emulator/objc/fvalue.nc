@@ -167,7 +167,7 @@ extern "C" u64 quasar_NSNull_null(u64 c, u64 cmd) { return number.null_obj(); }
 
 // ---- data ------------------------------------------------------------------------------------
 
-bool mutable_placeholder(u64 o) { return fbase.placeholder(o) && fbase.kind_of(o, fbase.cls(fbase.NSMUTABLEDATA)); }
+public bool mutable_placeholder(u64 o) { return fbase.placeholder(o) && fbase.kind_of(o, fbase.cls(fbase.NSMUTABLEDATA)); }
 bool mutable_class(u64 c) { return c == fbase.cls(fbase.NSMUTABLEDATA) || classes.superclass(c) == fbase.cls(fbase.NSMUTABLEDATA); }
 
 u64 new_data(bool mutable, u64 bytes, i64 n) {

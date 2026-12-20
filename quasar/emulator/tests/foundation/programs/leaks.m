@@ -106,6 +106,27 @@ static void round_once(int i) {
         printf("%s %s %s %s %s %lu\n", rel.absoluteString.UTF8String, rel.path.UTF8String, file.fileSystemRepresentation, uc.string.UTF8String,
                enc.stringByRemovingPercentEncoding.UTF8String, (unsigned long)rel.pathComponents.count);
     }
+    // F3b: files (in "leakdir" under the current directory).
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath:@"leakdir/sub dir" withIntermediateDirectories:YES attributes:nil error:nil];
+    [@"text ü" writeToFile:@"leakdir/sub dir/t.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    NSString *ftext = [NSString stringWithContentsOfFile:@"leakdir/sub dir/t.txt" encoding:NSUTF8StringEncoding error:nil];
+    NSData *bytes = [NSData dataWithContentsOfFile:@"leakdir/sub dir/t.txt"];
+    NSDictionary *attrs = [fm attributesOfItemAtPath:@"leakdir/sub dir/t.txt" error:nil];
+    NSError *ferr = nil;
+    [NSData dataWithContentsOfFile:@"leakdir/none" options:0 error:&ferr];
+    [fm copyItemAtPath:@"leakdir/sub dir" toPath:@"leakdir/copy" error:nil];
+    NSArray *sub = [fm subpathsOfDirectoryAtPath:@"leakdir" error:nil];
+    NSDirectoryEnumerator *walk = [fm enumeratorAtPath:@"leakdir"];
+    NSUInteger walked = walk.allObjects.count;
+    NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath:@"leakdir/copy/t.txt"];
+    NSData *head = [fh readDataOfLength:4];
+    [fh closeFile];
+    [fm removeItemAtPath:@"leakdir" error:nil];
+    if (i == 0) {
+        printf("%s %lu %s %ld %lu %lu %lu\n", ftext.UTF8String, (unsigned long)bytes.length, [attrs[NSFileType] UTF8String], (long)ferr.code,
+               (unsigned long)sub.count, (unsigned long)walked, (unsigned long)head.length);
+    }
 }
 
 int main(int argc, char **argv) {

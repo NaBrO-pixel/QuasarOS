@@ -6,6 +6,20 @@
 
 #include <Foundation/NSObjCRuntime.h>
 
+@class NSString, NSURL, NSError;
+
+typedef NSUInteger NSDataReadingOptions;
+enum {
+    NSDataReadingMappedIfSafe = 1 << 0,
+    NSDataReadingUncached = 1 << 1,
+    NSDataReadingMappedAlways = 1 << 3
+};
+typedef NSUInteger NSDataWritingOptions;
+enum {
+    NSDataWritingAtomic = 1 << 0,
+    NSDataWritingWithoutOverwriting = 1 << 1
+};
+
 @interface NSData : NSObject
 + (instancetype)data;
 + (instancetype)dataWithBytes:(const void *)bytes length:(NSUInteger)length;
@@ -19,6 +33,17 @@
 - (NSData *)subdataWithRange:(NSRange)range;
 - (id)copyWithZone:(NSZone *)zone;
 - (id)mutableCopyWithZone:(NSZone *)zone;
+/* Files (F3b). The reading options are accepted and ignored: files are read. */
++ (instancetype)dataWithContentsOfFile:(NSString *)path;
++ (instancetype)dataWithContentsOfFile:(NSString *)path options:(NSDataReadingOptions)opts error:(NSError **)error;
++ (instancetype)dataWithContentsOfURL:(NSURL *)url;
++ (instancetype)dataWithContentsOfURL:(NSURL *)url options:(NSDataReadingOptions)opts error:(NSError **)error;
+- (instancetype)initWithContentsOfFile:(NSString *)path;
+- (instancetype)initWithContentsOfURL:(NSURL *)url;
+- (BOOL)writeToFile:(NSString *)path atomically:(BOOL)atomically;
+- (BOOL)writeToFile:(NSString *)path options:(NSDataWritingOptions)opts error:(NSError **)error;
+- (BOOL)writeToURL:(NSURL *)url atomically:(BOOL)atomically;
+- (BOOL)writeToURL:(NSURL *)url options:(NSDataWritingOptions)opts error:(NSError **)error;
 @end
 
 @interface NSMutableData : NSData

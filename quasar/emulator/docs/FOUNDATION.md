@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3a done** (FD-4, URLs); F3b next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3a done** (FD-4, URLs); **F3b done** (files); F3c next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -826,3 +826,81 @@ results, mutants, measurements, differences from macOS.
   mutant missed its pattern, were re-run and are caught. The library
   key's mapping is caught by `tests/frameworks` (the search paths), which
   the mutant harness does not run; it was checked by hand.
+
+**F3b, files (2026-12-20).**
+- `objc/ffile.nc`: `NSFileManager` (a shared `defaultManager`): exists,
+  is a directory, readable, writable, executable, deletable;
+  `attributesOfItemAtPath:error:` (type, size, dates, permissions, owner
+  and group by number and name, link count, device and inode; a final
+  symbolic link is not followed) and `setAttributes:` (permissions and
+  modification date); directory contents, subpaths and
+  `NSDirectoryEnumerator` (`level`, `skipDescendants`, `fileAttributes`),
+  in name order; create a directory (with intermediates and
+  permissions) or a file; copy (recursive, symbolic links copied as
+  links, permissions kept), move (`rename(2)`, across file systems by
+  copying and removing), remove (recursive), hard and symbolic links;
+  the current directory; `URLsForDirectory:inDomains:` (FD-4's search
+  paths as directory URLs), `temporaryDirectory`,
+  `homeDirectoryForCurrentUser`, `displayNameAtPath:` (the last
+  component), file system representations; the URL forms of create,
+  copy, move, remove and link. `NSData` and `NSString`: read and write
+  files and file URLs (atomic writes go through a temporary file beside
+  the destination, renamed into place; `NSDataWritingWithoutOverwriting`;
+  `usedEncoding:` reads a UTF-16 byte order mark or a UTF-8 one, else
+  UTF-8).
+- `objc/fhandle.nc`: `NSFileHandle` over a descriptor: opened from paths
+  and URLs, the standard handles and the null device, any descriptor
+  (closed on dealloc when asked); the older methods raise
+  `NSFileHandleOperationException`, the newer ones (`...error:`) return
+  NO or nil with an error. `availableData` reads a regular file to its
+  end and otherwise returns after one read. The run-loop methods
+  (`readInBackgroundAndNotify`, `readabilityHandler`) wait for F4's run
+  loops.
+- Errors: `NSCocoaErrorDomain` with the codes Apple documents
+  (`NSFileNoSuchFileError` 4 for removing, moving, linking and creating
+  where a parent is missing; 256, 257, 258 and 260 for reading; 512, 513,
+  514, 516, 640 and 642 for writing; 261 and 517 for encodings; 262 and
+  518 for URLs that are not file URLs), `NSFilePathErrorKey`, and
+  `NSUnderlyingErrorKey` holding the `NSPOSIXErrorDomain` error with
+  macOS's errno. Which code macOS gives for some errno values
+  (`ENOTDIR` listing a file, `EINVAL` reading a link that is not one) is
+  not confirmed (OW-1); Quasar's choice is the read or write code above.
+  The domain macOS uses for `NSFileHandle`'s error methods is not
+  confirmed either.
+- Headers: `NSFileManager.h` (with the error codes), `NSFileHandle.h`,
+  `NSPathUtilities.h` (the search-path types, moved out of `Foundation.h`
+  so that `NSFileManager.h` compiles on its own),
+  and the file methods in `NSData.h` and `NSString.h`; in C,
+  `Foundation.h` declares the attribute keys and the exception name. The
+  SDK's `nil` and `Nil` are now `((void *)0)` as on macOS (they were
+  typed `id` and `Class`, which made `error:nil` an error under
+  `-Werror`). `frameworks.is_data` now also knows Foundation's string
+  constants (NSLocale's keys, calendar identifiers, attribute keys).
+- Tests: `tests/foundation/programs/files.m` in all five builds, in a
+  tree with spaces and non-ASCII names: each operation above and its
+  errors (missing files, a directory where a file is expected and a
+  file where a directory is, existing destinations, an encoding that
+  cannot hold the text, an unknown encoding, URLs that are not file
+  URLs, closed handles, writing to a read handle; an unreadable file
+  only when not run as root, and the runs so far were as root, so that
+  case is not yet exercised), and nil paths raising `NSInvalidArgumentException`. The
+  leak check covers files. `test_frameworks`: the new exports and data
+  symbols.
+- Differences, recorded: directory listings are sorted (macOS gives the
+  file system's order); `NSFileCreationDate` is the status-change time
+  (Linux's `stat` has no creation time); paths are not translated; the
+  reading options (mapped, uncached) are accepted and ignored.
+- Counts: 318 CoreFoundation and 156 Foundation symbols (924 in all);
+  44 exported Foundation classes.
+- Mutants: 23 (error codes for ENOTDIR and EEXIST, the underlying
+  error, the atomic rename, refusing to overwrite, the byte order marks,
+  sorting, "..", skipping descendants, copying links, removing
+  directories, existing directories with intermediates, moving onto an
+  existing item, nanoseconds of the modification date, the used
+  encoding, the write code, hidden files, setting permissions, and in
+  `NSFileHandle` the closed flag, truncation moving the offset, read
+  lengths and the exception for a failed write). 22 caught at first; the
+  one left (an atomic write ignoring `NSDataWritingWithoutOverwriting`)
+  got a test and is caught. Not covered by a mutant: copying across
+  file systems (the `EXDEV` fallback), which the test machine cannot
+  arrange.

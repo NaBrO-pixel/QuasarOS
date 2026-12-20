@@ -36,7 +36,7 @@ import emulator.tests.support.check;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 318, "CoreFoundation: 318 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 130, "Foundation: 130 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 156, "Foundation: 156 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -77,6 +77,17 @@ void test_tables() {
     check.that(frameworks.is_data("_OBJC_CLASS_$_NSArray"), "data: a class object");
     check.that(frameworks.is_data("_NSRangeException"), "data: an exception name");
     check.that(frameworks.is_data("_OBJC_EHTYPE_$_NSException"), "data: NSException's @catch type (O6)");
+    // F3b: the file classes, the attribute keys and NSFileHandle's exception name.
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSFileManager").is_some() &&
+               frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSDirectoryEnumerator").is_some() &&
+               frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSFileHandle").is_some(), "Foundation exports the file classes");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSFileSize").is_some() &&
+               frameworks.resolve(frameworks.FOUNDATION, "_NSFileTypeUnknown").is_some() &&
+               frameworks.resolve(frameworks.FOUNDATION, "_NSFileHandleOperationException").is_some(), "and the attribute keys and exception name");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSFileBusy").is_none(), "unimplemented: NSFileBusy");
+    check.that(frameworks.is_data("_NSFileSize") && frameworks.is_data("_NSLocaleIdentifier") && frameworks.is_data("_NSCalendarIdentifierGregorian"),
+               "data: Foundation's string constants");
+    check.that(!frameworks.is_data("_NSHomeDirectory"), "function: NSHomeDirectory");
 
     // Install names.
     check.that(frameworks.find("/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation").is_some(),
