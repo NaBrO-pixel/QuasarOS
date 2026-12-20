@@ -7,6 +7,8 @@
 // hashing, retain counts, dictionaries, sets and bags, character sets,
 // errors and UUIDs.
 @mode(controlled) module test_frameworks;
+import std.heap.{Heap};
+import alloc.vec.{Vec};
 import emulator.libraries.frameworks;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.buf;
@@ -24,8 +26,8 @@ import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 216, "CoreFoundation: 216 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 87, "Foundation: 87 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 222, "CoreFoundation: 222 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 89, "Foundation: 89 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -180,6 +182,79 @@ void test_strings() {
     string.append(m, a);
     string.append(m, pl);
     check.that(string.length(m) == 7, "append: 7 units");
+}
+
+// F1d: case mapping, normalization, folding, trimming, character search.
+u64 mstr(str t) {
+    u64 m = string.empty_mutable();
+    string.append_str(m, t);
+    return m;
+}
+void test_text() {
+    u64 m = mstr("Stra\u{df}e \u{3a3}\u{391}\u{3a3}");
+    string.quasar_CFStringUppercase(m, 0);
+    check.that(text_is(m, "STRASSE \u{3a3}\u{391}\u{3a3}"), "uppercase: full mapping (ß to SS)");
+    string.quasar_CFStringLowercase(m, 0);
+    check.that(text_is(m, "strasse \u{3c3}\u{3b1}\u{3c2}"), "lowercase: final sigma");
+    u64 c = mstr("hello  wORLD\t\u{1c6}x");
+    string.quasar_CFStringCapitalize(c, 0);
+    check.that(text_is(c, "Hello  World\t\u{1c5}x"), "capitalize: words, title case of dz");
+    u64 n = mstr("e\u{301}\u{323}");
+    string.quasar_CFStringNormalize(n, string.NORM_D);
+    check.that(text_is(n, "e\u{323}\u{301}"), "normalize D: canonical order");
+    string.quasar_CFStringNormalize(n, string.NORM_C);
+    check.that(text_is(n, "\u{1eb9}\u{301}"), "normalize C: composes the first mark");
+    u64 k = mstr("\u{fb01}");
+    string.quasar_CFStringNormalize(k, string.NORM_KC);
+    check.that(text_is(k, "fi"), "normalize KC: ligature");
+    u64 f = mstr("\u{c5}ngstr\u{f6}m \u{ff21}");
+    string.quasar_CFStringFold(f, string.COMPARE_CASE_INSENSITIVE | string.COMPARE_DIACRITIC_INSENSITIVE | string.COMPARE_WIDTH_INSENSITIVE, 0);
+    check.that(text_is(f, "angstrom a"), "fold: case, diacritics and width");
+    u64 g = mstr("\u{c5}");
+    string.quasar_CFStringFold(g, 0, 0);
+    check.that(text_is(g, "\u{c5}"), "fold: no options change nothing");
+    u64 t = mstr("abab-x-abab");
+    string.quasar_CFStringTrim(t, string.from_str("ab"));
+    check.that(text_is(t, "-x-"), "trim: repeated at both ends");
+    u64 w = mstr("\u{a0}\n x y \u{2028}");
+    string.quasar_CFStringTrimWhitespace(w);
+    check.that(text_is(w, "x y"), "trim whitespace: NBSP and line separator too");
+    u64 e = mstr("   ");
+    string.quasar_CFStringTrimWhitespace(e);
+    check.that(string.length(e) == 0, "trim whitespace: all space gives empty");
+    check.that(string.fold(u16(0x3a3)) == u16(0x3c3), "fold unit: sigma");
+    check.that(string.fold(u16(0xd801)) == u16(0xd801), "fold unit: a surrogate is kept");
+    u64 a = string.from_str("Σ");
+    u64 b = string.from_str("σ");
+    check.that(string.compare_range(a, 0, 1, b, string.COMPARE_CASE_INSENSITIVE) == 0, "compare: case-insensitive beyond ASCII");
+
+    u64 digits = charset.predefined(charset.DECIMAL_DIGIT);
+    u64 s = string.from_str("ab12\u{1d7ce}");
+    string.Range r = charset.find_in(s, digits, 0, string.length(s), 0);
+    check.that(r.loc == 2 && r.len == 1, "find in set: first digit");
+    string.Range rb = charset.find_in(s, digits, 0, string.length(s), string.COMPARE_BACKWARDS);
+    check.that(rb.loc == 4 && rb.len == 2, "find in set: backwards finds the surrogate pair (U+1D7CE is Nd)");
+    string.Range ra = charset.find_in(s, digits, 0, string.length(s), string.COMPARE_ANCHORED);
+    check.that(ra.loc == -1, "find in set: anchored fails on a letter");
+    string.Range rr = charset.find_in(s, digits, 3, 1, 0);
+    check.that(rr.loc == 3 && rr.len == 1, "find in set: within a range");
+    string.Range rh = charset.find_in(s, digits, 4, 1, 0);
+    check.that(rh.loc == -1, "find in set: half a pair is not the character");
+    u64 res = base.mem_alloc(16);
+    check.that(charset.quasar_CFStringFindCharacterFromSet(s, digits, string.Range{.loc = 0, .len = 2}, 0, res) == false, "CFStringFindCharacterFromSet: none in range");
+    check.that(charset.quasar_CFStringFindCharacterFromSet(s, digits, string.Range{.loc = 0, .len = 6}, 0, res), "CFStringFindCharacterFromSet: found");
+    check.that(base.load64(res) == 2 && base.load64(res + 8) == 1, "CFStringFindCharacterFromSet: result range");
+    base.mem_free(res);
+
+    u64 pts = string.from_str("x\u{10400}");
+    Vec<u32, Heap> v = string.points_vec();
+    string.points(pts, 0, string.length(pts), &mut v);
+    check.that(v.len() == 2 && *v.at(1) == 0x10400, "points: surrogate pair joined");
+    u8[4] lone = {0x3d, 0xd8, 0x41, 0x00};
+    u64 ls = string.from_units(u64(addr(&lone[0])), 2);
+    Vec<u32, Heap> lv = string.points_vec();
+    string.points(ls, 0, 2, &mut lv);
+    check.that(lv.len() == 2 && *lv.at(0) == 0xd83d, "points: a lone surrogate is kept");
 }
 
 void test_dictionary() {
@@ -472,6 +547,7 @@ i32 main() {
     test_tables();
     test_numbers();
     test_strings();
+    test_text();
     test_dictionary();
     test_sets();
     test_charsets();

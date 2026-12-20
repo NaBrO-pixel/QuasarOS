@@ -73,7 +73,7 @@ CoreFoundation objects are heap blocks with a 16-byte header:
 | Type | Functions |
 |---|---|
 | base | `CFRetain` `CFRelease` `CFGetRetainCount` `CFGetTypeID` `CFEqual` `CFHash` `CFCopyDescription` `CFCopyTypeIDDescription` `CFShow` `CFGetAllocator` `CFAllocatorGetTypeID` `CFAllocatorGetDefault` `CFAllocatorAllocate` `CFAllocatorReallocate` `CFAllocatorDeallocate` `CFAbsoluteTimeGetCurrent`; the allocator and callback constants; `kCFAbsoluteTimeIntervalSince1970`/`1904` |
-| CFString | `CFStringGetTypeID` `CFStringCreateWithCString` `CFStringCreateWithBytes` `CFStringCreateWithCharacters` `CFStringCreateCopy` `CFStringCreateWithSubstring` `CFStringCreateMutable` `CFStringCreateMutableCopy` `CFStringGetLength` `CFStringGetCharacterAtIndex` `CFStringGetCharacters` `CFStringGetCString` `CFStringGetCStringPtr` `CFStringGetMaximumSizeForEncoding` `CFStringGetSystemEncoding` `CFStringIsEncodingAvailable` `CFStringCompare` `CFStringHasPrefix` `CFStringHasSuffix` `CFStringFind` `CFStringAppend` `CFStringAppendCString` `CFStringAppendCharacters` `CFStringInsert` `CFStringDelete` `CFStringReplaceAll` `CFStringUppercase` `CFStringLowercase` `CFStringGetIntValue` `CFStringGetDoubleValue` `CFStringCreateWithFormat` `CFStringCreateWithFormatAndArguments` `CFStringAppendFormat` `CFStringAppendFormatAndArguments` `CFStringCreateArrayBySeparatingStrings` `CFStringCreateByCombiningStrings` `__CFStringMakeConstantString` |
+| CFString | `CFStringGetTypeID` `CFStringCreateWithCString` `CFStringCreateWithBytes` `CFStringCreateWithCharacters` `CFStringCreateCopy` `CFStringCreateWithSubstring` `CFStringCreateMutable` `CFStringCreateMutableCopy` `CFStringGetLength` `CFStringGetCharacterAtIndex` `CFStringGetCharacters` `CFStringGetCString` `CFStringGetCStringPtr` `CFStringGetMaximumSizeForEncoding` `CFStringGetSystemEncoding` `CFStringIsEncodingAvailable` `CFStringCompare` `CFStringHasPrefix` `CFStringHasSuffix` `CFStringFind` `CFStringAppend` `CFStringAppendCString` `CFStringAppendCharacters` `CFStringInsert` `CFStringDelete` `CFStringReplaceAll` `CFStringUppercase` `CFStringLowercase` `CFStringCapitalize` `CFStringNormalize` `CFStringFold` `CFStringTrim` `CFStringTrimWhitespace` `CFStringFindCharacterFromSet` `CFStringGetIntValue` `CFStringGetDoubleValue` `CFStringCreateWithFormat` `CFStringCreateWithFormatAndArguments` `CFStringAppendFormat` `CFStringAppendFormatAndArguments` `CFStringCreateArrayBySeparatingStrings` `CFStringCreateByCombiningStrings` `__CFStringMakeConstantString` |
 | CFNumber, CFBoolean, CFNull | `CFNumberGetTypeID` `CFNumberCreate` `CFNumberGetType` `CFNumberGetByteSize` `CFNumberIsFloatType` `CFNumberGetValue` `CFNumberCompare` `CFBooleanGetTypeID` `CFBooleanGetValue` `CFNullGetTypeID` `kCFBooleanTrue` `kCFBooleanFalse` `kCFNull` |
 | CFData | `CFDataGetTypeID` `CFDataCreate` `CFDataCreateCopy` `CFDataCreateMutable` `CFDataCreateMutableCopy` `CFDataGetLength` `CFDataGetBytePtr` `CFDataGetMutableBytePtr` `CFDataGetBytes` `CFDataAppendBytes` `CFDataSetLength` `CFDataIncreaseLength` |
 | CFArray | `CFArrayGetTypeID` `CFArrayCreate` `CFArrayCreateCopy` `CFArrayCreateMutable` `CFArrayCreateMutableCopy` `CFArrayGetCount` `CFArrayGetValueAtIndex` `CFArrayGetValues` `CFArrayContainsValue` `CFArrayGetFirstIndexOfValue` `CFArrayGetLastIndexOfValue` `CFArrayGetCountOfValue` `CFArrayAppendValue` `CFArrayInsertValueAtIndex` `CFArraySetValueAtIndex` `CFArrayRemoveValueAtIndex` `CFArrayRemoveAllValues` `CFArrayExchangeValuesAtIndices` `CFArrayAppendArray` `CFArrayApplyFunction` `CFArraySortValues` |
@@ -91,8 +91,17 @@ Behaviour and limits:
     false, as documented.
   - Comparison options: case-insensitive (1), backwards (4) and anchored
     (8). Others (numeric, localized, diacritic-insensitive and so on) are
-    ignored with a one-time warning. Case folding covers ASCII and
-    Latin-1 only; comparison is by UTF-16 code unit, not locale-aware.
+    ignored with a one-time warning. Case-insensitive comparison uses
+    Unicode's simple case folding of each UTF-16 unit (so "ß" does not
+    equal "ss"); comparison is by UTF-16 code unit, not locale-aware.
+  - Since F1d: `CFStringUppercase`, `CFStringLowercase` and
+    `CFStringCapitalize` apply Unicode's full case mappings for the root
+    locale (Final_Sigma included; the locale argument is not used);
+    `CFStringNormalize` gives forms D, KD, C and KC; `CFStringFold`
+    applies case (full folding), diacritic and width (U+FF00–U+FFEF)
+    options; `CFStringTrim`, `CFStringTrimWhitespace` and
+    `CFStringFindCharacterFromSet` (surrogate pairs found as one
+    character).
   - `CFStringFind` returns `{kCFNotFound, 0}` when nothing is found.
   - `CFStringGetCStringPtr` returns a pointer only for ASCII-stored
     strings asked for in a compatible encoding; otherwise NULL, which the
@@ -186,7 +195,7 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   `NSOrderedSet`, `NSMutableOrderedSet`, `NSIndexSet` and
   `NSMutableIndexSet`, `NSCharacterSet` and `NSMutableCharacterSet`
   (bridged with `CFCharacterSet`), `NSError` (bridged with `CFError`),
-  `NSUUID` and `NSSortDescriptor`, with `NSValue` holding structures
+  `NSUUID`, `NSSortDescriptor` and (F1d) `NSScanner`, with `NSValue` holding structures
   (`NSRange`, `NSPoint`, `NSSize`, `NSRect`, pointers, any C type whose
   encoding can be sized) and the error domains and keys; the exception
   names `NSInvalidArgumentException`,

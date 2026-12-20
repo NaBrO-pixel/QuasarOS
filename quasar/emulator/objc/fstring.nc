@@ -27,7 +27,7 @@ bool mutable_class(u64 o) { return fbase.kind_of(o, fbase.cls(fbase.NSMUTABLESTR
 
 // The result of an initializer of o: s (+1), made mutable when o is a
 // placeholder of NSMutableString; o is freed when it was a placeholder.
-u64 init_result(u64 o, u64 s) {
+public u64 init_result(u64 o, u64 s) {
     if (s == 0) {
         fbase.drop(o);
         return 0;
@@ -44,7 +44,7 @@ u64 init_result(u64 o, u64 s) {
 }
 
 // A new string (+1) of class c's kind: mutable for NSMutableString.
-u64 of_class(u64 c, u64 s) {
+public u64 of_class(u64 c, u64 s) {
     if (s == 0) return 0;
     if (c == fbase.cls(fbase.NSMUTABLESTRING) || classes.superclass(c) == fbase.cls(fbase.NSMUTABLESTRING)) {
         u64 m = string.empty_mutable();
@@ -55,7 +55,7 @@ u64 of_class(u64 c, u64 s) {
     return s;
 }
 
-void need_string(u64 s, str what) {
+public void need_string(u64 s, str what) {
     if (s == 0) {
         buf.Buf b = buf.make();
         buf.text(&mut b, "*** ");
@@ -65,7 +65,7 @@ void need_string(u64 s, str what) {
     }
 }
 
-void need_mutable(u64 s, str what) {
+public void need_mutable(u64 s, str what) {
     if (!string.is_mutable(s)) {
         buf.Buf b = buf.make();
         buf.text(&mut b, "Attempt to mutate immutable object with ");
@@ -74,7 +74,7 @@ void need_mutable(u64 s, str what) {
     }
 }
 
-void need_range(u64 s, i64 loc, i64 len, str what) {
+public void need_range(u64 s, i64 loc, i64 len, str what) {
     if (loc < 0 || len < 0 || loc + len > string.length(s)) {
         buf.Buf b = buf.make();
         buf.text(&mut b, "-[__NSCFString ");
@@ -85,9 +85,9 @@ void need_range(u64 s, i64 loc, i64 len, str what) {
 }
 
 // An immutable copy (+1) of string s.
-u64 copy_of(u64 s) { return sub(s, 0, string.length(s)); }
+public u64 copy_of(u64 s) { return sub(s, 0, string.length(s)); }
 
-u64 sub(u64 s, i64 loc, i64 len) {
+public u64 sub(u64 s, i64 loc, i64 len) {
     u64 tmp = base.mem_alloc(usize(len) * 2 + 2);
     for (i64 i = 0; i < len; i++) base.store16(tmp + u64(i) * 2, string.at(s, loc + i));
     u64 o = string.from_units(tmp, len);
@@ -118,12 +118,14 @@ extern "C" u64 quasar_NSMutableString_stringWithCapacity(u64 c, u64 cmd, u64 n) 
 const c_char* ptr_from_addr_c(u64 p) { unsafe { return ptr_from_addr::<c_char>(usize(p)); } }
 
 // NSStringEncoding -> CFStringEncoding (the ones CFString supports).
-u32 cf_encoding(u64 e) {
+public u32 cf_encoding(u64 e) {
     if (e == 4) return string.ENC_UTF8;
     if (e == 1) return string.ENC_ASCII;
     if (e == 5) return string.ENC_LATIN1;
     if (e == 10) return string.ENC_UNICODE;
     if (e == 30) return string.ENC_MACROMAN;
+    if (e == 0x90000100) return string.ENC_UTF16BE;
+    if (e == 0x94000100) return string.ENC_UTF16LE;
     return 0xffffffff;
 }
 
@@ -189,7 +191,7 @@ extern "C" void quasar_NSString_getCharacters(u64 s, u64 cmd, u64 out, string.Ra
 
 // The text in encoding e, NUL-terminated, in an autoreleased CFData: valid
 // while the current pool lives, as on macOS. 0 when it cannot be encoded.
-u64 c_text(u64 s, u32 e) {
+public u64 c_text(u64 s, u32 e) {
     i64 max = string.quasar_CFStringGetMaximumSizeForEncoding(string.length(s), e) + 1;
     u64 tmp = base.mem_alloc(usize(max));
     if (!string.quasar_CFStringGetCString(s, tmp, max, e)) {
@@ -234,7 +236,7 @@ extern "C" i64 quasar_NSString_caseInsensitiveCompare(u64 s, u64 cmd, u64 o) {
 extern "C" u8 quasar_NSString_hasPrefix(u64 s, u64 cmd, u64 p) { return p != 0 && string.quasar_CFStringHasPrefix(s, p) ? 1 : 0; }
 extern "C" u8 quasar_NSString_hasSuffix(u64 s, u64 cmd, u64 p) { return p != 0 && string.quasar_CFStringHasSuffix(s, p) ? 1 : 0; }
 
-string.Range found(string.Range r) {
+public string.Range found(string.Range r) {
     if (r.loc < 0) return string.Range{.loc = bitcast::<i64>(NOT_FOUND), .len = 0};
     return r;
 }

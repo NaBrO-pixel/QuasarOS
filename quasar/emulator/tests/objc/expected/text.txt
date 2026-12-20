@@ -1,0 +1,171 @@
+upper [STRASSE I I ʼN]
+lower [αος οδος σ]
+lower I-dot [i̇]
+lower I-dot units 0069 0307
+upper ligature [FFI]
+capitalized [Hello World	New
+Line ǅungla]
+capitalized greek [Ασσς Β]
+localized [AB]
+deseret upper [𐐀]
+deseret length 2
+ci compare 0 1 0
+ci search {2, 2}
+nfd 0065 0301 0041 030A 0073 0323 0307
+nfc 00E9 00C5 1E69
+round trip 1
+nfkd 0066 0069 0031 0031 2044 0032
+nfkc 0066 0069 0031 0031 2044 0032
+hangul nfd 1100 1161 11A8
+hangul nfc AC01
+ordering 0061 0323 0301
+fold case [strasse]
+fold diacritics [resume A]
+fold width [Abc]
+CF normalize 00E9
+CF capitalize 00C9
+trim [hello world]
+trim all []
+trim digits [abc]
+trim pair 0078
+char {3, 1}
+char back {5, 1}
+char anchored not found
+char in range {4, 1}
+char pair {2, 2}
+char pair back {0, 2}
+char none not found
+split 5: [a] [] [b] [] [c]
+split none 1: [abc]
+split empty 1: []
+CF find 1 {3, 1}
+CF trim whitespace [padded]
+CF trim [abcx]
+in range {8, 3}
+in range back {8, 3}
+replace range [one two 1 two 1]
+replace ci [one 2 one 2 one]
+replace anchored [1 two one two one]
+replace anchored back [one two one two 1]
+replace grow [aaaaaa]
+replace chars [hippo]
+replaced 2: one 2 one 2 one
+prefix [Hel]
+prefix ci [Hel]
+prefix none []
+prefix pair 0061
+pad [abc231231]
+pad cut [ab]
+localized -1 0
+utf8 7: 68 c3 a9 f0 9f 98 80
+utf8 back 1
+unicode 4: ff fe 41 00
+utf16be 2: 00 41
+ascii nil 1
+lossy caf??
+convertible 1 0 1
+invalid utf8 nil 1
+overlong nil 1
+surrogate nil 1
+latin1 [café]
+mutable from data 5
+max utf8 9
+lastPathComponent /tmp/scratch.tiff -> scratch.tiff
+lastPathComponent /tmp/scratch -> scratch
+lastPathComponent /tmp/ -> tmp
+lastPathComponent scratch/// -> scratch
+lastPathComponent / -> /
+lastPathComponent  -> 
+pathExtension /tmp/scratch.tiff -> tiff
+pathExtension .scratch.tiff -> tiff
+pathExtension /tmp/scratch -> 
+pathExtension /tmp/ -> 
+pathExtension /tmp/scratch..tiff -> tiff
+pathExtension scratch. -> 
+stringByDeletingLastPathComponent /tmp/scratch.tiff -> /tmp
+stringByDeletingLastPathComponent /tmp/lock/ -> /tmp
+stringByDeletingLastPathComponent /tmp/ -> /
+stringByDeletingLastPathComponent /tmp -> /
+stringByDeletingLastPathComponent / -> /
+stringByDeletingLastPathComponent scratch.tiff -> 
+stringByDeletingLastPathComponent a//b -> a
+stringByDeletingPathExtension /tmp/scratch.tiff -> /tmp/scratch
+stringByDeletingPathExtension /tmp/ -> /tmp
+stringByDeletingPathExtension scratch.bundle/ -> scratch
+stringByDeletingPathExtension scratch..tiff -> scratch.
+stringByDeletingPathExtension .tiff -> .tiff
+stringByDeletingPathExtension / -> /
+stringByAppendingPathComponent /tmp -> /tmp/scratch.tiff
+stringByAppendingPathComponent /tmp/ -> /tmp/scratch.tiff
+stringByAppendingPathComponent / -> /scratch.tiff
+stringByAppendingPathComponent  -> scratch.tiff
+append slashes [/tmp/a/b]
+stringByAppendingPathExtension /tmp/scratch.old -> /tmp/scratch.old.tiff
+stringByAppendingPathExtension /tmp/scratch. -> /tmp/scratch..tiff
+stringByAppendingPathExtension /tmp/ -> /tmp.tiff
+stringByAppendingPathExtension scratch -> scratch.tiff
+extension to empty [(nil)]
+extension with slash [(nil)]
+components 2: [tmp] [scratch]
+components absolute 3: [/] [tmp] [scratch]
+components trailing 4: [/] [tmp] [scratch] [/]
+components root 1: [/]
+with components [/tmp/scratch.tiff]
+with components relative [a/b]
+absolute 1 1 0
+standardize [/usr/local/bin]
+standardize root [/]
+standardize relative [a/b/../c]
+tilde 1
+tilde alone 1
+tilde root user [/root/x]
+tilde unknown [~no-such-user-q/x]
+abbreviate [~/Library]
+abbreviate other [/usr/lib]
+fs /tmp/café
+fs small 0
+int 1 42 loc 4
+int 1 -17
+double 1 350
+hex 1 31
+hex bare 1 255
+int overflow 1 2147483647
+int fails 0 loc same 1
+at end 0
+letters 1 abc at end 1
+after end 0
+pair [Name ] [Quasar]
+pair [Version ] [1]
+case-insensitive 1
+case-sensitive 0
+up to set 1 [body]
+ll 1 -9223372036854775808
+ull 1 18446744073709551615
+integer 1 7
+float 1 0.5
+double 1 5
+sign alone 0
+loc 50
+no skipping 0
+after setScanLocation 1 5
+hex 0x alone 1 0 loc 1
+hex overflow 1 4294967295
+hex ll 1 abc
+exponent without digits 1 2 loc 1
+up to at target 0 loc 4
+empty at end 1 scan 0
+trim nil: NSInvalidArgumentException
+char range: NSRangeException
+search range: NSRangeException
+replace nil: NSInvalidArgumentException
+replace range: NSRangeException
+mutate immutable: NSInvalidArgumentException
+pad index: NSRangeException
+pad empty: NSRangeException
+data nil: NSInvalidArgumentException
+append nil component: NSInvalidArgumentException
+components not array: NSInvalidArgumentException
+scanner nil: NSInvalidArgumentException
+scan location: NSRangeException
+scan set nil: NSInvalidArgumentException
+scan string nil: NSInvalidArgumentException

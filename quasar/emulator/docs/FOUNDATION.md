@@ -442,3 +442,52 @@ results, mutants, measurements, differences from macOS.
   arguments; with randomization already off it refuses (exit 5) rather
   than loop. Tests: `tests/run` relaunch, relaunch-refused,
   relaunch-deps, relaunch-not-needed (hook `QUASAR_TEST_FIXED_TAKEN`).
+
+**F1d, NSString's text methods, paths and NSScanner (2026-12-20).**
+- `libraries/cf/string.nc`: case mapping is now Unicode's full mapping for
+  the root locale (`CFStringUppercase`, `CFStringLowercase`, new
+  `CFStringCapitalize`; Final_Sigma applied; locale arguments ignored);
+  `CFStringNormalize` (D, KD, C, KC), `CFStringFold` (case: full folding;
+  diacritics: nonspacing marks removed after decomposition; width: the
+  U+FF00–U+FFEF forms), `CFStringTrim`, `CFStringTrimWhitespace`.
+  Case-insensitive comparison and search fold each UTF-16 unit with
+  Unicode's simple folding (so "Σ" matches "σ", and "ß" does not match
+  "ss": a documented difference from macOS). `libraries/cf/charset.nc`:
+  `CFStringFindCharacterFromSet` (a surrogate pair is one character,
+  forwards and backwards). 222 CoreFoundation symbols.
+- `objc/ftext.nc`: `capitalizedString`, the locale and localized case
+  forms, the four normalization forms, `stringByFoldingWithOptions:locale:`,
+  trimming, `rangeOfCharacterFromSet:` (three forms),
+  `componentsSeparatedByCharactersInSet:`, `rangeOfString:options:range:`,
+  replacing within ranges (anchored and backwards honoured;
+  `-replaceOccurrencesOfString:...` counts), `commonPrefixWithString:options:`
+  (never splits a surrogate pair), padding, `localizedCompare:` (as
+  `compare:`), `canBeConvertedToEncoding:`, `dataUsingEncoding:` (with a
+  byte-order mark for `NSUnicodeStringEncoding`; lossy conversion writes
+  '?' for each character that cannot be held, where macOS may transliterate),
+  `initWithData:encoding:` (nil for invalid bytes: bad, overlong and
+  surrogate UTF-8 are checked), `maximumLengthOfBytesUsingEncoding:`, and
+  UTF-16BE/LE encodings.
+- `objc/fpath.nc`: the path methods, checked against every example in
+  Apple's NSString documentation; `stringByStandardizingPath` is lexical
+  (no symbolic links resolved, no /private removed: recorded in the
+  module); `~` uses `$HOME` or the password database, `~name` the
+  password database; `fileSystemRepresentation` is UTF-8.
+- `objc/fscanner.nc`: `NSScanner` (29th exported class; Foundation 89
+  symbols, 761 in all): skipping, case sensitivity, decimal and
+  hexadecimal integers with saturation, floating point, strings, sets, a
+  failed scan leaves the location unchanged.
+- SDK: `NSString.h` (the new methods and options), `NSScanner.h`,
+  `CFString.h` (the new functions and constants).
+- Tests: `test_frameworks` 200 (+24: case mapping and final sigma,
+  capitalizing, normalization order and composition, folding with each
+  option, trimming, set searches with surrogate pairs and ranges, code
+  points with lone surrogates); `tests/objc/programs/text.m` for 10.13, 11,
+  14 and chained fixups (`runtime.sh` 86), its Unicode values checked
+  against UCD 15.1.0 with Python's unicodedata, and 15 errors caught by
+  name (nil sets and strings, ranges out of bounds, mutating a constant
+  string, bad pad index, nil data, a non-array of components, scanner
+  location out of range).
+- Mutants: 21 of 21 caught, three after adding tests (a common prefix
+  ending inside a surrogate pair, an exponent marker without digits,
+  scanning up to a string found at the current location).

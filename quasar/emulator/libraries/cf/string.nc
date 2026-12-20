@@ -14,14 +14,19 @@
 // units, as CoreFoundation's do. Encodings: ASCII, UTF-8, ISO Latin-1,
 // UTF-16 (host order, BE, LE), and Mac Roman for ASCII text only (its
 // upper half is not translated: such text is refused, as an unconvertible
-// string is). Case mapping and case-insensitive comparison fold ASCII
-// letters only. A misuse that CoreFoundation stops on (an index out of
+// string is). Case mapping is Unicode's full mapping for the root locale
+// (the locale argument is ignored; Final_Sigma applied); case-insensitive
+// comparison and search use simple case folding of UTF-16 units (so "ß"
+// does not match "ss"). CFStringFold folds case fully. A misuse that CoreFoundation stops on (an index out of
 // range, changing an immutable string) is reported and aborts.
 @mode(controlled) module emulator.libraries.cf.string;
 import core.ffi;
 import emulator.core.log;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.buf;
+import emulator.libraries.cf.unicode;
+import std.heap.{Heap};
+import alloc.vec.{Vec};
 
 extern "C" {
     f64 strtod(const u8* s, u64* end);
@@ -305,7 +310,12 @@ public void append_str(u64 m, str s) {
 
 // ---- comparing --------------------------------------------------------------------
 
-u16 fold(u16 c) { return c >= u16('A') && c <= u16('Z') ? c + 32 : c; }
+public u16 fold(u16 c) {
+    if (c < 0x80) return c >= u16('A') && c <= u16('Z') ? c + 32 : c;
+    if (c >= 0xd800 && c < 0xe000) return c;
+    u32 f = unicode.simple_fold(u32(c));
+    return f < 0x10000 ? u16(f) : c;
+}
 
 static bool WARNED_OPTIONS = false;
 
@@ -584,14 +594,141 @@ public extern "C" void quasar_CFStringReplaceAll(u64 m, u64 s) {
     replace(m, 0, length(m), s, 0, length(s));
 }
 
-void change_case(u64 m, bool upper) {
-    i64 n = length(m);
-    u64 p = chars(m);
-    for (i64 i = 0; i < n; i++) {
-        u16 c = base.load16(p + u64(i) * 2);
-        if (upper && c >= u16('a') && c <= u16('z')) base.store16(p + u64(i) * 2, c - 32);
-        if (!upper && c >= u16('A') && c <= u16('Z')) base.store16(p + u64(i) * 2, c + 32);
+// ---- code points ----------------------------------------------------------------
+
+public Vec<u32, Heap> points_vec() { return Vec::<u32, Heap>.with(Heap.new()); }
+
+// Appends the code points of units [loc, loc+len) of s; a lone surrogate
+// is kept as its own value.
+public void points(u64 s, i64 loc, i64 len, Vec<u32, Heap>& out) {
+    i64 i = loc;
+    i64 end = loc + len;
+    while (i < end) {
+        u32 c = u32(at(s, i));
+        if (c >= 0xd800 && c < 0xdc00 && i + 1 < end) {
+            u32 d = u32(at(s, i + 1));
+            if (d >= 0xdc00 && d < 0xe000) {
+                out->push(0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00));
+                i = i + 2;
+                continue;
+            }
+        }
+        out->push(c);
+        i++;
     }
+}
+
+void units_of(slice<const u32> cps, Units& u) {
+    for (usize i = 0; i < cps.len; i++) put(u, cps[i]);
+}
+
+// A new immutable string of the code points.
+public u64 from_points(slice<const u32> cps) {
+    Units u = Units{.p = 0, .len = 0, .cap = 0};
+    units_of(cps, &mut u);
+    u64 o = from_units(u.p, u.len);
+    base.mem_free(u.p);
+    return o;
+}
+
+// Replaces the whole content of mutable m with the code points.
+public void set_points(u64 m, slice<const u32> cps) {
+    Units u = Units{.p = 0, .len = 0, .cap = 0};
+    units_of(cps, &mut u);
+    replace_units(m, 0, length(m), u.p, u.len);
+    base.mem_free(u.p);
+}
+
+// ---- case, normalization, trimming -------------------------------------------------------
+
+public constexpr u64 COMPARE_DIACRITIC_INSENSITIVE = 128;
+public constexpr u64 COMPARE_WIDTH_INSENSITIVE = 256;
+
+public constexpr i64 NORM_D = 0;
+public constexpr i64 NORM_KD = 1;
+public constexpr i64 NORM_C = 2;
+public constexpr i64 NORM_KC = 3;
+
+void change_case(u64 m, bool upper) {
+    Vec<u32, Heap> src = points_vec();
+    points(m, 0, length(m), &mut src);
+    Vec<u32, Heap> out = points_vec();
+    if (upper) unicode.upper_into(src.as_slice(), &mut out); else unicode.lower_into(src.as_slice(), &mut out);
+    set_points(m, out.as_slice());
+}
+
+// Word separators of capitalizing: white space and line terminators.
+public bool is_space_or_newline(u32 c) {
+    if (c == 0x20 || (c >= 0x09 && c <= 0x0d) || c == 0x85 || c == 0xA0) return true;
+    return unicode.is_separator(c);
+}
+
+// The first character of each word src title case, the others src lower case.
+public void capitalize_points(slice<const u32> src, Vec<u32, Heap>& out) {
+    bool start = true;
+    for (usize i = 0; i < src.len; i++) {
+        u32 c = src[i];
+        if (is_space_or_newline(c)) {
+            out->push(c);
+            start = true;
+            continue;
+        }
+        if (start) {
+            unicode.full_title(c, out);
+            start = false;
+        } else if (c == 0x03A3) {
+            out->push(unicode.final_sigma(src, i) ? 0x03C2 : 0x03C3);
+        } else {
+            unicode.full_lower(c, out);
+        }
+    }
+}
+
+public void normalize_points(slice<const u32> src, i64 form, Vec<u32, Heap>& out) {
+    unicode.normalize(src, form == NORM_KD || form == NORM_KC, form == NORM_C || form == NORM_KC, out);
+}
+
+// CFStringFold's options: case (full folding), diacritics (marks removed
+// after canonical decomposition, then recomposed) and width (compatibility
+// mappings of the halfwidth and fullwidth forms, U+FF00-U+FFEF).
+public void fold_points(slice<const u32> src, u64 opts, Vec<u32, Heap>& out) {
+    Vec<u32, Heap> cur = points_vec();
+    for (usize i = 0; i < src.len; i++) cur.push(src[i]);
+    if ((opts & COMPARE_WIDTH_INSENSITIVE) != 0) {
+        Vec<u32, Heap> w = points_vec();
+        for (usize i = 0; i < cur.len(); i++) {
+            u32 c = *cur.at(i);
+            if (c >= 0xFF00 && c <= 0xFFEF) unicode.decompose_into(c, true, &mut w); else w.push(c);
+        }
+        cur = w;
+    }
+    if ((opts & COMPARE_DIACRITIC_INSENSITIVE) != 0) {
+        Vec<u32, Heap> d = points_vec();
+        unicode.normalize(cur.as_slice(), false, false, &mut d);
+        Vec<u32, Heap> bare = points_vec();
+        for (usize i = 0; i < d.len(); i++) {
+            u32 c = *d.at(i);
+            if (unicode.category(c) != unicode.MN) bare.push(c);
+        }
+        Vec<u32, Heap> c2 = points_vec();
+        unicode.normalize(bare.as_slice(), false, true, &mut c2);
+        cur = c2;
+    }
+    if ((opts & COMPARE_CASE_INSENSITIVE) != 0) {
+        unicode.fold_into(cur.as_slice(), out);
+        return;
+    }
+    for (usize i = 0; i < cur.len(); i++) out->push(*cur.at(i));
+}
+
+void apply(u64 m, u32 what, i64 form, u64 opts) {
+    Vec<u32, Heap> src = points_vec();
+    points(m, 0, length(m), &mut src);
+    Vec<u32, Heap> out = points_vec();
+    if (what == 0) capitalize_points(src.as_slice(), &mut out);
+    if (what == 1) normalize_points(src.as_slice(), form, &mut out);
+    if (what == 2) fold_points(src.as_slice(), opts, &mut out);
+    set_points(m, out.as_slice());
 }
 
 public extern "C" void quasar_CFStringUppercase(u64 m, u64 locale) {
@@ -602,6 +739,49 @@ public extern "C" void quasar_CFStringUppercase(u64 m, u64 locale) {
 public extern "C" void quasar_CFStringLowercase(u64 m, u64 locale) {
     check_mutable(m, "CFStringLowercase");
     change_case(m, false);
+}
+
+public extern "C" void quasar_CFStringCapitalize(u64 m, u64 locale) {
+    check_mutable(m, "CFStringCapitalize");
+    apply(m, 0, 0, 0);
+}
+
+public extern "C" void quasar_CFStringNormalize(u64 m, i64 form) {
+    check_mutable(m, "CFStringNormalize");
+    if (form < NORM_D || form > NORM_KC) base.fatal_in("CFStringNormalize", "the normalization form is not one of D, KD, C and KC");
+    apply(m, 1, form, 0);
+}
+
+public extern "C" void quasar_CFStringFold(u64 m, u64 opts, u64 locale) {
+    check_mutable(m, "CFStringFold");
+    apply(m, 2, 0, opts);
+}
+
+// Removes every leading and trailing occurrence of t from m.
+public extern "C" void quasar_CFStringTrim(u64 m, u64 t) {
+    check_mutable(m, "CFStringTrim");
+    check(t, "CFStringTrim");
+    i64 tl = length(t);
+    if (tl == 0) return;
+    i64 a = 0;
+    i64 n = length(m);
+    while (a + tl <= n && compare_range(m, a, tl, t, 0) == 0) a = a + tl;
+    i64 b = n;
+    while (b - tl >= a && compare_range(m, b - tl, tl, t, 0) == 0) b = b - tl;
+    replace_units(m, b, n - b, 0, 0);
+    replace_units(m, 0, a, 0, 0);
+}
+
+// Removes leading and trailing white space and line terminators.
+public extern "C" void quasar_CFStringTrimWhitespace(u64 m) {
+    check_mutable(m, "CFStringTrimWhitespace");
+    i64 n = length(m);
+    i64 a = 0;
+    while (a < n && is_space_or_newline(u32(at(m, a)))) a++;
+    i64 b = n;
+    while (b > a && is_space_or_newline(u32(at(m, b - 1)))) b--;
+    replace_units(m, b, n - b, 0, 0);
+    replace_units(m, 0, a, 0, 0);
 }
 
 // Leading white space, an optional sign and decimal digits; 0 when there
@@ -684,7 +864,7 @@ public void init() {
 
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
-public constexpr u32 COUNT = 32;
+public constexpr u32 COUNT = 37;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -720,6 +900,11 @@ public str<'static> name(u32 i) {
         case 29: return "_CFStringGetDoubleValue";
         case 30: return "___CFStringMakeConstantString";
         case 31: return "___CFConstantStringClassReference";
+        case 32: return "_CFStringCapitalize";
+        case 33: return "_CFStringNormalize";
+        case 34: return "_CFStringFold";
+        case 35: return "_CFStringTrim";
+        case 36: return "_CFStringTrimWhitespace";
         default: return "";
     }
 }
@@ -758,6 +943,11 @@ public u64 address(u32 i) {
         case 29: return base.fn_addr(quasar_CFStringGetDoubleValue);
         case 30: return base.fn_addr(quasar___CFStringMakeConstantString);
         case 31: return base.class_word(base.TYPE_STRING);
+        case 32: return base.fn_addr(quasar_CFStringCapitalize);
+        case 33: return base.fn_addr(quasar_CFStringNormalize);
+        case 34: return base.fn_addr(quasar_CFStringFold);
+        case 35: return base.fn_addr(quasar_CFStringTrim);
+        case 36: return base.fn_addr(quasar_CFStringTrimWhitespace);
         default: return 0;
     }
 }

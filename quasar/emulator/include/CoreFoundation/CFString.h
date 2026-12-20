@@ -4,6 +4,7 @@
 
 #include <CoreFoundation/CFBase.h>
 #include <CoreFoundation/CFArray.h>
+#include <CoreFoundation/CFCharacterSet.h>
 
 CF_EXTERN_C_BEGIN
 
@@ -22,11 +23,23 @@ enum {
 };
 
 typedef CFOptionFlags CFStringCompareFlags;
-/* The comparison options Quasar supports (case folding: ASCII letters). */
+/* The comparison options Quasar supports: case folding is Unicode's simple
+ * folding of UTF-16 units. Diacritic and width insensitivity are applied by
+ * CFStringFold only. */
 enum {
     kCFCompareCaseInsensitive = 1,
     kCFCompareBackwards = 4,
-    kCFCompareAnchored = 8
+    kCFCompareAnchored = 8,
+    kCFCompareDiacriticInsensitive = 128,
+    kCFCompareWidthInsensitive = 256
+};
+
+typedef CFIndex CFStringNormalizationForm;
+enum {
+    kCFStringNormalizationFormD = 0,
+    kCFStringNormalizationFormKD = 1,
+    kCFStringNormalizationFormC = 2,
+    kCFStringNormalizationFormKC = 3
 };
 
 /* A constant string, built by the compiler. */
@@ -75,9 +88,19 @@ void CFStringAppendFormatAndArguments(CFMutableStringRef theString, CFTypeRef fo
 void CFStringInsert(CFMutableStringRef str, CFIndex idx, CFStringRef insertedStr);
 void CFStringDelete(CFMutableStringRef theString, CFRange range);
 void CFStringReplaceAll(CFMutableStringRef theString, CFStringRef replacement);
-/* Case mapping: ASCII letters; the locale is not used. */
+/* Case mapping: Unicode's full mappings for the root locale (the locale
+ * is not used). Capitalizing puts the first character of each word (words
+ * are separated by white space and line terminators) in title case and the
+ * others in lower case. */
 void CFStringUppercase(CFMutableStringRef theString, const void *locale);
 void CFStringLowercase(CFMutableStringRef theString, const void *locale);
+void CFStringCapitalize(CFMutableStringRef theString, const void *locale);
+void CFStringNormalize(CFMutableStringRef theString, CFStringNormalizationForm theForm);
+void CFStringFold(CFMutableStringRef theString, CFStringCompareFlags theFlags, const void *theLocale);
+void CFStringTrim(CFMutableStringRef theString, CFStringRef trimString);
+void CFStringTrimWhitespace(CFMutableStringRef theString);
+Boolean CFStringFindCharacterFromSet(CFStringRef theString, CFCharacterSetRef theSet, CFRange rangeToSearch,
+                                     CFStringCompareFlags searchOptions, CFRange *result);
 
 CF_EXTERN_C_END
 

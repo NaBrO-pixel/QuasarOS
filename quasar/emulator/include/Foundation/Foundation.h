@@ -29,6 +29,7 @@
 #include <Foundation/NSError.h>
 #include <Foundation/NSUUID.h>
 #include <Foundation/NSSortDescriptor.h>
+#include <Foundation/NSScanner.h>
 #include <Foundation/NSData.h>
 #include <Foundation/NSException.h>
 #include <Foundation/NSAutoreleasePool.h>

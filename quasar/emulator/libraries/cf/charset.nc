@@ -540,7 +540,49 @@ public void init() {
 
 // ---- exports ---------------------------------------------------------------------------------
 
-public constexpr u32 COUNT = 21;
+// ---- searching strings --------------------------------------------------------------
+
+// The first (or, backwards, last) character of s within [loc, loc+len)
+// in set: its range (2 units for a surrogate pair), or loc -1. Anchored
+// looks only at the first (last) character.
+public string.Range find_in(u64 s, u64 set, i64 loc, i64 len, u64 opts) {
+    bool back = (opts & string.COMPARE_BACKWARDS) != 0;
+    bool anchored = (opts & string.COMPARE_ANCHORED) != 0;
+    i64 end = loc + len;
+    i64 i = back ? end - 1 : loc;
+    while (i >= loc && i < end) {
+        u32 c = u32(string.at(s, i));
+        i64 start = i;
+        i64 n = 1;
+        if (!back && c >= 0xd800 && c < 0xdc00 && i + 1 < end) {
+            u32 d = u32(string.at(s, i + 1));
+            if (d >= 0xdc00 && d < 0xe000) { c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00); n = 2; }
+        }
+        if (back && c >= 0xdc00 && c < 0xe000 && i - 1 >= loc) {
+            u32 h = u32(string.at(s, i - 1));
+            if (h >= 0xd800 && h < 0xdc00) { c = 0x10000 + ((h - 0xd800) << 10) + (c - 0xdc00); n = 2; start = i - 1; }
+        }
+        if (contains(set, c)) return string.Range{.loc = start, .len = n};
+        if (anchored) break;
+        i = back ? start - 1 : i + n;
+    }
+    return string.Range{.loc = -1, .len = 0};
+}
+
+public extern "C" bool quasar_CFStringFindCharacterFromSet(u64 s, u64 set, string.Range r, u64 opts, u64 result) {
+    string.check(s, "CFStringFindCharacterFromSet");
+    check(set, "CFStringFindCharacterFromSet");
+    if (r.loc < 0 || r.len < 0 || r.loc + r.len > string.length(s)) base.fatal_in("CFStringFindCharacterFromSet", "the range is outside the string");
+    string.Range f = find_in(s, set, r.loc, r.len, opts);
+    if (f.loc < 0) return false;
+    if (result != 0) {
+        base.store64(result, u64(f.loc));
+        base.store64(result + 8, u64(f.len));
+    }
+    return true;
+}
+
+public constexpr u32 COUNT = 22;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -565,6 +607,7 @@ public str<'static> name(u32 i) {
         case 18: return "_CFCharacterSetUnionWithCharacterSet";
         case 19: return "_CFCharacterSetIntersectWithCharacterSet";
         case 20: return "_CFCharacterSetInvert";
+        case 21: return "_CFStringFindCharacterFromSet";
         default: return "";
     }
 }
@@ -592,6 +635,7 @@ public u64 address(u32 i) {
         case 18: return base.fn_addr(quasar_CFCharacterSetUnionWithCharacterSet);
         case 19: return base.fn_addr(quasar_CFCharacterSetIntersectWithCharacterSet);
         case 20: return base.fn_addr(quasar_CFCharacterSetInvert);
+        case 21: return base.fn_addr(quasar_CFStringFindCharacterFromSet);
         default: return 0;
     }
 }

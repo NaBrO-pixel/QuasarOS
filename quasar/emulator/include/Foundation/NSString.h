@@ -13,12 +13,27 @@ enum {
     NSUTF8StringEncoding = 4,
     NSISOLatin1StringEncoding = 5,
     NSUnicodeStringEncoding = 10,
-    NSMacOSRomanStringEncoding = 30
+    NSMacOSRomanStringEncoding = 30,
+    NSUTF16BigEndianStringEncoding = 0x90000100,
+    NSUTF16LittleEndianStringEncoding = 0x94000100,
+    NSUTF16StringEncoding = NSUnicodeStringEncoding
 };
 typedef NSUInteger NSStringCompareOptions;
-enum { NSCaseInsensitiveSearch = 1, NSBackwardsSearch = 4, NSAnchoredSearch = 8 };
+/* Searching applies case-insensitive (Unicode simple case folding),
+ * literal (always), backwards and anchored; the other options are ignored
+ * with a warning. Folding applies case, diacritic and width options. */
+enum {
+    NSCaseInsensitiveSearch = 1,
+    NSLiteralSearch = 2,
+    NSBackwardsSearch = 4,
+    NSAnchoredSearch = 8,
+    NSDiacriticInsensitiveSearch = 128,
+    NSWidthInsensitiveSearch = 256
+};
 
 @class NSArray;
+@class NSCharacterSet;
+@class NSData;
 
 @interface NSString : NSObject
 + (instancetype)string;
@@ -67,6 +82,60 @@ enum { NSCaseInsensitiveSearch = 1, NSBackwardsSearch = 4, NSAnchoredSearch = 8 
 - (NSString *)stringByReplacingOccurrencesOfString:(NSString *)target withString:(NSString *)replacement;
 - (id)copyWithZone:(NSZone *)zone;
 - (id)mutableCopyWithZone:(NSZone *)zone;
+
+/* F1d: case mapping and normalization (the root locale: locale arguments
+ * are accepted and not used). */
+@property (readonly, copy) NSString *capitalizedString;
+- (NSString *)uppercaseStringWithLocale:(id)locale;
+- (NSString *)lowercaseStringWithLocale:(id)locale;
+- (NSString *)capitalizedStringWithLocale:(id)locale;
+@property (readonly, copy) NSString *localizedUppercaseString;
+@property (readonly, copy) NSString *localizedLowercaseString;
+@property (readonly, copy) NSString *localizedCapitalizedString;
+@property (readonly, copy) NSString *precomposedStringWithCanonicalMapping;
+@property (readonly, copy) NSString *decomposedStringWithCanonicalMapping;
+@property (readonly, copy) NSString *precomposedStringWithCompatibilityMapping;
+@property (readonly, copy) NSString *decomposedStringWithCompatibilityMapping;
+- (NSString *)stringByFoldingWithOptions:(NSStringCompareOptions)options locale:(id)locale;
+
+/* F1d: character sets, searching and replacing. */
+- (NSString *)stringByTrimmingCharactersInSet:(NSCharacterSet *)set;
+- (NSRange)rangeOfCharacterFromSet:(NSCharacterSet *)searchSet;
+- (NSRange)rangeOfCharacterFromSet:(NSCharacterSet *)searchSet options:(NSStringCompareOptions)mask;
+- (NSRange)rangeOfCharacterFromSet:(NSCharacterSet *)searchSet options:(NSStringCompareOptions)mask range:(NSRange)rangeOfReceiverToSearch;
+- (NSArray *)componentsSeparatedByCharactersInSet:(NSCharacterSet *)separator;
+- (NSRange)rangeOfString:(NSString *)searchString options:(NSStringCompareOptions)mask range:(NSRange)rangeOfReceiverToSearch;
+- (NSString *)stringByReplacingOccurrencesOfString:(NSString *)target withString:(NSString *)replacement
+                                          options:(NSStringCompareOptions)options range:(NSRange)searchRange;
+- (NSString *)stringByReplacingCharactersInRange:(NSRange)range withString:(NSString *)replacement;
+- (NSString *)commonPrefixWithString:(NSString *)str options:(NSStringCompareOptions)mask;
+- (NSString *)stringByPaddingToLength:(NSUInteger)newLength withString:(NSString *)padString startingAtIndex:(NSUInteger)padIndex;
+- (NSComparisonResult)localizedCompare:(NSString *)string;
+- (NSComparisonResult)localizedCaseInsensitiveCompare:(NSString *)string;
+
+/* F1d: encodings with NSData. -initWithData:encoding: gives nil for bytes
+ * that are not valid in the encoding. */
+- (BOOL)canBeConvertedToEncoding:(NSStringEncoding)encoding;
+- (NSData *)dataUsingEncoding:(NSStringEncoding)encoding;
+- (NSData *)dataUsingEncoding:(NSStringEncoding)encoding allowLossyConversion:(BOOL)lossy;
+- (instancetype)initWithData:(NSData *)data encoding:(NSStringEncoding)encoding;
+- (NSUInteger)maximumLengthOfBytesUsingEncoding:(NSStringEncoding)enc;
+
+/* F1d: paths (text only; see docs/FOUNDATION.md for what differs). */
++ (NSString *)pathWithComponents:(NSArray *)components;
+@property (readonly, copy) NSArray *pathComponents;
+@property (readonly, getter=isAbsolutePath) BOOL absolutePath;
+@property (readonly, copy) NSString *lastPathComponent;
+@property (readonly, copy) NSString *stringByDeletingLastPathComponent;
+- (NSString *)stringByAppendingPathComponent:(NSString *)str;
+@property (readonly, copy) NSString *pathExtension;
+@property (readonly, copy) NSString *stringByDeletingPathExtension;
+- (NSString *)stringByAppendingPathExtension:(NSString *)str;
+@property (readonly, copy) NSString *stringByAbbreviatingWithTildeInPath;
+@property (readonly, copy) NSString *stringByExpandingTildeInPath;
+@property (readonly, copy) NSString *stringByStandardizingPath;
+@property (readonly) const char *fileSystemRepresentation;
+- (BOOL)getFileSystemRepresentation:(char *)cname maxLength:(NSUInteger)max;
 @end
 
 @interface NSMutableString : NSString
@@ -77,6 +146,8 @@ enum { NSCaseInsensitiveSearch = 1, NSBackwardsSearch = 4, NSAnchoredSearch = 8 
 - (void)insertString:(NSString *)aString atIndex:(NSUInteger)loc;
 - (void)deleteCharactersInRange:(NSRange)range;
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)aString;
+- (NSUInteger)replaceOccurrencesOfString:(NSString *)target withString:(NSString *)replacement
+                                 options:(NSStringCompareOptions)options range:(NSRange)searchRange;
 @end
 
 #endif
