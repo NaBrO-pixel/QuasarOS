@@ -25,6 +25,7 @@
 #include <Foundation/NSSet.h>
 #include <Foundation/NSOrderedSet.h>
 #include <Foundation/NSIndexSet.h>
+#include <Foundation/NSCharacterSet.h>
 #include <Foundation/NSData.h>
 #include <Foundation/NSException.h>
 #include <Foundation/NSAutoreleasePool.h>

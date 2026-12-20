@@ -1,0 +1,43 @@
+                      aZ7 tnNLP,$+eMTdSuCzH
+control               ....xx.x..........xx.
+whitespace            ...xx.x..............
+whitespaceAndNewline  ...xxxxxx............
+newline               .....x.xx............
+decimalDigit          ..x............x.....
+letter                xx..........xxx.....x
+lowercaseLetter       x...........x........
+uppercaseLetter       .x............x......
+capitalizedLetter     ..............x......
+nonBase               .............x.......
+decomposable          ............x.......x
+alphanumeric          xxx.........xxxx....x
+punctuation           .........x...........
+symbol                ..........xx....x....
+illegal               .................x...
+shared 1
+unichar member 1 0
+vowels                x...............x....
+vowel e 1 x 0 emoji 1
+range 0 1 9 1 : 0
+superset 1 0
+inverted 5 0 a 1 max 1
+planes 1 1 0
+mutable from class 1
+identifier _ 1 - 1 5 0 k 1
+consonants a-f        .....................
+inverted union b 0 3 0 z 1
+copies 1 0 1
+bitmap 16385 equal 1
+CF predefined is NS 1
+bridged w 1 x 1 CF z 1 a 0
+type id 1
+CF range B 1 D 0
+immutable add: NSInvalidArgumentException
+immutable invert: NSInvalidArgumentException
+nil string: NSInvalidArgumentException
+range past U+10FFFF: NSInvalidArgumentException
+add range past U+10FFFF: NSInvalidArgumentException
+superset of nil: NSInvalidArgumentException
+bad bitmap: NSInvalidArgumentException
+union with a string: NSInvalidArgumentException
+letters still 1

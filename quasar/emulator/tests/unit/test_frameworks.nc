@@ -4,7 +4,7 @@
 // not resolve), the data/function split used by the SDK's link stubs,
 // and the CoreFoundation internals: numbers and their lossy conversions,
 // string encodings and the encodings refused, comparison, search and
-// hashing, retain counts, dictionaries, sets and bags.
+// hashing, retain counts, dictionaries, sets and bags, character sets.
 @mode(controlled) module test_frameworks;
 import emulator.libraries.frameworks;
 import emulator.libraries.cf.base;
@@ -14,12 +14,15 @@ import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.libraries.cf.dictionary;
 import emulator.libraries.cf.set;
+import emulator.libraries.cf.charset;
+import emulator.libraries.cf.data as cfdata;
+import emulator.libraries.cf.unicode;
 import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 165, "CoreFoundation: 165 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 65, "Foundation: 65 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 186, "CoreFoundation: 186 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 69, "Foundation: 69 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -229,11 +232,120 @@ void test_sets() {
     check.that(base.release(mb) && base.release(b), "bag: freed");
 }
 
+// The documented definition of predefined set w, from the categories.
+bool documented(u64 w, u32 c) {
+    u8 g = unicode.category(c);
+    if (w == charset.CONTROL) return g == unicode.CC || g == unicode.CF;
+    if (w == charset.WHITESPACE) return g == unicode.ZS || c == 9;
+    if (w == charset.WHITESPACE_AND_NEWLINE) return g == unicode.ZS || g == unicode.ZL || g == unicode.ZP || (c >= 9 && c <= 13) || c == 0x85;
+    if (w == charset.DECIMAL_DIGIT) return g == unicode.ND;
+    if (w == charset.LETTER) return unicode.is_letter(c) || unicode.is_mark(c);
+    if (w == charset.LOWERCASE_LETTER) return g == unicode.LL;
+    if (w == charset.UPPERCASE_LETTER) return g == unicode.LU || g == unicode.LT;
+    if (w == charset.NON_BASE) return unicode.is_mark(c);
+    if (w == charset.DECOMPOSABLE) return unicode.has_canonical_decomposition(c);
+    if (w == charset.ALPHANUMERIC) return unicode.is_letter(c) || unicode.is_mark(c) || unicode.is_number(c);
+    if (w == charset.PUNCTUATION) return unicode.is_punctuation(c);
+    if (w == charset.ILLEGAL) return g == unicode.CN;
+    if (w == charset.CAPITALIZED_LETTER) return g == unicode.LT;
+    if (w == charset.SYMBOL) return g == unicode.SM || g == unicode.SC || g == unicode.SK || g == unicode.SO;
+    return (c >= 10 && c <= 13) || c == 0x85 || c == 0x2028 || c == 0x2029;
+}
+
+void test_charsets() {
+    // Every predefined set against its definition, every code point.
+    u64 bad = 0;
+    for (u64 w = 1; w <= 15; w++) {
+        u64 s = charset.predefined(w);
+        for (u32 c = 0; c < 0x110000; c++) {
+            if (charset.contains(s, c) != documented(w, c)) bad++;
+        }
+    }
+    check.that(bad == 0, "charset: the 15 predefined sets match their definitions at every code point");
+    check.that(charset.predefined(charset.LETTER) == charset.predefined(charset.LETTER), "charset: predefined sets are shared");
+    check.that(charset.predefined(0) == 0 && charset.predefined(16) == 0, "charset: 0 and 16 are not predefined sets");
+    u64 ws = charset.predefined(charset.WHITESPACE);
+    base.retain(ws);
+    check.that(!base.release(ws) && !base.release(ws), "charset: predefined sets are immortal");
+    // Spot checks named in Apple's documentation and the UCD.
+    check.that(charset.contains(charset.predefined(charset.WHITESPACE), 0xa0), "charset: U+00A0 is whitespace (Zs)");
+    check.that(!charset.contains(charset.predefined(charset.WHITESPACE), 10), "charset: U+000A is not whitespace");
+    check.that(charset.contains(charset.predefined(charset.NEWLINE), 0x2028), "charset: U+2028 is a newline");
+    check.that(charset.contains(charset.predefined(charset.NON_BASE), 0x301), "charset: U+0301 is non-base");
+    check.that(charset.contains(charset.predefined(charset.LETTER), 0x301), "charset: marks are letters (L*, M*)");
+    check.that(charset.contains(charset.predefined(charset.DECOMPOSABLE), 0xe9), "charset: U+00E9 decomposes");
+    check.that(charset.contains(charset.predefined(charset.DECOMPOSABLE), 0xac00), "charset: Hangul syllables decompose");
+    check.that(charset.contains(charset.predefined(charset.UPPERCASE_LETTER), 0x1c5), "charset: titlecase U+01C5 counts as uppercase");
+    check.that(charset.contains(charset.predefined(charset.SYMBOL), 0x1f600), "charset: U+1F600 is a symbol");
+    check.that(charset.contains(charset.predefined(charset.ILLEGAL), 0x378), "charset: unassigned U+0378 is illegal");
+    check.that(charset.contains(charset.predefined(charset.DECIMAL_DIGIT), 0x664), "charset: Arabic-Indic four is a digit");
+
+    // Range algebra.
+    u64 m = charset.make(true);
+    charset.add_range(m, 10, 20);
+    charset.add_range(m, 30, 40);
+    charset.add_range(m, 20, 25);
+    check.that(charset.nranges(m) == 2 && charset.end(m, 0) == 25, "charset: touching ranges merge");
+    charset.add_range(m, 22, 35);
+    check.that(charset.nranges(m) == 1 && charset.lo(m, 0) == 10 && charset.end(m, 0) == 40, "charset: an overlap joins ranges");
+    charset.remove_range(m, 15, 18);
+    check.that(charset.nranges(m) == 2 && !charset.contains(m, 15) && !charset.contains(m, 17) && charset.contains(m, 18), "charset: removal splits a range");
+    charset.add_range(m, 5, 6);
+    check.that(charset.lo(m, 0) == 5 && charset.nranges(m) == 3, "charset: a range inserted first");
+    charset.add_range(m, 0x10fff0, 0x200000);
+    check.that(charset.end(m, charset.nranges(m) - 1) == 0x110000, "charset: ranges end at U+10FFFF");
+    u64 inv = charset.copy(m, true);
+    charset.invert(inv);
+    check.that(charset.contains(inv, 0) && !charset.contains(inv, 5) && charset.contains(inv, 6) && !charset.contains(inv, 0x10ffff), "charset: inversion");
+    charset.invert(inv);
+    check.that(object.equal(inv, m), "charset: inverting twice gives the set back");
+    u64 big = charset.make(true);
+    charset.add_range(big, 0, 100);
+    u64 small = charset.make(true);
+    charset.add_range(small, 12, 14);
+    charset.add_range(small, 50, 51);
+    check.that(charset.superset(big, small) && !charset.superset(small, big) && !charset.superset(m, small), "charset: superset");
+    u64 over = charset.make(true);
+    charset.add_range(over, 30, 45);
+    check.that(!charset.superset(m, over), "charset: no superset when a range runs past the end of one");
+    charset.intersect_with(big, m);
+    check.that(charset.nranges(big) == 3 && charset.lo(big, 1) == 10 && charset.end(big, 2) == 40, "charset: intersection");
+    charset.union_with(small, m);
+    check.that(charset.superset(small, m), "charset: union");
+    check.that(charset.has_plane(m, 16) && !charset.has_plane(m, 1) && charset.has_plane(m, 0), "charset: planes with members");
+
+    // The bitmap: 8192 bytes plus 8193 per other plane, and back.
+    u64 bm = charset.bitmap(m);
+    check.that(cfdata.length(bm) == 8192 + 8193, "charset: bitmap of planes 0 and 16");
+    check.that(base.load8(cfdata.bytes(bm) + 8192) == 16, "charset: ... the plane byte");
+    check.that((base.load8(cfdata.bytes(bm) + 1) & 0x04) != 0, "charset: ... bit of U+000A");
+    u64 back = charset.quasar_CFCharacterSetCreateWithBitmapRepresentation(0, bm);
+    check.that(back != 0 && object.equal(back, m), "charset: the bitmap gives the set back");
+    u8[3] three = {1, 2, 3};
+    u64 short_data = cfdata.quasar_CFDataCreate(0, u64(addr(&three[0])), 3);
+    check.that(charset.quasar_CFCharacterSetCreateWithBitmapRepresentation(0, short_data) == 0, "charset: a bitmap of 3 bytes is refused");
+    u64 plane0 = cfdata.quasar_CFDataCreateMutableCopy(0, 0, bm);
+    base.store8(cfdata.bytes(plane0) + 8192, 0);
+    check.that(charset.quasar_CFCharacterSetCreateWithBitmapRepresentation(0, plane0) == 0, "charset: a later block for plane 0 is refused");
+    base.store8(cfdata.bytes(plane0) + 8192, 17);
+    check.that(charset.quasar_CFCharacterSetCreateWithBitmapRepresentation(0, plane0) == 0, "charset: plane 17 is refused");
+    check.that(base.release(plane0) && base.release(over), "charset: freed (0)");
+
+    // Strings: a surrogate pair is one code point; a lone surrogate is itself.
+    u16[4] units = {0x61, 0xd83d, 0xde00, 0xd800};
+    u64 str = string.quasar_CFStringCreateWithCharacters(0, u64(addr(&units[0])), 4);
+    u64 fs = charset.quasar_CFCharacterSetCreateWithCharactersInString(0, str);
+    check.that(charset.contains(fs, 0x61) && charset.contains(fs, 0x1f600) && charset.contains(fs, 0xd800) && !charset.contains(fs, 0xd83d), "charset: from a string with a surrogate pair");
+    check.that(base.release(fs) && base.release(str) && base.release(short_data) && base.release(back) && base.release(bm), "charset: freed (1)");
+    check.that(base.release(big) && base.release(small) && base.release(inv) && base.release(m), "charset: freed (2)");
+}
+
 i32 main() {
     test_tables();
     test_numbers();
     test_strings();
     test_dictionary();
     test_sets();
+    test_charsets();
     return check.finish("test_frameworks");
 }

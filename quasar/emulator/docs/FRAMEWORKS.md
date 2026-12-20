@@ -119,6 +119,13 @@ Behaviour and limits:
   the bag forms) share the dictionary's hash table; a bag counts each
   value's occurrences, and `CFBagGetCount` is their total. Values come
   back in insertion order, an order Apple does not document.
+- **Character sets** (FOUNDATION.md F1): `CFCharacterSet` (21 functions),
+  sorted ranges of code points. The 15 predefined sets are made on first
+  use from the Unicode Character Database 15.1 by the definitions Apple
+  documents for `NSCharacterSet` (`libraries/cf/charset.nc` lists them);
+  they are shared and immortal. The bitmap representation is the
+  documented one (8192 bytes for plane 0, then a plane byte and 8192 bytes
+  per other plane).
 - **Not available:** `CFRunLoop`, `CFURL`, `CFDate`/`CFTimeZone`/
   `CFCalendar` objects, `CFTree`, `CFAttributedString`,
   `CFLocale`, `CFNumberFormatter`, property-list reading and writing,
@@ -169,7 +176,8 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   `NSInvocation`, and from F1 `NSSet`, `NSMutableSet`, `NSCountedSet`
   (bridged with `CFSet`, and in Quasar `NSCountedSet` with `CFBag`),
   `NSOrderedSet`, `NSMutableOrderedSet`, `NSIndexSet` and
-  `NSMutableIndexSet`; the exception names `NSInvalidArgumentException`,
+  `NSMutableIndexSet`, `NSCharacterSet` and `NSMutableCharacterSet`
+  (bridged with `CFCharacterSet`); the exception names `NSInvalidArgumentException`,
   `NSRangeException`, `NSGenericException` and
   `NSInternalInconsistencyException`.
 - Literals (`@"..."`, `@42`, `@[]`, `@{}`), subscripting, `for ... in`,

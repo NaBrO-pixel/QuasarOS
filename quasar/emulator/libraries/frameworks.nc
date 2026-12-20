@@ -18,6 +18,7 @@ import emulator.libraries.cf.format;
 import emulator.libraries.cf.number;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.set;
+import emulator.libraries.cf.charset;
 import emulator.libraries.cf.string;
 import emulator.libraries.foundation;
 import emulator.libraries.variadic;
@@ -66,6 +67,7 @@ public void init() {
     array.init();
     dictionary.init();
     set.init();
+    charset.init();
     geometry.init();
     bitmap.init();
     // Foundation's classes over the CF types (docs/OBJC_RUNTIME.md §7, O5).
@@ -80,6 +82,7 @@ optional<u64> core_foundation(str n) {
     if (array.lookup(n) is some(a)) return some(a);
     if (dictionary.lookup(n) is some(a)) return some(a);
     if (set.lookup(n) is some(a)) return some(a);
+    if (charset.lookup(n) is some(a)) return some(a);
     if (format.lookup(n) is some(a)) return some(a);
     return variadic.core_foundation(n);
 }
@@ -114,7 +117,7 @@ public optional<u64> any(str n) {
 // and the tests.
 public u32 symbol_count(u32 id) {
     if (id == CORE_FOUNDATION) {
-        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + format.COUNT + 2;
+        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + format.COUNT + 2;
     }
     if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT;
     if (id == CORE_GRAPHICS) return geometry.COUNT + bitmap.COUNT;
@@ -138,6 +141,8 @@ public str<'static> symbol(u32 id, u32 i) {
         k = k - dictionary.COUNT;
         if (k < set.COUNT) return set.name(k);
         k = k - set.COUNT;
+        if (k < charset.COUNT) return charset.name(k);
+        k = k - charset.COUNT;
         if (k < format.COUNT) return format.name(k);
         k = k - format.COUNT;
         return k == 0 ? "_CFStringCreateWithFormat" : "_CFStringAppendFormat";

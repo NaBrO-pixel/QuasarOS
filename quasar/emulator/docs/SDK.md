@@ -66,7 +66,7 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` |
 | libobjc (112 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
 
-In all, 680 symbols (Foundation's 65 include its classes). `quasar sdk info` prints the count for each library.
+In all, 705 symbols (Foundation's 69 include its classes). `quasar sdk info` prints the count for each library.
 
 - **Text stubs.** The stubs are TAPI v4 `.tbd` files that ld64.lld reads.
   They are generated from the tables `quasar run` resolves symbols with:

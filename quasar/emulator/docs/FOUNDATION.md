@@ -365,3 +365,34 @@ results, mutants, measurements, differences from macOS.
   does nothing; `-minusSet:` on a counted set removes one occurrence per
   object; descriptions of ordered sets and index sets follow the forms in
   `fset.nc`'s header comment.
+
+**F1c-1, character sets (2026-12-20).**
+- `libraries/cf/charset.nc`: `CFCharacterSet`, 21 functions (186
+  CoreFoundation symbols): sorted ranges of code points with union,
+  intersection, inversion, supersets, planes, strings (a surrogate pair is
+  one code point) and the documented bitmap representation. The 15
+  predefined sets are built on first use from UCD 15.1 by the definitions
+  Apple documents for `NSCharacterSet`, shared and immortal.
+- `objc/fcharset.nc`: `NSCharacterSet` and `NSMutableCharacterSet`
+  bridged with `CFCharacterSet` (`__NSCFCharacterSet`); the class methods
+  return mutable copies through `NSMutableCharacterSet`. 2 classes
+  exported (Foundation 69 symbols; 705 in all). SDK headers
+  `CFCharacterSet.h` and `NSCharacterSet.h`.
+- Tests: `test_frameworks` +38 (146): every predefined set compared with
+  its definition at all 1,114,112 code points, spot checks (U+00A0,
+  U+2028, U+0301, U+01C5, U+0664, U+1F600, U+0378, Hangul), range merging,
+  splitting, inversion, intersection, union, supersets, the bitmap both
+  ways, and refused bitmaps (3 bytes, a second plane-0 block, plane 17);
+  `tests/objc/programs/charsets.m` for 10.13, 11, 14 and chained fixups
+  (`runtime.sh` 78), whose expected membership table was generated from
+  Python's own `unicodedata` (also UCD 15.1.0), with 8 errors caught by
+  name.
+- Mutants: 11 of 11 caught (tab in whitespace, Lt in uppercase, marks in
+  letters, merging of touching ranges, the tail of an inversion, the step
+  of an intersection, surrogate decoding, the bitmap's plane byte, the
+  superset's range end, mutable copies through `NSMutableCharacterSet`,
+  the U+10FFFF range check). The plane byte and range end survived the
+  first run; the two tests that catch them were added.
+- Differences: `NSCharacterSet`'s description is Quasar's
+  (`<CFCharacterSet Items(U+0041-U+005A)>`); ranges past U+10FFFF raise
+  `NSInvalidArgumentException` (Apple documents no behaviour).
