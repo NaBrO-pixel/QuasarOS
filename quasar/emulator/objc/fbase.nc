@@ -67,7 +67,11 @@ public constexpr u32 NSERROR = 34;
 public constexpr u32 NSUUID = 35;
 public constexpr u32 NSSORTDESCRIPTOR = 36;
 public constexpr u32 NSSCANNER = 37;
-public constexpr u32 COUNT = 38;
+public constexpr u32 NSDATE = 38;
+public constexpr u32 NSCFDATE = 39;
+public constexpr u32 NSTIMEZONE = 40;
+public constexpr u32 NSCFTIMEZONE = 41;
+public constexpr u32 COUNT = 42;
 
 static u64[48] CLASSES = {};
 

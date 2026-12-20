@@ -924,7 +924,9 @@ the SDK (O2b, after it).
   links against a stand-in Foundation that has them, and is refused at
   load with status 5: `2 symbols are not available:
   _OBJC_CLASS_$_NSDate, _OBJC_CLASS_$_NSFileManager`
-  (`tests/objc/runtime.sh`, 70).
+  (`tests/objc/runtime.sh`, 70). Since FOUNDATION.md F2a provides
+  NSDate, the case uses NSXMLDocument and NSUserNotification, which the
+  plan leaves out.
 - **Image test:** `tests/image/notes.m` is built with the packaged SDK
   into `Notes.app` on the test disk. In the booted image, `quasar list`
   shows it and `quasar open` runs it; in the desktop session QuasarOS

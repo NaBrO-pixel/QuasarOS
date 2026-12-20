@@ -47,8 +47,8 @@ expect "version extra"     2 err "'version' takes no arguments" -- version x
 # info reports real host data and the build compiler.
 expect "info"              0 out "Built with ncc" -- info
 expect "info host"         0 out "glibc:" -- info
-expect "info honest"       0 out "applications:   none (no Foundation or AppKit classes yet: docs/OBJC_RUNTIME.md)" -- info
-expect "info objc"         0 out "Objective-C:    classes, messages, NSObject and ARC (runtime milestone O3; no Foundation classes yet: docs/OBJC_RUNTIME.md)" -- info
+expect "info honest"       0 out "applications:   none (no AppKit classes yet: docs/FOUNDATION.md)" -- info
+expect "info objc"         0 out "Objective-C:    classes, messages, NSObject, ARC, blocks, exceptions; a subset of Foundation (docs/FOUNDATION.md)" -- info
 expect "info frameworks"   0 out "frameworks:     C-function subsets of CoreFoundation, Foundation, CoreGraphics, AppKit" -- info
 expect "info loader"       0 out "loader     implemented: Mach-O loading and linking" -- info
 expect "info prefix"       0 out "prefix:   $T/home/.local/share/quasar" -- info
@@ -117,10 +117,10 @@ expect "deps non-bundle"   5 err "is a directory without Contents/Info.plist" --
 # checked by tests/sdk/run.sh).
 : >"$T/file"   # a file, so no stubs can be written under it
 expect "sdk info"          0 out "libSystem  257  /usr/lib/libSystem.B.dylib" -- sdk info
-expect "sdk info CF"       0 out "CoreFoundation  222  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
-expect "sdk info Foundation" 0 out "Foundation  89  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
+expect "sdk info CF"       0 out "CoreFoundation  244  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
+expect "sdk info Foundation" 0 out "Foundation  93  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
 expect "sdk info objc"     0 out "libobjc  112  /usr/lib/libobjc.A.dylib" -- sdk info
-expect "sdk info total"    0 out "total: 761 symbols" -- sdk info
+expect "sdk info total"    0 out "total: 787 symbols" -- sdk info
 expect "sdk symbols"       0 out "_NSBeep" -- sdk symbols AppKit
 expect "sdk symbols lib"   0 out "_memset_pattern16" -- sdk symbols libSystem
 expect "sdk symbols objc"  0 out "_objc_msgSend" -- sdk symbols libobjc

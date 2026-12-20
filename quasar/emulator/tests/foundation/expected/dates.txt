@@ -1,0 +1,86 @@
+reference 2001-01-01 00:00:00 +0000
+epoch 1970-01-01 00:00:00 +0000 since reference -978307200
+before epoch 1969-12-31 23:59:59 +0000
+leap day 2000-02-29 00:00:00 +0000
+2100-03-01 2100-03-01 00:00:00 +0000
+distant past 0001-01-01 00:00:00 +0000 -63114076800
+distant future 4001-01-01 00:00:00 +0000 63113904000
+compare 1 -1 0
+earlier 1 later 1
+equal 1 0 hash 1
+interval 0.25 since 1970 978307300.5
+since date 2001-01-01 00:01:00 +0000
+now is recent 1
+bridged 1 2001-01-01 01:00:00 +0000 3600
+CF compare 1
+Europe/Berlin
+  1711846799: 3600 CET dst 0 0 next 1711846800
+  1711846800: 7200 CEST dst 1 3600 next 1729990800
+  1729990799: 7200 CEST dst 1 3600 next 1729990800
+  1729990800: 3600 CET dst 0 0 next 1743296400
+  0: 3600 CET dst 0 0 next 323830800
+  2524608000: 3600 CET dst 0 0 next 2531955600
+America/New_York
+  1710054000: -14400 EDT dst 1 3600 next 1730613600
+  1710054001: -14400 EDT dst 1 3600 next 1730613600
+  1730613599: -14400 EDT dst 1 3600 next 1730613600
+  1730613600: -18000 EST dst 0 0 next 1741503600
+  -1000000000: -14400 EDT dst 1 3600 next -986752800
+  4102444800: -18000 EST dst 0 0 next 4108690800
+Australia/Lord_Howe
+  1712415599: 39600 +11 dst 1 1800 next 1712415600
+  1712415600: 37800 +1030 dst 0 0 next 1728142200
+  1728142199: 37800 +1030 dst 0 0 next 1728142200
+  1728142200: 39600 +11 dst 1 1800 next 1743865200
+  1704067200: 39600 +11 dst 1 1800 next 1712415600
+  1735689600: 39600 +11 dst 1 1800 next 1743865200
+Europe/Amsterdam
+  -1500000000: 4772 NST dst 1 3600 next -1490566772
+  -1000000000: 1200 +0020 dst 0 0 next -998259600
+  -900000000: 7200 CEST dst 1 6000 next -857257200
+  0: 3600 CET dst 0 0 next 228877200
+  1700000000: 3600 CET dst 0 0 next 1711846800
+  -3000000000: 1172 AMT dst 0 0 next -1693700372
+Asia/Kolkata
+  -1000000000: 19800 IST dst 0 0 next -891581400
+  0: 19800 IST dst 0 0 next none
+  1700000000: 19800 IST dst 0 0 next none
+  -2000000000: 19800 IST dst 0 0 next -891581400
+  1000000000: 19800 IST dst 0 0 next none
+  2000000000: 19800 IST dst 0 0 next none
+GMT GMT 0 GMT next 1
+UTC UTC 0 UTC
+fixed -12600: GMT-0330 GMT-3:30 -12600
+fixed 3600: GMT+0100 GMT+1 3600
+fixed 19800: GMT+0530 GMT+5:30 19800
+fixed out of range nil 1
+unknown nil 1
+parent path nil 1
+absolute path nil 1
+abbreviation unknown nil 1
+known: many 1 sorted 1 Berlin 1 Lord_Howe 1
+equal 1 0 copy 1
+description starts Europe/Berlin (
+CF zone class 1 name America/New_York offset -18000
+CF abbreviation EDT dst 1
+CF next 7801200
+data 1 round trip 1
+bad magic nil 1
+bad version nil 1
+truncated nil 1
+header only nil 1
+huge count nil 1
+empty nil 1
+bad type index nil 1
+unsorted times nil 1
+v1 block ignored 1
+bad offset nil 1
+bad footer nil 1
+open footer nil 1
+date nil: NSInvalidArgumentException
+compare nil: NSInvalidArgumentException
+since date nil: NSInvalidArgumentException
+zone name nil: NSInvalidArgumentException
+zone for date nil: NSInvalidArgumentException
+zone data not data: NSInvalidArgumentException
+default not a zone: NSInvalidArgumentException

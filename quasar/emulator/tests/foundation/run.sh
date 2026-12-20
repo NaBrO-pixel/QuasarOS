@@ -82,7 +82,7 @@ expect() {
 }
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in foundation sets charsets misc text; do
+for prog in foundation sets charsets misc text dates; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -93,6 +93,50 @@ for prog in foundation sets charsets misc text; do
         expect "$prog-$v" 0 "$E/$prog.txt" -- "$Q" run "./$prog-$v"
     done
 done
+
+# The system time zone (dates.m's system mode): TZ set to a name, to
+# ":name", to an absolute path, to a POSIX rule and to nothing valid (GMT,
+# with a warning), and unset (the zone /etc/localtime links to).
+if [ -x dates-11 ] && [ -f /usr/share/zoneinfo/Europe/Berlin ]; then
+    tzcase() {   # tzcase LABEL WANT-FILE TZ-SETTING...
+        label=$1 file=$2
+        shift 2
+        expect "system zone $label" 0 "$file" -- env "$@" "$Q" run ./dates-11 system "$want"
+    }
+    want=Europe/Berlin; printf 'system Europe/Berlin matches 1 offset at 1720000000 7200\n' >tz1.txt
+    cat "$E/dates-system-tail.txt" >>tz1.txt
+    tzcase name tz1.txt TZ=Europe/Berlin
+    want=Asia/Kolkata; printf 'system Asia/Kolkata matches 1 offset at 1720000000 19800\n' >tz2.txt
+    cat "$E/dates-system-tail.txt" >>tz2.txt
+    tzcase colon tz2.txt TZ=:Asia/Kolkata
+    want=/usr/share/zoneinfo/America/New_York; printf 'system /usr/share/zoneinfo/America/New_York matches 1 offset at 1720000000 -14400\n' >tz3.txt
+    cat "$E/dates-system-tail.txt" >>tz3.txt
+    tzcase path tz3.txt TZ=/usr/share/zoneinfo/America/New_York
+    want='XST3XDT,M3.2.0,M11.1.0'; printf 'system XST3XDT,M3.2.0,M11.1.0 matches 1 offset at 1720000000 -7200\n' >tz4.txt
+    cat "$E/dates-system-tail.txt" >>tz4.txt
+    tzcase rule tz4.txt 'TZ=XST3XDT,M3.2.0,M11.1.0'
+    want=GMT; printf 'system GMT matches 1 offset at 1720000000 0\n' >tz5.txt
+    cat "$E/dates-system-tail.txt" >>tz5.txt
+    tzcase invalid tz5.txt TZ=Nowhere/Never
+    if grep -q 'names no time zone' err.txt; then ok; else bad "system zone invalid: no warning"; fi
+    link=$(readlink /etc/localtime 2>/dev/null)
+    case $link in
+    */zoneinfo/*)
+        want=${link#*zoneinfo/}
+        z=$(TZ=$want date -d @1720000000 +%z)
+        hh=$(printf '%s' "$z" | cut -c2-3 | sed 's/^0//')
+        mm=$(printf '%s' "$z" | cut -c4-5 | sed 's/^0//')
+        secs=$((hh * 3600 + mm * 60))
+        case $z in -*) secs=$((0 - secs)) ;; esac
+        printf 'system %s matches 1 offset at 1720000000 %s\n' "$want" "$secs" >tz6.txt
+        cat "$E/dates-system-tail.txt" >>tz6.txt
+        expect "system zone unset" 0 tz6.txt -- env -u TZ "$Q" run ./dates-11 system "$want"
+        ;;
+    *) echo "SKIP: system zone unset (/etc/localtime is not a link into zoneinfo)" ;;
+    esac
+else
+    echo "SKIP: the system zone cases need tzdata"
+fi
 
 for o in O0 O2; do
     build "mrc-$o" "-$o" -fno-objc-arc "$P/mrc.m"

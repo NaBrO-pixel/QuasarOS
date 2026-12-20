@@ -30,6 +30,8 @@
 #include <Foundation/NSUUID.h>
 #include <Foundation/NSSortDescriptor.h>
 #include <Foundation/NSScanner.h>
+#include <Foundation/NSDate.h>
+#include <Foundation/NSTimeZone.h>
 #include <Foundation/NSData.h>
 #include <Foundation/NSException.h>
 #include <Foundation/NSAutoreleasePool.h>

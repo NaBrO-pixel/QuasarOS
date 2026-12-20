@@ -1,0 +1,3 @@
+default is system 1
+default now Asia/Tokyo system still 1
+after reset 1

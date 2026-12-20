@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20; record in §7); F2 next. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2a done** (dates and time zones; record in §7); F2b next. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -535,3 +535,67 @@ results, mutants, measurements, differences from macOS.
   ("ß" and "ss" differ), transliteration in lossy conversions,
   `NSSortDescriptor` keys on objects without `valueForKey:` (key-value
   coding is F6), symbolic links in `stringByStandardizingPath` (F3).
+
+**F2a, dates and time zones (2026-12-20).**
+- `libraries/cf/civil.nc` (124 lines): day arithmetic on the proleptic
+  Gregorian calendar (Howard Hinnant's public-domain algorithms), the
+  Julian calendar, and the hybrid of the two that macOS's Gregorian
+  calendar uses (Julian before 1582-10-15, ICU's documented cutover), so
+  `distantPast` prints as 0001-01-01.
+- `libraries/cf/date.nc` (172): `CFDate` (5 functions), descriptions as
+  "YYYY-MM-DD HH:MM:SS +0000", `distantPast`/`distantFuture`.
+- `libraries/cf/timezone.nc` (1,043): `CFTimeZone` (17 symbols). TZif
+  versions 1–4 read from `/usr/share/zoneinfo` (RFC 8536: for version 2
+  and later only the 64-bit block is used); every count, index, offset,
+  the order of the transition times and the footer are checked, and a
+  damaged file gives NULL. The footer's POSIX rule (`Mm.w.d`, `Jn`, `n`,
+  times up to 167 hours, quoted names) decides times after the last
+  transition. The system zone: `TZ` (a name, ":name", an absolute path,
+  a POSIX rule; anything else gives GMT with one warning), else the zone
+  `/etc/localtime` links to, else that file, else GMT.
+  `timeZoneForSecondsFromGMT:` makes "GMT+HHMM" zones within 18 hours.
+  Known names are tzdata.zi's canonical zones, sorted. Zone names are
+  refused unless they are relative paths without "..".
+- `objc/fdate.nc` (266): `NSDate` (bridged with `CFDate`) and `NSTimeZone`
+  (bridged with `CFTimeZone`): creation, comparison, intervals,
+  `distantPast`/`distantFuture`, `timeIntervalSince1970`; zones by name,
+  abbreviation (UTC and GMT only), offset and data; `systemTimeZone`,
+  `defaultTimeZone`, `localTimeZone`, `resetSystemTimeZone`;
+  `secondsFromGMTForDate:`, `abbreviationForDate:`,
+  `isDaylightSavingTimeForDate:`, `daylightSavingTimeOffsetForDate:`,
+  `nextDaylightSavingTimeTransitionAfterDate:`, `knownTimeZoneNames`,
+  `data`, `description`. Headers: `CFDate.h` extended, `CFTimeZone.h`,
+  `NSDate.h`, `NSTimeZone.h`. 244 CoreFoundation and 93 Foundation
+  symbols (787 in all); 31 exported Foundation classes.
+- Tests: `tests/foundation/programs/dates.m` in all five builds: Berlin
+  and New York on both sides of their 2024 changes, Lord Howe's half
+  hour (southern hemisphere), Amsterdam's +0:20 and +1:20 of 1937–1940
+  and its local mean time, Kolkata (no changes since 1945), fixed zones,
+  refused names (unknown, "..", absolute), and damaged TZif data (bad
+  magic and version, truncated, header only, huge counts, empty, a type
+  index out of range, unsorted times, a bad offset, a bad footer, a
+  footer without its newline; damage to the version 1 block is ignored,
+  as RFC 8536 allows). The zone lines' expected values were computed
+  independently with Python's `zoneinfo` over the same tzdata (and the
+  same `daylightSavingTimeOffset` rule, below). Six system-zone cases:
+  `TZ` as a name, ":name", a path, a POSIX rule, an invalid value (GMT
+  and the warning), and unset (the `/etc/localtime` link). Negative: nil
+  dates and zones raise `NSInvalidArgumentException`. `test_frameworks`
+  227 (calendar round trips over ±2,000 years, the cutover, rounding of
+  times before 1970, POSIX rules north and south of the equator, `Jn` in
+  a leap year, nine refused rule strings, a version 1 file made in the
+  test, zone-name safety).
+- Mutants: 21 of 21 caught. The first run left five (rounding before
+  1970, a southern-hemisphere rule, `Jn` in leap years, times before a
+  file's first transition, transitions that change nothing): Debian's
+  tzdata files list transitions up to 2037 and start with a sentinel
+  transition, so the shipped zones never reached that code. The unit
+  checks above were added for them.
+- Differences, recorded: `daylightSavingTimeOffsetForDate:` is the
+  offset minus the offset of the nearest earlier standard-time period
+  (one hour when there is none), so Amsterdam in 1942 gives 6000 seconds
+  where macOS's answer is unknown (OW-1); "GMT+H:MM" abbreviations of
+  fixed zones are unconfirmed (OW-1); abbreviation lookup knows only UTC
+  and GMT (macOS has a table; `abbreviationDictionary` is not provided).
+  `kCFTimeZoneSystemTimeZoneDidChangeNotification` is exported but never
+  posted (there is no notification center until F5).

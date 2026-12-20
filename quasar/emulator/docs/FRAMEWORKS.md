@@ -143,8 +143,11 @@ Behaviour and limits:
 - **Empty literals:** `__NSArray0__` and `__NSDictionary0__`, cells
   holding an immortal empty array and dictionary, which clang's `@[]` and
   `@{}` load when targeting macOS 11 and later.
-- **Not available:** `CFRunLoop`, `CFURL`, `CFDate`/`CFTimeZone`/
-  `CFCalendar` objects, `CFTree`, `CFAttributedString`,
+- **Dates and time zones (F2a):** `CFDate` (5 functions) and
+  `CFTimeZone` (17 symbols: TZif files from the host's tzdata, POSIX
+  `TZ` rules, the system and default zones, offsets, abbreviations,
+  daylight saving time and its transitions; FOUNDATION.md §7, F2a).
+- **Not available:** `CFRunLoop`, `CFURL`, `CFCalendar`, `CFTree`, `CFAttributedString`,
   `CFLocale`, `CFNumberFormatter`, property-list reading and writing,
   `CFBundle`, `CFPreferences`, `CFStream`,
   `CFNotificationCenter` (toll-free bridging is in §5a).
@@ -195,7 +198,8 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   `NSOrderedSet`, `NSMutableOrderedSet`, `NSIndexSet` and
   `NSMutableIndexSet`, `NSCharacterSet` and `NSMutableCharacterSet`
   (bridged with `CFCharacterSet`), `NSError` (bridged with `CFError`),
-  `NSUUID`, `NSSortDescriptor` and (F1d) `NSScanner`, with `NSValue` holding structures
+  `NSUUID`, `NSSortDescriptor`, (F1d) `NSScanner` and (F2a) `NSDate` and
+  `NSTimeZone` (bridged with `CFDate` and `CFTimeZone`), with `NSValue` holding structures
   (`NSRange`, `NSPoint`, `NSSize`, `NSRect`, pointers, any C type whose
   encoding can be sized) and the error domains and keys; the exception
   names `NSInvalidArgumentException`,
@@ -208,7 +212,7 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   collection (so messages say `__NSCFArray`), `%@` of a CF boolean
   prints `true` (`-description` of `@YES` is `1`). Foundation's
   exceptions can be caught with `@try`/`@catch` (O6).
-- The rest of Foundation (dates, files, URLs, property lists,
+- The rest of Foundation (calendars, files, URLs, property lists,
   defaults, archiving, run loops, KVC/KVO, formatters, ...) is planned in
   FOUNDATION.md, milestones F1–F8.
 
@@ -291,7 +295,8 @@ missing symbols.
 above, written for Quasar from the public documentation:
 
 - `CoreFoundation/CoreFoundation.h`, with `CFBase.h`, `CFString.h`,
-  `CFArray.h`, `CFDictionary.h`, `CFNumber.h`, `CFData.h` and `CFDate.h`;
+  `CFArray.h`, `CFDictionary.h`, `CFNumber.h`, `CFData.h`, `CFDate.h`,
+  `CFTimeZone.h` and the F1 headers;
 - `Foundation/Foundation.h`: in C, the functions with `CFStringRef` for
   `NSString *`; in Objective-C, the classes of §5a (`NSString.h`,
   `NSArray.h` and the others) and the functions with `NSString *`;

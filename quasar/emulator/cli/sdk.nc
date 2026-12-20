@@ -77,8 +77,8 @@ void info() {
     io.println("  Foundation re-exports CoreFoundation.");
     io.println("");
     io.println("Targets: x86_64 Mach-O executables for `quasar run` (macOS 11 or later)");
-    io.println("Objective-C: the runtime, NSObject and ARC (-lobjc, <objc/runtime.h>, <objc/NSObject.h>); no Foundation classes yet (docs/OBJC_RUNTIME.md)");
-    io.println("Not provided: Objective-C classes, C++ (libc++), other frameworks (docs/FRAMEWORKS.md)");
+    io.println("Objective-C: the runtime, NSObject, ARC, blocks and exceptions (-lobjc), and a subset of Foundation's classes (docs/FOUNDATION.md)");
+    io.println("Not provided: AppKit classes, C++ (libc++), other frameworks (docs/FRAMEWORKS.md)");
 }
 
 // The .tbd text (TAPI v4) for library lib.

@@ -5,7 +5,8 @@
 // and the CoreFoundation internals: numbers and their lossy conversions,
 // string encodings and the encodings refused, comparison, search and
 // hashing, retain counts, dictionaries, sets and bags, character sets,
-// errors and UUIDs.
+// errors and UUIDs, the calendar arithmetic of dates, and POSIX time
+// zone rules.
 @mode(controlled) module test_frameworks;
 import std.heap.{Heap};
 import alloc.vec.{Vec};
@@ -22,12 +23,15 @@ import emulator.libraries.cf.data as cfdata;
 import emulator.libraries.cf.unicode;
 import emulator.libraries.cf.error;
 import emulator.libraries.cf.uuid;
+import emulator.libraries.cf.civil;
+import emulator.libraries.cf.date;
+import emulator.libraries.cf.timezone;
 import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 222, "CoreFoundation: 222 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 89, "Foundation: 89 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 244, "CoreFoundation: 244 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 93, "Foundation: 93 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -543,6 +547,118 @@ void test_uuids() {
     object.release(s);
 }
 
+void put32(u8[128]& f, usize at, u32 v) {
+    (*f)[at] = u8(v >> 24);
+    (*f)[at + 1] = u8((v >> 16) & 255);
+    (*f)[at + 2] = u8((v >> 8) & 255);
+    (*f)[at + 3] = u8(v & 255);
+}
+
+// Dates and time zones (F2a): the day arithmetic, the Julian calendar
+// before 1582-10-15, descriptions, POSIX TZ rules and the rules refused.
+void test_dates() {
+    check.that(civil.days_from_civil(1970, 1, 1) == 0 && civil.days_from_civil(2001, 1, 1) * civil.DAY == civil.SINCE_1970,
+               "civil: 1970 is day 0; 2001-01-01 is the reference date");
+    check.that(civil.days_from_civil(2000, 3, 1) - civil.days_from_civil(2000, 2, 28) == 2, "civil: 2000 is a leap year");
+    check.that(civil.days_from_civil(1900, 3, 1) - civil.days_from_civil(1900, 2, 28) == 1, "civil: 1900 is not");
+    bool round = true;
+    for (i64 z = -800000; z <= 800000; z += 997) {
+        civil.Ymd c = civil.civil_from_days(z);
+        if (civil.days_from_civil(c.year, c.month, c.day) != z) round = false;
+        civil.Ymd h = civil.hybrid_from_days(z);
+        if (civil.days_from_hybrid(h.year, h.month, h.day) != z) round = false;
+    }
+    check.that(round, "civil: Gregorian and hybrid dates round-trip");
+    check.that(civil.floor_div(-1, 86400) == -1 && civil.floor_mod(-1, 7) == 6, "civil: division rounds down");
+    check.that(civil.weekday(0) == 4 && civil.weekday(-1) == 3, "civil: 1970-01-01 was a Thursday");
+    check.that(civil.day_of_year(civil.days_from_civil(2024, 12, 31)) == 366, "civil: day 366 of 2024");
+    check.that(civil.days_from_civil(1582, 10, 15) == civil.CUTOVER, "hybrid: the cutover is 1582-10-15");
+    civil.Ymd before = civil.hybrid_from_days(civil.CUTOVER - 1);
+    check.that(before.year == 1582 && before.month == 10 && before.day == 4, "hybrid: the day before is 1582-10-04 (Julian)");
+    check.that(civil.days_from_hybrid(1, 1, 1) * civil.DAY - civil.SINCE_1970 == i64(date.DISTANT_PAST), "hybrid: distantPast is 0001-01-01");
+    check.that(civil.hybrid_leap(1500) && !civil.is_leap(1500) && !civil.hybrid_leap(1700), "hybrid: 1500 is a Julian leap year, 1700 is not");
+    check.that(civil.unix_floor(-f64(civil.SINCE_1970) - 0.5) == -1 && civil.unix_floor(0.5) == civil.SINCE_1970, "civil: times round down");
+
+    u64 d = date.describe_time(-978307201.0);
+    u64 want = string.from_str("1969-12-31 23:59:59 +0000");
+    check.that(string.equal(d, want), "date: description before 1970");
+    object.release(d);
+    object.release(want);
+
+    // POSIX rules: US rules for 2024 (2024-03-10 and 2024-11-03 at 2:00 local).
+    u64 n = string.from_str("rule");
+    u64 z = timezone.from_rule_text(n, "EST5EDT,M3.2.0,M11.1.0");
+    check.that(z != 0, "rule: EST5EDT,M3.2.0,M11.1.0");
+    check.that(timezone.local_at(z, 1710053999).offset == -18000 && timezone.local_at(z, 1710054000).offset == -14400,
+               "rule: daylight time starts at 07:00 UTC on 2024-03-10");
+    check.that(timezone.local_at(z, 1730613599).dst && !timezone.local_at(z, 1730613600).dst, "rule: and ends at 06:00 UTC on 2024-11-03");
+    optional<i64> next = timezone.next_transition(z, 1710054000);
+    check.that(next is some && next.unwrap() == 1730613600, "rule: the next transition");
+    object.release(z);
+    u64 j = timezone.from_rule_text(n, "<+0330>-3:30<+0430>,J79/24,J263/24");
+    check.that(j != 0 && timezone.local_at(j, 1700000000).offset == 12600, "rule: quoted names, minutes, Julian days, hour 24");
+    if (j != 0) object.release(j);
+    // The southern hemisphere: daylight time spans the new year.
+    u64 lh = timezone.from_rule_text(n, "<+1030>-10:30<+11>-11,M10.1.0,M4.1.0");
+    check.that(lh != 0 && timezone.local_at(lh, 1704067200).dst && !timezone.local_at(lh, 1719792000).dst,
+               "rule: southern daylight time in January, not in July");
+    if (lh != 0) object.release(lh);
+    // Jn never counts February 29: J60 is March 1 in 2024 too.
+    u64 jl = timezone.from_rule_text(n, "XST3XDT,J60/0,J300/0");
+    check.that(jl != 0 && !timezone.local_at(jl, 1709261999).dst && timezone.local_at(jl, 1709262000).dst, "rule: J60 in a leap year");
+    if (jl != 0) object.release(jl);
+    u64 s = timezone.from_rule_text(n, "JST-9");
+    check.that(s != 0 && timezone.local_at(s, 0).offset == 32400 && timezone.next_transition(s, 0).is_none(), "rule: no daylight time");
+    if (s != 0) object.release(s);
+    str[9] bad = {"", "E5", "EST", "EST5EDT,M13.1.0,M11.1.0", "EST5EDT,M3.6.0,M11.1.0", "EST5EDT,M3.2.7,M11.1.0",
+                  "EST5EDT,M3.2.0", "EST25", "EST5EDT,J0,J100"};
+    bool refused = true;
+    for (usize i = 0; i < 9; i++) {
+        u64 b = timezone.from_rule_text(n, bad[i]);
+        if (b != 0) { refused = false; object.release(b); }
+    }
+    check.that(refused, "rule: short names, bad months, weeks and days, a missing end, offsets over 24 hours and J0 are refused");
+
+    // A version 1 file made here: its first transition (at 1000) is real,
+    // and the one at 2000 changes only the abbreviation.
+    u8[128] f = {};
+    usize k = 0;
+    f[0] = u8('T'); f[1] = u8('Z'); f[2] = u8('i'); f[3] = u8('f');
+    u32[6] counts = {0, 0, 0, 3, 3, 12};
+    for (usize i = 0; i < 6; i++) put32(&mut f, 20 + i * 4, counts[i]);
+    k = 44;
+    u32[3] at = {1000, 2000, 3000};
+    for (usize i = 0; i < 3; i++) { put32(&mut f, k, at[i]); k += 4; }
+    f[k] = 1; f[k + 1] = 2; f[k + 2] = 0;
+    k += 3;
+    u32[3] offs = {3600, 7200, 7200};
+    for (usize i = 0; i < 3; i++) {
+        put32(&mut f, k, offs[i]);
+        f[k + 4] = 0;
+        f[k + 5] = u8(i * 4);
+        k += 6;
+    }
+    str abbrs = "AAA\0BBB\0CCC\0";
+    for (usize i = 0; i < 12; i++) { unsafe { f[k + i] = abbrs.as_ptr()[i]; } }
+    k += 12;
+    u64 fd = cfdata.quasar_CFDataCreate(0, u64(addr(&f[0])), i64(k));
+    u64 fz = timezone.from_data(n, fd);
+    check.that(fz != 0, "tzif: a hand-made version 1 file");
+    if (fz != 0) {
+        check.that(timezone.local_at(fz, 0).offset == 3600 && timezone.local_at(fz, 1000).offset == 7200,
+                   "tzif: type 0 before the first transition");
+        optional<i64> nx = timezone.next_transition(fz, 1500);
+        check.that(nx is some && nx.unwrap() == 3000, "tzif: a transition that changes nothing is skipped");
+        object.release(fz);
+    }
+    object.release(fd);
+    object.release(n);
+
+    check.that(timezone.safe_name("Europe/Berlin") && timezone.safe_name("Etc/GMT+5"), "zone names: relative paths");
+    check.that(!timezone.safe_name("../etc/passwd") && !timezone.safe_name("/etc/localtime") && !timezone.safe_name("a/../b")
+                   && !timezone.safe_name("") && !timezone.safe_name("a b"), "zone names: .., absolute paths, empty and spaces are refused");
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -553,5 +669,6 @@ i32 main() {
     test_charsets();
     test_errors();
     test_uuids();
+    test_dates();
     return check.finish("test_frameworks");
 }

@@ -289,7 +289,7 @@ expect bad-classlist 7 bad-classlist.txt -- "$Q" run ./bad-classlist
 printf '~the superclass of Sub is not an Objective-C class Quasar knows\n' >fake-base.txt
 expect fake-base 5 fake-base.txt -- "$Q" run ./v3/slide
 
-printf '~_OBJC_CLASS_$_NSDate\n~_OBJC_CLASS_$_NSFileManager\n' >missing.txt
+printf '~_OBJC_CLASS_$_NSUserNotification\n~_OBJC_CLASS_$_NSXMLDocument\n' >missing.txt
 expect missing-classes 5 missing.txt -- sh -c "exec '$Q' run ./missing 2>&1"
 
 printf '~garbage collection\n' >gc.txt

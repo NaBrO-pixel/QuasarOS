@@ -21,6 +21,8 @@ import emulator.libraries.cf.set;
 import emulator.libraries.cf.charset;
 import emulator.libraries.cf.error;
 import emulator.libraries.cf.uuid;
+import emulator.libraries.cf.date;
+import emulator.libraries.cf.timezone;
 import emulator.libraries.cf.string;
 import emulator.libraries.foundation;
 import emulator.libraries.variadic;
@@ -77,6 +79,8 @@ public void init() {
     charset.init();
     error.init();
     uuid.init();
+    date.init();
+    timezone.init();
     geometry.init();
     bitmap.init();
     // Foundation's classes over the CF types (docs/OBJC_RUNTIME.md §7, O5).
@@ -109,6 +113,8 @@ optional<u64> core_foundation(str n) {
     if (charset.lookup(n) is some(a)) return some(a);
     if (error.lookup(n) is some(a)) return some(a);
     if (uuid.lookup(n) is some(a)) return some(a);
+    if (date.lookup(n) is some(a)) return some(a);
+    if (timezone.lookup(n) is some(a)) return some(a);
     if (fmisc.empty_lookup(n) is some(a)) return some(a);
     if (format.lookup(n) is some(a)) return some(a);
     return variadic.core_foundation(n);
@@ -145,7 +151,7 @@ public optional<u64> any(str n) {
 // and the tests.
 public u32 symbol_count(u32 id) {
     if (id == CORE_FOUNDATION) {
-        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + fmisc.NEMPTY + format.COUNT + 2;
+        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + fmisc.NEMPTY + format.COUNT + 2;
     }
     if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT;
     if (id == CORE_GRAPHICS) return geometry.COUNT + bitmap.COUNT;
@@ -175,6 +181,10 @@ public str<'static> symbol(u32 id, u32 i) {
         k = k - error.COUNT;
         if (k < uuid.COUNT) return uuid.name(k);
         k = k - uuid.COUNT;
+        if (k < date.COUNT) return date.name(k);
+        k = k - date.COUNT;
+        if (k < timezone.COUNT) return timezone.name(k);
+        k = k - timezone.COUNT;
         if (k < fmisc.NEMPTY) return fmisc.empty_name(k);
         k = k - fmisc.NEMPTY;
         if (k < format.COUNT) return format.name(k);
