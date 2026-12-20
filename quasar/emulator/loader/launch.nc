@@ -201,6 +201,7 @@ public result<i32, error.Error> run(str path, slice<const str<'static>> args) {
     try guest.prepare_thread();
     if (!space.ready()) {
         u64 min = try host.mmap_min_addr();
+        try host.ensure_fixed_free(space.COMMPAGE, usize(space.COMMPAGE_SIZE), "commpage");
         try space.init(min);
     }
     image.Process p = image.empty();

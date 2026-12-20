@@ -9,6 +9,7 @@ import core.num;
 import alloc.string.{String};
 import std.heap.{Heap};
 import std.fs;
+import std.io;
 import emulator.core.text;
 import emulator.core.error;
 
@@ -44,6 +45,11 @@ extern "C" {
     @noreturn void _exit(c_int status);
     c_int sigaction(c_int sig, const sigaction_t* act, sigaction_t* old);
     c_int* __errno_location();
+    c_int personality(u64 persona);
+    c_int execv(const c_char* path, const u64* argv);
+    c_int open(const c_char* path, c_int flags, ...);
+    i64 read(c_int fd, c_void* buf, usize n);
+    c_int close(c_int fd);
 }
 
 i32 last_errno() { unsafe { return i32(*__errno_location()); } }
@@ -152,6 +158,94 @@ public result<void, error.Error> probe_fixed_map(u64 at, usize len, bool writabl
         munmap(p, len);
     }
     return ok();
+}
+
+// ---- fixed-address relaunch ----------------------------------------------------------
+//
+// Linux randomizes the top of the main-thread stack over about 16 GiB
+// below 0x7ffffffff000; rarely (about once in 8000 runs) the stack VMA
+// covers an address the guest layout needs at a fixed place (the commpage
+// at 0x7fffffe00000). The remedy is the one setarch -R applies: turn on
+// ADDR_NO_RANDOMIZE in the personality and execute this program again,
+// which places the stack at its top-most position. The flag is inherited
+// by the new image, so a second collision is reported, never looped on.
+
+public constexpr u64 ADDR_NO_RANDOMIZE = 0x0040000;
+constexpr u64 PERSONALITY_QUERY = 0xffffffff;
+constexpr usize CMDLINE_MAX = 65536;
+constexpr usize ARGS_MAX = 1024;
+
+// The test hook QUASAR_TEST_FIXED_TAKEN: "random" reports the address
+// taken while the layout is randomized, "always" reports it taken always.
+bool hook_taken(bool randomized) {
+    if (env("QUASAR_TEST_FIXED_TAKEN") is some(v)) {
+        if (text.equals(v, "always")) return true;
+        if (text.equals(v, "random")) return randomized;
+    }
+    return false;
+}
+
+// Makes sure the len bytes at the fixed address at are free before the
+// layout is built. When they are taken and the layout is randomized, this
+// program is executed again with randomization off (the call returns only
+// if that fails); when randomization is already off, the error names the
+// region.
+public result<void, error.Error> ensure_fixed_free(u64 at, usize len, str what) {
+    c_int now = 0;
+    unsafe { now = personality(PERSONALITY_QUERY); }
+    u64 cur = now < 0 ? 0 : u64(now);
+    bool randomized = (cur & ADDR_NO_RANDOMIZE) == 0;
+    bool taken = hook_taken(randomized);
+    if (!taken) {
+        if (probe_fixed_map(at, len, false) is err(e)) {
+            if (e.kind == error.Kind.Unsupported) return ok();
+            taken = true;
+        }
+    }
+    if (!taken) return ok();
+    if (!randomized) {
+        return err(error.make(error.Kind.Unsupported,
+            "the {} at 0x{:x}-0x{:x} is already in use, and address randomization is already off",
+            what, at, at + u64(len)));
+    }
+    u8[65536] buf = {};
+    u64[1024] argv = {};
+    usize n = 0;
+    unsafe {
+        c_int fd = open(ptr_cast::<const c_char*>("/proc/self/cmdline\0".as_ptr()), 0);
+        if (fd >= 0) {
+            while (n < CMDLINE_MAX - 1) {
+                i64 r = read(fd, ptr_from_addr::<c_void>(addr(&mut buf[0]) + n), CMDLINE_MAX - 1 - n);
+                if (r <= 0) break;
+                n += usize(r);
+            }
+            close(fd);
+        }
+    }
+    usize argc = 0;
+    usize start = 0;
+    bool fits = n > 0 && n < CMDLINE_MAX - 1;
+    for (usize i = 0; fits && i < n; i++) {
+        if (buf[i] != 0) continue;
+        if (argc == ARGS_MAX - 1) { fits = false; break; }
+        argv[argc] = u64(addr(&mut buf[start]));
+        argc++;
+        start = i + 1;
+    }
+    if (!fits || argc == 0) {
+        return err(error.make(error.Kind.Unsupported,
+            "the {} at 0x{:x}-0x{:x} is already in use, and the command line could not be read to run again without address randomization",
+            what, at, at + u64(len)));
+    }
+    argv[argc] = 0;
+    io.eprintln("quasar: the {} address is in use; running again with address randomization off", what);
+    unsafe {
+        personality(cur | ADDR_NO_RANDOMIZE);
+        execv(ptr_cast::<const c_char*>("/proc/self/exe\0".as_ptr()), &argv[0]);
+        i32 code = last_errno();
+        personality(cur);
+        return err(error.os(code, "cannot run /proc/self/exe again without address randomization"));
+    }
 }
 
 // vm.mmap_min_addr: the lowest address a process may map.

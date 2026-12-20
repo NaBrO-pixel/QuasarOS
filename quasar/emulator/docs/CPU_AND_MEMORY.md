@@ -67,6 +67,17 @@ so the region map always matches the kernel.
 
 - `init(mmap_min_addr)` reserves `__PAGEZERO` and the commpage. It can run
   once; `reset` undoes everything, for tests.
+- Before `init`, `quasar run` and `quasar deps` call
+  `host.ensure_fixed_free(COMMPAGE, ...)`. The host's randomized
+  main-thread stack can rarely cover `0x7fffffe00000`; then Quasar prints
+  a note on stderr and executes `/proc/self/exe` again with the same
+  arguments and `ADDR_NO_RANDOMIZE` set in its personality (what
+  `setarch -R` does), which puts the stack at the top of the address
+  space. The personality is inherited, so a guest's child processes also
+  run without address randomization. If the address is taken while
+  randomization is already off, the run is refused with exit status 5.
+  The test hook `QUASAR_TEST_FIXED_TAKEN=random|always` simulates the
+  collision (`tests/run/run.sh`).
 - `map(Request)`: anonymous, zero-filled memory.
   - `Exact` maps at the address with `MAP_FIXED_NOREPLACE`. It fails if a
     guest region or any host mapping is there.

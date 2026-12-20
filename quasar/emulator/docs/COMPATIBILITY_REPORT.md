@@ -62,7 +62,7 @@ Each row names the tests that show it.
 |---|---|---|
 | Parsing | thin and universal files, 32- and 64-bit, both byte orders; headers, all load commands, segments, sections, symbols, dependencies, chained-fixup imports; `.app` bundles with XML `Info.plist` | `test_macho` (80), `tests/macho` (49, compared with llvm-objdump and llvm-nm) |
 | Malformed input | rejected with status 7, never a crash | 11,520 mutant runs; memcheck on fixtures and mutants |
-| Loading | x86_64 `LC_MAIN` executables and dylibs; dyld-info opcodes, including backward address steps; chained fixups (formats 2 and 6); two-level and flat binding; weak imports; initializers; PIE and non-PIE | `test_loader` (83), `tests/run` (54), differential programs in both link modes |
+| Loading | x86_64 `LC_MAIN` executables and dylibs; dyld-info opcodes, including backward address steps; chained fixups (formats 2 and 6); two-level and flat binding; weak imports; initializers; PIE and non-PIE | `test_loader` (83), `tests/run` (58), differential programs in both link modes |
 | Dependency resolution | `@rpath`, `@executable_path`, `@loader_path`; Quasar's libSystem and framework install names; Foundation re-exporting CoreFoundation; missing libraries and symbols reported, all at once, with status 5 | `tests/run` (`deps`, `nolib`, `unres`, `weak`), `tests/frameworks` (`missing-symbol`, `foundation-only`), `quasar deps` in the robustness runs |
 
 ### CPU and memory

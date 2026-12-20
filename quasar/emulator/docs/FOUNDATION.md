@@ -431,8 +431,14 @@ results, mutants, measurements, differences from macOS.
 - Mutants: 15 of 15 caught, two after adding tests (errors that differ
   only in user info; values with equal bytes and different types).
 - Seen once in the full run, not caused by F1: `basic-chained` refused
-  with "0x7fffffe00000-0x7fffffe01000 is already in use": the kernel's
-  randomized vDSO/vvar placement can cover the commpage's fixed address.
-  Six reruns passed. Recommended fix (not in F1): when the reservation
-  fails, re-execute with address randomization disabled
-  (personality(ADDR_NO_RANDOMIZE)).
+  with "0x7fffffe00000-0x7fffffe01000 is already in use". Sampling 3000
+  host processes found no vDSO or vvar mapping near that address; the
+  main-thread stack top is randomized over about 16 GiB below
+  0x7ffffffff000, so the stack occasionally (about 1 run in 8000) covers
+  the commpage address. Fixed after F1c-2: `host.ensure_fixed_free`
+  (`system/host.nc`) probes the address before the layout is built and,
+  when it is taken and the layout is randomized, runs Quasar again
+  through `/proc/self/exe` with `ADDR_NO_RANDOMIZE` and the same
+  arguments; with randomization already off it refuses (exit 5) rather
+  than loop. Tests: `tests/run` relaunch, relaunch-refused,
+  relaunch-deps, relaunch-not-needed (hook `QUASAR_TEST_FIXED_TAKEN`).

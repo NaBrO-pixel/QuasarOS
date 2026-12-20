@@ -77,6 +77,7 @@ void report(u64 ctx, image.Import im) {
 public result<i32, error.Error> run(str path) {
     if (!space.ready()) {
         u64 min = try host.mmap_min_addr();
+        try host.ensure_fixed_free(space.COMMPAGE, usize(space.COMMPAGE_SIZE), "commpage");
         try space.init(min);
     }
     image.Process p = image.empty();

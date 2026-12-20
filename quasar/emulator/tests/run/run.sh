@@ -490,5 +490,21 @@ expect no-file 2 nofile.want -- "$Q" run ./does-not-exist
 printf '~run needs a program\n' >noarg.want
 expect no-program 2 noarg.want -- "$Q" run
 
+# Fixed-address relaunch (docs/ARCHITECTURE.md): when the commpage address
+# is taken while the layout is randomized, quasar runs itself again with
+# ADDR_NO_RANDOMIZE, keeping the arguments; when randomization is already
+# off it refuses instead of looping. The hook simulates the collision.
+{ printf 'quasar: the commpage address is in use; running again with address randomization off\n'; cat args.want; } >relaunch.want
+expect relaunch 4 relaunch.want -- env QUASAR_FIXTURE=yes QUASAR_TEST_FIXED_TAKEN=random "$Q" run ./args one "two words" --flag
+printf '~commpage address is in use; running again\n~is already in use, and address randomization is already off\n' >relaunch-refused.want
+expect relaunch-refused 5 relaunch-refused.want -- env QUASAR_TEST_FIXED_TAKEN=always "$Q" run ./hello
+printf '~commpage address is in use; running again\n~libSystem\n' >relaunch-deps.want
+expect relaunch-deps 0 relaunch-deps.want -- env QUASAR_TEST_FIXED_TAKEN=random "$Q" deps ./hello
+if command -v setarch >/dev/null 2>&1 && setarch "$(uname -m)" -R true 2>/dev/null; then
+    expect relaunch-not-needed 0 hello.want -- env QUASAR_TEST_FIXED_TAKEN=random setarch "$(uname -m)" -R "$Q" run ./hello
+else
+    echo "SKIP: relaunch-not-needed needs setarch -R"
+fi
+
 echo "run tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
