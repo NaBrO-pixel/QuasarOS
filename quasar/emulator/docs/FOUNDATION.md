@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2a done** (dates and time zones; record in §7); F2b next. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process; records in §7); F3 next. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -203,6 +203,20 @@ unproven until such files are tested.
 **Recommendation: (c)**, owner decision OW-4. The string says it is Quasar
 (`"Version 11.0 (Quasar)"`), so logs show where a program ran.
 
+**As built (F2d): (c), with default 11.6, not 11.0.** Quasar already
+reported macOS 11.6 before F2 (`kern.osproductversion`, and Darwin 20.6.0
+from `uname`, which is 11.6's kernel; RUNTIME.md §5). A default of 11.0
+would have made `NSProcessInfo` and `sysctl` disagree, or changed what
+`sysctl` reports and left `uname` saying 11.6's kernel. 11.6 is still
+macOS 11, the SDK's deployment target, so the reason for (a) holds. The
+version is the configuration's `macos.version` or
+`$QUASAR_MACOS_VERSION` (`MAJOR.MINOR[.PATCH]`, major 10–99, no leading
+zeros; anything else is a configuration error, status 3), and both
+`sysctl` and `NSProcessInfo` follow it; the Darwin release stays 20.6.0.
+This differs from the number the owner accepted for OW-4; changing the
+default to 11.0 is a one-line change in `core/config.nc` (and
+`runtime/sysinfo.nc`'s initial value) if the owner prefers it.
+
 **FD-10. Starting other programs (`NSTask`).** Programs name macOS paths
 (`/bin/ls`, `/usr/bin/sw_vers`). Recommendation: run the path on the host
 as given (Debian has most of the POSIX tools at the same paths, with GNU
@@ -263,7 +277,8 @@ outputs of Quasar's own test programs on a Mac (from F2 on; until such
 recordings exist, those outputs stay unconfirmed); `~/Library` will be one
 Quasar library root under `$XDG_DATA_HOME` (FD-4 (b)); no ICU for now;
 programs will see a configurable macOS version, default 11.0, whose
-string names Quasar; networking is decided after F8.
+string names Quasar (built with default 11.6, matching what Quasar already
+reported: FD-9); networking is decided after F8.
 
 LD-006 (libdispatch, FD-5) and LD-007 (Unicode data, FD-6) are technical
 decisions taken at the start of F5 and F1 and recorded in
@@ -599,3 +614,147 @@ results, mutants, measurements, differences from macOS.
   and GMT (macOS has a table; `abbreviationDictionary` is not provided).
   `kCFTimeZoneSystemTimeZoneDidChangeNotification` is exported but never
   posted (there is no notification center until F5).
+
+**F2b, calendars (2026-12-20).**
+- `libraries/cf/calendar.nc` (664 lines): `CFCalendar` (12
+  functions, `kCFGregorianCalendar`, `kCFISO8601Calendar`). Two calendars:
+  "gregorian" (first weekday Sunday, 1 day in the first week: FD-6's
+  en_US_POSIX values) and "iso8601" (Monday, 4 days), both F2a's hybrid
+  (Julian before 1582-10-15). Fields in the calendar's zone (era, year,
+  month, day, time, nanosecond, weekday, weekday ordinal, quarter, week of
+  month and of year, year for week of year, day of year); lenient
+  composing (month 13, day 0, hour 25 roll over; weekday with a negative
+  ordinal counts from the month's end; ISO year-week-weekday); a skipped
+  local time gives the time the clock skipped to, a repeated one its first
+  occurrence; adding years and months clamps the day to the month's
+  length, days and weeks keep the wall-clock time, hours and smaller are
+  elapsed time; differences count, unit by unit from the largest, the
+  most that does not pass the end; ranges, ordinality and the start and
+  length of a unit. Not provided yet: the variadic
+  `CFCalendarComposeAbsoluteTime`, `CFCalendarDecomposeAbsoluteTime`,
+  `CFCalendarAddComponents` and `CFCalendarGetComponentDifference`
+  (NSCalendar has the same operations), and calendars other than these
+  two (nil).
+- `objc/fcalendar.nc` (987 lines): `NSCalendar` (bridged with
+  `CFCalendar`), `NSDateComponents`, `NSDateInterval`, `NSFormatter` (the
+  abstract superclass) and `NSISO8601DateFormatter` (writing and strict
+  reading of the forms its options choose: extended and basic, weeks,
+  ordinal dates, fractional seconds, "Z" or the offset). English weekday,
+  month and era symbols (en_US_POSIX). `NSCalendarIdentifierGregorian` and
+  `NSCalendarIdentifierISO8601`. Headers: `CFCalendar.h`, `NSCalendar.h`,
+  `NSDateInterval.h`, `NSFormatter.h`, `NSISO8601DateFormatter.h`. 258
+  CoreFoundation and 105 Foundation symbols (813 in all); 36 exported
+  Foundation classes.
+- Tests: `tests/foundation/programs/calendar.m` in all five builds: fields
+  on both sides of New York's change, Berlin's, ISO and US weeks around
+  the new year, the Julian calendar and 1 BC; composing (a skipped and a
+  repeated time, lenient fields, nth and last weekdays, ISO weeks, eras,
+  `dateBySettingHour:`, `startOfDayForDate:` on a day whose midnight is
+  skipped (São Paulo, 2018-11-04), validity); month-end arithmetic,
+  quarters, days across a DST change versus 24 hours, 1582-10-04 + 1 day
+  = 1582-10-15; differences forwards and backwards, across a 23-hour day,
+  in weeks and nanoseconds; ranges and ordinality; bridging with
+  `CFCalendar`; intervals (intersection, touching and apart, inclusive
+  ends); ISO 8601 output in six option sets, parsing, nine refused texts
+  and round trips over about 220 years. The zone-dependent values were checked
+  with Python's zoneinfo. Negative: nil dates, components and intervals,
+  a time zone that is a string, a negative duration and an end before
+  the start raise `NSInvalidArgumentException`; an unknown identifier
+  gives nil. The leak check runs F2's classes too (equal live counts
+  after 1 and 300 rounds). `test_frameworks` 245.
+- Mutants: 25 (clamping the day at month ends, the first week's minimum
+  days, skipped and repeated local times, wall-clock versus elapsed
+  arithmetic, differences up and down, the last weekday, eras, weeks of
+  the year and month, ISO 8601 parsing and writing, interval
+  containment, validity). 20 were caught at first; tests were added for
+  the four that survived (the weekday's ordinal in a week, the start of a
+  week from a Wednesday, an empty fraction "01:00:00.Z", two times on
+  different days), and the ISO colon mutant, whose first run failed to
+  build, was run again: 25 of 25 caught.
+- Differences, recorded: `NSDateComponents`' description is "{year 2024,
+  month 3}" (macOS's form is unknown; OW-1); the hours in a day are 0–24
+  even on a day with a DST change; `NSCalendarOptions` are accepted and
+  not used; the `locale` property stores the object and does not change
+  the first weekday (F2c).
+
+**F2c, locales (2026-12-20).**
+- `libraries/cf/locale.nc` (760 lines): `CFLocale` (14 functions and 15
+  keys: identifier, language, country, script, variant, calendar
+  identifier, calendar, decimal and grouping separators, metric system,
+  measurement system, the four quotation marks). As FD-6 (b) says, every
+  locale has en_US_POSIX's data whatever its identifier: "." and ",",
+  “ ” and ‘ ’, the Gregorian calendar; only `usesMetricSystem` and the
+  measurement system follow the region (not metric: US, LR, MM).
+  Identifiers are canonicalized as Unicode TR35 writes them ("de-de" is
+  "de_DE", "zh-hant-tw" "zh_Hant_TW", "en__POSIX" a variant with no
+  region, keywords after "@" with lower-case names); text that is not an
+  identifier is refused by `CFLocaleCreate` (NULL) and kept as given by
+  `+localeWithLocaleIdentifier:`. Components to and from dictionaries,
+  keywords included and written in key order. The current locale is the
+  first of `LC_ALL`, `LC_MESSAGES` and `LANG` that is set, without
+  codeset and modifier ("C", "POSIX", nothing and non-identifiers give
+  en_US_POSIX); preferred languages are `LANGUAGE`'s list, else the
+  current locale's language and region. The system locale's identifier
+  is "". Character direction is right to left for Arabic, Hebrew, Persian,
+  Urdu, Yiddish, Pashto, Sindhi, Dhivehi and Uyghur, left to right
+  otherwise.
+- `objc/flocale.nc` (144 lines): `NSLocale` (bridged with `CFLocale`)
+  and its 15 keys, which are CFLocale's objects. Headers: `CFLocale.h`,
+  `NSLocale.h`; in C, `Foundation.h` declares the keys and the calendar
+  identifiers as `CFStringRef`.
+- Tests: `tests/foundation/programs/locale.m` in all five builds:
+  canonical identifiers and their parts, components both ways with
+  keywords, en_US_POSIX's data, keys, equality and bridging; nine
+  environments for the current locale and preferred languages (unset, C,
+  POSIX over `LANG`, `LANG`, `LC_ALL` and `LC_MESSAGES` over `LANG`, a
+  modifier, `LANGUAGE`, an invalid value). `test_frameworks`: canonical
+  forms, nine malformed identifiers refused, parts, numeric regions,
+  metric regions, key lookup. Negative: nil identifiers, a components
+  argument that is not a dictionary and nil to the canonical methods
+  raise `NSInvalidArgumentException`. The leak check covers locales.
+- Mutants (with F2d's): 10 in locales. 5 caught at first. Of the
+  others, tests were added for three (a modifier with no codeset,
+  "de_DE@euro"; two keywords given out of order; a variant with a "!"),
+  now caught; two were equivalent (the current locale treated "C" and
+  "POSIX" specially, and `localeIdentifierFromComponents:` added the
+  second "_" of "en__POSIX", both of which canonicalization already
+  does), and that code was removed.
+- Differences, recorded: the keys' string values ("kCFLocaleCountryCodeKey"
+  and so on) are unconfirmed (OW-1); localized display names
+  (`displayNameForKey:value:`) are not provided (OW-3);
+  `availableLocaleIdentifiers` is only en_US_POSIX.
+
+**F2d, the process (2026-12-20).**
+- `objc/fprocess.nc` (235 lines): `NSProcessInfo`: one shared object;
+  `arguments` (the guest's argv, UTF-8 or else ISO Latin-1), `environment`
+  (live, entries without "=" left out), `processName` (settable; only what
+  NSProcessInfo reports changes), `processIdentifier`,
+  `globallyUniqueString` ("UUID-PID-COUNTER"), `hostName`,
+  `operatingSystem` (`NSMACHOperatingSystem`), `operatingSystemVersion`
+  and `isOperatingSystemAtLeastVersion:` (FD-9 as built, above),
+  `operatingSystemVersionString` ("Version 11.6 (Quasar)"),
+  `processorCount` and `activeProcessorCount` (the host's online CPUs),
+  `physicalMemory`, `systemUptime` (`CLOCK_BOOTTIME`), `thermalState`
+  nominal, low power mode and Mac Catalyst off. Header `NSProcessInfo.h`.
+- `core/config.nc`: the `macos.version` key and `$QUASAR_MACOS_VERSION`
+  (shown by `quasar config` with its source; ARCHITECTURE.md §7, the
+  manual page).
+- Tests: `tests/foundation/programs/process.m` against what the host
+  reports (`uname -n`, `getconf`, `/proc/uptime`), with arguments
+  including an empty one and one with a space, the environment, the
+  version by default (11.6), from `$QUASAR_MACOS_VERSION` (12.3.1) and
+  from a configuration file (13.0), and `isOperatingSystemAtLeastVersion:`
+  with the same, an older, a newer and a later patch version.
+  `tests/run`: `kern.osproductversion` follows the configured version.
+  `test_config`: the key, its sources and eleven malformed versions.
+  `tests/cli`: `quasar config` shows the key. Negative: a malformed
+  `$QUASAR_MACOS_VERSION` stops `quasar run` with status 3 and the reason;
+  `setProcessName:` with nil raises `NSInvalidArgumentException`.
+- Mutants: 9 (the major, minor and patch comparisons, the version's
+  numbers, the cached process name, four checks of the version's form).
+  7 caught at first; the leak check now reads `processName`, which
+  catches a name that is not kept. One survives: environment entries
+  with an empty name ("=value") are left out, but neither `env` nor
+  Perl can start a program with such an entry, so it is untested.
+- Counts after F2: 287 CoreFoundation and 124 Foundation symbols (861 in
+  all); 38 exported Foundation classes.

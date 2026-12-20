@@ -6,7 +6,8 @@
 // string encodings and the encodings refused, comparison, search and
 // hashing, retain counts, dictionaries, sets and bags, character sets,
 // errors and UUIDs, the calendar arithmetic of dates, and POSIX time
-// zone rules.
+// zone rules, the calendar (fields, composing, adding, differences), and
+// locale identifiers (canonical forms, refusals, parts, keys).
 @mode(controlled) module test_frameworks;
 import std.heap.{Heap};
 import alloc.vec.{Vec};
@@ -26,12 +27,14 @@ import emulator.libraries.cf.uuid;
 import emulator.libraries.cf.civil;
 import emulator.libraries.cf.date;
 import emulator.libraries.cf.timezone;
+import emulator.libraries.cf.calendar;
+import emulator.libraries.cf.locale;
 import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 244, "CoreFoundation: 244 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 93, "Foundation: 93 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 287, "CoreFoundation: 287 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 124, "Foundation: 124 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -659,6 +662,112 @@ void test_dates() {
                    && !timezone.safe_name("") && !timezone.safe_name("a b"), "zone names: .., absolute paths, empty and spaces are refused");
 }
 
+// The calendar (F2b), in UTC and in a POSIX-rule zone.
+f64 at_unix(i64 t) { return f64(t - civil.SINCE_1970); }
+
+void test_calendar() {
+    u64 n = string.from_str("UTC");
+    u64 utc = timezone.from_rule_text(n, "UTC0");
+    object.release(n);
+    u64 c = calendar.make("gregorian", utc);
+    check.that(c != 0 && calendar.first_weekday(c) == 1 && calendar.min_days(c) == 1, "calendar: gregorian, Sunday, 1 day");
+    check.that(calendar.make("hebrew", utc) == 0, "calendar: unknown identifiers are refused");
+    calendar.Parts p = calendar.decompose(c, at_unix(951782400));
+    check.that(p.v[calendar.YEAR] == 2000 && p.v[calendar.MONTH] == 2 && p.v[calendar.DAY] == 29 && p.v[calendar.WEEKDAY] == 3 &&
+                   p.v[calendar.DAY_OF_YEAR] == 60, "calendar: 2000-02-29 is a Tuesday, day 60");
+    // Lenient composing: 2023-14-00 is 2024-01-31.
+    calendar.Parts q = calendar.undefined_parts();
+    q.v[calendar.YEAR] = 2023;
+    q.v[calendar.MONTH] = 14;
+    q.v[calendar.DAY] = 0;
+    optional<f64> t = calendar.compose(c, &q);
+    check.that(t is some && t.unwrap() == at_unix(1706659200), "calendar: month 14, day 0");
+    q.v[calendar.YEAR] = 100000000000;
+    check.that(calendar.compose(c, &q).is_none(), "calendar: a huge year is refused");
+    // Month ends.
+    calendar.Parts d = calendar.zero_parts();
+    d.v[calendar.MONTH] = 1;
+    check.that(calendar.add(c, at_unix(1706659200), &d) == at_unix(1709164800), "calendar: January 31 + 1 month = February 29");
+    d.v[calendar.MONTH] = 0;
+    d.v[calendar.YEAR] = 1;
+    check.that(calendar.add(c, at_unix(1709164800), &d) == at_unix(1740700800), "calendar: February 29 + 1 year = February 28");
+    // Differences.
+    calendar.Parts x = calendar.difference(c, at_unix(1706659200), at_unix(1709251200),
+                                           calendar.unit_of(calendar.MONTH) | calendar.unit_of(calendar.DAY));
+    check.that(x.v[calendar.MONTH] == 1 && x.v[calendar.DAY] == 1, "calendar: January 31 to March 1 is 1 month 1 day");
+    calendar.Parts y = calendar.difference(c, at_unix(1709251200), at_unix(1706659200), calendar.unit_of(calendar.DAY));
+    check.that(y.v[calendar.DAY] == -30, "calendar: backwards differences are negative");
+    // Ranges and ordinality.
+    calendar.Span r = calendar.range(c, calendar.unit_of(calendar.DAY), calendar.unit_of(calendar.MONTH), at_unix(-2206310400));
+    check.that(r.loc == 1 && r.len == 28, "calendar: February 1900 has 28 days");
+    check.that(calendar.range(c, calendar.unit_of(calendar.YEAR), calendar.unit_of(calendar.DAY), 0.0).len == 0, "calendar: unsupported ranges");
+    check.that(calendar.ordinality(c, calendar.unit_of(calendar.DAY), calendar.unit_of(calendar.YEAR), at_unix(1735603200)) == 366,
+               "calendar: December 31 2024 is day 366");
+    // Weeks: ISO 8601 and US.
+    u64 iso = calendar.make("iso8601", utc);
+    calendar.Parts w = calendar.decompose(iso, at_unix(1609459200));
+    check.that(w.v[calendar.WEEK_OF_YEAR] == 53 && w.v[calendar.YEAR_FOR_WEEK] == 2020, "calendar: 2021-01-01 is ISO week 53 of 2020");
+    calendar.Parts us = calendar.decompose(c, at_unix(1609459200));
+    check.that(us.v[calendar.WEEK_OF_YEAR] == 1 && us.v[calendar.YEAR_FOR_WEEK] == 2021, "calendar: and US week 1 of 2021");
+    check.that(calendar.ordinality(iso, calendar.unit_of(calendar.DAY), calendar.unit_of(calendar.WEEK_OF_YEAR), at_unix(1735603200)) == 2,
+               "calendar: a Tuesday is day 2 of an ISO week");
+    check.that(!calendar.set_first_weekday(c, 0) && !calendar.set_first_weekday(c, 8) && !calendar.set_min_days(c, 0) &&
+                   calendar.set_first_weekday(c, 2) && calendar.first_weekday(c) == 2, "calendar: weekdays outside 1-7 are refused");
+    // A rule zone: skipped and repeated local times.
+    u64 rn = string.from_str("rule");
+    u64 ny = timezone.from_rule_text(rn, "EST5EDT,M3.2.0,M11.1.0");
+    object.release(rn);
+    check.that(calendar.to_utc(ny, 1710037800, none) == 1710055800, "calendar: 02:30 skipped gives 03:30 EDT");
+    check.that(calendar.to_utc(ny, 1730597400, none) == 1730611800, "calendar: 01:30 repeated gives the first (EDT)");
+    check.that(calendar.to_utc(ny, 1730597400, some(-18000)) == 1730615400, "calendar: or the preferred offset (EST)");
+    object.release(ny);
+    object.release(iso);
+    object.release(c);
+    object.release(utc);
+}
+
+// Canonical form of t (sep "_" or "-"), or "" when refused.
+bool canon_is(str<'static> t, u8 sep, str want) {
+    u64 c = locale.canonical_text(t, sep);
+    if (c == 0) return want.len == 0;
+    bool ok = text_is(c, want);
+    object.release(c);
+    return ok;
+}
+
+void test_locale() {
+    check.that(canon_is("EN-us", u8('_'), "en_US") && canon_is("zh-hant-tw", u8('_'), "zh_Hant_TW") &&
+                   canon_is("es_419", u8('_'), "es_419") && canon_is("en_US", u8('-'), "en-US"),
+               "locale: case and separators are canonical");
+    check.that(canon_is("sr-latn-rs@CALENDAR=gregorian", u8('_'), "sr_Latn_RS@calendar=gregorian"), "locale: keyword names are lower case");
+    check.that(canon_is("sr_RS@calendar=gregorian", u8('-'), "sr-RS"), "locale: language identifiers drop keywords");
+    check.that(canon_is("en__posix", u8('_'), "en__POSIX") && canon_is("root", u8('_'), "root"), "locale: variants with no region");
+    str<'static>[10] bad = {"", "e", "english", "1x", "en_", "_US", "en__", "en US", "en@a=b c", "en_US_x!"};
+    bool refused = true;
+    for (usize i = 0; i < 10; i++) {
+        if (locale.canonical_text(bad[i], u8('_')) != 0) refused = false;
+    }
+    check.that(refused, "locale: malformed identifiers are refused");
+    optional<locale.Parts> p = locale.split("zh_Hant_TW_x1@collation=stroke");
+    check.that(p is some && base.same(p.unwrap().language, "zh") && base.same(p.unwrap().script, "Hant") && base.same(p.unwrap().region, "TW") &&
+                   base.same(p.unwrap().variant, "x1") && base.same(p.unwrap().keywords, "collation=stroke"),
+               "locale: the parts of an identifier");
+    optional<locale.Parts> n = locale.split("de_276");
+    check.that(n is some && base.same(n.unwrap().region, "276") && base.same(n.unwrap().script, ""), "locale: numeric regions");
+    u64 us = locale.make_owned(string.from_str("en_US"));
+    u64 de = locale.make_owned(string.from_str("de_DE"));
+    check.that(!locale.metric(us) && locale.metric(de), "locale: the US does not use the metric system");
+    check.that(text_is(locale.value(de, locale.K_COUNTRY), "DE") && text_is(locale.value(de, locale.K_LANGUAGE), "de") &&
+                   locale.value(de, locale.K_SCRIPT) == 0 && locale.value(de, locale.K_VARIANT) == 0,
+               "locale: language, country, no script or variant");
+    u64 other = string.from_str("x");
+    check.that(locale.key_index(locale.key(locale.K_COUNTRY)) == locale.K_COUNTRY && locale.key_index(other) == locale.KEYS,
+               "locale: key lookup");
+    object.release(other);
+    object.release(us);
+    object.release(de);
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -670,5 +779,7 @@ i32 main() {
     test_errors();
     test_uuids();
     test_dates();
+    test_calendar();
+    test_locale();
     return check.finish("test_frameworks");
 }

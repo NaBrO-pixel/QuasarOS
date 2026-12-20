@@ -117,7 +117,10 @@ uses `CLOCK_BOOTTIME`.
 ## 5. System and process information
 
 Quasar reports itself as **Darwin 20.6.0 on x86_64, macOS 11.6**. That is
-the oldest release whose x86_64 programs Quasar targets. The host's name,
+the oldest release whose x86_64 programs Quasar targets. The macOS version
+(`kern.osproductversion`, and `NSProcessInfo`'s) is the configuration's
+`macos.version` or `$QUASAR_MACOS_VERSION` when set (FOUNDATION.md FD-9);
+the Darwin release stays 20.6.0. The host's name,
 CPU count, memory size and page size are reported as they are.
 
 - `uname`: Darwin's five 256-byte fields.

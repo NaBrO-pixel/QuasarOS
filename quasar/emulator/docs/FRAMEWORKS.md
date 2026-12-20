@@ -147,8 +147,17 @@ Behaviour and limits:
   `CFTimeZone` (17 symbols: TZif files from the host's tzdata, POSIX
   `TZ` rules, the system and default zones, offsets, abbreviations,
   daylight saving time and its transitions; FOUNDATION.md §7, F2a).
-- **Not available:** `CFRunLoop`, `CFURL`, `CFCalendar`, `CFTree`, `CFAttributedString`,
-  `CFLocale`, `CFNumberFormatter`, property-list reading and writing,
+- **Calendars (F2b):** `CFCalendar` (12 functions and the Gregorian and
+  ISO 8601 identifiers; not the variadic compose, decompose, add and
+  difference functions).
+- **Locales (F2c):** `CFLocale` (14 functions and 15 keys): identifiers
+  canonicalized as Unicode TR35 writes them, their parts, the current
+  locale from `LC_ALL`, `LC_MESSAGES` and `LANG`, preferred languages from
+  `LANGUAGE`. Every locale's data (separators, quotation marks,
+  calendar) is `en_US_POSIX`'s; only the measurement system follows the
+  region (FOUNDATION.md FD-6).
+- **Not available:** `CFRunLoop`, `CFURL`, `CFTree`, `CFAttributedString`,
+  `CFNumberFormatter`, property-list reading and writing,
   `CFBundle`, `CFPreferences`, `CFStream`,
   `CFNotificationCenter` (toll-free bridging is in §5a).
 
@@ -199,7 +208,10 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   `NSMutableIndexSet`, `NSCharacterSet` and `NSMutableCharacterSet`
   (bridged with `CFCharacterSet`), `NSError` (bridged with `CFError`),
   `NSUUID`, `NSSortDescriptor`, (F1d) `NSScanner` and (F2a) `NSDate` and
-  `NSTimeZone` (bridged with `CFDate` and `CFTimeZone`), with `NSValue` holding structures
+  `NSTimeZone` (bridged with `CFDate` and `CFTimeZone`), (F2b) `NSCalendar`
+  (bridged with `CFCalendar`), `NSDateComponents`, `NSDateInterval`,
+  `NSFormatter` and `NSISO8601DateFormatter`, (F2c) `NSLocale` (bridged
+  with `CFLocale`), (F2d) `NSProcessInfo`, with `NSValue` holding structures
   (`NSRange`, `NSPoint`, `NSSize`, `NSRect`, pointers, any C type whose
   encoding can be sized) and the error domains and keys; the exception
   names `NSInvalidArgumentException`,
@@ -296,7 +308,7 @@ above, written for Quasar from the public documentation:
 
 - `CoreFoundation/CoreFoundation.h`, with `CFBase.h`, `CFString.h`,
   `CFArray.h`, `CFDictionary.h`, `CFNumber.h`, `CFData.h`, `CFDate.h`,
-  `CFTimeZone.h` and the F1 headers;
+  `CFTimeZone.h`, `CFCalendar.h`, `CFLocale.h` and the F1 headers;
 - `Foundation/Foundation.h`: in C, the functions with `CFStringRef` for
   `NSString *`; in Objective-C, the classes of §5a (`NSString.h`,
   `NSArray.h` and the others) and the functions with `NSString *`;

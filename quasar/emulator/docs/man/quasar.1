@@ -160,7 +160,13 @@ or
 .BR $HOME/.local/share/quasar )
 ,
 .B guest.arch
-.RB ( x86_64 )
+.RB ( x86_64 ),
+.B macos.version
+(the macOS version programs see, such as
+.B 12.3
+or
+.BR 12.0.1 ;
+default 11.6)
 and
 .B applications
 (absolute directories separated by
@@ -190,6 +196,10 @@ The configuration file.
 The log level, overriding the configuration file;
 .B \-\-log\-level
 overrides it.
+.TP
+.B QUASAR_MACOS_VERSION
+The macOS version programs see, overriding
+.BR macos.version .
 .TP
 .BR XDG_CONFIG_HOME ", " XDG_DATA_HOME ", " HOME
 Used for the default configuration file and prefix.

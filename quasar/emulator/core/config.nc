@@ -39,7 +39,38 @@ public struct Config {
     public Source guest_arch_from;
     public text.Fixed applications; // ':'-separated directories; empty means the default
     public Source applications_from;
+    public text.Fixed macos_version;   // the macOS version programs see (FOUNDATION.md FD-9)
+    public Source macos_version_from;
     public text.Fixed file;     // the file that was read, or empty
+}
+
+// The macOS version programs see unless configured: macOS 11.6, the
+// release whose kernel (Darwin 20.6.0) uname reports.
+public str<'static> default_macos_version() { return "11.6"; }
+
+// True when v is MAJOR.MINOR or MAJOR.MINOR.PATCH, with MAJOR 10-99 and
+// MINOR and PATCH 0-99, without leading zeros.
+public bool valid_macos_version(str v) {
+    usize i = 0;
+    u32 parts = 0;
+    while (true) {
+        usize start = i;
+        u32 n = 0;
+        while (i < v.len && v[i] >= '0' && v[i] <= '9') {
+            n = n * 10 + u32(v[i] - '0');
+            i++;
+            if (i - start > 2) return false;
+        }
+        usize len = i - start;
+        if (len == 0) return false;
+        if (len > 1 && v[start] == '0') return false;
+        if (parts == 0 && (n < 10 || n > 99)) return false;
+        parts++;
+        if (i == v.len) break;
+        if (v[i] != '.' || parts == 3) return false;
+        i++;
+    }
+    return parts >= 2;
 }
 
 // The defaults: log level warn, guest x86_64, and the prefix
@@ -51,8 +82,10 @@ public Config defaults(optional<str> xdg_data, optional<str> home) {
         .prefix = text.Fixed.empty(), .prefix_from = Source.Default,
         .guest_arch = GuestArch.X86_64, .guest_arch_from = Source.Default,
         .applications = text.Fixed.empty(), .applications_from = Source.Default,
+        .macos_version = text.Fixed.empty(), .macos_version_from = Source.Default,
         .file = text.Fixed.empty(),
     };
+    bool v = c.macos_version.set(default_macos_version());
     bool done = false;
     if (xdg_data is some(d)) {
         if (text.starts_with(d, "/")) {
@@ -109,6 +142,7 @@ public result<void, error.Error> apply_text(Config& c, str src, str file) {
     bool seen_prefix = false;
     bool seen_arch = false;
     bool seen_apps = false;
+    bool seen_macos = false;
     while (pos < src.len) {
         line++;
         str rest = src.sub(pos, src.len);
@@ -157,6 +191,14 @@ public result<void, error.Error> apply_text(Config& c, str src, str file) {
                 return err(error.make(error.Kind.Config, "{}:{}: applications is longer than {} bytes", file, line, text.FIXED_MAX));
             }
             c->applications_from = Source.File;
+        } else if (text.equals(key, "macos.version")) {
+            if (seen_macos) return err(error.make(error.Kind.Config, "{}:{}: duplicate key 'macos.version'", file, line));
+            seen_macos = true;
+            if (!valid_macos_version(value)) {
+                return err(error.make(error.Kind.Config, "{}:{}: macos.version '{}' is not a version such as 11.6 or 12.0.1", file, line, value));
+            }
+            bool set = c->macos_version.set(value);
+            c->macos_version_from = Source.File;
         } else {
             return err(error.make(error.Kind.Config, "{}:{}: unknown key '{}'", file, line, key));
         }
@@ -199,6 +241,16 @@ public bool default_file(optional<str> xdg_config, optional<str> home, text.Fixe
         out->clear();
     }
     return false;
+}
+
+// QUASAR_MACOS_VERSION: value overrides the macOS version.
+public result<void, error.Error> set_macos_version(Config& c, str value) {
+    if (!valid_macos_version(value)) {
+        return err(error.make(error.Kind.Config, "QUASAR_MACOS_VERSION '{}' is not a version such as 11.6 or 12.0.1", value));
+    }
+    bool set = c->macos_version.set(value);
+    c->macos_version_from = Source.Environment;
+    return ok();
 }
 
 // QUASAR_LOG or --log-level: value overrides the level.

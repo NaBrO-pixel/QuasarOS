@@ -23,10 +23,14 @@ import emulator.libraries.cf.error;
 import emulator.libraries.cf.uuid;
 import emulator.libraries.cf.date;
 import emulator.libraries.cf.timezone;
+import emulator.libraries.cf.calendar;
+import emulator.libraries.cf.locale;
 import emulator.libraries.cf.string;
 import emulator.libraries.foundation;
 import emulator.libraries.variadic;
 import emulator.objc.fclasses;
+import emulator.objc.fcalendar;
+import emulator.objc.flocale;
 import emulator.objc.memory;
 import emulator.core.text;
 import emulator.system.host;
@@ -81,6 +85,8 @@ public void init() {
     uuid.init();
     date.init();
     timezone.init();
+    calendar.init();
+    locale.init();
     geometry.init();
     bitmap.init();
     // Foundation's classes over the CF types (docs/OBJC_RUNTIME.md §7, O5).
@@ -115,6 +121,8 @@ optional<u64> core_foundation(str n) {
     if (uuid.lookup(n) is some(a)) return some(a);
     if (date.lookup(n) is some(a)) return some(a);
     if (timezone.lookup(n) is some(a)) return some(a);
+    if (calendar.lookup(n) is some(a)) return some(a);
+    if (locale.lookup(n) is some(a)) return some(a);
     if (fmisc.empty_lookup(n) is some(a)) return some(a);
     if (format.lookup(n) is some(a)) return some(a);
     return variadic.core_foundation(n);
@@ -129,6 +137,8 @@ public optional<u64> resolve(u32 id, str n) {
         if (variadic.foundation(n) is some(a)) return some(a);
         if (fclasses.lookup(n) is some(a)) return some(a);
         if (fmisc.lookup(n) is some(a)) return some(a);
+        if (fcalendar.lookup(n) is some(a)) return some(a);
+        if (flocale.lookup(n) is some(a)) return some(a);
         return core_foundation(n);   // re-exported
     }
     if (id == CORE_GRAPHICS) {
@@ -151,9 +161,9 @@ public optional<u64> any(str n) {
 // and the tests.
 public u32 symbol_count(u32 id) {
     if (id == CORE_FOUNDATION) {
-        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + fmisc.NEMPTY + format.COUNT + 2;
+        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + fmisc.NEMPTY + format.COUNT + 2;
     }
-    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT;
+    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT;
     if (id == CORE_GRAPHICS) return geometry.COUNT + bitmap.COUNT;
     return appkit.COUNT;
 }
@@ -185,6 +195,10 @@ public str<'static> symbol(u32 id, u32 i) {
         k = k - date.COUNT;
         if (k < timezone.COUNT) return timezone.name(k);
         k = k - timezone.COUNT;
+        if (k < calendar.COUNT) return calendar.name(k);
+        k = k - calendar.COUNT;
+        if (k < locale.COUNT) return locale.name(k);
+        k = k - locale.COUNT;
         if (k < fmisc.NEMPTY) return fmisc.empty_name(k);
         k = k - fmisc.NEMPTY;
         if (k < format.COUNT) return format.name(k);
@@ -196,7 +210,11 @@ public str<'static> symbol(u32 id, u32 i) {
         if (k == foundation.COUNT) return "_NSLog";
         k = k - foundation.COUNT - 1;
         if (k < fclasses.COUNT) return fclasses.name(k);
-        return fmisc.name(k - fclasses.COUNT);
+        k = k - fclasses.COUNT;
+        if (k < fmisc.COUNT) return fmisc.name(k);
+        k = k - fmisc.COUNT;
+        if (k < fcalendar.COUNT) return fcalendar.name(k);
+        return flocale.name(k - fcalendar.COUNT);
     }
     if (id == CORE_GRAPHICS) {
         if (k < geometry.COUNT) return geometry.name(k);

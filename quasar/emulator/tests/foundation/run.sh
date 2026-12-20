@@ -82,7 +82,7 @@ expect() {
 }
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in foundation sets charsets misc text dates; do
+for prog in foundation sets charsets misc text dates calendar locale; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -136,6 +136,71 @@ if [ -x dates-11 ] && [ -f /usr/share/zoneinfo/Europe/Berlin ]; then
     esac
 else
     echo "SKIP: the system zone cases need tzdata"
+fi
+
+# NSProcessInfo (process.m): arguments and environment as given, the
+# host's name, CPUs, memory and uptime as the host reports them, and the
+# macOS version from the configuration (default 11.6; QUASAR_MACOS_VERSION
+# overrides; a malformed value is refused with status 3).
+build process -target x86_64-apple-macos11 -O2 $ARC "$P/process.m"
+if [ -x process ]; then
+    pcase() {   # pcase LABEL VERSION SETTING...
+        label=$1 ver=$2
+        shift 2
+        full=$ver
+        case $ver in *.*.*) ;; *) full=$ver.0 ;; esac
+        {
+            echo "shared 1"
+            echo "arguments 4 [one] [two words] []"
+            echo "argv[0] matches 1 name process"
+            echo "environment alpha a=b missing 1"
+            echo "live set by the program"
+            echo "pid 1"
+            echo "unique 1 length ok 1"
+            echo "host 1"
+            echo "cpus 1 1 memory 1"
+            echo "uptime 1"
+            echo "version $full matches 1 string Version $ver (Quasar)"
+            echo "at least same 1 older 1 newer 0 patch 0"
+            echo "system 5 NSMACHOperatingSystem thermal 0 low power 0 catalyst 0"
+            echo "renamed renamed"
+            echo "nil name: NSInvalidArgumentException"
+        } >proc.txt
+        expect "process $label" 0 proc.txt -- env -u QUASAR_TEST_UNSET QUASAR_TEST_A=alpha QUASAR_TEST_EQ=a=b \
+            HOST_NAME="$(uname -n)" HOST_CPUS="$(getconf _NPROCESSORS_ONLN)" \
+            HOST_MEMORY="$(($(getconf _PHYS_PAGES) * $(getconf PAGESIZE)))" HOST_UPTIME="$(cut -d' ' -f1 /proc/uptime)" \
+            WANT_VERSION="$full" "$@" "$Q" run ./process one "two words" ""
+    }
+    pcase default 11.6
+    pcase configured 12.3.1 QUASAR_MACOS_VERSION=12.3.1
+    printf 'macos.version = 13.0\n' >mac.conf
+    pcase file 13.0 QUASAR_CONFIG="$W/mac.conf"
+    env QUASAR_MACOS_VERSION=13 "$Q" run ./process >/dev/null 2>err.txt
+    st=$?
+    if [ "$st" -eq 3 ] && grep -q "QUASAR_MACOS_VERSION '13' is not a version" err.txt; then ok; else bad "process: malformed QUASAR_MACOS_VERSION (status $st)"; fi
+fi
+
+# The current locale (locale.m's current mode): LC_ALL, then LC_MESSAGES,
+# then LANG, without codeset and modifier; C, POSIX, nothing and a value
+# that is not an identifier give en_US_POSIX. LANGUAGE lists the preferred
+# languages.
+if [ -x locale-11 ]; then
+    lcase() {   # lcase LABEL EXPECTED-LINE SETTING...
+        label=$1
+        printf '%s\n' "$2" >lc.txt
+        shift 2
+        expect "current locale $label" 0 lc.txt -- env -u LC_ALL -u LC_MESSAGES -u LANG -u LANGUAGE "$@" "$Q" run ./locale-11 current
+    }
+    lcase unset "current en_US_POSIX lang en region US preferred en"
+    lcase C "current en_US_POSIX lang en region US preferred en" LANG=C
+    lcase POSIX "current en_US_POSIX lang en region US preferred en" LC_ALL=POSIX LANG=de_DE.UTF-8
+    lcase LANG "current de_DE lang de region DE preferred de-DE" LANG=de_DE.UTF-8
+    lcase LC_ALL "current fr_CA lang fr region CA preferred fr-CA" LANG=de_DE.UTF-8 LC_ALL=fr_CA.UTF-8
+    lcase LC_MESSAGES "current it_IT lang it region IT preferred it-IT" LANG=de_DE.UTF-8 LC_MESSAGES=it_IT.UTF-8
+    lcase modifier "current sr_RS lang sr region RS preferred sr-RS" LANG=sr_RS.UTF-8@latin
+    lcase "modifier alone" "current de_DE lang de region DE preferred de-DE" LANG=de_DE@euro
+    lcase LANGUAGE "current de_DE lang de region DE preferred pt-BR en" LANG=de_DE.UTF-8 LANGUAGE=pt_BR:en
+    lcase invalid "current en_US_POSIX lang en region US preferred en" 'LANG=!!'
 fi
 
 for o in O0 O2; do

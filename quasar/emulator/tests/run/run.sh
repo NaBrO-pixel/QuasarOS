@@ -441,6 +441,9 @@ for v in "" -chained; do
     expect "files$v" 0 files.want -- "$Q" run "./files$v"
     expect "errors$v" 0 errors.want -- "$Q" run "./errors$v"
     expect "sysinfo$v" 0 "sysinfo$v.want" -- "$Q" run "./sysinfo$v" arg1
+    # The configured macOS version (FOUNDATION.md FD-9): "12.3.1" and its NUL.
+    sed 's/osproductversion needs 5/osproductversion needs 7/' "sysinfo$v.want" >"sysinfo$v-ver.want"
+    expect "sysinfo$v macos.version" 0 "sysinfo$v-ver.want" -- env QUASAR_MACOS_VERSION=12.3.1 "$Q" run "./sysinfo$v" arg1
     expect "threads$v" 0 threads.want -- "$Q" run "./threads$v"
     expect "signals$v" 0 signals.want -- "$Q" run "./signals$v"
     expect "syscalls$v" 0 syscalls.want -- "$Q" run "./syscalls$v"

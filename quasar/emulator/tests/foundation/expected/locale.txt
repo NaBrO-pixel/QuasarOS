@@ -1,0 +1,24 @@
+de-de -> de_DE lang de script (nil) region DE variant (nil) metric 1
+zh-hant-tw -> zh_Hant_TW lang zh script Hant region TW variant (nil) metric 1
+en_US_POSIX -> en_US_POSIX lang en script (nil) region US variant POSIX metric 0
+en_LR -> en_LR lang en script (nil) region LR variant (nil) metric 0
+fr -> fr lang fr script (nil) region (nil) variant (nil) metric 1
+es_419 -> es_419 lang es script (nil) region 419 variant (nil) metric 1
+sr_Latn_RS@calendar=gregorian -> sr_Latn_RS@calendar=gregorian lang sr script Latn region RS variant (nil) metric 1
+not a locale! -> not a locale! lang (nil) script (nil) region (nil) variant (nil) metric 1
+canonical en_US sr_Latn_RS@calendar=gregorian en-US 1x
+components 4 zh Hant TW stroke
+from components zh_Hant_TW@collation=stroke en__POSIX nil 1
+keywords 4 en_US@calendar=gregorian;numbers=latn
+direction 2 1 2
+data . , “” ‘’ gregorian 1
+keys de_DE DE Metric unknown 1
+metric key 1 0
+system '' available 1 en_US_POSIX
+equal 1 0 hash 1 copy 1
+CF 1 ja_JP JP ja bad 1 direction 2
+CF canonical pt_BR same key 1
+nil identifier: NSInvalidArgumentException
+components nil: NSInvalidArgumentException
+from components not a dictionary: NSInvalidArgumentException
+canonical nil: NSInvalidArgumentException

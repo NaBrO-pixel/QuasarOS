@@ -71,9 +71,18 @@ public constexpr u32 NSDATE = 38;
 public constexpr u32 NSCFDATE = 39;
 public constexpr u32 NSTIMEZONE = 40;
 public constexpr u32 NSCFTIMEZONE = 41;
-public constexpr u32 COUNT = 42;
+public constexpr u32 NSCALENDAR = 42;
+public constexpr u32 NSCFCALENDAR = 43;
+public constexpr u32 NSDATECOMPONENTS = 44;
+public constexpr u32 NSDATEINTERVAL = 45;
+public constexpr u32 NSFORMATTER = 46;
+public constexpr u32 NSISO8601DATEFORMATTER = 47;
+public constexpr u32 NSLOCALE = 48;
+public constexpr u32 NSCFLOCALE = 49;
+public constexpr u32 NSPROCESSINFO = 50;
+public constexpr u32 COUNT = 51;
 
-static u64[48] CLASSES = {};
+static u64[COUNT] CLASSES = {};
 
 public u64 cls(u32 id) { unsafe { return CLASSES[usize(id)]; } }
 public void set_cls(u32 id, u64 c) { unsafe { CLASSES[usize(id)] = c; } }

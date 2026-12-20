@@ -53,6 +53,48 @@ static void round_once(int i) {
                [sorted[0] UTF8String], (unsigned long)parts.count, (unsigned long)comps.count, l.UTF8String, m.UTF8String,
                n, h, f, w.UTF8String);
     }
+    // F2: dates, zones, calendars, components, intervals, ISO 8601.
+    NSTimeZone *tz = [NSTimeZone timeZoneWithName:@"Europe/Berlin"];
+    NSDate *when = [NSDate dateWithTimeIntervalSince1970:1711846800 + i];
+    NSCalendar *cal = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
+    cal.timeZone = tz;
+    NSDateComponents *parts2 = [cal components:NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitCalendar |
+                                               NSCalendarUnitTimeZone fromDate:when];
+    NSDate *later = [cal dateByAddingUnit:NSCalendarUnitMonth value:1 toDate:when options:0];
+    NSDateComponents *diff = [cal components:NSCalendarUnitDay fromDate:when toDate:later options:0];
+    NSDateInterval *span = [[NSDateInterval alloc] initWithStartDate:when endDate:later];
+    NSDateInterval *cut = [span intersectionWithDateInterval:[[NSDateInterval alloc] initWithStartDate:when duration:60]];
+    NSISO8601DateFormatter *iso = [NSISO8601DateFormatter new];
+    iso.timeZone = tz;
+    NSString *text = [iso stringFromDate:when];
+    NSDate *parsed = [iso dateFromString:text];
+    NSDate *start = nil;
+    NSTimeInterval len = 0;
+    [cal rangeOfUnit:NSCalendarUnitWeekOfYear startDate:&start interval:&len forDate:when];
+    if (i == 0) {
+        printf("%ld %ld %s %ld %.0f %s %d %.0f %lu\n", (long)parts2.year, (long)parts2.day, parts2.timeZone.name.UTF8String,
+               (long)diff.day, cut.duration, text.UTF8String, [parsed isEqualToDate:when], len,
+               (unsigned long)[cal.monthSymbols count]);
+    }
+    // F2c, F2d: locales and the process.
+    NSLocale *loc = [NSLocale localeWithLocaleIdentifier:@"zh-hant-tw@collation=stroke"];
+    NSDictionary *lc = [NSLocale componentsFromLocaleIdentifier:loc.localeIdentifier];
+    NSString *joined = [NSLocale localeIdentifierFromComponents:lc];
+    NSLocale *cur = NSLocale.currentLocale;
+    NSArray *pref = NSLocale.preferredLanguages;
+    CFLocaleRef cfl = CFLocaleCreate(NULL, CFSTR("de_DE"));
+    NSString *country = [(__bridge NSLocale *)cfl objectForKey:NSLocaleCountryCode];
+    NSProcessInfo *pi = NSProcessInfo.processInfo;
+    NSString *g = pi.globallyUniqueString;
+    NSDictionary *env = pi.environment;
+    NSArray *args = pi.arguments;
+    NSString *ver = pi.operatingSystemVersionString;
+    NSString *pname = pi.processName;
+    if (i == 0) {
+        printf("%s %s %lu %s %d %d %s %d %d %lu %d\n", pname.UTF8String, joined.UTF8String, (unsigned long)lc.count, loc.scriptCode.UTF8String, cur != nil,
+               pref.count > 0, country.UTF8String, g.length > 36, env.count > 0, (unsigned long)args.count, [ver hasPrefix:@"Version "]);
+    }
+    CFRelease(cfl);
 }
 
 int main(int argc, char **argv) {

@@ -16,6 +16,8 @@ import emulator.libraries.cf.charset;
 import emulator.libraries.cf.error;
 import emulator.libraries.cf.date;
 import emulator.libraries.cf.timezone;
+import emulator.libraries.cf.calendar;
+import emulator.libraries.cf.locale;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
 import emulator.objc.fbase;
@@ -29,6 +31,9 @@ import emulator.objc.ftext;
 import emulator.objc.fpath;
 import emulator.objc.fscanner;
 import emulator.objc.fdate;
+import emulator.objc.fcalendar;
+import emulator.objc.flocale;
+import emulator.objc.fprocess;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
 import emulator.objc.nsobject;
@@ -41,7 +46,7 @@ static u64[8] KEEP = {};
 bool bridged_type(u64 t) {
     return t == base.TYPE_STRING || t == base.TYPE_NUMBER || t == base.TYPE_BOOLEAN || t == base.TYPE_NULL ||
            t == base.TYPE_ARRAY || t == base.TYPE_DICTIONARY || t == base.TYPE_DATA ||
-           t == base.TYPE_SET || t == base.TYPE_BAG || t == charset.TYPE || t == error.TYPE || t == date.TYPE || t == timezone.TYPE;
+           t == base.TYPE_SET || t == base.TYPE_BAG || t == charset.TYPE || t == error.TYPE || t == date.TYPE || t == timezone.TYPE || t == calendar.TYPE || t == locale.TYPE;
 }
 
 public void init() {
@@ -78,6 +83,9 @@ public void init() {
     fpath.install();
     fscanner.install();
     fdate.install();
+    fcalendar.install();
+    flocale.install();
+    fprocess.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -101,7 +109,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 31;
+constexpr u32 NCLASSES = 38;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -134,7 +142,14 @@ u32 class_id(u32 i) {
         case 27: return fbase.NSSORTDESCRIPTOR;
         case 28: return fbase.NSSCANNER;
         case 29: return fbase.NSDATE;
-        default: return fbase.NSTIMEZONE;
+        case 30: return fbase.NSTIMEZONE;
+        case 31: return fbase.NSCALENDAR;
+        case 32: return fbase.NSDATECOMPONENTS;
+        case 33: return fbase.NSDATEINTERVAL;
+        case 34: return fbase.NSFORMATTER;
+        case 35: return fbase.NSISO8601DATEFORMATTER;
+        case 36: return fbase.NSLOCALE;
+        default: return fbase.NSPROCESSINFO;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -169,7 +184,14 @@ str<'static> class_symbol(u32 i) {
         case 27: return "_OBJC_CLASS_$_NSSortDescriptor";
         case 28: return "_OBJC_CLASS_$_NSScanner";
         case 29: return "_OBJC_CLASS_$_NSDate";
-        default: return "_OBJC_CLASS_$_NSTimeZone";
+        case 30: return "_OBJC_CLASS_$_NSTimeZone";
+        case 31: return "_OBJC_CLASS_$_NSCalendar";
+        case 32: return "_OBJC_CLASS_$_NSDateComponents";
+        case 33: return "_OBJC_CLASS_$_NSDateInterval";
+        case 34: return "_OBJC_CLASS_$_NSFormatter";
+        case 35: return "_OBJC_CLASS_$_NSISO8601DateFormatter";
+        case 36: return "_OBJC_CLASS_$_NSLocale";
+        default: return "_OBJC_CLASS_$_NSProcessInfo";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -204,7 +226,14 @@ str<'static> meta_symbol(u32 i) {
         case 27: return "_OBJC_METACLASS_$_NSSortDescriptor";
         case 28: return "_OBJC_METACLASS_$_NSScanner";
         case 29: return "_OBJC_METACLASS_$_NSDate";
-        default: return "_OBJC_METACLASS_$_NSTimeZone";
+        case 30: return "_OBJC_METACLASS_$_NSTimeZone";
+        case 31: return "_OBJC_METACLASS_$_NSCalendar";
+        case 32: return "_OBJC_METACLASS_$_NSDateComponents";
+        case 33: return "_OBJC_METACLASS_$_NSDateInterval";
+        case 34: return "_OBJC_METACLASS_$_NSFormatter";
+        case 35: return "_OBJC_METACLASS_$_NSISO8601DateFormatter";
+        case 36: return "_OBJC_METACLASS_$_NSLocale";
+        default: return "_OBJC_METACLASS_$_NSProcessInfo";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -218,8 +247,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 67;
-constexpr u32 EHTYPE = 66;
+public constexpr u32 COUNT = 81;
+constexpr u32 EHTYPE = 80;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.

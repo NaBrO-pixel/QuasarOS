@@ -21,6 +21,7 @@ import emulator.loader.launch;
 import emulator.loader.registry;
 import emulator.system.dirs;
 import emulator.system.mapfile;
+import emulator.runtime.sysinfo;
 import alloc.vec.{Vec};
 import std.heap.{Heap};
 import emulator.buildinfo;
@@ -146,6 +147,9 @@ result<void, error.Error> load(const Options& o, config.Config& c) {
     if (nonempty(host.env("QUASAR_LOG")) is some(v)) {
         if (config.set_level(c, v, config.Source.Environment) is err(e)) return err(e);
     }
+    if (nonempty(host.env("QUASAR_MACOS_VERSION")) is some(v)) {
+        if (config.set_macos_version(c, v) is err(e)) return err(e);
+    }
     if (o->level is some(v)) {
         if (config.set_level(c, v, config.Source.CommandLine) is err(e)) return err(e);
     }
@@ -229,6 +233,7 @@ void cmd_config(const config.Config& c) {
     } else {
         io.println("applications = {}    # {}", c->applications.as_str(), config.source_name(c->applications_from));
     }
+    io.println("macos.version = {}    # {}", c->macos_version.as_str(), config.source_name(c->macos_version_from));
 }
 
 // The arguments of `inspect`, from argv index first on.
@@ -421,6 +426,7 @@ i32 run() {
         inspect.Options io2 = io_opts.unwrap();
         return inspect.run(&io2);
     }
+    sysinfo.set_product_version(c.macos_version.as_str());
     if (text.equals(cmd, "run")) return cmd_run(o.command + 1);
     if (text.equals(cmd, "deps")) return cmd_deps(o.command + 1);
     if (text.equals(cmd, "list")) return cmd_list(&c, o.command + 1);

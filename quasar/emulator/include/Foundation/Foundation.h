@@ -32,6 +32,12 @@
 #include <Foundation/NSScanner.h>
 #include <Foundation/NSDate.h>
 #include <Foundation/NSTimeZone.h>
+#include <Foundation/NSCalendar.h>
+#include <Foundation/NSDateInterval.h>
+#include <Foundation/NSFormatter.h>
+#include <Foundation/NSISO8601DateFormatter.h>
+#include <Foundation/NSLocale.h>
+#include <Foundation/NSProcessInfo.h>
 #include <Foundation/NSData.h>
 #include <Foundation/NSException.h>
 #include <Foundation/NSAutoreleasePool.h>
@@ -66,6 +72,25 @@ extern const CFStringRef NSURLErrorKey;
 extern const CFStringRef NSFilePathErrorKey;
 extern const CFStringRef NSDebugDescriptionErrorKey;
 extern const CFStringRef NSLocalizedFailureErrorKey;
+/* NSCalendar's identifiers and NSLocale's keys (NSCalendar.h and
+ * NSLocale.h declare them for Objective-C). */
+extern const CFStringRef NSCalendarIdentifierGregorian;
+extern const CFStringRef NSCalendarIdentifierISO8601;
+extern const CFStringRef NSLocaleIdentifier;
+extern const CFStringRef NSLocaleLanguageCode;
+extern const CFStringRef NSLocaleCountryCode;
+extern const CFStringRef NSLocaleScriptCode;
+extern const CFStringRef NSLocaleVariantCode;
+extern const CFStringRef NSLocaleCalendarIdentifier;
+extern const CFStringRef NSLocaleCalendar;
+extern const CFStringRef NSLocaleDecimalSeparator;
+extern const CFStringRef NSLocaleGroupingSeparator;
+extern const CFStringRef NSLocaleUsesMetricSystem;
+extern const CFStringRef NSLocaleMeasurementSystem;
+extern const CFStringRef NSLocaleQuotationBeginDelimiterKey;
+extern const CFStringRef NSLocaleQuotationEndDelimiterKey;
+extern const CFStringRef NSLocaleAlternateQuotationBeginDelimiterKey;
+extern const CFStringRef NSLocaleAlternateQuotationEndDelimiterKey;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);

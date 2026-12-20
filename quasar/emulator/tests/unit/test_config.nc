@@ -58,6 +58,26 @@ int main(void) {
     rejects("prefix = rel/dir", "t.conf:1: prefix must be an absolute path");
     rejects("guest.arch = arm64", "t.conf:1: guest.arch 'arm64' is not supported (only x86_64)");
 
+    // macos.version (FOUNDATION.md FD-9): 11.6 by default, MAJOR.MINOR[.PATCH].
+    config.Config mv = config.defaults(none, some("/h"));
+    check.str_eq(mv.macos_version.as_str(), "11.6", "macos.version defaults to 11.6");
+    check.that(mv.macos_version_from == config.Source.Default, "macos.version source: default");
+    check.that(config.apply_text(&mut mv, "macos.version = 12.3.1", "t.conf").is_ok(), "macos.version accepted");
+    check.str_eq(mv.macos_version.as_str(), "12.3.1", "macos.version applied");
+    check.that(mv.macos_version_from == config.Source.File, "macos.version source: file");
+    check.that(config.set_macos_version(&mut mv, "13.0").is_ok() && mv.macos_version_from == config.Source.Environment, "QUASAR_MACOS_VERSION");
+    check.that(config.set_macos_version(&mut mv, "13").is_err(), "QUASAR_MACOS_VERSION without a minor version refused");
+    str[11] malformed = {"13", "9.0", "100.0", "11.6.1.2", "11.06", "11..6", "11.6.", ".11.6", "11.6a", "011.6", "11.100"};
+    bool all = true;
+    for (usize i = 0; i < 11; i++) {
+        if (config.valid_macos_version(malformed[i])) all = false;
+    }
+    check.that(all, "malformed macOS versions are refused");
+    check.that(config.valid_macos_version("10.15") && config.valid_macos_version("99.99.99") && config.valid_macos_version("11.0.0"),
+               "well-formed macOS versions are accepted");
+    rejects("macos.version = 13", "t.conf:1: macos.version '13' is not a version such as 11.6 or 12.0.1");
+    rejects("macos.version = 12.0\nmacos.version = 12.1", "t.conf:2: duplicate key 'macos.version'");
+
     config.Config m = config.defaults(none, some("/h"));
     auto missing = config.load_file(&mut m, "/nonexistent/quasar.conf", false);
     check.that(missing.is_ok() && !missing.unwrap() && m.file.is_empty(), "missing optional file is skipped");

@@ -1,0 +1,91 @@
+ny before: era 1 2024-03-10 01:59:59 ns 0 wd 1 ord 2 q 1 wom 3 woy 11 yfw 2024 doy 70
+ny after: era 1 2024-03-10 03:00:00 ns 0 wd 1 ord 2 q 1 wom 3 woy 11 yfw 2024 doy 70
+berlin: era 1 2024-03-31 03:00:00 ns 250000000 wd 1 ord 5 q 1 wom 6 woy 14 yfw 2024 doy 91
+berlin 2021-01-01: era 1 2021-01-01 01:00:00 ns 0 wd 6 ord 1 q 1 wom 1 woy 1 yfw 2021 doy 1
+berlin 2024-12-30: era 1 2024-12-30 00:00:00 ns 0 wd 2 ord 5 q 4 wom 5 woy 1 yfw 2025 doy 365
+iso first 2 min 4
+iso 2021-01-01: era 1 2021-01-01 01:00:00 ns 0 wd 6 ord 1 q 1 wom 0 woy 53 yfw 2020 doy 1
+iso 2024-12-30: era 1 2024-12-30 00:00:00 ns 0 wd 2 ord 5 q 4 wom 5 woy 1 yfw 2025 doy 365
+utc julian: era 1 1582-10-04 00:00:00 ns 0 wd 5 ord 1 q 4 wom 1 woy 40 yfw 1582 doy 277
+utc 1 BC: era 0 0001-12-31 00:00:00 ns 0 wd 6 ord 5 q 4 wom 5 woy 1 yfw 1 doy 366
+component hour 3
+in zone 06:30 Asia/Kolkata gregorian
+unset day 1 hour 1
+compose 1719828000
+skipped 02:30 1711848600
+repeated 02:30 1729989000
+lenient month 14 day 0 1706655600
+lenient hour 25 1704153600
+second tuesday 1731366000
+last friday 1708642800
+iso 2020-W53 friday 1609459200
+1 BC dec 31 -62135856000
+era date 1709247599
+setting hour 1711848600
+setting hour 24 nil 1
+start of day 1711839600
+start of skipped midnight 1541300400
+valid 1 date 1709161200 invalid 0
+huge nil 1
+jan 31 2024 + 1 month 1709164800
+jan 31 2023 + 1 month 1677542400
+mar 31 2024 - 1 month 1709164800
+feb 29 2024 + 1 year 1740700800
+feb 29 2024 + 4 years 1835395200
+dec 15 2024 + 1 quarter 1741996800
+berlin +1 day 1711879200
+berlin +24 hours 1711882800
+berlin +1 week 1712397600
+repeated +1 hour 1729992600
+components added 1709254800.5
+1582-10-04 + 1 day 1582-10-15
+jan 31 to mar 1: 0y 1m 1d 0h
+2000-02-29 to 2024-02-28T01:02:03: 23y 11m 30d 1h 2min 3s
+backwards: -23y -11m -28d
+dst day: 1d 0h
+dst hours: 23
+weeks: 4w 2d
+nanoseconds: 1s 250000000ns
+days in feb 2024 1 29 feb 1900 1 28 year 366 weeks of month 1 5 weeks of year 1 52 unsupported 1
+ordinality day/year 366 weekday/week 3 week/year 1 hour/day 1
+day unit 1 1711839600 82800 week 1711839600 601200 month 1709247600 2674800 week of a wednesday 1711839600
+same day 1 0 0 weekend 1 0 today 1
+compare month -1 day -1 equal year 1
+iso weekday/week 2
+symbols Sunday Dec BC AM S
+CF calendar 1 gregorian first 1 min 1
+CF zone Europe/Berlin first 2 min 1 range 1 29 unsupported -1 ordinal 60
+CF unknown 1 iso 1
+copy equal 1 current gregorian
+interval end 1500 duration 800
+intersection 1200 300 touching 1 0 apart 0 nil 1
+contains 1 1 0
+compare -1 1 0 equal 1 hash 1
+iso options 1907 zone GMT
+iso 2024-03-31T01:00:00Z
+iso ny 2024-03-30T21:00:00-04:00
+iso fraction 2024-03-30T21:00:00.125-04:00
+iso nil zone GMT
+iso week 2020-W53-5 2025-W01-1
+iso ordinal 2024366
+iso space 1970-01-01 05:30:00+05:30
+iso basic time 053000+0530
+iso class 1969-12-31T20:29:59-03:30
+parse 2024-03-31T01:00:00Z 1711846800
+parse 2024-03-31T03:00:00+02:00 1711846800
+parse 2024-03-30T21:00:00-0400 1711846800
+parse 1969-12-31T23:59:59Z -1
+parse refused 9 of 9
+parse fraction 1711846800.125 no fraction nil 1 empty fraction nil 1
+parse week 1609459200
+round trips 1 object value 1970-01-01T00:00:00Z 1
+unknown identifier nil 1
+components nil date: NSInvalidArgumentException
+from components nil: NSInvalidArgumentException
+adding to nil: NSInvalidArgumentException
+time zone not a zone: NSInvalidArgumentException
+negative duration: NSInvalidArgumentException
+end before start: NSInvalidArgumentException
+interval nil: NSInvalidArgumentException
+format nil: NSInvalidArgumentException
+parse nil: NSInvalidArgumentException

@@ -21,7 +21,39 @@ extern "C" {
 
 public str<'static> SYSNAME() { return "Darwin"; }
 public str<'static> RELEASE() { return "20.6.0"; }
-public str<'static> PRODUCT_VERSION() { return "11.6"; }
+// The macOS version programs see (kern.osproductversion, NSProcessInfo):
+// "11.6" unless the configuration's macos.version sets another
+// (docs/FOUNDATION.md FD-9; the CLI checks the form).
+static u8[16] PRODUCT = {'1', '1', '.', '6', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static usize PRODUCT_LEN = 4;
+public void set_product_version(str v) {
+    if (v.len == 0 || v.len > 15) return;
+    unsafe {
+        for (usize i = 0; i < v.len; i++) PRODUCT[i] = v[i];
+        PRODUCT[v.len] = 0;
+        PRODUCT_LEN = v.len;
+    }
+}
+public str<'static> PRODUCT_VERSION() { unsafe { str<'static> s = &PRODUCT; return s.sub(0, PRODUCT_LEN); } }
+// The version's three numbers (a missing patch is 0).
+public struct OsVersion {
+    public i64 major;
+    public i64 minor;
+    public i64 patch;
+}
+public OsVersion product_numbers() {
+    str<'static> v = PRODUCT_VERSION();
+    i64[3] n = {0, 0, 0};
+    usize k = 0;
+    for (usize i = 0; i < v.len; i++) {
+        if (v[i] == '.') {
+            if (k < 2) k++;
+        } else {
+            n[k] = n[k] * 10 + i64(v[i] - '0');
+        }
+    }
+    return OsVersion{.major = n[0], .minor = n[1], .patch = n[2]};
+}
 public str<'static> VERSION() { return "Darwin Kernel Version 20.6.0 (Quasar compatibility runtime)"; }
 public str<'static> MACHINE() { return "x86_64"; }
 
@@ -46,6 +78,18 @@ public void set_process(i32 argc, u64 argv, str exe) {
         if (argc > 0 && argv != 0) PROGNAME = basename_of(*ptr_from_addr::<u64>(usize(argv)));
     }
 }
+
+// The guest's argument count and vector (as _NSGetArgc/_NSGetArgv give).
+public i32 argc() { unsafe { return ARGC; } }
+public u64 argv() { unsafe { return ARGV; } }
+// The live environment vector (glibc's environ).
+public u64 environment() {
+    u64 p = quasar_NSGetEnviron();
+    if (p == 0) return 0;
+    unsafe { return *ptr_from_addr::<u64>(usize(p)); }
+}
+public u64 memory_bytes() { return memory(); }
+public u64 cpu_count() { return cpus(); }
 
 public str<'static> exe_path() { unsafe { str<'static> s = &EXE_PATH; return s.sub(0, EXE_LEN); } }
 
