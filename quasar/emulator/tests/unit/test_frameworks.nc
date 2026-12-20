@@ -31,12 +31,15 @@ import emulator.libraries.cf.timezone;
 import emulator.libraries.cf.calendar;
 import emulator.libraries.cf.locale;
 import emulator.libraries.cf.url;
+import emulator.libraries.cf.plist as cfplist;
+import emulator.libraries.cf.array;
+import emulator.support.plist;
 import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 318, "CoreFoundation: 318 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 156, "Foundation: 156 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 334, "CoreFoundation: 334 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 158, "Foundation: 158 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -882,6 +885,104 @@ void test_url() {
     object.release(d);
 }
 
+
+slice<const u8> bytes_of(str<'static> t) { unsafe { return slice_from_raw(t.as_ptr(), t.len); } }
+// The value for key in CF dictionary d.
+u64 get(u64 d, str<'static> key) {
+    u64 k = string.from_str(key);
+    u64 v = dictionary.quasar_CFDictionaryGetValue(d, k);
+    object.release(k);
+    return v;
+}
+bool utf8_is(u64 s, str want) {
+    if (s == 0 || !string.is_string(s)) return false;
+    buf.Buf b = buf.make();
+    string.utf8(s, &mut b);
+    bool r = base.same(buf.view(&b), want);
+    buf.release(&mut b);
+    return r;
+}
+bool refused(str<'static> t) {
+    plist.Doc d = plist.read_xml(bytes_of(t));
+    return !d.ok && d.error.len > 0;
+}
+
+void test_plist() {
+    str<'static> doc = "\xef\xbb\xbf<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<!-- a comment -->\n<plist version=\"1.0\">\n<dict>\n  <key>Name</key><string>a &lt;b&gt; &amp; &quot;c&quot; &apos;d&apos; &#65;&#x42;&#233;&#x1F600;</string>\n  <key>Cdata</key><string><![CDATA[x<y>&z]]> tail</string>\n  <key>Int</key><integer> -42 </integer>\n  <key>Hex</key><integer>0x1F</integer>\n  <key>Max</key><integer>9223372036854775807</integer>\n  <key>Min</key><integer>-9223372036854775808</integer>\n  <key>Big</key><integer>18446744073709551615</integer>\n  <key>Real</key><real>-2.5e3</real>\n  <key>Inf</key><real>-inf</real>\n  <key>T</key><true/>\n  <key>F</key><false></false>\n  <key>Epoch</key><date>2001-01-01T00:00:00Z</date>\n  <key>Unix</key><date>1970-01-01T00:00:00Z</date>\n  <key>Leap</key><date>2024-02-29T12:30:45Z</date>\n  <key>Blob</key><data>\n  aGVs\n  bG8=\n  </data>\n  <key>List</key><array><string>one</string><integer>2</integer><array/><dict/></array>\n  <key>Empty</key><string/>\n  <key>Dup</key><string>first</string>\n  <key>Dup</key><string>second</string>\n  <key/><string>empty key</string>\n</dict>\n</plist>\n";
+    plist.Doc d = plist.read_xml(bytes_of(doc));
+    check.that(d.ok, "plist: a document with every type reads");
+    check.that(plist.kind(&d, d.root) == plist.T_DICT && plist.count(&d, d.root) == 20, "plist: the top dictionary has 20 pairs");
+    str<'static> why = "";
+    usize at = 0;
+    u64 v = cfplist.from_xml(bytes_of(doc), &mut why, &mut at);
+    check.that(v != 0 && base.type_of(v) == base.TYPE_DICTIONARY && dictionary.count(v) == 19, "plist: as CF, a repeated key keeps one entry");
+    check.that(utf8_is(get(v, "Name"), "a <b> & \"c\" 'd' AB\xc3\xa9\xf0\x9f\x98\x80"), "plist: entities and character references");
+    check.that(utf8_is(get(v, "Cdata"), "x<y>&z tail"), "plist: CDATA");
+    check.that(number.int_value(get(v, "Int")) == -42 && number.int_value(get(v, "Hex")) == 31, "plist: integers with spaces, signs and hex");
+    check.that(number.int_value(get(v, "Max")) == 9223372036854775807 && number.int_value(get(v, "Min")) == -9223372036854775807 - 1,
+               "plist: the 64-bit limits");
+    check.that(number.is_float(get(v, "Big")) && number.float_value(get(v, "Big")) > 1.8e19, "plist: an unsigned value above i64 as a double");
+    check.that(number.float_value(get(v, "Real")) == -2500.0 && number.float_value(get(v, "Inf")) < -1.0e308, "plist: reals");
+    check.that(get(v, "T") == number.true_obj() && get(v, "F") == number.false_obj(), "plist: booleans");
+    check.that(date.time(get(v, "Epoch")) == 0.0 && date.time(get(v, "Unix")) == -978307200.0 &&
+               date.time(get(v, "Leap")) == 730902645.0, "plist: dates");
+    u64 blob = get(v, "Blob");
+    check.that(cfdata.length(blob) == 5 && base.load8(cfdata.bytes(blob)) == u8('h') && base.load8(cfdata.bytes(blob) + 4) == u8('o'),
+               "plist: base64 data with line breaks");
+    u64 list = get(v, "List");
+    check.that(array.count(list) == 4 && utf8_is(array.value(list, 0), "one") && array.count(array.value(list, 2)) == 0 &&
+               dictionary.count(array.value(list, 3)) == 0, "plist: arrays and empty containers");
+    check.that(utf8_is(get(v, "Empty"), "") && utf8_is(get(v, "Dup"), "second") && utf8_is(get(v, ""), "empty key"),
+               "plist: empty strings, the last of a repeated key, an empty key");
+    if (v != 0) object.release(v);
+
+    // A plain top-level value.
+    plist.Doc one = plist.read_xml(bytes_of("<plist><integer>7</integer></plist>"));
+    check.that(one.ok && plist.kind(&one, one.root) == plist.T_INTEGER && plist.integer(&one, one.root) == 7, "plist: a top-level integer");
+
+    // Malformed and hostile documents are refused with a reason.
+    str<'static>[34] bad = {
+        "", "<dict></dict>", "bplist00", "<plist></plist>", "<plist><dict></plist>", "<plist><string>x</plist>",
+        "<plist><string>a</string></plist> trailing", "<plist><dict><string>v</string></dict></plist>",
+        "<plist><dict><key>k</key></dict></plist>", "<plist><dict><key>k</key><key>j</key></dict></plist>",
+        "<plist><array><key>k</key></array></plist>", "<plist><integer>12x</integer></plist>", "<plist><integer></integer></plist>",
+        "<plist><integer>18446744073709551616</integer></plist>", "<plist><integer>-9223372036854775809</integer></plist>",
+        "<plist><real>1.2.3</real></plist>", "<plist><real>e5</real></plist>", "<plist><date>2001-02-29T00:00:00Z</date></plist>",
+        "<plist><date>2001-01-01 00:00:00</date></plist>", "<plist><data>a$==</data></plist>", "<plist><data>aGVsbG8=x</data></plist>",
+        "<plist><string>&bogus;</string></plist>", "<plist><string>&#0;</string></plist>", "<plist><string>&#xD800;</string></plist>",
+        "<plist><string>&#x110000;</string></plist>", "<plist><string>a & b</string></plist>", "<plist><unknown/></plist>",
+        "<plist><string><![CDATA[x</string></plist>", "<!DOCTYPE x [<!ENTITY e \"y\">]><plist><string>&e;</string></plist>",
+        "<plist><!-- open <string/></plist>", "<plist><string>a</strin></plist>", "<plist><true>x</true></plist>",
+        "<plist><data>a</data></plist>", "<plist><string>a</strinG></plist>"};
+    u32 accepted = 0;
+    for (usize i = 0; i < 34; i++) {
+        if (!refused(bad[i])) accepted++;
+    }
+    check.that(accepted == 0, "plist: 34 malformed documents are refused");
+    plist.Doc located = plist.read_xml(bytes_of("<plist>\n<dict>\n<key>k</key>\n<integer>z</integer>\n</dict></plist>"));
+    check.that(!located.ok && located.error_at == 28 && base.same(located.error, "a malformed <integer>"), "plist: the error names the place");
+
+    // Nesting: 200 levels read, 300 are refused (no unbounded recursion).
+    buf.Buf deep = buf.make();
+    buf.text(&mut deep, "<plist>");
+    for (u32 i = 0; i < 200; i++) buf.text(&mut deep, "<array>");
+    for (u32 i = 0; i < 200; i++) buf.text(&mut deep, "</array>");
+    buf.text(&mut deep, "</plist>");
+    plist.Doc ok200 = plist.read_xml(bytes_of(buf.view(&deep)));
+    deep.len = 0;
+    buf.text(&mut deep, "<plist>");
+    for (u32 i = 0; i < 300; i++) buf.text(&mut deep, "<array>");
+    for (u32 i = 0; i < 300; i++) buf.text(&mut deep, "</array>");
+    buf.text(&mut deep, "</plist>");
+    plist.Doc bad300 = plist.read_xml(bytes_of(buf.view(&deep)));
+    check.that(ok200.ok && !bad300.ok && base.same(bad300.error, "nesting deeper than 256"), "plist: nesting is limited to 256");
+    buf.release(&mut deep);
+
+    // Strings must be UTF-8 for CF.
+    u64 latin = cfplist.from_xml(bytes_of("<plist><string>\xe9</string></plist>"), &mut why, &mut at);
+    check.that(latin == 0 && base.same(why, "a string that is not UTF-8"), "plist: a string that is not UTF-8 gives no object");
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -896,5 +997,6 @@ i32 main() {
     test_calendar();
     test_locale();
     test_url();
+    test_plist();
     return check.finish("test_frameworks");
 }

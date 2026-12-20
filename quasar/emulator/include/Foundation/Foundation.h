@@ -39,6 +39,7 @@
 #include <Foundation/NSLocale.h>
 #include <Foundation/NSProcessInfo.h>
 #include <Foundation/NSURL.h>
+#include <Foundation/NSBundle.h>
 #include <Foundation/NSData.h>
 #include <Foundation/NSException.h>
 #include <Foundation/NSAutoreleasePool.h>

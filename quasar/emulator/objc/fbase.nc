@@ -87,7 +87,8 @@ public constexpr u32 NSURLQUERYITEM = 54;
 public constexpr u32 NSFILEMANAGER = 55;
 public constexpr u32 NSDIRECTORYENUMERATOR = 56;
 public constexpr u32 NSFILEHANDLE = 57;
-public constexpr u32 COUNT = 58;
+public constexpr u32 NSBUNDLE = 58;
+public constexpr u32 COUNT = 59;
 
 static u64[COUNT] CLASSES = {};
 

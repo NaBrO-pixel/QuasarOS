@@ -1,0 +1,3 @@
+bare info 0 id (nil)
+bare path 1 exe bundle-bare
+bare resources 1 resource neighbour.txt

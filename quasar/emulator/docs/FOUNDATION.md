@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3a done** (FD-4, URLs); **F3b done** (files); F3c next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); F4 next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -180,6 +180,16 @@ it, and `loader/bundle.nc`'s ad-hoc reader goes, which also lets bundles
 with a binary `Info.plist` run. Hostile input is the norm (application
 bundles are downloaded), so the module gets the mutation and memcheck runs
 of VALIDATION.md, as the Mach-O reader did.
+
+*Amended in F3c (2026-12-20):* F3's `NSBundle.infoDictionary` needs a
+whole Info.plist as objects, which F4's module was planned to provide.
+Alternatives: (a) an ad-hoc Info.plist reader in CFBundle, replaced in
+F4 (work thrown away, and a second parser of hostile input); (b) leave
+`infoDictionary` out of F3 (F3's own test asks for Info.plist values);
+(c) write the XML reading half of `support/plist.nc` in F3c, and the
+rest (binary, writing, the ASCII format, switching the loader) in F4.
+Chosen: (c). It is the module FD-7 describes, so nothing is redone; F4
+keeps everything else.
 
 **FD-8. Keyed archives.** `NSKeyedArchiver` writes a binary property list
 with `$archiver`, `$version`, `$objects` and `$top`, as its public
@@ -904,3 +914,69 @@ results, mutants, measurements, differences from macOS.
   got a test and is caught. Not covered by a mutant: copying across
   file systems (the `EXDEV` fallback), which the test machine cannot
   arrange.
+
+**F3c, bundles (2026-12-20).**
+- `support/plist.nc` (FD-7, amended): the XML half of the property-list
+  module, pure NovaC: the plist DTD's elements, the five predefined
+  entities and character references (not NUL or surrogates), CDATA,
+  comments, the XML declaration and a DOCTYPE without an internal subset
+  (one with "[" is refused, so no entity can be declared), a byte order
+  mark; integers in decimal or "0x" hex, signed 64-bit or unsigned above
+  it; reals as strtod reads them (with "nan", "inf"); dates in the DTD's
+  one form; base64 data with white space. Nesting stops at 256 levels.
+  Every error has a reason and a byte offset. `libraries/cf/plist.nc`
+  turns the tree into CF objects (a repeated key keeps its last value; an
+  unsigned value above i64's range becomes a double, where CF keeps a
+  128-bit number).
+- `libraries/cf/bundle.nc`: `CFBundle` (16 functions): the main bundle
+  (X.app for a program in X.app/Contents/MacOS with
+  X.app/Contents/Info.plist, else the program's directory, as on
+  macOS), bundles for other directories (application-style, flat, or a
+  plain directory with an empty dictionary), one bundle per directory,
+  the information dictionary (an Info.plist that does not read, or
+  whose top level is not a dictionary, gives an empty dictionary and a
+  warning naming the file, the reason and the byte), identifiers and
+  lookup by identifier among the bundles made so far, the resources and
+  executable URLs, resources by name, type and subdirectory (then
+  Base.lproj, then the development region's .lproj), resources of a
+  type, localizations. Code loading is not supported.
+- `objc/fbundle.nc`: `NSBundle` (not bridged, as on macOS) over it:
+  `mainBundle`, `bundleWithPath:`/`URL:`/`Identifier:`, `initWithPath:`,
+  the paths and URLs, `infoDictionary`, `objectForInfoDictionaryKey:`,
+  `pathForResource:ofType:(inDirectory:)`,
+  `URLForResource:withExtension:(subdirectory:)`, the plural forms,
+  `localizations`, `developmentLocalization`, `preferredLocalizations`
+  (the development region; the user's languages are not consulted), and
+  `load`/`isLoaded` (YES only for the main bundle). Headers `CFBundle.h`,
+  `NSBundle.h`.
+- Tests: `test_frameworks`: a document with every type, entity and
+  CDATA, the 64-bit limits, dates, base64, empty containers, a repeated
+  key; 34 malformed or hostile documents refused (including an entity
+  declared in a DOCTYPE, an unterminated CDATA, nesting of 300 levels);
+  the error's offset. `tests/foundation`: `bundle.m` built twice
+  (macOS 11 at -O2, and -O0) and run as `BundleTest.app` through
+  `quasar open` with a configured applications directory (Info.plist
+  values of each type, resources, other bundles beside it, a malformed
+  Info.plist and one that is an array, each with its warning, a missing
+  executable, a missing directory and a file as a bundle (nil)), and run
+  outside any bundle with `quasar run`.
+- Differences, recorded: the information dictionary does not get the
+  keys CF adds (`CFBundleInfoPlistURL`, `CFBundleNumericVersion`);
+  binary Info.plist files are F4's (until then an empty dictionary and a
+  warning); bundles are found by identifier only among those already
+  made; a program's main bundle is computed from its path when
+  CoreFoundation starts.
+- Counts: 334 CoreFoundation and 158 Foundation symbols (942 in all);
+  45 exported Foundation classes.
+- Mutants: 26, all caught: 18 in the reader (the nesting limit,
+  entities, CDATA, character references to surrogates and in hex, the
+  64-bit limits and the unsigned flag, reals without digits, leap days,
+  the date epoch, base64 after padding and with leftover bits, a DOCTYPE
+  internal subset, end tags with another name, content after </plist>,
+  keys outside dictionaries and values without keys) and 8 in bundles
+  (the resources directory, finding X.app from its program, Base.lproj,
+  leaving Base out of the localizations, one bundle per directory, a
+  missing executable, the type filter, a top level that is not a
+  dictionary). Before running them, four tests were added for mutants
+  the first tests would have missed (base64 with leftover bits, an end
+  tag of the same length, a missing executable, an array Info.plist).

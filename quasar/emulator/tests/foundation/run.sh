@@ -140,6 +140,103 @@ else
     echo "SKIP: the system zone cases need tzdata"
 fi
 
+# Bundles (bundle.m, F3c): BundleTest.app, installed in an applications
+# directory and run through `quasar open`, reads its Info.plist (every
+# value type), its resources (in subdirectories, Base.lproj and en.lproj)
+# and bundles beside it (a flat one, one whose Info.plist is malformed,
+# a plain directory); the same program run outside a bundle has its
+# directory as the main bundle.
+for v in 11 O0; do
+    case $v in
+    11) build "bundle-$v" -target x86_64-apple-macos11 -O2 $ARC "$P/bundle.m" ;;
+    O0) build "bundle-$v" -O0 $ARC "$P/bundle.m" ;;
+    esac
+    [ -x "bundle-$v" ] || continue
+    A=$W/bapps-$v
+    R=$A/BundleTest.app/Contents/Resources
+    mkdir -p "$A/BundleTest.app/Contents/MacOS" "$R/sub dir" "$R/Base.lproj" "$R/en.lproj" "$R/de.lproj" \
+        "$A/others/Flat.bundle" "$A/others/Broken.app/Contents" "$W/bare-$v"
+    cp "bundle-$v" "$A/BundleTest.app/Contents/MacOS/BundleTest"
+    cat >"$A/BundleTest.app/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>BundleTest</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.quasar.bundletest</string>
+	<key>CFBundleName</key>
+	<string>Bundle Test</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.2</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>Escaped</key>
+	<string>&lt;tag&gt; &amp; more</string>
+	<key>Cdata</key>
+	<string><![CDATA[<raw>]]></string>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Negative</key>
+	<integer>-7</integer>
+	<key>Hex</key>
+	<integer>0xff</integer>
+	<key>Ratio</key>
+	<real>0.125</real>
+	<key>Yes</key>
+	<true/>
+	<key>No</key>
+	<false/>
+	<key>When</key>
+	<date>2020-01-01T00:00:00Z</date>
+	<key>Blob</key>
+	<data>aGkgdGhlcmU=</data>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<string>b</string>
+		<string>c</string>
+	</array>
+	<key>Nested</key>
+	<dict>
+		<key>Inner</key>
+		<array><string>deep value</string></array>
+	</dict>
+	<key>EmptyArray</key>
+	<array/>
+	<key>EmptyDict</key>
+	<dict/>
+	<key>EmptyString</key>
+	<string/>
+</dict>
+</plist>
+PLIST
+    printf 'hello bundle' >"$R/greeting.txt"
+    printf 'x' >"$R/other.txt"
+    printf 'deep' >"$R/sub dir/deep.txt"
+    printf '"k" = "v";\n' >"$R/Base.lproj/Main.strings"
+    printf 'en' >"$R/en.lproj/only-en.txt"
+    printf '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.quasar.flat</string><key>CFBundleExecutable</key><string>nothing</string></dict></plist>\n' \
+        >"$A/others/Flat.bundle/Info.plist"
+    printf 'inside' >"$A/others/Flat.bundle/inside.txt"
+    printf '<plist><dict><key>CFBundleIdentifier</key></dict></plist>\n' >"$A/others/Broken.app/Contents/Info.plist"
+    mkdir -p "$A/others/Array.bundle"
+    printf '<plist><array><string>x</string></array></plist>\n' >"$A/others/Array.bundle/Info.plist"
+    printf 'applications = %s\n' "$A" >"$W/bapps-$v.conf"
+    expect "bundle-$v app" 0 "$E/bundle-app.txt" -- env QUASAR_CONFIG="$W/bapps-$v.conf" "$Q" open BundleTest app
+    if grep -q 'Broken.app/Contents/Info.plist: ignored (a <key> without a value at byte' err.txt; then ok; else
+        bad "bundle-$v: no warning for the malformed Info.plist"
+        sed 's/^/  | /' err.txt | head -5
+    fi
+    if grep -q 'Array.bundle/Info.plist: ignored (the top level is not a dictionary' err.txt; then ok; else bad "bundle-$v: no warning for an Info.plist that is not a dictionary"; fi
+    cp "bundle-$v" "$W/bare-$v/bundle-bare"
+    printf 'n' >"$W/bare-$v/neighbour.txt"
+    expect "bundle-$v bare" 0 "$E/bundle-bare.txt" -- "$Q" run "$W/bare-$v/bundle-bare"
+done
+
 # NSProcessInfo (process.m): arguments and environment as given, the
 # host's name, CPUs, memory and uptime as the host reports them, and the
 # macOS version from the configuration (default 11.6; QUASAR_MACOS_VERSION

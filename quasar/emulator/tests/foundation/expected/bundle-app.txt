@@ -1,0 +1,32 @@
+same 1 path BundleTest.app
+id org.quasar.bundletest exe Contents/MacOS/BundleTest
+resources BundleTest.app/Contents/Resources url 1
+name Bundle Test version 1.2
+escaped <tag> & more cdata <raw>
+integer 42 negative -7 hex 255 real 0.125
+true 1 false 0 bool class 1
+date 1577836800 data 8 hi there
+array a,b,c nested deep value empty 0 0
+empty string '' missing (nil)
+dev en localizations de,en preferred en
+resource Resources/greeting.txt
+whole name Resources/greeting.txt
+subdir Resources/sub dir/deep.txt
+base Base.lproj/Main.strings
+region en.lproj/only-en.txt
+missing (nil) (nil)
+url file 1 text hello bundle
+txt 2: greeting.txt other.txt
+urls in subdir 1
+loaded 1 1 by id 1 all 1
+flat org.quasar.flat resources Flat.bundle res Flat.bundle/inside.txt
+flat again 1 url 1 loaded 0
+by id 1 exe (nil)
+array plist dictionary 1 count 0
+broken 1 info 0 exe (nil)
+plain info 0 id (nil) resources others
+missing (nil) file (nil) id (nil)
+init 1
+cf type 1 id org.quasar.bundletest name Bundle Test res 1 exe 1 locs 2
+cf info in directory org.quasar.flat
+cf create 1
