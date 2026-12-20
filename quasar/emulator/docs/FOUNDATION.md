@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **planned, not started** (2026-12-19). Foundation's basic classes
+Status: **F1 in progress** (2026-12-20); plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -257,6 +257,14 @@ each milestone records its actual size.
 | OW-4 | FD-9: which macOS version programs see | configurable, default 11.0, string names Quasar | F2 |
 | OW-5 | FD-11: networking, and with which library | decide after F8 | after F8 |
 
+**Answered 2026-12-20:** the owner accepted the recommendation for each
+of OW-1 to OW-5 (and started F1). So: the owner will record macOS's
+outputs of Quasar's own test programs on a Mac (from F2 on; until such
+recordings exist, those outputs stay unconfirmed); `~/Library` will be one
+Quasar library root under `$XDG_DATA_HOME` (FD-4 (b)); no ICU for now;
+programs will see a configurable macOS version, default 11.0, whose
+string names Quasar; networking is decided after F8.
+
 LD-006 (libdispatch, FD-5) and LD-007 (Unicode data, FD-6) are technical
 decisions taken at the start of F5 and F1 and recorded in
 LANGUAGE_DECISIONS.md.
@@ -286,5 +294,38 @@ LANGUAGE_DECISIONS.md.
 
 ## 7. Progress
 
-Nothing started. Each milestone adds its record here: what was built, its
-tests and their results, mutants, measurements, differences from macOS.
+Each milestone adds its record here: what was built, its tests and their
+results, mutants, measurements, differences from macOS.
+
+**F1a, Unicode data (2026-12-20).** LD-007 decided (LANGUAGE_DECISIONS.md).
+- `tools/ucdgen.nc` generates `emulator.unicodedata` from UCD 15.1.0:
+  two-stage tables (128-code-point blocks) for General_Category (8,704
+  index entries, 32,640 block bytes), Canonical_Combining_Class and the
+  Cased/Case_Ignorable bits; simple case mappings and foldings (about
+  1,400 each); 102 full uppercase, 48 titlecase, 1 lowercase and 104
+  folding expansions; 5,857 decompositions; 941 canonical compositions.
+  It refuses a damaged or incomplete database (status 1, naming the file),
+  checks that every table it searches is sorted, and gives identical
+  output for identical input.
+- `libraries/cf/unicode.nc`: categories and groups, combining classes,
+  simple and full case mapping with Final_Sigma, full case folding,
+  decomposition (Hangul algorithmically), canonical composition, and
+  NFD, NFC, NFKD and NFKC.
+- Tests: `test_unicode` 66 checks, including Unicode's own
+  NormalizationTest.txt (every line, all four forms; every code point the
+  file does not list is unchanged by all four forms) and spot checks of
+  properties and case mappings against UnicodeData.txt;
+  `tests/unicode/run.sh` 7 (usage, a missing database, an unknown
+  category, SpecialCasing.txt emptied, an unsorted UnicodeData.txt, two
+  runs identical, the license notice present).
+- Mutants: 10 of 11 caught (canonical ordering, the blocking rule of
+  composition, the Hangul trailing consonant, Final_Sigma's skipping of
+  case-ignorable characters, compatibility decomposition, composition
+  exclusions, UnicodeData.txt's ranges, the full folding and uppercase
+  tables dropped). The survivor, the titlecase field defaulting to the
+  uppercase mapping (UAX #44), is equivalent for UCD 15.1: no character
+  leaves the field empty while having an uppercase mapping.
+- Found while building it: SpecialCasing.txt is not in code point order,
+  so the generator sorts it (the first run missed U+FB03's uppercase
+  form).
+- Not yet used by NSString: that is F1d.

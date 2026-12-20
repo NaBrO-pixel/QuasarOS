@@ -130,7 +130,7 @@ not only by reading documentation.
 | LD-004 | Unwinding for guest exceptions | NovaC (`objc/unwind.nc`) with module-asm entry points; NovaC built with `-funwind-tables` | Implemented (OBJC_RUNTIME.md §7.5, O6) |
 | LD-005 | Graphics bindings (Vulkan/OpenGL/Wayland) | Planned: NovaC over C ABI first | Phase 6 |
 | LD-006 | libdispatch for guest programs | Proposed: a subset in NovaC (FOUNDATION.md FD-5); alternative swift-corelibs-libdispatch in C, recommended against | Decided at the start of Foundation milestone F5 |
-| LD-007 | Unicode and locale data | Proposed: tables generated from the Unicode Character Database into NovaC data, `en_US_POSIX` behaviour (FOUNDATION.md FD-6); alternative the host's ICU, recommended against | Decided at the start of Foundation milestone F1 |
+| LD-007 | Unicode and locale data | NovaC: tables generated at build time from the Unicode Character Database by a NovaC tool (`tools/ucdgen.nc`), lookups in `libraries/cf/unicode.nc`; `en_US_POSIX` behaviour | Decided 2026-12-20; implemented (FOUNDATION.md §7, F1) |
 
 ### LD-001: C side of the NovaC/C interop test
 
@@ -273,6 +273,31 @@ The original plan, kept for reference:
 - C is introduced only if a binding needs bitfields, unions with
   non-trivial layout, or macros that cannot be expressed in NovaC.
 - No such need has been found yet.
+
+### LD-007: Unicode data (decided 2026-12-20)
+
+- **Component:** character properties, case mapping and normalization
+  for Foundation and CoreFoundation (FOUNDATION.md FD-6, milestone F1).
+- **Alternatives:** the host's ICU (a large new dependency the image does
+  not have, and a different ICU version from macOS's anyway); glibc's
+  locale functions (only the C locale in the image, different behaviour);
+  tables generated from the Unicode Character Database.
+- **Decision:** the tables, all in NovaC. `tools/ucdgen.nc` reads
+  UnicodeData.txt, SpecialCasing.txt, CaseFolding.txt,
+  DerivedCoreProperties.txt, DerivedNormalizationProps.txt and
+  DerivedAge.txt from Debian's `unicode-data` package (a build
+  dependency; version 15.1.0 in Debian 13) and writes the module
+  `emulator.unicodedata` (about 570 KB of source) into the build
+  directory; nothing generated is committed. `libraries/cf/unicode.nc`
+  does the lookups, Final_Sigma and the normalization algorithm of UAX #15.
+- **License:** the Unicode License v3 (inspected 2026-12-20; text in
+  `licenses/Unicode-3.0.txt`): use, modification and distribution are
+  allowed if the copyright and permission notice appears with the copies
+  or in their documentation. The generated module carries the notice and
+  says it was modified; `debian/copyright` carries it for the packages.
+- **Locale data:** none. Quasar behaves as the root locale and formats as
+  `en_US_POSIX` (FOUNDATION.md FD-6); language-specific case mappings
+  (Turkish, Lithuanian) are not applied.
 
 ### 1.5 NovaC notes from Phase 6
 

@@ -73,6 +73,8 @@ Then these were installed in it:
 - `debhelper`
 - `llvm-18-dev`, `llvm-18`, `clang-18`, `lld-18`, `libclang-rt-18-dev`
 - `python3`
+- `unicode-data` (the Unicode Character Database; Quasar's Unicode tables
+  are generated from it at build time, LANGUAGE_DECISIONS.md LD-007)
 - `lintian`
 - `binfmt-support`
 - `systemd` (for `systemd-binfmt`; it is not booted)
