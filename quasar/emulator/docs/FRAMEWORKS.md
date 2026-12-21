@@ -169,8 +169,17 @@ Behaviour and limits:
   `CFPropertyListIsValid`, `CFPropertyListCreateDeepCopy`, and the older
   `CFPropertyListCreateFromXMLData` and `CFPropertyListCreateXMLData`
   (FOUNDATION.md §7, F4a). The stream functions are planned.
+- **Preferences (F4c):** `CFPreferences` (14 functions and the six
+  `kCFPreferences...` constants): application values with suites and the
+  global domain, values of one domain, synchronizing, key lists. The
+  current user's domains are binary property lists in FD-4's
+  `Preferences` directory (`ByHost/` for the current host), read again
+  when another process changes them and merged under a lock when
+  written; any user's and other users' domains are kept in memory only
+  (FOUNDATION.md §7, F4c). `CFPreferencesCopyApplicationList` is not
+  provided.
 - **Not available:** `CFRunLoop`, `CFTree`, `CFAttributedString`,
-  `CFNumberFormatter`, `CFPreferences`, `CFStream`,
+  `CFNumberFormatter`, `CFStream`,
   `CFNotificationCenter` (toll-free bridging is in §5a).
 
 ## 4. Format strings
@@ -229,7 +238,7 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   reading and writing files and file URLs), (F3c) `NSBundle`, (F4a)
   `NSPropertyListSerialization` (with `NSDictionary` and `NSArray`
   reading property-list files and writing them as XML), (F4b)
-  `NSJSONSerialization`, with `NSValue` holding structures
+  `NSJSONSerialization`, (F4c) `NSUserDefaults`, with `NSValue` holding structures
   (`NSRange`, `NSPoint`, `NSSize`, `NSRect`, pointers, any C type whose
   encoding can be sized) and the error domains and keys; the exception
   names `NSInvalidArgumentException`,
@@ -243,7 +252,7 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   collection (so messages say `__NSCFArray`), `%@` of a CF boolean
   prints `true` (`-description` of `@YES` is `1`). Foundation's
   exceptions can be caught with `@try`/`@catch` (O6).
-- The rest of Foundation (defaults, archiving, run loops, KVC/KVO, formatters, ...) is planned in
+- The rest of Foundation (archiving, run loops, KVC/KVO, formatters, ...) is planned in
   FOUNDATION.md, milestones F1–F8.
 
 ## 5. Foundation (C functions)
@@ -328,7 +337,7 @@ above, written for Quasar from the public documentation:
 - `CoreFoundation/CoreFoundation.h`, with `CFBase.h`, `CFString.h`,
   `CFArray.h`, `CFDictionary.h`, `CFNumber.h`, `CFData.h`, `CFDate.h`,
   `CFTimeZone.h`, `CFCalendar.h`, `CFLocale.h`, `CFURL.h`, `CFBundle.h`,
-  `CFPropertyList.h` and the F1 headers;
+  `CFPropertyList.h`, `CFPreferences.h` and the F1 headers;
 - `Foundation/Foundation.h`: in C, the functions with `CFStringRef` for
   `NSString *`; in Objective-C, the classes of §5a (`NSString.h`,
   `NSArray.h` and the others) and the functions with `NSString *`;

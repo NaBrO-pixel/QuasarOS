@@ -1,0 +1,59 @@
+same object 1
+registered registered second 5
+set array equal 1
+set bool equal 1
+set data equal 1
+set date equal 1
+set dict equal 1
+set double equal 1
+set int equal 1
+set negative equal 1
+set string equal 1
+shadowed persistent
+written at once persistent
+stringForKey int 42
+stringForKey bool 1
+stringForKey array nil
+arrayForKey string nil
+arrayForKey array 3
+dictionaryForKey 2 nil
+dataForKey 3 nil
+stringArrayForKey mixed nil
+stringArrayForKey x,y
+integerForKey 42 2 0 0
+doubleForKey 2.5 42 0
+floatForKey 2.5
+boolForKey 1 1 0 0
+strings as values 1 0 17 2.25
+setters -12 0.125 1.5 1
+copied 1 immutable
+removed nil nil
+removing a registered key registered
+refused NSInvalidArgumentException 1
+refused NSInvalidArgumentException 1
+refused NSInvalidArgumentException 1
+refused NSInvalidArgumentException 1
+bad nil
+refused domain NSInvalidArgumentException nil
+arguments fromArgs 7 1+2 v (unterminated
+argument integer 7 bool 1
+argument domain 6
+suite before nil
+suite added from suite persistent
+suite removed nil
+suite sees from suite nil
+suite named global nil
+global global global persistent
+volatile Mine,NSArgumentDomain,NSRegistrationDomain 1 nil
+volatile twice NSInvalidArgumentException
+volatile removed nil
+persistent 1 café nil
+other {
+    b = 3;
+}
+other removed nil 0
+representation second 42 global fromArgs
+forced 0 0
+synchronize 1
+file format 200 string café reg2 nil
+file permissions 600

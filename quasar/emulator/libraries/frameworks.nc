@@ -28,11 +28,13 @@ import emulator.libraries.cf.locale;
 import emulator.libraries.cf.url;
 import emulator.libraries.cf.bundle;
 import emulator.libraries.cf.plist;
+import emulator.libraries.cf.prefs;
 import emulator.libraries.cf.string;
 import emulator.libraries.foundation;
 import emulator.libraries.variadic;
 import emulator.objc.fclasses;
 import emulator.objc.fcalendar;
+import emulator.objc.fdefaults;
 import emulator.objc.ffile;
 import emulator.objc.flocale;
 import emulator.objc.memory;
@@ -93,6 +95,7 @@ public void init() {
     locale.init();
     url.init();
     bundle.init();
+    prefs.init();
     geometry.init();
     bitmap.init();
     // Foundation's classes over the CF types (docs/OBJC_RUNTIME.md §7, O5).
@@ -132,6 +135,7 @@ optional<u64> core_foundation(str n) {
     if (url.lookup(n) is some(a)) return some(a);
     if (bundle.lookup(n) is some(a)) return some(a);
     if (plist.lookup(n) is some(a)) return some(a);
+    if (prefs.lookup(n) is some(a)) return some(a);
     if (fmisc.empty_lookup(n) is some(a)) return some(a);
     if (format.lookup(n) is some(a)) return some(a);
     return variadic.core_foundation(n);
@@ -149,6 +153,7 @@ public optional<u64> resolve(u32 id, str n) {
         if (fcalendar.lookup(n) is some(a)) return some(a);
         if (flocale.lookup(n) is some(a)) return some(a);
         if (ffile.lookup(n) is some(a)) return some(a);
+        if (fdefaults.lookup(n) is some(a)) return some(a);
         return core_foundation(n);   // re-exported
     }
     if (id == CORE_GRAPHICS) {
@@ -171,9 +176,9 @@ public optional<u64> any(str n) {
 // and the tests.
 public u32 symbol_count(u32 id) {
     if (id == CORE_FOUNDATION) {
-        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + url.COUNT + bundle.COUNT + plist.COUNT + fmisc.NEMPTY + format.COUNT + 2;
+        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + url.COUNT + bundle.COUNT + plist.COUNT + prefs.COUNT + fmisc.NEMPTY + format.COUNT + 2;
     }
-    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT + ffile.COUNT;
+    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT + ffile.COUNT + fdefaults.COUNT;
     if (id == CORE_GRAPHICS) return geometry.COUNT + bitmap.COUNT;
     return appkit.COUNT;
 }
@@ -215,6 +220,8 @@ public str<'static> symbol(u32 id, u32 i) {
         k = k - bundle.COUNT;
         if (k < plist.COUNT) return plist.name(k);
         k = k - plist.COUNT;
+        if (k < prefs.COUNT) return prefs.name(k);
+        k = k - prefs.COUNT;
         if (k < fmisc.NEMPTY) return fmisc.empty_name(k);
         k = k - fmisc.NEMPTY;
         if (k < format.COUNT) return format.name(k);
@@ -232,7 +239,9 @@ public str<'static> symbol(u32 id, u32 i) {
         if (k < fcalendar.COUNT) return fcalendar.name(k);
         k = k - fcalendar.COUNT;
         if (k < flocale.COUNT) return flocale.name(k);
-        return ffile.name(k - flocale.COUNT);
+        k = k - flocale.COUNT;
+        if (k < ffile.COUNT) return ffile.name(k);
+        return fdefaults.symbol_name(k - ffile.COUNT);
     }
     if (id == CORE_GRAPHICS) {
         if (k < geometry.COUNT) return geometry.name(k);
@@ -244,7 +253,7 @@ public str<'static> symbol(u32 id, u32 i) {
 // Whether symbol n of framework id is data (a variable) rather than a
 // function, for the SDK's link stubs.
 public bool is_data(str n) {
-    return fclasses.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
+    return fclasses.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
            base.same(n, "_CGPointZero") || base.same(n, "_CGSizeZero") || base.same(n, "_CGRectNull") ||
            base.same(n, "_CGRectInfinite") || base.same(n, "_CGAffineTransformIdentity");
 }

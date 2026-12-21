@@ -1,0 +1,25 @@
+integer n 12 1
+integer s -3 1
+integer x 0 0
+integer missing 0 0
+boolean t 1 1
+boolean x 0 0
+boolean n 1
+not written yet 0
+synchronize 1
+written 1
+keys n,s,t,x
+no keys 1
+multiple 2 1
+synchronize 1
+copy value 2
+outside change external
+merged external second after
+host synchronize 1
+by host 1 1
+host value found host
+any user any 0
+bad 1
+forced 0
+absolute 1 1
+escape 0 0

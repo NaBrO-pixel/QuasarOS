@@ -32,6 +32,7 @@ import emulator.libraries.cf.calendar;
 import emulator.libraries.cf.locale;
 import emulator.libraries.cf.url;
 import emulator.libraries.cf.plist as cfplist;
+import emulator.libraries.cf.prefs;
 import emulator.libraries.cf.array;
 import emulator.support.plist;
 import emulator.support.json;
@@ -39,8 +40,8 @@ import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 340, "CoreFoundation: 340 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 162, "Foundation: 162 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 360, "CoreFoundation: 360 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 167, "Foundation: 167 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -110,7 +111,7 @@ void test_tables() {
     for (u32 i = 0; i < frameworks.symbol_count(frameworks.CORE_FOUNDATION); i++) {
         if (frameworks.is_data(frameworks.symbol(frameworks.CORE_FOUNDATION, i))) data++;
     }
-    check.that(data > 0 && data < 50, "data: a handful of CoreFoundation symbols are variables");
+    check.that(data > 0 && data < 60, "data: a handful of CoreFoundation symbols are variables");
 }
 
 void test_numbers() {
@@ -1571,6 +1572,101 @@ void test_json_wide_surrogates() {
     check.that(ok.ok && same_bytes(json.bytes(&ok, json.element(&ok, ok.root, 0)), bytes_of_str("\xf0\x90\x80\x80")), "json: a UTF-16 surrogate pair is one character");
 }
 
+// F4c: CFPreferences' conversions and the domains kept in memory.
+void test_prefs() {
+    u64 t = string.from_str("YES");
+    bool valid = false;
+    check.that(prefs.truth(t, &mut valid) && valid, "prefs: \"YES\" is true");
+    object.release(t);
+    t = string.from_str("False");
+    check.that(!prefs.truth(t, &mut valid) && valid, "prefs: \"False\" is a valid false");
+    object.release(t);
+    t = string.from_str("maybe");
+    check.that(!prefs.truth(t, &mut valid) && !valid, "prefs: \"maybe\" is not a boolean");
+    object.release(t);
+    t = string.from_str("-12");
+    check.that(prefs.truth(t, &mut valid) && valid, "prefs: \"-12\" is true");
+    check.that(prefs.integer(t, &mut valid) == -12 && valid, "prefs: \"-12\" is -12");
+    object.release(t);
+    t = string.from_str("-9223372036854775808");
+    check.that(prefs.integer(t, &mut valid) == bitcast::<i64>(0x8000000000000000) && valid, "prefs: the smallest integer");
+    object.release(t);
+    t = string.from_str("9223372036854775808");
+    i64 ignored_i = prefs.integer(t, &mut valid);
+    check.that(!valid, "prefs: an integer past i64 is not valid");
+    object.release(t);
+    // Below i64's smallest, and past 64 bits (the digits must not wrap).
+    for (u32 i = 0; i < 3; i++) {
+        t = string.from_str(i == 0 ? "-9223372036854775809" : (i == 1 ? "18446744073709551616" : "-99999999999999999999999"));
+        i64 ignored_w = prefs.integer(t, &mut valid);
+        check.that(!valid, "prefs: an integer string past 64 bits is not valid");
+        object.release(t);
+    }
+    t = string.from_str("-0");
+    check.that(prefs.integer(t, &mut valid) == 0 && valid, "prefs: \"-0\" is 0");
+    object.release(t);
+    for (u32 i = 0; i < 5; i++) {
+        str<'static> s = i == 0 ? "" : (i == 1 ? "-" : (i == 2 ? "1.5" : (i == 3 ? " 1" : "1x")));
+        t = string.from_str(s);
+        i64 ignored_i = prefs.integer(t, &mut valid);
+        check.that(!valid, "prefs: a string that is not a whole integer is not valid");
+        object.release(t);
+    }
+    u64 n = number.make_double(1e300);
+    check.that(prefs.integer(n, &mut valid) == 0x7fffffffffffffff && valid, "prefs: a huge double is clamped");
+    object.release(n);
+    n = number.make_double(-2.75);
+    check.that(prefs.integer(n, &mut valid) == -2 && valid, "prefs: a double is truncated");
+    check.that(prefs.truth(n, &mut valid) && valid, "prefs: a non-zero double is true");
+    object.release(n);
+    check.that(prefs.integer(number.true_obj(), &mut valid) == 1 && valid, "prefs: true is 1");
+    u64 a = array.make(object.array_callbacks(), false);
+    i64 ignored_j = prefs.integer(a, &mut valid);
+    check.that(!valid, "prefs: an array is not an integer");
+    bool ignored_b = prefs.truth(a, &mut valid);
+    check.that(!valid, "prefs: an array is not a boolean");
+
+    // Any user's domains are kept in memory: values are found, but
+    // synchronizing changes fails.
+    u64 app = string.from_str("org.quasar.unit.prefs");
+    u64 key = string.from_str("k");
+    u64 val = string.from_str("v");
+    prefs.quasar_CFPreferencesSetValue(key, val, app, prefs.constant(prefs.ANY_USER), prefs.constant(prefs.ANY_HOST));
+    u64 got = prefs.quasar_CFPreferencesCopyAppValue(key, app);
+    check.that(got != 0 && object.equal(got, val), "prefs: an any-user value is found");
+    if (got != 0) object.release(got);
+    check.that(!prefs.quasar_CFPreferencesSynchronize(app, prefs.constant(prefs.ANY_USER), prefs.constant(prefs.ANY_HOST)),
+               "prefs: an any-user domain cannot be written");
+    // Another user's domain is its own, in memory.
+    u64 other = string.from_str("someone-else");
+    prefs.quasar_CFPreferencesSetValue(key, a, app, other, prefs.constant(prefs.ANY_HOST));
+    got = prefs.quasar_CFPreferencesCopyValue(key, app, other, prefs.constant(prefs.ANY_HOST));
+    check.that(got != 0 && base.type_of(got) == base.TYPE_ARRAY, "prefs: another user's domain keeps its value");
+    if (got != 0) object.release(got);
+    got = prefs.quasar_CFPreferencesCopyValue(key, app, prefs.constant(prefs.ANY_USER), prefs.constant(prefs.ANY_HOST));
+    check.that(got != 0 && object.equal(got, val), "prefs: another user's domain is not any user's");
+    if (got != 0) object.release(got);
+    // A value that is not a property list is ignored.
+    u64 bad = dictionary.quasar_CFDictionaryCreateMutable(0, 0, object.key_callbacks(), object.value_callbacks());
+    dictionary.quasar_CFDictionarySetValue(bad, a, val);
+    prefs.quasar_CFPreferencesSetValue(key, bad, app, prefs.constant(prefs.ANY_USER), prefs.constant(prefs.ANY_HOST));
+    got = prefs.quasar_CFPreferencesCopyValue(key, app, prefs.constant(prefs.ANY_USER), prefs.constant(prefs.ANY_HOST));
+    check.that(got != 0 && object.equal(got, val), "prefs: a dictionary with an array key is ignored");
+    if (got != 0) object.release(got);
+    // Removing.
+    prefs.quasar_CFPreferencesSetValue(key, 0, app, prefs.constant(prefs.ANY_USER), prefs.constant(prefs.ANY_HOST));
+    check.that(prefs.quasar_CFPreferencesCopyAppValue(key, app) == 0, "prefs: a removed value is gone");
+    check.that(prefs.quasar_CFPreferencesSynchronize(app, prefs.constant(prefs.ANY_USER), prefs.constant(prefs.ANY_HOST)) == false,
+               "prefs: a removal in an any-user domain cannot be written either");
+    check.that(base.same(prefs.constant_name(prefs.CURRENT_APPLICATION), "kCFPreferencesCurrentApplication"), "prefs: the constants' text");
+    object.release(bad);
+    object.release(other);
+    object.release(a);
+    object.release(val);
+    object.release(key);
+    object.release(app);
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -1588,6 +1684,7 @@ i32 main() {
     test_plist();
     test_plist_formats();
     test_json();
+    test_prefs();
     test_json_rfc();
     test_json_wide_surrogates();
     return check.finish("test_frameworks");

@@ -176,6 +176,26 @@ static void round_once(int i) {
         jraised = YES;
     }
     if (i == 0) printf("json %lu %d %ld %d\n", (unsigned long)jd.length, [jb isEqual:jo], (long)jerr.code, jraised);
+    // F4c: defaults written, read, refused and removed.
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    [ud registerDefaults:@{@"leakReg" : @[ @1 ]}];
+    [ud setObject:@{@"k" : @[ @"v", @2.5 ]} forKey:@"leakKey"];
+    [ud setInteger:i forKey:@"leakRound"];
+    BOOL udraised = NO;
+    @try {
+        [ud setObject:[NSDate class] forKey:@"leakBad"];
+    } @catch (NSException *x) {
+        udraised = YES;
+    }
+    NSUInteger udn = [[ud dictionaryRepresentation] count];
+    NSUserDefaults *us = [[NSUserDefaults alloc] initWithSuiteName:@"org.quasar.leaks"];
+    [us setBool:YES forKey:@"b"];
+    [us removeObjectForKey:@"b"];
+    CFPropertyListRef cv = CFPreferencesCopyAppValue(CFSTR("leakKey"), kCFPreferencesCurrentApplication);
+    if (i == 0) printf("defaults %d %ld %d %d %d\n", [[ud objectForKey:@"leakKey"] count] == 1, (long)[ud integerForKey:@"leakRound"], udraised, udn > 2,
+                       cv != NULL);
+    if (cv) CFRelease(cv);
+    [ud removeObjectForKey:@"leakKey"];
 }
 
 int main(int argc, char **argv) {

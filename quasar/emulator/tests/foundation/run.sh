@@ -304,6 +304,34 @@ if [ -x locale-11 ]; then
     lcase invalid "current en_US_POSIX lang en region US preferred en" 'LANG=!!'
 fi
 
+# NSUserDefaults and CFPreferences (F4c): defaults.m, at -O2 and -O0, each
+# with a Preferences directory of its own (XDG_DATA_HOME). A first run
+# writes every type and checks the search list; a second process reads
+# what it wrote, including a change written only at exit; two processes
+# writing different keys at once lose none; a file that is not a property
+# list is ignored with a warning and replaced; then the CF functions.
+for v in O2 O0; do
+    build "defaults-$v" "-$v" $ARC "$P/defaults.m"
+    [ -x "defaults-$v" ] || continue
+    X=$W/xdg-$v
+    rm -rf "$X"
+    D="env XDG_DATA_HOME=$X $Q run ./defaults-$v"
+    expect "defaults-$v write" 0 "$E/defaults-write.txt" -- $D write -argString fromArgs -argNumber 7 -argArray '(1, 2)' \
+        -argDict '{k = v;}' -argBool YES -argBad '(unterminated'
+    expect "defaults-$v read" 0 "$E/defaults-read.txt" -- $D read
+    $D race A >race-a.txt 2>&1 &
+    $D race B >race-b.txt 2>&1
+    wait
+    if [ "$(cat race-a.txt race-b.txt)" = "$(printf 'race A done\nrace B done')" ]; then ok; else
+        bad "defaults-$v race: $(cat race-a.txt race-b.txt)"
+    fi
+    expect "defaults-$v count" 0 "$E/defaults-count.txt" -- $D count
+    printf 'not a property list' >"$X/quasar/Library/Preferences/defaults-$v.plist"
+    expect "defaults-$v corrupt" 0 "$E/defaults-corrupt.txt" -- $D corrupt
+    if grep -q "defaults-$v.plist: preferences ignored" err.txt; then ok; else bad "defaults-$v corrupt: no warning"; fi
+    expect "defaults-$v cf" 0 "$E/defaults-cf.txt" -- $D cf
+done
+
 for o in O0 O2; do
     build "mrc-$o" "-$o" -fno-objc-arc "$P/mrc.m"
     [ -x "mrc-$o" ] && expect "mrc-$o" 0 "$E/mrc.txt" -- "$Q" run "./mrc-$o"
@@ -311,15 +339,15 @@ done
 
 build leaks -O2 $ARC "$P/leaks.m"
 if [ -x leaks ]; then
-    expect "leaks-1" 0 "$E/leaks-1.txt" -- env QUASAR_LEAK_CHECK=1 "$Q" run ./leaks 1
+    expect "leaks-1" 0 "$E/leaks-1.txt" -- env XDG_DATA_HOME="$W/xdg-leaks" QUASAR_LEAK_CHECK=1 "$Q" run ./leaks 1
     one=$(grep '^quasar: live objects at exit' err.txt)
-    expect "leaks-300" 0 "$E/leaks-300.txt" -- env QUASAR_LEAK_CHECK=1 "$Q" run ./leaks 300
+    expect "leaks-300" 0 "$E/leaks-300.txt" -- env XDG_DATA_HOME="$W/xdg-leaks" QUASAR_LEAK_CHECK=1 "$Q" run ./leaks 300
     many=$(grep '^quasar: live objects at exit' err.txt)
     if [ -n "$one" ] && [ "$one" = "$many" ]; then ok; else
         bad "leaks: after 1 round: '$one'; after 300 rounds: '$many'"
     fi
     # The check itself: without QUASAR_LEAK_CHECK nothing is reported.
-    "$Q" run ./leaks 1 >/dev/null 2>err.txt
+    env XDG_DATA_HOME="$W/xdg-leaks" "$Q" run ./leaks 1 >/dev/null 2>err.txt
     if grep -q 'live objects' err.txt; then bad "leaks: reported without QUASAR_LEAK_CHECK"; else ok; fi
 fi
 

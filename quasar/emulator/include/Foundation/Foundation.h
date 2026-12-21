@@ -115,6 +115,11 @@ extern const CFStringRef NSFileTypeCharacterSpecial;
 extern const CFStringRef NSFileTypeBlockSpecial;
 extern const CFStringRef NSFileTypeSocket;
 extern const CFStringRef NSFileTypeUnknown;
+/* NSUserDefaults' domain names (NSUserDefaults.h declares them for
+ * Objective-C). */
+extern const CFStringRef NSGlobalDomain;
+extern const CFStringRef NSArgumentDomain;
+extern const CFStringRef NSRegistrationDomain;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);
@@ -148,6 +153,8 @@ CF_EXTERN_C_END
 /* Property lists (F4a) and JSON (F4b). */
 #include <Foundation/NSPropertyList.h>
 #include <Foundation/NSJSONSerialization.h>
+/* Defaults (F4c). */
+#include <Foundation/NSUserDefaults.h>
 #endif
 
 #endif

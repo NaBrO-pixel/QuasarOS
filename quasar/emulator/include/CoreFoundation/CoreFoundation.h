@@ -20,6 +20,7 @@
 #include <CoreFoundation/CFURL.h>
 #include <CoreFoundation/CFBundle.h>
 #include <CoreFoundation/CFPropertyList.h>
+#include <CoreFoundation/CFPreferences.h>
 #include <CoreFoundation/CFUUID.h>
 
 #endif

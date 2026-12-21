@@ -130,7 +130,7 @@ str<'static> passwd_field(usize off) {
     }
 }
 
-str<'static> home_text() {
+public str<'static> home_text() {
     str<'static> h = env("HOME\0");
     if (h.len > 0) return h;
     return passwd_field(32);

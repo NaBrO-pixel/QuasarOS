@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); F4c (defaults) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); F4d (archives) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -1141,3 +1141,63 @@ results, mutants, measurements, differences from macOS.
   reference to the replaced value (the memo of objects made for shared
   nodes held no reference). The memo now holds one; `test_frameworks`
   reads [{k = x; k = y}, x] 64 times (it crashed before the fix).
+
+**F4c, defaults (2026-12-21).**
+- `libraries/cf/prefs.nc`: CFPreferences (14 functions and the six
+  `kCFPreferences...` constants). A domain is (application, user, host);
+  the current user's domains are binary property lists in FD-4's
+  `Preferences` directory (`<app>.plist`, and `ByHost/<app>.<host
+  id>.plist` with /etc/machine-id written as a UUID), the global domain
+  as `.GlobalPreferences`, an absolute-path application name as that
+  file. Any user's and other users' domains, and names with another
+  "/", "." or "..", are kept in memory only (synchronizing one with
+  changes gives false). Values are read again when the file's inode,
+  size or modification time changes. Changes are kept until the domain is
+  synchronized or the process exits; synchronizing takes an flock(2) of
+  the Preferences directory, re-reads the file, applies only this
+  process's changes and renames a temporary file into place (mode 0600),
+  so two processes writing different keys lose neither; a domain left
+  empty loses its file. A file that does not read as a dictionary is
+  ignored with a warning and replaced at the next write. Header
+  `CFPreferences.h`.
+- `objc/fdefaults.nc`: `NSUserDefaults` (standard and suite instances,
+  the typed getters and setters, `registerDefaults:`,
+  `dictionaryRepresentation`, persistent and volatile domains, the
+  domain names `NSGlobalDomain`, `NSArgumentDomain`,
+  `NSRegistrationDomain`). The search list: the argument domain (`-key
+  value` pairs, the value read as a property list else a string), the
+  application's domains with suites and the global domain, the
+  registration domain. A value that is not a property list raises
+  `NSInvalidArgumentException`. Header `NSUserDefaults.h`.
+- Quasar's choices, recorded in the modules: a set or removal writes the
+  domain at once (macOS writes soon after through cfprefsd), so
+  `synchronize` re-reads; volatile domains belong to each object;
+  `initWithSuiteName:` with `NSGlobalDomain` or the main bundle's
+  identifier gives nil; nothing is ever forced; files are not fsync'ed.
+  Planned: `setURL:forKey:`/`URLForKey:` and
+  `NSUserDefaultsDidChangeNotification`; `CFPreferencesCopyApplicationList`.
+- Tests: `test_frameworks`: 24 checks of the CF layer (booleans and
+  integers from every value type, integer strings past 64 bits, any-user and other-user domains in
+  memory, a removal, invalid dictionaries, the constants). `tests/foundation`:
+  `defaults.m` at -O2 and -O0, each with a Preferences directory of its
+  own: a first process writes every type and checks the search list
+  (arguments over the application over the global and registration
+  domains, suites, volatile domains, refused values and domain names); a
+  second process reads it back, including a change written only at
+  exit; two processes writing 80 keys each at once lose none; a corrupt
+  file is ignored with its warning and replaced; then the CF functions.
+  The leak check covers defaults.
+- Counts: CoreFoundation 360 and Foundation 167 symbols (977 in all);
+  48 exported Foundation classes.
+- Mutants: 25, all caught: 14 in CFPreferences (the file stamp, merging
+  pending changes when synchronizing, the lock, removals, unlinking an
+  empty domain, writing at exit, the global domain, any-user domains,
+  names that must stay in memory, the host id, the file mode, integer
+  overflow, case folding of booleans, copying values) and 11 in
+  NSUserDefaults (argument values as property lists, the argument
+  domain first, refusing values, the global suite, volatile domains,
+  string values, string arrays, registration, empty domains, writing
+  through, checking persistent domains). The overflow mutant survived
+  the first run; the integer-string tests were added for it. The lock
+  mutant is caught by the two-process run, which depends on the
+  processes overlapping.
