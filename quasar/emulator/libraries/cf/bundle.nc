@@ -9,8 +9,8 @@
 // - any other directory is a bundle with an empty information dictionary
 //   whose resources are the directory itself (the main bundle of a
 //   program that is not in a bundle is its directory, as on macOS).
-// Info.plist is read with emulator.support.plist (XML; a binary one gives
-// an empty dictionary and a warning until F4). Resources are looked up in
+// Info.plist is read with emulator.support.plist (any of the three
+// formats; a malformed one gives an empty dictionary and a warning). Resources are looked up in
 // the resources directory (and a subdirectory), then in Base.lproj and the
 // development region's .lproj. Loading a bundle's code is not supported:
 // only the main program's bundle has code.
@@ -125,7 +125,8 @@ u64 read_info(str<'static> dir, u64& layout) {
             str<'static> why = "";
             usize at = 0;
             u64 v = 0;
-            unsafe { v = plist.from_xml(slice_from_raw(ptr_from_addr::<u8>(usize(body.p)), body.len), &mut why, &mut at); }
+            i64 format = 0;
+            unsafe { v = plist.from_bytes(slice_from_raw(ptr_from_addr::<u8>(usize(body.p)), body.len), plist.IMMUTABLE, &mut format, &mut why, &mut at); }
             if (v != 0 && base.type_of(v) == base.TYPE_DICTIONARY) {
                 info = v;
             } else {

@@ -19,6 +19,7 @@
 #include <CoreFoundation/CFTimeZone.h>
 #include <CoreFoundation/CFURL.h>
 #include <CoreFoundation/CFBundle.h>
+#include <CoreFoundation/CFPropertyList.h>
 #include <CoreFoundation/CFUUID.h>
 
 #endif

@@ -88,7 +88,8 @@ public constexpr u32 NSFILEMANAGER = 55;
 public constexpr u32 NSDIRECTORYENUMERATOR = 56;
 public constexpr u32 NSFILEHANDLE = 57;
 public constexpr u32 NSBUNDLE = 58;
-public constexpr u32 COUNT = 59;
+public constexpr u32 NSPROPERTYLISTSERIALIZATION = 59;
+public constexpr u32 COUNT = 60;
 
 static u64[COUNT] CLASSES = {};
 

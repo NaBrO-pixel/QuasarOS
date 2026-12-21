@@ -127,6 +127,22 @@ static void round_once(int i) {
         printf("%s %lu %s %ld %lu %lu %lu\n", ftext.UTF8String, (unsigned long)bytes.length, [attrs[NSFileType] UTF8String], (long)ferr.code,
                (unsigned long)sub.count, (unsigned long)walked, (unsigned long)head.length);
     }
+    // F4a: property lists in every format, errors, mutable reading.
+    NSDictionary *pl = @{@"k" : @[ @1, @"two", [NSData dataWithBytes:"x" length:1] ], @"d" : [NSDate dateWithTimeIntervalSinceReferenceDate:0]};
+    NSData *pxml = [NSPropertyListSerialization dataWithPropertyList:pl format:NSPropertyListXMLFormat_v1_0 options:0 error:nil];
+    NSData *pbin = [NSPropertyListSerialization dataWithPropertyList:pl format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    id px = [NSPropertyListSerialization propertyListWithData:pxml options:NSPropertyListMutableContainersAndLeaves format:NULL error:nil];
+    id pb = [NSPropertyListSerialization propertyListWithData:pbin options:0 format:NULL error:nil];
+    id po = [NSPropertyListSerialization propertyListWithData:[@"{a = (b, <00>);}" dataUsingEncoding:NSUTF8StringEncoding]
+                                                      options:0 format:NULL error:nil];
+    NSError *perr = nil;
+    [NSPropertyListSerialization propertyListWithData:[@"<plist>" dataUsingEncoding:NSUTF8StringEncoding] options:0 format:NULL error:&perr];
+    NSError *werr = nil;
+    [NSPropertyListSerialization dataWithPropertyList:@[ [NSNull null] ] format:NSPropertyListXMLFormat_v1_0 options:0 error:&werr];
+    if (i == 0) {
+        printf("plist %lu %lu %d %d %lu %ld %ld\n", (unsigned long)pxml.length, (unsigned long)pbin.length, [px isEqual:pl], [pb isEqual:pl],
+               (unsigned long)[po count], (long)perr.code, (long)werr.code);
+    }
 }
 
 int main(int argc, char **argv) {

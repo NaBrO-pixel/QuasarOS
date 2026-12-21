@@ -23,6 +23,7 @@ import emulator.macho.format;
 import emulator.loader.bundle;
 import emulator.system.dirs;
 import emulator.system.mapfile;
+import emulator.support.plist as pl;
 
 public struct App {
     public String<Heap> name;     // the bundle's file name without ".app"
@@ -61,11 +62,13 @@ str<'static> exe_status(str path) {
     return "x86_64";
 }
 
-// An optional key: its value, or empty when absent or unreadable.
-str<'a> optional_key<'a>(str<'a> plist, str key, str file) {
-    auto r = bundle.xml_string_value(plist, key, file);
-    if (r is ok(v)) return text.trim(v);
-    return "";
+// An optional key of dictionary d.root: its string value, trimmed, or
+// empty when absent or not a string.
+String<Heap> optional_key(const pl.Doc& d, str key) {
+    if (pl.lookup(d, d->root, key) is some(n)) {
+        if (pl.kind(d, n) == pl.T_STRING) return owned(text.trim(pl.bytes(d, n)));
+    }
+    return owned("");
 }
 
 // Describes the bundle at path (named name.app) into app.
@@ -82,11 +85,11 @@ void describe(App& app) {
     auto r = whole.as_ref();
     if (r is err(e)) { app->status = "Info.plist cannot be read"; return; }
     if (r is ok(s)) {
-        str plist = s->as_str();
-        if (text.starts_with(plist, "bplist")) { app->status = "binary Info.plist (not supported yet)"; return; }
-        if (bundle.index_of(plist, "<plist").is_none()) { app->status = "Info.plist is not a property list"; return; }
-        app->id = owned(optional_key(plist, "CFBundleIdentifier", plist_path.as_str()));
-        app->version = owned(optional_key(plist, "CFBundleShortVersionString", plist_path.as_str()));
+        u32 which = 0;
+        pl.Doc d = pl.read(s->as_str(), &mut which);
+        if (!d.ok || pl.kind(&d, d.root) != pl.T_DICT) { app->status = "Info.plist is not a property list"; return; }
+        app->id = optional_key(&d, "CFBundleIdentifier");
+        app->version = optional_key(&d, "CFBundleShortVersionString");
     }
     text.Fixed exe = text.Fixed.empty();
     auto b = bundle.executable(app->path.as_str(), &mut exe);

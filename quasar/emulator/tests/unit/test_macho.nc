@@ -286,22 +286,32 @@ void test_symbols_and_fixups() {
     check.that(parse.chained(b, &im, parse.Range{128, 20}).is_err(), "data smaller than its header");
 }
 
-bool kind_is(result<str, error.Error> r, error.Kind k) {
+bool kind_is(result<void, error.Error> r, error.Kind k) {
     if (r is err(e)) return e.kind == k;
     return false;
 }
+// Whether the CFBundleExecutable of plist p reads as want.
+bool value_is(str p, str want) {
+    text.Fixed out = text.Fixed.empty();
+    if (bundle.string_value(p, "CFBundleExecutable", "p", &mut out).is_err()) return false;
+    return text.equals(out.as_str(), want);
+}
 
 void test_plist() {
+    text.Fixed v = text.Fixed.empty();
     str good = "<?xml version=\"1.0\"?>\n<plist version=\"1.0\"><dict>\n  <key>CFBundleName</key><string>Demo</string>\n  <key>CFBundleExecutable</key>\n  <string>Demo Tool</string>\n</dict></plist>\n";
-    auto r = bundle.xml_string_value(good, "CFBundleExecutable", "Info.plist");
-    check.that(r.is_ok(), "XML plist value");
-    if (r is ok(v)) check.str_eq(v, "Demo Tool", "CFBundleExecutable value");
-    check.that(kind_is(bundle.xml_string_value("bplist00\x01", "CFBundleExecutable", "p"), error.Kind.Unsupported), "binary plist is unsupported");
-    check.that(kind_is(bundle.xml_string_value("hello", "CFBundleExecutable", "p"), error.Kind.Invalid), "not a plist");
-    check.that(kind_is(bundle.xml_string_value("<plist><dict></dict></plist>", "CFBundleExecutable", "p"), error.Kind.Invalid), "missing key");
-    check.that(kind_is(bundle.xml_string_value("<plist><key>CFBundleExecutable</key><true/></plist>", "CFBundleExecutable", "p"), error.Kind.Invalid), "value not a string");
-    check.that(kind_is(bundle.xml_string_value("<plist><key>CFBundleExecutable</key><string>x", "CFBundleExecutable", "p"), error.Kind.Invalid), "unterminated string");
-    check.that(kind_is(bundle.xml_string_value("<plist><key>CFBundleExecutable</key><string>a&amp;b</string>", "CFBundleExecutable", "p"), error.Kind.Unsupported), "entities unsupported");
+    check.that(value_is(good, "Demo Tool"), "XML plist value");
+    check.that(value_is("<plist><dict><key>CFBundleExecutable</key><string>a&amp;b</string></dict></plist>", "a&b"), "entities are decoded");
+    check.that(value_is("{ CFBundleExecutable = \"Old Style\"; }", "Old Style"), "OpenStep plist value");
+    // {CFBundleExecutable = Demo} in the binary format (Python's plistlib).
+    str bin = "bplist00\xd1\x01\x02_\x10\x12CFBundleExecutableTDemo\x08\x0b\x20\x00\x00\x00\x00\x00\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00\x03\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x25";
+    check.that(value_is(bin, "Demo"), "binary plist value");
+    check.that(kind_is(bundle.string_value("bplist00\x01", "CFBundleExecutable", "p", &mut v), error.Kind.Invalid), "short binary plist");
+    check.that(kind_is(bundle.string_value("hello", "CFBundleExecutable", "p", &mut v), error.Kind.Invalid), "not a dictionary");
+    check.that(kind_is(bundle.string_value("<plist><dict></dict></plist>", "CFBundleExecutable", "p", &mut v), error.Kind.Invalid), "missing key");
+    check.that(kind_is(bundle.string_value("<plist><dict><key>CFBundleExecutable</key><true/></dict></plist>", "CFBundleExecutable", "p", &mut v), error.Kind.Invalid), "value not a string");
+    check.that(kind_is(bundle.string_value("<plist><dict><key>CFBundleExecutable</key><string>x</dict></plist>", "CFBundleExecutable", "p", &mut v), error.Kind.Invalid), "unterminated string");
+    check.that(v.is_empty(), "a refusal leaves the value empty");
     check.that(bundle.index_of("abcabc", "ca").unwrap() == 2 && bundle.index_of("ab", "abc").is_none() && bundle.index_of("ab", "").is_none(), "index_of");
 }
 

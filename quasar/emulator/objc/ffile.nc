@@ -326,14 +326,14 @@ public u64 url_path(u64 u) {
 
 // ---- NSData and NSString with files ------------------------------------------------------------
 
-u64 data_from_path(u64 path, u64 err_out) {
+public u64 data_from_path(u64 path, u64 err_out) {
     buf.Buf b = buf.make();
     u64 d = read_file(cpath(path, &mut b));
     if (d == 0) put_errno(err_out, path, false);
     buf.release(&mut b);
     return d;
 }
-u64 data_from_url(u64 u, u64 err_out, str what) {
+public u64 data_from_url(u64 u, u64 err_out, str what) {
     if (u == 0) fbase.raise(fbase.INVALID_ARGUMENT, what);
     u64 p = url_path(u);
     if (p == 0) {
@@ -388,14 +388,14 @@ extern "C" u64 quasar_NSMutableData_withContentsOfFile(u64 c, u64 cmd, u64 p) {
 }
 
 // NSDataWritingAtomic 1, NSDataWritingWithoutOverwriting 2.
-bool data_to_path(u64 d, u64 path, u64 opts, u64 err_out) {
+public bool data_to_path(u64 d, u64 path, u64 opts, u64 err_out) {
     buf.Buf b = buf.make();
     bool ok = write_file(cpath(path, &mut b), cfdata.bytes(d), cfdata.length(d), (opts & 1) != 0, (opts & 2) != 0);
     if (!ok) put_errno(err_out, path, true);
     buf.release(&mut b);
     return ok;
 }
-bool data_to_url(u64 d, u64 u, u64 opts, u64 err_out) {
+public bool data_to_url(u64 d, u64 u, u64 opts, u64 err_out) {
     u64 p = url_path(u);
     if (p == 0) {
         put_error(err_out, E_WRITE_SCHEME, 0, 0);

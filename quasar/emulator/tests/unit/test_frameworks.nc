@@ -38,8 +38,8 @@ import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 334, "CoreFoundation: 334 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 158, "Foundation: 158 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 340, "CoreFoundation: 340 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 160, "Foundation: 160 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -981,6 +981,418 @@ void test_plist() {
     // Strings must be UTF-8 for CF.
     u64 latin = cfplist.from_xml(bytes_of("<plist><string>\xe9</string></plist>"), &mut why, &mut at);
     check.that(latin == 0 && base.same(why, "a string that is not UTF-8"), "plist: a string that is not UTF-8 gives no object");
+    check.that(refused("<plist><string>\xed\xa0\x80</string></plist>") && refused("<plist><string>\xc0\x80</string></plist>") &&
+               refused("<plist><dict><key>\xf4\x90\x80\x80</key><true/></dict></plist>") && refused("<plist><string>\xe2\x82</string></plist>"),
+               "plist: surrogates, overlong forms, values above U+10FFFF and cut sequences are not UTF-8");
+}
+
+// ---- F4a: the binary and OpenStep formats, the writers, CFPropertyList ----
+
+bool same_bytes(slice<const u8> a, slice<const u8> b) {
+    if (a.len != b.len) return false;
+    for (usize i = 0; i < a.len; i++) {
+        if (a[i] != b[i]) return false;
+    }
+    return true;
+}
+slice<const u8> buf_bytes(const buf.Buf& b) { unsafe { return slice_from_raw(ptr_from_addr::<u8>(usize(b->p)), b->len); } }
+// A binary property list: "bplist00", objects, the 1-byte offsets offs,
+// and a trailer (1-byte offsets and references, top object 0).
+buf.Buf bp(str<'static> objects, str<'static> offs) {
+    buf.Buf b = buf.make();
+    buf.text(&mut b, "bplist00");
+    buf.text(&mut b, objects);
+    usize table = b.len;
+    buf.text(&mut b, offs);
+    for (u32 k = 0; k < 6; k++) buf.byte(&mut b, 0);
+    buf.byte(&mut b, 1);
+    buf.byte(&mut b, 1);
+    for (u32 k = 0; k < 7; k++) buf.byte(&mut b, 0);
+    buf.byte(&mut b, u8(offs.len));
+    for (u32 k = 0; k < 8; k++) buf.byte(&mut b, 0);
+    for (u32 k = 0; k < 7; k++) buf.byte(&mut b, 0);
+    buf.byte(&mut b, u8(table));
+    return b;
+}
+// Sets byte k from the end (1 = the last) of b.
+void patch_end(buf.Buf& b, usize k, u8 v) { base.store8(b->p + u64(b->len - k), v); }
+bool bin_refused(buf.Buf& b, str want) {
+    plist.Doc d = plist.read_binary(buf_bytes(b));
+    bool r = !d.ok && (want.len == 0 || base.same(d.error, want));
+    buf.release(b);
+    return r;
+}
+// Binary plist src with its offset table rewritten in w-byte entries.
+buf.Buf widen(slice<const u8> src, usize w) {
+    usize tr = src.len - 32;
+    usize osz = usize(src[tr + 6]);
+    usize n = usize(src[tr + 15]);
+    usize table = usize(src[tr + 31]);
+    buf.Buf b = buf.make();
+    for (usize i = 0; i < table; i++) buf.byte(&mut b, src[i]);
+    for (usize i = 0; i < n; i++) {
+        u64 v = 0;
+        for (usize k = 0; k < osz; k++) v = (v << 8) | u64(src[table + i * osz + k]);
+        for (usize k = w; k > 0; k--) buf.byte(&mut b, u8((v >> (8 * u64(k - 1))) & 0xff));
+    }
+    for (usize k = 0; k < 32; k++) buf.byte(&mut b, src[tr + k]);
+    base.store8(b.p + u64(b.len - 26), u8(w));
+    return b;
+}
+
+// {"a": 1, "b": "xé", "c": [true, 2.25, <7a7a>], "d": 2001-01-01} from
+// Python's plistlib (an independent writer).
+str<'static> plistlib_B() { return "bplist00\xd4\x01\x02\x03\x04\x05\x06\x07\x0bQaQbQcQd\x10\x01b\x00x\x00\xe9\xa3\x08\x09\x0a\x09#@\x02\x00\x00\x00\x00\x00\x00Bzz3\x00\x00\x00\x00\x00\x00\x00\x00\x08\x11\x13\x15\x17\x19\x1b $%.1\x00\x00\x00\x00\x00\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00\x0c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00:"; }
+// Every type, shared objects ("hello", -5), a UTF-16 string, a 128-bit
+// unsigned integer, plistlib again.
+str<'static> plistlib_A() { return "bplist00\xdf\x10\x11\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1f !\x22#$%UasciiSbigTdataTdateUemptyQfSi64TlongSnegVnestedTrealVsharedQtSu16Su32Ru8Uutf16Uhello\x14\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\xff\xff\xff\xff\xff\xffC\x00\x01\xff3A\xc5\xc8X:\x80\x00\x00\xd0\x08\x13\x00\x00\x01\x00\x00\x00\x00\x00_\x10\x14abcdefghijklmnopqrst\x13\xff\xff\xff\xff\xff\xff\xff\xfb\xd1\x1c\x1dQk\xa1\x1e\xa0#?\xf8\x00\x00\x00\x00\x00\x00\xa3\x12\x12\x1a\x09\x11\xff\xff\x12\xff\xff\xff\xff\x10\xffc\x00\xe9\xd8=\xde\x00\x08-37<AGIMRV]bikosv|\x82\x93\x97\xa0\xa1\xa2\xab\xc2\xcb\xce\xd0\xd2\xd3\xdc\xe0\xe1\xe4\xe9\xeb\x00\x00\x00\x00\x00\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00&\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xf2"; }
+
+// A document with every type, for the round trips.
+u64 every_type(plist.Doc& d) {
+    Vec<u64, Heap> items = Vec::<u64, Heap>.with(Heap.new());
+    items.push(plist.add_string(d, bytes_of("plain")));
+    items.push(plist.add_string(d, bytes_of("<a & b> \xc3\xa9\xf0\x9f\x98\x80")));
+    items.push(plist.add_string(d, bytes_of("")));
+    items.push(plist.add_integer(d, -9223372036854775807 - 1));
+    items.push(plist.add_integer(d, 300));
+    items.push(plist.add_integer(d, 70000));
+    items.push(plist.add_integer(d, 5000000000));
+    items.push(plist.add_unsigned(d, 18446744073709551615));
+    items.push(plist.add_real(d, 0.1));
+    items.push(plist.add_real(d, 3.141592653589793));
+    items.push(plist.add_real(d, -1.0e300));
+    items.push(plist.add_real(d, 1.0 / 0.0));
+    items.push(plist.add_bool(d, true));
+    items.push(plist.add_bool(d, false));
+    items.push(plist.add_date(d, 730902645.0));
+    items.push(plist.add_date(d, -978307200.0));
+    items.push(plist.add_uid(d, 7));
+    buf.Buf blob = buf.make();
+    for (u32 i = 0; i < 100; i++) buf.byte(&mut blob, u8((i * 7) & 0xff));
+    items.push(plist.add_data(d, buf_bytes(&blob)));
+    buf.release(&mut blob);
+    items.push(plist.add_data(d, bytes_of("")));
+    items.push(plist.add_array(d, items.as_slice().sub(0, 0)));
+    items.push(plist.add_dict(d, items.as_slice().sub(0, 0)));
+    u64 pairs_k = plist.add_string(d, bytes_of("list"));
+    u64 list = plist.add_array(d, items.as_slice());
+    u64 k2 = plist.add_string(d, bytes_of("n"));
+    u64 v2 = plist.add_integer(d, -1);
+    u64[4] pairs = {pairs_k, list, k2, v2};
+    return plist.add_dict(d, &pairs);
+}
+
+void test_plist_formats() {
+    // plistlib's binary output reads, and Quasar writes the same bytes.
+    plist.Doc b = plist.read_binary(bytes_of(plistlib_B()));
+    check.that(b.ok && plist.kind(&b, b.root) == plist.T_DICT && plist.count(&b, b.root) == 4, "bplist: plistlib's output reads");
+    Vec<u8, Heap> out = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_binary(&b, b.root, &mut out);
+    check.that(same_bytes(out.as_slice(), bytes_of(plistlib_B())), "bplist: Quasar writes the bytes plistlib wrote");
+    // Offsets of 1, 2, 4 and 8 bytes read the same.
+    u32 widths_ok = 0;
+    for (usize w = 1; w <= 8; w = w * 2) {
+        buf.Buf wide = widen(bytes_of(plistlib_B()), w);
+        plist.Doc r = plist.read_binary(buf_bytes(&wide));
+        Vec<u8, Heap> again = Vec::<u8, Heap>.with(Heap.new());
+        if (r.ok) plist.write_binary(&r, r.root, &mut again);
+        if (r.ok && same_bytes(again.as_slice(), bytes_of(plistlib_B()))) widths_ok++;
+        buf.release(&mut wide);
+    }
+    check.that(widths_ok == 4, "bplist: offsets of 1, 2, 4 and 8 bytes");
+
+    // Every type through CF, with shared objects read once.
+    str<'static> why = "";
+    usize at = 0;
+    i64 format = 0;
+    u64 v = cfplist.from_bytes(bytes_of(plistlib_A()), cfplist.IMMUTABLE, &mut format, &mut why, &mut at);
+    check.that(v != 0 && format == cfplist.FORMAT_BINARY && dictionary.count(v) == 17, "bplist: every type reads as CF");
+    check.that(utf8_is(get(v, "ascii"), "hello") && utf8_is(get(v, "utf16"), "\xc3\xa9\xf0\x9f\x98\x80") &&
+               utf8_is(get(v, "long"), "abcdefghijklmnopqrst"), "bplist: ASCII, UTF-16 and long strings");
+    check.that(number.int_value(get(v, "neg")) == -5 && number.int_value(get(v, "u8")) == 255 && number.int_value(get(v, "u16")) == 65535 &&
+               number.int_value(get(v, "u32")) == 4294967295 && number.int_value(get(v, "i64")) == 1099511627776,
+               "bplist: integers of 1, 2, 4 and 8 bytes");
+    check.that(number.is_float(get(v, "big")) && number.float_value(get(v, "big")) > 1.8e19, "bplist: a 128-bit unsigned integer");
+    check.that(number.float_value(get(v, "real")) == 1.5 && date.time(get(v, "date")) == 730902645.0, "bplist: reals and dates");
+    check.that(get(v, "t") == number.true_obj() && get(v, "f") == number.false_obj(), "bplist: booleans");
+    u64 dat = get(v, "data");
+    check.that(cfdata.length(dat) == 3 && base.load8(cfdata.bytes(dat) + 2) == 0xff, "bplist: data");
+    u64 shared = get(v, "shared");
+    check.that(array.count(shared) == 3 && array.value(shared, 0) == array.value(shared, 1) && array.value(shared, 0) == get(v, "ascii"),
+               "bplist: an object several containers share is read once");
+    u64 nested = get(v, "nested");
+    check.that(dictionary.count(get(v, "empty")) == 0 && array.count(array.value(get(nested, "k"), 0)) == 0, "bplist: nested and empty containers");
+    // Mutable containers and leaves.
+    u64 m = cfplist.from_bytes(bytes_of(plistlib_A()), cfplist.MUTABLE_CONTAINERS, &mut format, &mut why, &mut at);
+    check.that(m != 0 && (base.flags(m) & base.MUTABLE) != 0 && (base.flags(get(m, "shared")) & base.MUTABLE) != 0 &&
+               !string.is_mutable(get(m, "ascii")), "bplist: mutable containers");
+    u64 ml = cfplist.from_bytes(bytes_of(plistlib_A()), cfplist.MUTABLE_CONTAINERS_AND_LEAVES, &mut format, &mut why, &mut at);
+    u64 ms = ml == 0 ? 0 : get(ml, "shared");
+    check.that(ml != 0 && string.is_mutable(get(ml, "ascii")) && (base.flags(get(ml, "data")) & base.MUTABLE) != 0 &&
+               array.value(ms, 0) != array.value(ms, 1), "bplist: mutable leaves, a copy for each place");
+    check.that(object.equal(v, m) && object.equal(v, ml), "bplist: the three options give equal objects");
+
+    // CFPropertyList's functions: write and read back in both formats.
+    u64 xml = cfplist.quasar_CFPropertyListCreateData(0, v, cfplist.FORMAT_XML, 0, 0);
+    u64 bin = cfplist.quasar_CFPropertyListCreateData(0, v, cfplist.FORMAT_BINARY, 0, 0);
+    u64 e = 0;
+    u64 fmt = 0;
+    u64 vx = xml == 0 ? 0 : cfplist.quasar_CFPropertyListCreateWithData(0, xml, 0, u64(addr(&mut fmt)), u64(addr(&mut e)));
+    check.that(vx != 0 && fmt == 100 && e == 0 && object.equal(v, vx), "CFPropertyList: an XML round trip gives an equal object");
+    fmt = 0;
+    u64 vb = bin == 0 ? 0 : cfplist.quasar_CFPropertyListCreateWithData(0, bin, 0, u64(addr(&mut fmt)), u64(addr(&mut e)));
+    check.that(vb != 0 && fmt == 200 && object.equal(v, vb), "CFPropertyList: so does a binary one");
+    check.that(cfplist.quasar_CFPropertyListIsValid(v, cfplist.FORMAT_XML) && cfplist.quasar_CFPropertyListIsValid(v, cfplist.FORMAT_BINARY) &&
+               !cfplist.quasar_CFPropertyListIsValid(v, cfplist.FORMAT_OPENSTEP) && !cfplist.quasar_CFPropertyListIsValid(0, cfplist.FORMAT_XML) &&
+               !cfplist.quasar_CFPropertyListIsValid(v, 5), "CFPropertyList: IsValid by format");
+    u64 copy = cfplist.quasar_CFPropertyListCreateDeepCopy(0, v, cfplist.MUTABLE_CONTAINERS_AND_LEAVES);
+    check.that(copy != 0 && copy != v && object.equal(copy, v) && string.is_mutable(get(copy, "ascii")), "CFPropertyList: a deep copy");
+    // Not property lists: a number key, a URL value, a dictionary in itself.
+    u64 odd = dictionary.quasar_CFDictionaryCreateMutable(0, 0, object.key_callbacks(), object.value_callbacks());
+    u64 nk = number.make_int(1);
+    dictionary.add(odd, nk, nk);
+    e = 0;
+    u64 none_data = cfplist.quasar_CFPropertyListCreateData(0, odd, cfplist.FORMAT_XML, 0, u64(addr(&mut e)));
+    check.that(none_data == 0 && e != 0 && error.code(e) == 3852 && !cfplist.quasar_CFPropertyListIsValid(odd, cfplist.FORMAT_BINARY),
+               "CFPropertyList: a number key is refused with error 3852");
+    if (e != 0) object.release(e);
+    dictionary.remove_all(odd);
+    u64 u = url.from_text("http://h/", 0);
+    u64 uk = string.from_str("u");
+    dictionary.add(odd, uk, u);
+    check.that(!cfplist.quasar_CFPropertyListIsValid(odd, cfplist.FORMAT_XML), "CFPropertyList: a URL is not a property list object");
+    dictionary.remove_all(odd);
+    dictionary.add(odd, uk, odd);
+    check.that(!cfplist.quasar_CFPropertyListIsValid(odd, cfplist.FORMAT_XML) && cfplist.quasar_CFPropertyListCreateDeepCopy(0, odd, 0) == 0,
+               "CFPropertyList: a dictionary that contains itself is refused");
+    dictionary.remove_all(odd);
+    object.release(odd);
+    object.release(nk);
+    object.release(uk);
+    object.release(u);
+    e = 0;
+    check.that(cfplist.quasar_CFPropertyListCreateData(0, v, cfplist.FORMAT_OPENSTEP, 0, u64(addr(&mut e))) == 0 && e != 0 &&
+               error.code(e) == 3852, "CFPropertyList: the OpenStep format cannot be written");
+    if (e != 0) object.release(e);
+    u64 junk = cfdata.quasar_CFDataCreate(0, u64(usize(addr(bytes_of("<plist><dict>").as_ptr()))), 13);
+    e = 0;
+    check.that(cfplist.quasar_CFPropertyListCreateWithData(0, junk, 0, 0, u64(addr(&mut e))) == 0 && e != 0 && error.code(e) == 3840 &&
+               utf8_is(error.domain(e), "NSCocoaErrorDomain"), "CFPropertyList: a malformed document gives error 3840");
+    if (e != 0) object.release(e);
+    u64 es = 0;
+    check.that(cfplist.quasar_CFPropertyListCreateFromXMLData(0, junk, 0, u64(addr(&mut es))) == 0 && es != 0 && string.is_string(es),
+               "CFPropertyList: the old function gives an error string");
+    if (es != 0) object.release(es);
+    object.release(junk);
+    if (copy != 0) object.release(copy);
+    if (xml != 0) object.release(xml);
+    if (bin != 0) object.release(bin);
+    if (vx != 0) object.release(vx);
+    if (vb != 0) object.release(vb);
+    if (m != 0) object.release(m);
+    if (ml != 0) object.release(ml);
+    if (v != 0) object.release(v);
+
+    // Keys are written in CFStringCompare order.
+    u64 order = dictionary.quasar_CFDictionaryCreateMutable(0, 0, object.key_callbacks(), object.value_callbacks());
+    u64 kb = string.from_str("b");
+    u64 ka = string.from_str("a");
+    u64 kB = string.from_str("B");
+    dictionary.add(order, kb, kb);
+    dictionary.add(order, ka, ka);
+    dictionary.add(order, kB, kB);
+    Vec<u8, Heap> ox = Vec::<u8, Heap>.with(Heap.new());
+    check.that(cfplist.write(order, cfplist.FORMAT_XML, &mut ox), "plist writer: a small dictionary");
+    str<'static> want_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>B</key>\n\t<string>B</string>\n\t<key>a</key>\n\t<string>a</string>\n\t<key>b</key>\n\t<string>b</string>\n</dict>\n</plist>\n";
+    check.that(same_bytes(ox.as_slice(), bytes_of(want_xml)), "plist writer: Apple's XML layout, keys in order");
+    object.release(order);
+    object.release(ka);
+    object.release(kb);
+    object.release(kB);
+
+    // UIDs: {CF$UID = n} in CF and XML, a UID again in binary.
+    plist.Doc ud = plist.empty_doc();
+    u64 uid = plist.add_uid(&mut ud, 7);
+    u64[1] one_uid = {uid};
+    u64 ua = plist.add_array(&mut ud, &one_uid);
+    Vec<u8, Heap> ub = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_binary(&ud, ua, &mut ub);
+    u64 cu = cfplist.from_bytes(ub.as_slice(), 0, &mut format, &mut why, &mut at);
+    u64 cud = cu == 0 ? 0 : array.value(cu, 0);
+    check.that(cud != 0 && base.type_of(cud) == base.TYPE_DICTIONARY && number.int_value(get(cud, "CF$UID")) == 7, "plist: a UID reads as {CF$UID = 7}");
+    Vec<u8, Heap> ub2 = Vec::<u8, Heap>.with(Heap.new());
+    check.that(cu != 0 && cfplist.write(cu, cfplist.FORMAT_BINARY, &mut ub2) && same_bytes(ub2.as_slice(), ub.as_slice()),
+               "plist: and is written back as a UID");
+    if (cu != 0) object.release(cu);
+
+    // Round trips of every type through all the writers and readers.
+    plist.Doc all = plist.empty_doc();
+    u64 root = every_type(&mut all);
+    Vec<u8, Heap> x1 = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_xml(&all, root, &mut x1);
+    plist.Doc rx = plist.read_xml(x1.as_slice());
+    Vec<u8, Heap> x2 = Vec::<u8, Heap>.with(Heap.new());
+    if (rx.ok) plist.write_xml(&rx, rx.root, &mut x2);
+    check.that(rx.ok && x1.len() > 0 && same_bytes(x1.as_slice(), x2.as_slice()), "plist: XML written, read and written again is the same");
+    Vec<u8, Heap> b1 = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_binary(&all, root, &mut b1);
+    plist.Doc rb = plist.read_binary(b1.as_slice());
+    Vec<u8, Heap> b2 = Vec::<u8, Heap>.with(Heap.new());
+    Vec<u8, Heap> x3 = Vec::<u8, Heap>.with(Heap.new());
+    if (rb.ok) {
+        plist.write_binary(&rb, rb.root, &mut b2);
+        plist.write_xml(&rb, rb.root, &mut x3);
+    }
+    check.that(rb.ok && same_bytes(b1.as_slice(), b2.as_slice()) && same_bytes(x1.as_slice(), x3.as_slice()),
+               "plist: binary round trips, and gives the same XML");
+    u32 fmt_seen = 0;
+    plist.Doc any1 = plist.read(x1.as_slice(), &mut fmt_seen);
+    u32 fmt_seen2 = 0;
+    plist.Doc any2 = plist.read(b1.as_slice(), &mut fmt_seen2);
+    u32 fmt_seen3 = 0;
+    plist.Doc any3 = plist.read(bytes_of("  (a, b)"), &mut fmt_seen3);
+    check.that(any1.ok && any2.ok && any3.ok && fmt_seen == plist.FORMAT_XML && fmt_seen2 == plist.FORMAT_BINARY &&
+               fmt_seen3 == plist.FORMAT_OPENSTEP, "plist: the format is detected");
+    // 300 objects need 2-byte references.
+    plist.Doc many = plist.empty_doc();
+    Vec<u64, Heap> ints = Vec::<u64, Heap>.with(Heap.new());
+    for (i64 i = 0; i < 300; i++) ints.push(plist.add_integer(&mut many, i));
+    u64 big = plist.add_array(&mut many, ints.as_slice());
+    Vec<u8, Heap> mb = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_binary(&many, big, &mut mb);
+    plist.Doc rm = plist.read_binary(mb.as_slice());
+    check.that(*mb.at(mb.len() - 25) == 2 && rm.ok && plist.count(&rm, rm.root) == 300 &&
+               plist.integer(&rm, plist.element(&rm, rm.root, 299)) == 299, "bplist: 2-byte references");
+
+    // Shared objects: 40 levels of [x, x] are 41 objects, read in linear
+    // time; copying them for each place is refused.
+    plist.Doc dag = plist.empty_doc();
+    u64 top = plist.add_string(&mut dag, bytes_of("x"));
+    for (u32 i = 0; i < 40; i++) {
+        u64[2] two = {top, top};
+        top = plist.add_array(&mut dag, &two);
+    }
+    Vec<u8, Heap> db = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_binary(&dag, top, &mut db);
+    plist.Doc rd = plist.read_binary(db.as_slice());
+    check.that(rd.ok && rd.nodes.len() / 4 == 41, "bplist: a shared object is one node");
+    u64 cd = cfplist.from_bytes(db.as_slice(), 0, &mut format, &mut why, &mut at);
+    check.that(cd != 0, "bplist: and one CF object");
+    Vec<u8, Heap> cdb = Vec::<u8, Heap>.with(Heap.new());
+    check.that(cd != 0 && cfplist.write(cd, cfplist.FORMAT_BINARY, &mut cdb) && same_bytes(cdb.as_slice(), db.as_slice()),
+               "bplist: written from CF, shared objects stay shared");
+    if (cd != 0) object.release(cd);
+    u64 cm = cfplist.from_bytes(db.as_slice(), cfplist.MUTABLE_CONTAINERS, &mut format, &mut why, &mut at);
+    check.that(cm == 0 && base.same(why, "shared objects that expand to too many objects"), "bplist: unbounded copying is refused");
+
+    // Nesting: 200 levels read, 300 are refused.
+    plist.Doc deep = plist.empty_doc();
+    u64 dn = plist.add_array(&mut deep, ints.as_slice().sub(0, 0));
+    u64 at200 = 0;
+    for (u32 i = 1; i < 300; i++) {
+        u64[1] inner = {dn};
+        dn = plist.add_array(&mut deep, &inner);
+        if (i == 199) at200 = dn;
+    }
+    Vec<u8, Heap> deep200 = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_binary(&deep, at200, &mut deep200);
+    Vec<u8, Heap> deep300 = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_binary(&deep, dn, &mut deep300);
+    plist.Doc r200 = plist.read_binary(deep200.as_slice());
+    plist.Doc r300 = plist.read_binary(deep300.as_slice());
+    check.that(r200.ok && !r300.ok && base.same(r300.error, "nesting deeper than 256"), "bplist: nesting is limited to 256");
+
+    // Malformed binary documents.
+    check.that(!plist.read_binary(bytes_of("xplist00")).ok, "bplist: refused: no bplist00");
+    check.that(!plist.read_binary(bytes_of("bplist00\x08")).ok, "bplist: refused: too short");
+    buf.Buf t = bp("\x08", "\x08");
+    check.that(plist.read_binary(buf_bytes(&t)).ok, "bplist: the assembled document reads");
+    buf.release(&mut t);
+    u32 caught = 0;
+    t = bp("\x08", "\x08"); patch_end(&mut t, 26, 0); if (bin_refused(&mut t, "offset or reference sizes outside 1 to 8")) caught++;
+    t = bp("\x08", "\x08"); patch_end(&mut t, 26, 9); if (bin_refused(&mut t, "offset or reference sizes outside 1 to 8")) caught++;
+    t = bp("\x08", "\x08"); patch_end(&mut t, 25, 0); if (bin_refused(&mut t, "offset or reference sizes outside 1 to 8")) caught++;
+    t = bp("\x08", "\x08"); patch_end(&mut t, 17, 0); if (bin_refused(&mut t, "no objects, or a top object that does not exist")) caught++;
+    t = bp("\x08", "\x08"); patch_end(&mut t, 9, 1); if (bin_refused(&mut t, "no objects, or a top object that does not exist")) caught++;
+    t = bp("\x08", "\x08"); patch_end(&mut t, 1, 0x40); if (bin_refused(&mut t, "an offset table outside the file")) caught++;
+    t = bp("\x08", "\x08"); patch_end(&mut t, 1, 8); if (bin_refused(&mut t, "an offset table outside the file")) caught++;
+    t = bp("\x08", "\x08"); patch_end(&mut t, 17, 200); if (bin_refused(&mut t, "an offset table outside the file")) caught++;
+    t = bp("\x08", "\x09"); if (bin_refused(&mut t, "an object offset outside the objects")) caught++;
+    t = bp("\x08", "\x02"); if (bin_refused(&mut t, "an object offset outside the objects")) caught++;
+    t = bp("\xa1\x00", "\x08"); if (bin_refused(&mut t, "an object that contains itself")) caught++;
+    t = bp("\xd1\x01\x02\x10\x01\x10\x02", "\x08\x0b\x0d"); if (bin_refused(&mut t, "a dictionary key that is not a string")) caught++;
+    t = bp("\x5f\x10\x40", "\x08"); if (bin_refused(&mut t, "an object runs past the objects")) caught++;
+    t = bp("\x5f\x50", "\x08"); if (bin_refused(&mut t, "a count that is not an integer")) caught++;
+    t = bp("\x5f", "\x08"); if (bin_refused(&mut t, "a count past the objects")) caught++;
+    t = bp("\x5f\x13\x00", "\x08"); if (bin_refused(&mut t, "a count past the objects")) caught++;
+    t = bp("\x70", "\x08"); if (bin_refused(&mut t, "an unknown object type")) caught++;
+    t = bp("\x00", "\x08"); if (bin_refused(&mut t, "null, which property lists do not have")) caught++;
+    t = bp("\x15\x00", "\x08"); if (bin_refused(&mut t, "an integer wider than 128 bits")) caught++;
+    t = bp("\x13\x00", "\x08"); if (bin_refused(&mut t, "an object runs past the objects")) caught++;
+    t = bp("\x14\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00", "\x08"); if (bin_refused(&mut t, "an integer beyond 64 bits")) caught++;
+    t = bp("\x21\x00\x00", "\x08"); if (bin_refused(&mut t, "a real that is not 4 or 8 bytes")) caught++;
+    t = bp("\x51\xe9", "\x08"); if (bin_refused(&mut t, "an ASCII string with a byte above 0x7F")) caught++;
+    t = bp("\x61\xd8\x00", "\x08"); if (bin_refused(&mut t, "a string with an unpaired surrogate")) caught++;
+    t = bp("\x62\xdc\x00\x00\x41", "\x08"); if (bin_refused(&mut t, "a string with an unpaired surrogate")) caught++;
+    t = bp("\xa1\x05", "\x08"); if (bin_refused(&mut t, "a reference to an object that does not exist")) caught++;
+    t = bp("\x88\x00\x00\x00\x00\x00\x00\x00\x00\x01", "\x08"); if (bin_refused(&mut t, "a UID wider than 64 bits")) caught++;
+    t = bp("\xa2\x01", "\x08"); if (bin_refused(&mut t, "an object runs past the objects")) caught++;
+    t = bp("\x14\xff\xff\xff\xff\xff\xff\xff\xff\x7f\xff\xff\xff\xff\xff\xff\xff", "\x08"); if (bin_refused(&mut t, "an integer beyond 64 bits")) caught++;
+    t = bp("\x62\xd8\x3d\xe0\x00", "\x08"); if (bin_refused(&mut t, "a string with an unpaired surrogate")) caught++;
+    t = bp("\x5f\x14\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01", "\x08"); if (bin_refused(&mut t, "a count that is not an integer")) caught++;
+    t = bp("\x4f\x13\xff\xff\xff\xff\xff\xff\xff\xff", "\x08"); if (bin_refused(&mut t, "an object runs past the objects")) caught++;
+    check.that(caught == 32, "bplist: 32 malformed documents are refused with their reason");
+    // A negative 128-bit integer within i64 reads.
+    t = bp("\x14\xff\xff\xff\xff\xff\xff\xff\xff\x80\x00\x00\x00\x00\x00\x00\x00", "\x08");
+    plist.Doc r128 = plist.read_binary(buf_bytes(&t));
+    check.that(r128.ok && plist.integer(&r128, r128.root) == -9223372036854775807 - 1, "bplist: a negative 128-bit integer");
+    buf.release(&mut t);
+    // A 4-byte real and a 1-byte UID read.
+    t = bp("\x22\x3f\xc0\x00\x00", "\x08");
+    plist.Doc r4 = plist.read_binary(buf_bytes(&t));
+    check.that(r4.ok && plist.real(&r4, r4.root) == 1.5, "bplist: a 4-byte real");
+    buf.release(&mut t);
+
+    // The OpenStep format and .strings files.
+    str<'static> os = "// comment\n{\n  plain = word_1.2-x;\n  \"quoted key\" = \"a\\n\\t\\\"q\\\" \\U00e9\\101\\\\\";\n  /* block\n comment */ list = (one, \"two\", (), {},);\n  bytes = <0fA1 b2>;\n  'single' = 'x';\n}\n";
+    plist.Doc o = plist.read_ascii(bytes_of(os));
+    check.that(o.ok && plist.kind(&o, o.root) == plist.T_DICT && plist.count(&o, o.root) == 5, "OpenStep: a dictionary");
+    u64 ov = o.ok ? cfplist.object_of(&o, o.root) : 0;
+    check.that(ov != 0 && utf8_is(get(ov, "plain"), "word_1.2-x") && utf8_is(get(ov, "quoted key"), "a\n\t\"q\" \xc3\xa9A\\") &&
+               utf8_is(get(ov, "single"), "x"), "OpenStep: strings, quoted and not, with escapes");
+    u64 ol = ov == 0 ? 0 : get(ov, "list");
+    check.that(ol != 0 && array.count(ol) == 4 && utf8_is(array.value(ol, 1), "two"), "OpenStep: arrays with a trailing comma");
+    u64 ob = ov == 0 ? 0 : get(ov, "bytes");
+    check.that(ob != 0 && cfdata.length(ob) == 3 && base.load8(cfdata.bytes(ob) + 1) == 0xa1, "OpenStep: data");
+    if (ov != 0) object.release(ov);
+    plist.Doc st = plist.read_ascii(bytes_of("\xef\xbb\xbf/* Strings */\n\"Hello\" = \"Bonjour\";\n\"Same\";\nKey = \"\\UD83D\\UDE00\";\n"));
+    u64 sv = st.ok ? cfplist.object_of(&st, st.root) : 0;
+    check.that(sv != 0 && dictionary.count(sv) == 3 && utf8_is(get(sv, "Hello"), "Bonjour") && utf8_is(get(sv, "Same"), "Same") &&
+               utf8_is(get(sv, "Key"), "\xf0\x9f\x98\x80"), "OpenStep: a .strings file without braces");
+    if (sv != 0) object.release(sv);
+    plist.Doc empty = plist.read_ascii(bytes_of("  // nothing\n"));
+    check.that(empty.ok && plist.kind(&empty, empty.root) == plist.T_DICT && plist.count(&empty, empty.root) == 0, "OpenStep: an empty file is an empty dictionary");
+    str<'static>[16] obad = {"{ a = b; ", "{ a = b }", "{ a b; }", "{ a = \"b; }", "(a b)", "(a,", "<0g>", "<0f0>", "<0f", "a b",
+                             "{ = b; }", "\"\\U\"", "\"\\UD800\"", "\"\\UDC00\"", "/* open", "\"\\000\""};
+    u32 orefused = 0;
+    for (usize i = 0; i < 16; i++) {
+        plist.Doc r = plist.read_ascii(bytes_of(obad[i]));
+        if (!r.ok && r.error.len > 0) orefused++;
+    }
+    check.that(orefused == 16, "OpenStep: 16 malformed documents are refused");
+    check.that(!plist.read_ascii(bytes_of("{ k = \"\xff\"; }")).ok, "OpenStep: a string that is not UTF-8 is refused");
+    // Dates a binary list can hold but XML cannot are written as the nearest it can.
+    plist.Doc odd_dates = plist.empty_doc();
+    u64[3] dates = {plist.add_date(&mut odd_dates, 0.0 / 0.0), plist.add_date(&mut odd_dates, 1.0e300), plist.add_date(&mut odd_dates, -1.0e300)};
+    u64 da = plist.add_array(&mut odd_dates, &dates);
+    Vec<u8, Heap> dx = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_xml(&odd_dates, da, &mut dx);
+    plist.Doc dr = plist.read_xml(dx.as_slice());
+    check.that(dr.ok && plist.date(&dr, plist.element(&dr, dr.root, 0)) == 0.0 && plist.date(&dr, plist.element(&dr, dr.root, 1)) == 252423993599.0 &&
+               plist.date(&dr, plist.element(&dr, dr.root, 2)) == -63145526400.0, "plist: NaN and far dates written as XML");
+    str<'static> nest = "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((";
+    plist.Doc on = plist.read_ascii(bytes_of(nest));
+    check.that(!on.ok && base.same(on.error, "nesting deeper than 256"), "OpenStep: nesting is limited to 256");
 }
 
 i32 main() {
@@ -998,5 +1410,6 @@ i32 main() {
     test_locale();
     test_url();
     test_plist();
+    test_plist_formats();
     return check.finish("test_frameworks");
 }

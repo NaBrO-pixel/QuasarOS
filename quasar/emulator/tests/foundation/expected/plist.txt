@@ -1,0 +1,69 @@
+xml: result no error
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Upper</key>
+	<string>sorted first</string>
+	<key>bytes</key>
+	<data>
+	AAH/
+	</data>
+	<key>count</key>
+	<integer>42</integer>
+	<key>list</key>
+	<array>
+		<string>a</string>
+		<array/>
+		<dict/>
+	</array>
+	<key>name</key>
+	<string>Quasar &lt;&amp;&gt; é</string>
+	<key>negative</key>
+	<integer>-7</integer>
+	<key>no</key>
+	<false/>
+	<key>ratio</key>
+	<real>0.25</real>
+	<key>when</key>
+	<date>2024-02-29T12:30:45Z</date>
+	<key>yes</key>
+	<true/>
+</dict>
+</plist>
+binary: result no error
+binary starts bplist00
+read binary: result no error
+format 200 equal 1
+format 100 equal 1
+valid xml 1 binary 1 openstep 0
+valid strings openstep 1
+write openstep: nil NSCocoaErrorDomain 3852 debug 1
+write a URL: nil NSCocoaErrorDomain 3852 debug 1
+write a number key: nil NSCocoaErrorDomain 3852 debug 1
+old write: nil string 1
+old write binary: 46 bytes
+openstep: result no error
+format 1 name old style list 1,two,<0a0b>
+strings Bonjour format 1
+malformed: nil NSCocoaErrorDomain 3840 debug 1
+short binary: nil NSCocoaErrorDomain 3840 debug 1
+old read: nil string 1
+nil data: NSInvalidArgumentException
+mutable containers: 3 keys, array item
+mutable leaves: xyz
+dict write 1
+dict read equal 1
+mutable dict read 11
+init read equal 1
+dict as array (nil)
+missing (nil)
+array write url 1 no error
+array write again 1 no error
+array read url equal 1 no error
+mutable array 4
+array from a dictionary: nil NSCocoaErrorDomain 3840 debug 1
+invalid write 0
+invalid left nothing 0
+invalid write url 0 code 3852
+binary file read equal 1

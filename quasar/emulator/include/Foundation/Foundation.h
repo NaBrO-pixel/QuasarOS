@@ -145,6 +145,8 @@ CF_EXTERN_C_END
 /* The file classes (F3b). */
 #include <Foundation/NSFileManager.h>
 #include <Foundation/NSFileHandle.h>
+/* Property lists (F4a). */
+#include <Foundation/NSPropertyList.h>
 #endif
 
 #endif

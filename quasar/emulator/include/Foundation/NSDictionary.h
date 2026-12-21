@@ -38,4 +38,18 @@
 - (void)addEntriesFromDictionary:(NSDictionary *)otherDictionary;
 @end
 
+/* Property-list files (F4a): XML is written; any format is read. */
+@class NSString, NSURL, NSError;
+@interface NSDictionary (QuasarPropertyListFiles)
++ (instancetype)dictionaryWithContentsOfFile:(NSString *)path;
++ (instancetype)dictionaryWithContentsOfURL:(NSURL *)url;
++ (instancetype)dictionaryWithContentsOfURL:(NSURL *)url error:(NSError **)error;
+- (instancetype)initWithContentsOfFile:(NSString *)path;
+- (instancetype)initWithContentsOfURL:(NSURL *)url;
+- (instancetype)initWithContentsOfURL:(NSURL *)url error:(NSError **)error;
+- (BOOL)writeToFile:(NSString *)path atomically:(BOOL)useAuxiliaryFile;
+- (BOOL)writeToURL:(NSURL *)url atomically:(BOOL)atomically;
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
+@end
+
 #endif

@@ -165,9 +165,14 @@ cat > Demo.app/Contents/Info.plist <<'EOF'
 </plist>
 EOF
 expect "bundle"              0 "Demo.app/Contents/MacOS/Demo" -- Demo.app
-mkdir -p Binary.app/Contents
-printf 'bplist00\321\001\002' > Binary.app/Contents/Info.plist
-expect "binary plist"        5 "binary property lists are not supported yet" -- Binary.app
+mkdir -p Binary.app/Contents/MacOS
+cp hello-x86_64 Binary.app/Contents/MacOS/Demo
+# A binary Info.plist made with Python's plistlib (an independent writer).
+printf 'bplist00\321\001\002_\020\022CFBundleExecutableTDemo\010\013 \000\000\000\000\000\000\001\001\000\000\000\000\000\000\000\003\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\045' > Binary.app/Contents/Info.plist
+expect "binary plist"        0 "Binary.app/Contents/MacOS/Demo" -- Binary.app
+mkdir -p Short.app/Contents
+printf 'bplist00\321\001\002' > Short.app/Contents/Info.plist
+expect "short binary plist"  7 "too short for a binary property list" -- Short.app
 mkdir -p Escape.app/Contents
 sed 's|<string>Demo</string>|<string>../../x</string>|' Demo.app/Contents/Info.plist > Escape.app/Contents/Info.plist
 expect "bundle escape"       7 "is not a plain file name" -- Escape.app

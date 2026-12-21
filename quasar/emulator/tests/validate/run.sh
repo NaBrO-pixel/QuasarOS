@@ -15,7 +15,8 @@
 #   stability     the same programs and the threaded, framework and SDK
 #                 programs run many times; every run must give the first
 #                 run's output and status
-#   robustness    every Mach-O fixture mutated (mutate.nc); `quasar inspect` (plain, --symbols, --objc)
+#   robustness    every Mach-O fixture mutated (mutate.nc); `quasar inspect` (plain, --symbols, --objc);
+#                 serialized-format fixtures mutated and read by their checkers (plistcheck)
 #                 and `quasar deps` must end with a defined status (0, 4, 5
 #                 or 7), never a crash, an internal error or a hang
 #   memcheck      valgrind on the unit tests that run under it and on
@@ -200,6 +201,45 @@ else
     section_end robustness
 fi
 
+# Property lists and other serialized formats (docs/FOUNDATION.md F4):
+# each checker writes its fixtures, each is mutated like the Mach-O
+# files, and the checker reads every mutant (every reader and writer, and
+# CF). A refusal is fine; a crash, a panic, a time-out or a broken round
+# trip is not.
+CHECKERS="plistcheck"
+if want robustness && [ -x "$MUTATE" ]; then
+    seed=500
+    for tool in $CHECKERS; do
+        C=$OUT/$tool
+        [ -x "$C" ] || { skip "robustness $tool" "$C is missing"; continue; }
+        rm -rf "fx-$tool"
+        mkdir "fx-$tool"
+        "$C" --fixtures "fx-$tool"
+        np=0
+        for f in "fx-$tool"/*; do
+            if timeout 20 "$C" "$f" 2>err.txt; then ok; else bad "$tool $f: status $?"; head -3 err.txt; fi
+            rm -rf mut
+            mkdir mut
+            "$MUTATE" "$f" mut "$MUTANTS" "$seed" 2>/dev/null || { bad "mutate $f"; continue; }
+            i=0
+            while [ "$i" -lt "$MUTANTS" ]; do
+                timeout 20 "$C" "mut/m$i" >/dev/null 2>err.txt
+                st=$?
+                if [ "$st" -eq 0 ]; then ok; else
+                    bad "$tool on mutant $i of $f (seed $seed): status $st"
+                    head -3 err.txt
+                    mkdir -p "$W/crashers"
+                    cp "mut/m$i" "$W/crashers/$(basename "$f")-seed$seed-m$i"
+                fi
+                i=$((i + 1))
+                np=$((np + 1))
+            done
+            seed=$((seed + 1))
+        done
+        echo "robustness: $tool: $(ls "fx-$tool" | wc -l) fixtures, $np mutants read" | tee -a "$SUMMARY"
+    done
+fi
+
 # ---- memcheck -------------------------------------------------------------------------
 # test_memory, test_cpu and test_trap map guest memory at fixed addresses
 # (the commpage, guest stacks), which valgrind's address-space manager
@@ -236,6 +276,23 @@ else
         done
         seed=$((seed + 1))
     done <few.txt
+    # Each format checker on its fixtures and ten mutants of each.
+    seed=1500
+    for tool in $CHECKERS; do
+        C=$OUT/$tool
+        [ -x "$C" ] && [ -d "fx-$tool" ] || continue
+        for f in "fx-$tool"/*; do
+            if valgrind -q --error-exitcode=99 "$C" "$f" >/dev/null 2>vg.txt; then ok; else bad "valgrind $tool $f"; head -20 vg.txt; fi
+            rm -rf mut
+            mkdir mut
+            "$MUTATE" "$f" mut 10 "$seed" 2>/dev/null || continue
+            for m in mut/*; do
+                valgrind -q --error-exitcode=99 "$C" "$m" >/dev/null 2>vg.txt
+                if [ $? = 99 ]; then bad "valgrind $tool mutant $m of $f (seed $seed)"; head -20 vg.txt; else ok; fi
+            done
+            seed=$((seed + 1))
+        done
+    done
     section_end memcheck
 fi
 

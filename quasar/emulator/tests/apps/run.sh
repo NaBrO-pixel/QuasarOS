@@ -138,8 +138,12 @@ plist "$S/Script.app" run org.example.script
 printf '#!/bin/sh\necho no\n' > "$S/Script.app/Contents/MacOS/run"
 plist "$S/Escape.app" ../../../Tool.app/Contents/MacOS/tool org.example.escape
 mkdir -p "$S/NoPlist.app/Contents/MacOS"
-mkdir -p "$S/Binary.app/Contents"
-printf 'bplist00\001\002' > "$S/Binary.app/Contents/Info.plist"
+# A binary Info.plist (made with Python's plistlib, an independent writer).
+mkdir -p "$S/Binary.app/Contents/MacOS"
+printf 'bplist00\323\001\002\003\004\005\006_\020\022CFBundleExecutable_\020\022CFBundleIdentifier_\020\032CFBundleShortVersionStringTtool_\020\022org.example.binaryS2.0\010\017$9V[p\000\000\000\000\000\000\001\001\000\000\000\000\000\000\000\007\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000t' > "$S/Binary.app/Contents/Info.plist"
+cp tool "$S/Binary.app/Contents/MacOS/tool"
+mkdir -p "$S/Corrupt.app/Contents"
+printf 'bplist00\001\002' > "$S/Corrupt.app/Contents/Info.plist"
 app "$S/Dup.app" tool tool org.example.tool         # same identifier as Tool.app, sorts first
 app "$S/.Hidden.app" tool tool org.example.hidden   # hidden: ignored
 echo "not a bundle" > "$S/README.txt"
@@ -158,7 +162,8 @@ row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$@"; }
 {
     row Hello org.example.hello 1.2 x86_64 "$U/Hello.app" "$U/Hello.app/Contents/MacOS/Hello"
     row Arm org.example.arm "" "arm64 (not supported)" "$S/Arm.app" "$S/Arm.app/Contents/MacOS/Arm"
-    row Binary "" "" "binary Info.plist (not supported yet)" "$S/Binary.app" ""
+    row Binary org.example.binary 2.0 x86_64 "$S/Binary.app" "$S/Binary.app/Contents/MacOS/tool"
+    row Corrupt "" "" "Info.plist is not a property list" "$S/Corrupt.app" ""
     row Dup org.example.tool "" x86_64 "$S/Dup.app" "$S/Dup.app/Contents/MacOS/tool"
     row Escape org.example.escape "" "Info.plist has no usable CFBundleExecutable" "$S/Escape.app" ""
     row Fat org.example.fat "" "universal binary (not supported yet)" "$S/Fat.app" "$S/Fat.app/Contents/MacOS/Fat"
@@ -202,7 +207,9 @@ expect "open missing exe" 5 err "$S/Missing.app: executable missing" -- --config
 expect "open script"      5 err "$S/Script.app: not a Mach-O executable" -- --config "$W/q.conf" open Script
 expect "open escape"      5 err "$S/Escape.app: Info.plist has no usable CFBundleExecutable" -- --config "$W/q.conf" open Escape
 expect "open no plist"    5 err "$S/NoPlist.app: no Contents/Info.plist" -- --config "$W/q.conf" open NoPlist
-expect "open binary"      5 err "$S/Binary.app: binary Info.plist (not supported yet)" -- --config "$W/q.conf" open Binary
+expect "open binary"      0 out "tool runs" -- --config "$W/q.conf" open Binary
+expect "open by binary id" 0 out "tool runs" -- --config "$W/q.conf" open org.example.binary
+expect "open corrupt"     5 err "$S/Corrupt.app: Info.plist is not a property list" -- --config "$W/q.conf" open Corrupt
 expect "open hidden"      2 err "no installed application is named '.Hidden'" -- --config "$W/q.conf" open .Hidden
 expect "open file.app"    2 err "no installed application is named 'File'" -- --config "$W/q.conf" open File
 expect "open with .app"   2 err "no installed application is named 'Hello.app'" -- --config "$W/q.conf" open Hello.app

@@ -56,8 +56,8 @@ Lists every bundle in search order and, within a directory, by name
 - **identifier:** `CFBundleIdentifier`, or `-`;
 - **status:** `x86_64` when the executable is a 64-bit x86 Mach-O program
   (`MH_EXECUTE`), the one kind `quasar run` loads. Otherwise, what is
-  wrong: `no Contents/Info.plist`, `binary Info.plist (not supported yet)`,
-  `Info.plist is not a property list`, `Info.plist has no usable
+  wrong: `no Contents/Info.plist`, `Info.plist is not a property list`
+  (in none of the three formats, or not a dictionary), `Info.plist has no usable
   CFBundleExecutable` (missing, or not a plain file name, such as
   `../x`), `executable missing`, `arm64 (not supported)`, `universal
   binary (not supported yet)`, `32-bit Mach-O (not supported)`, `not a
@@ -127,8 +127,6 @@ like options, and the exit status is the program's, as for `quasar run`.
 
 ## 7. Not done yet
 
-- Binary `Info.plist` files, which most real applications use. Planned with
-  the binary property-list parser.
 - Universal (fat) executables. `run` and `open` load only thin x86_64
   files. Planned: select the x86_64 slice.
 - Localized names (`CFBundleDisplayName`, `InfoPlist.strings`) and icons.

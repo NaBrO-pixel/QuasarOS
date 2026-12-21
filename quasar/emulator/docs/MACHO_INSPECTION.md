@@ -29,7 +29,7 @@ and the test fixtures are built from C with LLVM's clang and ld64.lld.
 | `macho/format.nc` | magic numbers, CPU types, file types, header flags, every `LC_*` command, platforms, `nlist` and chained-import constants, `Version` |
 | `macho/parse.nc` | the parser: containers, slices, headers, the load-command walk and decoders for the commands below |
 | `macho/objc.nc` | the Objective-C metadata reader (OBJC_RUNTIME.md §7, O1), reading pointer fields through `fixups.each` |
-| `loader/bundle.nc` | `Contents/Info.plist` (XML) → `CFBundleExecutable` → `Contents/MacOS/<name>` |
+| `loader/bundle.nc` | `Contents/Info.plist` (XML, binary or OpenStep, read by `support/plist.nc`) → `CFBundleExecutable` → `Contents/MacOS/<name>` |
 | `cli/inspect.nc` | the report |
 
 Every offset and length is checked against the file, the slice or the load
@@ -82,8 +82,9 @@ after their container was validated.
   exit status 7. The 32-bit runtime's `__OBJC` segment is reported as
   unsupported.
 - **Bundles:** a directory with `Contents/Info.plist`; the executable named
-  by a plain `<string>` value of `CFBundleExecutable`. The name must be a
-  plain file name (no `/`, `.` or `..`).
+  by the string value of `CFBundleExecutable` (Info.plist in any of the
+  three property-list formats). The name must be a plain file name (no
+  `/`, `.` or `..`).
 
 ## Exit statuses
 
@@ -92,8 +93,8 @@ after their container was validated.
 | 0 | every slice shown is well-formed |
 | 2 | usage error (no path, two paths, unknown option) |
 | 4 | the file cannot be read, or a bundle's executable is missing |
-| 5 | not a Mach-O file (ELF, PE, script, archive, Java class and others are named), a directory that is not a bundle, a binary `Info.plist`, `--arch` naming a slice the file lacks |
-| 7 | a malformed file: every structural problem is printed as `problem:` |
+| 5 | not a Mach-O file (ELF, PE, script, archive, Java class and others are named), a directory that is not a bundle, `--arch` naming a slice the file lacks |
+| 7 | a malformed file: every structural problem is printed as `problem:`; an `Info.plist` that is not a property list, or whose `CFBundleExecutable` is missing or not a string |
 
 ## Not shown by inspection
 
@@ -108,8 +109,6 @@ after their container was validated.
   reported as unsupported.
 - **Chained fixups in big-endian images:** reported as unsupported (none
   are produced in practice).
-- **Binary property lists** (`bplist00`) and XML entities in
-  `Info.plist`: reported as unsupported.
 - **Code signatures:** the blob is located but not parsed or verified.
 - **Static archives (`.a`):** not Mach-O images; reported as "it is an ar
   archive" (exit 5). Their members are not inspected.
@@ -129,7 +128,7 @@ loader's supported subset and on the symbols it imports (`LOADING.md`):
     header, `lc_str` offsets outside their command, unterminated strings,
     symbol and string tables past the image, unknown chained-import
     formats and import tables past their data;
-  - XML `Info.plist` extraction and its errors.
+  - `Info.plist` values in the XML, binary and OpenStep formats, and their errors.
 - `tests/macho/run.sh` (`make macho-test`) builds an x86_64 and an arm64
   executable, a stand-in `libSystem.B.dylib`, a chained-fixups executable,
   a universal file, an i386 object and three bundles. It compares

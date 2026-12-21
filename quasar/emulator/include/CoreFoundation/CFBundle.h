@@ -1,7 +1,7 @@
 /* Quasar SDK: CFBundle (docs/FOUNDATION.md F3c). Written for Quasar from
- * Apple's public documentation; not an Apple header. Info.plist is read
- * when it is an XML property list (a binary one gives an empty
- * dictionary until F4). Loading a bundle's code is not supported. */
+ * Apple's public documentation; not an Apple header. Info.plist may be
+ * in any of the three property list formats. Loading a bundle's code is
+ * not supported. */
 #ifndef QUASAR_CFBUNDLE_H
 #define QUASAR_CFBUNDLE_H
 

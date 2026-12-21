@@ -35,7 +35,7 @@ NC := $(NCC) -Werror -funwind-tables $(NCFLAGS) --module-path $(ROOT) --module-p
 # glibc's libm: CoreGraphics' rotations (sin, cos) and rounding.
 LIBS := -lm
 
-SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime $(HERE)/libraries $(HERE)/graphics $(HERE)/cocoa $(HERE)/objc -name '*.nc')
+SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime $(HERE)/libraries $(HERE)/graphics $(HERE)/cocoa $(HERE)/objc $(HERE)/support -name '*.nc')
 UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk unicode
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
@@ -201,9 +201,13 @@ $(OUT)/mutate: $(HERE)/tests/validate/mutate.nc | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $< -o $@
 
+$(OUT)/plistcheck: $(HERE)/tests/validate/plistcheck.nc $(SOURCES) $(GENERATED) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@ $(LIBS)
+
 # Differential, stability, robustness and memcheck sections over the
 # programs and fixtures that `make test` built.
-validate-suite: test $(OUT)/mutate
+validate-suite: test $(OUT)/mutate $(OUT)/plistcheck
 	sh $(HERE)/tests/validate/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/validate) $(abspath $(OUT)) $(abspath $(OUT)/mutate)
 
 # The tests, then the suite's differential, stability and (small)

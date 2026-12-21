@@ -84,7 +84,7 @@ expect() {
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
 # url.m needs a subdirectory "sub" of the working directory.
 mkdir -p sub
-for prog in foundation sets charsets misc text dates calendar locale url files; do
+for prog in foundation sets charsets misc text dates calendar locale url files plist; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -143,8 +143,8 @@ fi
 # Bundles (bundle.m, F3c): BundleTest.app, installed in an applications
 # directory and run through `quasar open`, reads its Info.plist (every
 # value type), its resources (in subdirectories, Base.lproj and en.lproj)
-# and bundles beside it (a flat one, one whose Info.plist is malformed,
-# a plain directory); the same program run outside a bundle has its
+# and bundles beside it (a flat one with a binary Info.plist, one whose
+# Info.plist is malformed, a plain directory); the same program run outside a bundle has its
 # directory as the main bundle.
 for v in 11 O0; do
     case $v in
@@ -219,7 +219,9 @@ PLIST
     printf 'deep' >"$R/sub dir/deep.txt"
     printf '"k" = "v";\n' >"$R/Base.lproj/Main.strings"
     printf 'en' >"$R/en.lproj/only-en.txt"
-    printf '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.quasar.flat</string><key>CFBundleExecutable</key><string>nothing</string></dict></plist>\n' \
+    # Flat.bundle's Info.plist is binary (made with Python's plistlib):
+    # {CFBundleIdentifier = org.quasar.flat; CFBundleExecutable = nothing}.
+    printf 'bplist00\322\001\002\003\004_\020\022CFBundleIdentifier_\020\022CFBundleExecutable_\020\017org.quasar.flatWnothing\010\015"7I\000\000\000\000\000\000\001\001\000\000\000\000\000\000\000\005\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000Q' \
         >"$A/others/Flat.bundle/Info.plist"
     printf 'inside' >"$A/others/Flat.bundle/inside.txt"
     printf '<plist><dict><key>CFBundleIdentifier</key></dict></plist>\n' >"$A/others/Broken.app/Contents/Info.plist"

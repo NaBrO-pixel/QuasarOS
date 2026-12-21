@@ -160,12 +160,17 @@ Behaviour and limits:
   resolution, the parts of a URL, path edits, file system paths (POSIX
   style only) and percent escapes (FOUNDATION.md §7, F3a).
 - **Bundles (F3c):** `CFBundle` (16 functions): the main bundle, bundles
-  for other directories, the information dictionary from an XML
-  `Info.plist`, resources by name, type, subdirectory and `.lproj`
-  (FOUNDATION.md §7, F3c). No code loading.
+  for other directories, the information dictionary from `Info.plist`
+  (any property-list format since F4a), resources by name, type,
+  subdirectory and `.lproj` (FOUNDATION.md §7, F3c). No code loading.
+- **Property lists (F4a):** `CFPropertyList` (6 functions):
+  `CFPropertyListCreateWithData` (XML, binary and OpenStep, with the three
+  mutability options), `CFPropertyListCreateData` (XML and binary),
+  `CFPropertyListIsValid`, `CFPropertyListCreateDeepCopy`, and the older
+  `CFPropertyListCreateFromXMLData` and `CFPropertyListCreateXMLData`
+  (FOUNDATION.md §7, F4a). The stream functions are planned.
 - **Not available:** `CFRunLoop`, `CFTree`, `CFAttributedString`,
-  `CFNumberFormatter`, `CFPropertyList` (Info.plist is read
-  internally), `CFPreferences`, `CFStream`,
+  `CFNumberFormatter`, `CFPreferences`, `CFStream`,
   `CFNotificationCenter` (toll-free bridging is in §5a).
 
 ## 4. Format strings
@@ -221,7 +226,9 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   with `CFLocale`), (F2d) `NSProcessInfo`, (F3a) `NSURL` (bridged with
   `CFURL`), `NSURLComponents` and `NSURLQueryItem`, (F3b) `NSFileManager`,
   `NSDirectoryEnumerator` and `NSFileHandle` (with `NSData` and `NSString`
-  reading and writing files and file URLs), (F3c) `NSBundle`, with `NSValue` holding structures
+  reading and writing files and file URLs), (F3c) `NSBundle`, (F4a)
+  `NSPropertyListSerialization` (with `NSDictionary` and `NSArray`
+  reading property-list files and writing them as XML), with `NSValue` holding structures
   (`NSRange`, `NSPoint`, `NSSize`, `NSRect`, pointers, any C type whose
   encoding can be sized) and the error domains and keys; the exception
   names `NSInvalidArgumentException`,
@@ -235,7 +242,7 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   collection (so messages say `__NSCFArray`), `%@` of a CF boolean
   prints `true` (`-description` of `@YES` is `1`). Foundation's
   exceptions can be caught with `@try`/`@catch` (O6).
-- The rest of Foundation (calendars, files, URLs, property lists,
+- The rest of Foundation (JSON,
   defaults, archiving, run loops, KVC/KVO, formatters, ...) is planned in
   FOUNDATION.md, milestones F1–F8.
 
@@ -320,7 +327,8 @@ above, written for Quasar from the public documentation:
 
 - `CoreFoundation/CoreFoundation.h`, with `CFBase.h`, `CFString.h`,
   `CFArray.h`, `CFDictionary.h`, `CFNumber.h`, `CFData.h`, `CFDate.h`,
-  `CFTimeZone.h`, `CFCalendar.h`, `CFLocale.h`, `CFURL.h`, `CFBundle.h` and the F1 headers;
+  `CFTimeZone.h`, `CFCalendar.h`, `CFLocale.h`, `CFURL.h`, `CFBundle.h`,
+  `CFPropertyList.h` and the F1 headers;
 - `Foundation/Foundation.h`: in C, the functions with `CFStringRef` for
   `NSString *`; in Objective-C, the classes of §5a (`NSString.h`,
   `NSArray.h` and the others) and the functions with `NSString *`;

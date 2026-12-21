@@ -54,4 +54,18 @@
 - (void)sortUsingComparator:(NSComparator)cmptr;
 @end
 
+/* Property-list files (F4a): XML is written; any format is read. */
+@class NSString, NSURL, NSError;
+@interface NSArray (QuasarPropertyListFiles)
++ (instancetype)arrayWithContentsOfFile:(NSString *)path;
++ (instancetype)arrayWithContentsOfURL:(NSURL *)url;
++ (instancetype)arrayWithContentsOfURL:(NSURL *)url error:(NSError **)error;
+- (instancetype)initWithContentsOfFile:(NSString *)path;
+- (instancetype)initWithContentsOfURL:(NSURL *)url;
+- (instancetype)initWithContentsOfURL:(NSURL *)url error:(NSError **)error;
+- (BOOL)writeToFile:(NSString *)path atomically:(BOOL)useAuxiliaryFile;
+- (BOOL)writeToURL:(NSURL *)url atomically:(BOOL)atomically;
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
+@end
+
 #endif

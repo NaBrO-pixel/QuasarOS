@@ -3,4 +3,5 @@
 leaks zh_Hant_TW@collation=stroke 4 Hant 1 1 DE 1 1 2 1
 http://h/c%20d#f /c d /tmp/x y/z http://h/c%20d?k=v%20w#f a b 2
 text ü 7 NSFileTypeRegular 260 4 4 4
+plist 342 78 1 1 1 3840 3852
 rounds 300

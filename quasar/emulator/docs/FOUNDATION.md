@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); F4 next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); F4b (JSON) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -190,6 +190,10 @@ F4 (work thrown away, and a second parser of hostile input); (b) leave
 rest (binary, writing, the ASCII format, switching the loader) in F4.
 Chosen: (c). It is the module FD-7 describes, so nothing is redone; F4
 keeps everything else.
+
+*Completed in F4a (2026-12-21):* binary and OpenStep reading, XML and
+binary writing, CFPropertyList and NSPropertyListSerialization over the
+module, and the loader and CFBundle reading Info.plist with it (§7, F4a).
 
 **FD-8. Keyed archives.** `NSKeyedArchiver` writes a binary property list
 with `$archiver`, `$version`, `$objects` and `$top`, as its public
@@ -980,3 +984,90 @@ results, mutants, measurements, differences from macOS.
   dictionary). Before running them, four tests were added for mutants
   the first tests would have missed (base64 with leftover bits, an end
   tag of the same length, a missing executable, an array Info.plist).
+
+**F4a, property lists (2026-12-21).**
+- `support/plist.nc` (FD-7) is complete. Binary reading (`bplist00`):
+  the trailer is checked (offset and reference widths of 1-8 bytes, the
+  top object inside the table, the table inside the file, every offset
+  past the header and before the table, every length checked against
+  overflow); integers of 1, 2, 4 and 8 bytes and 16-byte integers in
+  i64's range or the unsigned range above it; reals of 4 and 8 bytes;
+  dates; data; ASCII strings (a byte above 0x7f is refused) and UTF-16
+  strings (surrogates must pair); UIDs of 1-8 bytes; arrays and
+  dictionaries whose keys must be strings. An object referenced twice is
+  read once; a reference cycle and nesting past 256 levels are refused;
+  null and the other markers that property lists do not have are refused.
+  OpenStep reading (the old ASCII format and `.strings` files): quoted
+  and bare strings, the escapes with octal (not NUL), `\U` and surrogate
+  pairs, `<hex>` data, comments, a trailing comma in arrays, a byte order
+  mark, a top-level dictionary without braces and a `"key";` entry
+  (`.strings`), an empty file as an empty dictionary. Text in the XML and
+  OpenStep forms must be UTF-8. `read` detects the format. Writing: XML
+  in Apple's layout (tabs, the DOCTYPE, base64 in lines of 68, the
+  shortest real that reads back, dates clamped to years 0-9999 and NaN as
+  the epoch), and binary with the smallest widths, ASCII or UTF-16
+  strings, the smallest integers, and an object shared in the tree
+  written once.
+- `libraries/cf/plist.nc`: CFPropertyList (6 functions:
+  `CreateWithData`, `CreateData`, `IsValid`, `CreateDeepCopy`, and the
+  deprecated `CreateFromXMLData`, `CreateXMLData`) with the three
+  mutability options, the format out-parameter and errors in
+  `NSCocoaErrorDomain` (3840 for a document that does not read, with the
+  reason and byte offset; 3852 for an object that cannot be written).
+  Shared objects in a CF graph are converted once both ways, and
+  reading a binary plist whose shared objects would expand to too many
+  mutable objects is refused instead of exhausting memory.
+- The loader (`loader/bundle.nc`, `loader/registry.nc`) and CFBundle now
+  read Info.plist with the module, so bundles with a binary Info.plist
+  run, and the loader's own XML scanning is gone.
+- `objc/fplist.nc`: `NSPropertyListSerialization` (the three methods and
+  the two deprecated ones; nil data raises) and the plist file methods of
+  `NSDictionary` and `NSArray` (`...WithContentsOfFile:`/`URL:`,
+  `URL:error:`, the `init` forms, `writeToFile:atomically:`,
+  `writeToURL:atomically:` and `writeToURL:error:`, which write XML
+  atomically). Headers `CFPropertyList.h`, `NSPropertyList.h`.
+- Quasar's choices, recorded in the module: a UID reads as a dictionary
+  `{CF$UID = n}` and such a dictionary writes as a UID (CF has a private
+  UID type); dictionary keys are written in `CFStringCompare` order;
+  OpenStep is read but not written (as on macOS, writing it fails).
+- Tests: `test_frameworks` (349): binary files written by Python's
+  `plistlib` read byte for byte, and Quasar's output equal to plistlib's
+  where the layout is defined; offsets of 1, 2, 4 and 8 bytes; 2-byte
+  references; every type through CF; 40 levels of shared objects; 32
+  malformed binary files and 16 malformed OpenStep files refused with
+  their reasons; negative 16-byte integers; 4-byte reals; nesting of 200
+  (read) and 300 (refused); NaN and far dates. `test_macho`: Info.plist
+  in XML with entities, OpenStep and binary, and errors. The Mach-O and
+  application tests: an application with a binary Info.plist runs, one
+  that is too short is refused with its reason. `tests/foundation`:
+  `plist.m` (each method, format and option, errors and files) in all
+  builds; the flat test bundle's Info.plist is now binary. The leak
+  check covers property lists.
+- Robustness: `tests/validate/plistcheck.nc` writes fixtures (every type
+  in XML and binary, 24 levels of shared objects, OpenStep, `.strings`)
+  and, for a file, reads it, writes it back in XML and binary, and
+  checks the round trips through the module and CF with each option.
+  `run.sh` runs it over mutated fixtures and under memcheck. Runs so far:
+  10,000 mutated files with no failure; 255 memcheck runs with no error.
+  Python's `plistlib` reads Quasar's XML and binary output with equal
+  values (UIDs aside, as above).
+- Counts: 340 CoreFoundation and 160 Foundation symbols (950 in all);
+  46 exported Foundation classes.
+- Mutants: 46, all caught: 17 in the binary reader (each check of the
+  trailer, offsets below the header, cycles, the memo of shared objects,
+  the nesting limit, negative 16-byte integers, surrogate pairs, ASCII
+  strings above 0x7f, non-string keys, 4-byte reals, UID lengths, integer
+  counts wider than 8 bytes, the overflow check of lengths, null), 7 in
+  the OpenStep reader (line ends in comments, octal NUL, `"key";`, a
+  trailing comma, braceless dictionaries, nesting, lone surrogates), 5
+  in the XML writer (escaping `&`, base64 padding, the precision of
+  reals, the month of dates, the UID dictionary), 3 in the binary writer
+  (UTF-16 strings, the reference width, shared objects written once), 10
+  in CF (the memo and the budget for shared objects, writing UIDs, key
+  order, the three mutability options, refusing to write OpenStep,
+  non-string keys, the nesting limit, the error code) and 4 in
+  `NSPropertyListSerialization` and the collection file methods (a
+  mutable top level, the type check, atomic writing to URLs, nil data).
+  Each was caught by a failing test, a panic or a crash, before the
+  Foundation suite or in it.
+

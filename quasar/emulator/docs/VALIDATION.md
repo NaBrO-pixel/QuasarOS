@@ -159,11 +159,23 @@ unmasked by the guest.
   is a failure, and the mutant is kept in `build/out/validate/crashers/`
   with its seed. `quasar run` is not used on mutants, because damaged code
   would run natively.
+
+  Property lists (since FOUNDATION.md F4a) get the same treatment:
+  `tests/validate/plistcheck.nc` writes five fixtures (every type in XML
+  and in binary, a binary list with 24 levels of shared arrays, the
+  OpenStep format, a `.strings` file), and `mutate` derives
+  `VALIDATE_MUTANTS` copies of each. `plistcheck` reads each copy with
+  every reader, writes what reads in XML and binary, reads that back
+  (the same XML each time; binary only when the shared objects would
+  write more than 200,000 elements of XML), and converts it to CF objects
+  with each mutability option and writes those. A refusal with a reason
+  is fine; a crash, a panic, a time-out or a broken round trip fails.
 - **Memory checking:** valgrind's memcheck runs:
   - the unit tests that work under it;
   - `quasar inspect --symbols --objc` on every fixture;
   - `quasar inspect --symbols --objc` on mutants of five fixtures and of
     five Objective-C fixtures.
+  - `plistcheck` on the property-list fixtures and ten mutants of each.
 
   Any invalid read or write, use of uninitialised memory or invalid free
   is a failure. `test_memory`, `test_cpu` and `test_trap`, and `quasar

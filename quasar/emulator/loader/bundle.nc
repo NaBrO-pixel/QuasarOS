@@ -1,8 +1,8 @@
 // emulator.loader.bundle: finding the executable of a macOS application
 // bundle (Foo.app/Contents/Info.plist names it in CFBundleExecutable; the
 // file is Foo.app/Contents/MacOS/<name>), following Apple's published
-// bundle structure. Only XML property lists are read so far; a binary
-// property list ("bplist00") is reported as unsupported.
+// bundle structure. Info.plist may be in any of the three property list
+// formats (emulator.support.plist).
 @mode(controlled) module emulator.loader.bundle;
 import alloc.string.{String};
 import std.heap.{Heap};
@@ -10,12 +10,7 @@ import std.fs;
 import emulator.core.error;
 import emulator.core.text;
 import emulator.system.mapfile;
-
-str skip_space(str s) {
-    usize i = 0;
-    while (i < s.len && text.is_space(s[i])) i++;
-    return s.sub(i, s.len);
-}
+import emulator.support.plist as pl;
 
 // The index of needle in s.
 public optional<usize> index_of(str s, str needle) {
@@ -26,37 +21,23 @@ public optional<usize> index_of(str s, str needle) {
     return none;
 }
 
-// The value of key in an XML property list's top-level dictionary, when it
-// is a plain <string> (no entities, no CDATA). Errors name the problem.
-public result<str<'a>, error.Error> xml_string_value<'a>(str<'a> plist, str key, str file) {
-    if (text.starts_with(plist, "bplist")) {
-        return err(error.make(error.Kind.Unsupported, "{}: binary property lists are not supported yet (planned for Phase 4)", file));
-    }
-    if (index_of(plist, "<plist").is_none()) {
-        return err(error.invalid("{}: not an XML property list", file));
-    }
-    text.Fixed want = text.Fixed.empty();
-    if (!(want.push("<key>") && want.push(key) && want.push("</key>"))) {
-        return err(error.make(error.Kind.Internal, "key too long"));
-    }
-    usize at = 0;
-    if (index_of(plist, want.as_str()) is some(i)) { at = i + want.as_str().len; } else {
+// The value of key in a property list's top-level dictionary (any of the
+// three formats, read with emulator.support.plist), when it is a string;
+// out receives it. Errors name the problem.
+public result<void, error.Error> string_value(str plist, str key, str file, text.Fixed& out) {
+    out->clear();
+    u32 format = 0;
+    pl.Doc d = pl.read(plist, &mut format);
+    if (!d.ok) return err(error.invalid("{}: not a property list: {} (at byte {})", file, d.error, d.error_at));
+    if (pl.kind(&d, d.root) != pl.T_DICT) return err(error.invalid("{}: the property list is not a dictionary", file));
+    u64 v = 0;
+    if (pl.lookup(&d, d.root, key) is some(n)) { v = n; } else {
         return err(error.invalid("{}: has no {} key", file, key));
     }
-    str rest = skip_space(plist.sub(at, plist.len));
-    if (!text.starts_with(rest, "<string>")) {
-        return err(error.invalid("{}: {} is not a <string>", file, key));
-    }
-    rest = rest.sub(8, rest.len);
-    usize end = 0;
-    if (index_of(rest, "</string>") is some(e)) { end = e; } else {
-        return err(error.invalid("{}: unterminated <string> for {}", file, key));
-    }
-    str v = rest.sub(0, end);
-    if (text.find(v, '&').is_some() || text.find(v, '<').is_some()) {
-        return err(error.make(error.Kind.Unsupported, "{}: {} uses XML entities or markup, which are not supported yet", file, key));
-    }
-    return ok(v);
+    if (pl.kind(&d, v) != pl.T_STRING) return err(error.invalid("{}: {} is not a string", file, key));
+    str value = pl.bytes(&d, v);
+    if (!out->push(value)) return err(error.make(error.Kind.Usage, "{}: {} is too long", file, key));
+    return ok();
 }
 
 // For a bundle directory, out receives the executable's path. False (and
@@ -73,8 +54,9 @@ public result<bool, error.Error> executable(str dir, text.Fixed& out) {
     auto r = whole.as_ref();
     if (r is err(e)) return err(error.os(e->code, "cannot read {}", plist_path.as_str()));
     if (r is ok(s)) {
-        str name = try xml_string_value(s->as_str(), "CFBundleExecutable", plist_path.as_str());
-        name = text.trim(name);
+        text.Fixed value = text.Fixed.empty();
+        try string_value(s->as_str(), "CFBundleExecutable", plist_path.as_str(), &mut value);
+        str name = text.trim(value.as_str());
         if (name.len == 0 || text.find(name, '/').is_some() || text.equals(name, "..") || text.equals(name, ".")) {
             return err(error.invalid("{}: CFBundleExecutable '{}' is not a plain file name", plist_path.as_str(), name));
         }
