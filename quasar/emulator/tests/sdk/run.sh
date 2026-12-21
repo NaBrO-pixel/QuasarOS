@@ -228,9 +228,9 @@ expect "deps of a sample" 0 "$E/deps-hello.txt" -- "$Q" deps ./hello-O2
 
 # ---- negative cases ---------------------------------------------------------------
 
-refused "undeclared API" "CFRunLoopGetCurrent" "$CC" -std=c11 -Werror -c -o x.o "$P/undeclared.c"
+refused "undeclared API" "CFMachPortGetTypeID" "$CC" -std=c11 -Werror -c -o x.o "$P/undeclared.c"
 refused "unsupported encoding" "kCFStringEncodingWindowsLatin1" "$CC" -std=c11 -c -o x.o "$P/bad-encoding.c"
-refused "missing function at link time" "undefined symbol: CFRunLoopGetCurrent" "$CC" -o x "$P/undefined.c" -framework CoreFoundation
+refused "missing function at link time" "undefined symbol: CFMachPortGetTypeID" "$CC" -o x "$P/undefined.c" -framework CoreFoundation
 refused "missing framework at link time" "undefined symbol: CFStringGetLength" "$CC" -o x "$S/c/hello.c" -framework CoreGraphics
 refused "unknown framework" "Metal" "$CC" -o x "$P/layout.c" -framework Metal
 refused "Objective-C without -lobjc" "objc_msgSend" "$CC" -o x "$S/objc/zoo.m"

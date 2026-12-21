@@ -22,5 +22,6 @@
 #include <CoreFoundation/CFPropertyList.h>
 #include <CoreFoundation/CFPreferences.h>
 #include <CoreFoundation/CFUUID.h>
+#include <CoreFoundation/CFRunLoop.h>
 
 #endif

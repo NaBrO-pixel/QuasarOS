@@ -2,6 +2,6 @@
  * must be refused at load time, naming it. */
 #include <CoreFoundation/CoreFoundation.h>
 
-const void *CFRunLoopGetCurrent(void);
+unsigned long CFMachPortGetTypeID(void);
 
-int main(void) { return CFRunLoopGetCurrent() != 0; }
+int main(void) { return CFMachPortGetTypeID() != 0; }

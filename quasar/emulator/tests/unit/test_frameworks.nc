@@ -35,14 +35,15 @@ import emulator.libraries.cf.url;
 import emulator.libraries.cf.plist as cfplist;
 import emulator.libraries.cf.prefs;
 import emulator.libraries.cf.array;
+import emulator.libraries.cf.runloop;
 import emulator.support.plist;
 import emulator.support.json;
 import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 363, "CoreFoundation: 363 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 176, "Foundation: 176 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 416, "CoreFoundation: 416 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 182, "Foundation: 182 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -66,7 +67,7 @@ void test_tables() {
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_CFRelease").is_some(), "Foundation re-exports _CFRelease");
     check.that(frameworks.resolve(frameworks.CORE_GRAPHICS, "_CFRelease").is_none(), "CoreGraphics does not");
     check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_NSLog").is_none(), "CoreFoundation has no _NSLog");
-    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_CFRunLoopGetCurrent").is_none(), "unimplemented: _CFRunLoopGetCurrent");
+    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_CFMachPortCreate").is_none(), "unimplemented: _CFMachPortCreate");
     check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "CFRelease").is_none(), "no match without the underscore");
     check.that(frameworks.any("_CGRectUnion").is_some(), "flat lookup finds _CGRectUnion");
     check.that(frameworks.any("_CGRectMake").is_none(), "_CGRectMake is a header inline, not a symbol");
@@ -79,7 +80,7 @@ void test_tables() {
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSInvocation").is_some(), "and NSInvocation's metaclass");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSInvalidArgumentException").is_some(), "and the exception names");
     check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_OBJC_CLASS_$_NSString").is_none(), "CoreFoundation has no NSString class");
-    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSRunLoop").is_none(), "unimplemented: NSRunLoop");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSPort").is_none(), "unimplemented: NSPort");
     check.that(frameworks.is_data("_OBJC_CLASS_$_NSArray"), "data: a class object");
     check.that(frameworks.is_data("_NSRangeException"), "data: an exception name");
     check.that(frameworks.is_data("_OBJC_EHTYPE_$_NSException"), "data: NSException's @catch type (O6)");
@@ -1724,6 +1725,137 @@ void test_localizations() {
     object.release(n);
 }
 
+// ---- run loops (F5b), on this thread, in modes of their own ----------------------------------
+
+static u64 RL_FIRED = 0;
+static u64[8] RL_ORDER = {};
+static i64 RL_RETAINS = 0;
+extern "C" void quasar_test_rl_timer(u64 t, u64 info) {
+    unsafe {
+        if (RL_FIRED < 8) RL_ORDER[usize(RL_FIRED)] = info;
+        RL_FIRED++;
+    }
+}
+extern "C" u64 quasar_test_rl_retain(u64 info) {
+    unsafe { RL_RETAINS++; }
+    return info;
+}
+extern "C" void quasar_test_rl_release(u64 info) { unsafe { RL_RETAINS--; } }
+static u64 RL_PERFORMED = 0;
+extern "C" void quasar_test_rl_perform(u64 info) { unsafe { RL_PERFORMED++; } }
+static u64 RL_SEEN = 0;
+extern "C" void quasar_test_rl_observe(u64 o, u64 activity, u64 info) { unsafe { RL_SEEN = RL_SEEN | activity; } }
+u64 rl_fired() { unsafe { return RL_FIRED; } }
+
+void test_runloop() {
+    u64 rl = runloop.quasar_CFRunLoopGetCurrent();
+    check.that(runloop.is_runloop(rl) && runloop.quasar_CFRunLoopGetCurrent() == rl, "runloop: one per thread");
+    u64 m = string.from_str("test.mode");
+    u64 m2 = string.from_str("test.mode2");
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 1.0, 0) == runloop.FINISHED, "runloop: an empty mode finishes");
+    f64 now = object.quasar_CFAbsoluteTimeGetCurrent();
+    u64[5] ctx = {0, 7, base.fn_addr(quasar_test_rl_retain), base.fn_addr(quasar_test_rl_release), 0};
+    u64 late = 0;
+    u64 early = 0;
+    unsafe {
+        late = runloop.quasar_CFRunLoopTimerCreate(0, now - 0.01, 0.0, 0, 0, base.fn_addr(quasar_test_rl_timer), u64(addr(&ctx[0])));
+        ctx[1] = 3;
+        early = runloop.quasar_CFRunLoopTimerCreate(0, now - 0.02, 0.0, 0, 0, base.fn_addr(quasar_test_rl_timer), u64(addr(&ctx[0])));
+        check.that(RL_RETAINS == 2, "runloop: the context info is retained");
+    }
+    runloop.quasar_CFRunLoopAddTimer(rl, late, m);
+    runloop.quasar_CFRunLoopAddTimer(rl, early, m);
+    runloop.quasar_CFRunLoopAddTimer(rl, early, m);
+    check.that(runloop.quasar_CFRunLoopContainsTimer(rl, early, m) != 0 && runloop.quasar_CFRunLoopContainsTimer(rl, early, m2) == 0, "runloop: contains, by mode");
+    check.that(runloop.quasar_CFRunLoopGetNextTimerFireDate(rl, m) == now - 0.02, "runloop: next fire date");
+    check.that(runloop.quasar_CFRunLoopGetNextTimerFireDate(rl, m2) == 0.0, "runloop: no timers, 0");
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 5.0, 0) == runloop.FINISHED, "runloop: finishes when the timers are done");
+    unsafe {
+        check.that(RL_FIRED == 2 && RL_ORDER[0] == 3 && RL_ORDER[1] == 7, "runloop: timers due together fire once each, in date order");
+        check.that(RL_RETAINS == 0, "runloop: one-shot timers release their info");
+    }
+    check.that(runloop.quasar_CFRunLoopTimerIsValid(early) == 0, "runloop: one-shot timers end");
+    u64[5] got = {};
+    unsafe { runloop.quasar_CFRunLoopTimerGetContext(early, u64(addr(&got[0]))); }
+    check.that(got[1] == 0, "runloop: an invalidated timer has no info");
+    object.release(late);
+    object.release(early);
+
+    // A repeating timer behind by several intervals fires once; its next
+    // date stays on its schedule (start + a whole number of intervals).
+    f64 start = object.quasar_CFAbsoluteTimeGetCurrent() - 0.055;
+    u64 rep = runloop.quasar_CFRunLoopTimerCreate(0, start, 0.01, 0, 0, base.fn_addr(quasar_test_rl_timer), 0);
+    runloop.quasar_CFRunLoopAddTimer(rl, rep, m);
+    u64 before = rl_fired();
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 0.0, 0) == runloop.TIMED_OUT, "runloop: zero seconds times out");
+    check.that(rl_fired() == before + 1, "runloop: a late repeating timer fires once");
+    check.that(runloop.quasar_CFRunLoopTimerGetNextFireDate(rep) > object.quasar_CFAbsoluteTimeGetCurrent(), "runloop: its next date is after now");
+    f64 steps = (runloop.quasar_CFRunLoopTimerGetNextFireDate(rep) - start) / 0.01;
+    f64 off = steps - f64(i64(steps + 0.5));
+    check.that(off < 0.001 && off > -0.001, "runloop: ... and keeps the timer's phase");
+    check.that(runloop.quasar_CFRunLoopTimerDoesRepeat(rep) != 0 && runloop.quasar_CFRunLoopTimerIsValid(rep) != 0, "runloop: it repeats");
+    runloop.quasar_CFRunLoopRemoveTimer(rl, rep, m);
+    check.that(runloop.quasar_CFRunLoopContainsTimer(rl, rep, m) == 0 && runloop.quasar_CFRunLoopTimerIsValid(rep) != 0, "runloop: removed, still valid");
+    runloop.quasar_CFRunLoopTimerInvalidate(rep);
+    object.release(rep);
+
+    // The common modes.
+    u64 tc = runloop.quasar_CFRunLoopTimerCreate(0, object.quasar_CFAbsoluteTimeGetCurrent(), 0.0, 0, 0, base.fn_addr(quasar_test_rl_timer), 0);
+    runloop.quasar_CFRunLoopAddTimer(rl, tc, runloop.common_modes());
+    check.that(runloop.quasar_CFRunLoopContainsTimer(rl, tc, m2) == 0, "runloop: common modes do not cover other modes");
+    runloop.quasar_CFRunLoopAddCommonMode(rl, m2);
+    check.that(runloop.quasar_CFRunLoopContainsTimer(rl, tc, m2) != 0, "runloop: ... until they are common modes");
+    before = rl_fired();
+    // This is the main thread's run loop: a common mode is never empty
+    // there (the main dispatch queue), so the run times out.
+    i32 r = runloop.quasar_CFRunLoopRunInMode(m2, 0.02, 0);
+    check.that(rl_fired() == before + 1 && r == runloop.TIMED_OUT, "runloop: a common-modes timer fires in a common mode");
+    object.release(tc);
+
+    // Sources and observers.
+    u64[10] sctx = {0, 5, 0, 0, 0, 0, 0, 0, 0, base.fn_addr(quasar_test_rl_perform)};
+    u64 src = 0;
+    unsafe { src = runloop.quasar_CFRunLoopSourceCreate(0, 0, u64(addr(&sctx[0]))); }
+    sctx[0] = 1;
+    u64 port = 0;
+    unsafe { port = runloop.quasar_CFRunLoopSourceCreate(0, 0, u64(addr(&sctx[0]))); }
+    check.that(src != 0 && port == 0, "runloop: version-0 sources; version 1 refused");
+    runloop.quasar_CFRunLoopAddSource(rl, src, m);
+    u64 obs = runloop.quasar_CFRunLoopObserverCreate(0, 0x0fffffff, 0, 0, base.fn_addr(quasar_test_rl_observe), 0);
+    runloop.quasar_CFRunLoopAddObserver(rl, obs, m);
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 0.005, 1) == runloop.TIMED_OUT, "runloop: a source that is not signalled");
+    unsafe { check.that(RL_PERFORMED == 0 && RL_SEEN == 1, "runloop: a one-shot observer sees one activity"); }
+    check.that(runloop.quasar_CFRunLoopObserverIsValid(obs) == 0, "runloop: ... and ends");
+    runloop.quasar_CFRunLoopSourceSignal(src);
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 1.0, 1) == runloop.HANDLED_SOURCE, "runloop: a signalled source is handled");
+    unsafe { check.that(RL_PERFORMED == 1, "runloop: performed once"); }
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 0.01, 0) == runloop.TIMED_OUT, "runloop: handled, the source is no longer signalled");
+    unsafe { check.that(RL_PERFORMED == 1, "runloop: ... and is not performed again"); }
+    runloop.quasar_CFRunLoopStop(rl);
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 1.0, 0) == runloop.STOPPED, "runloop: stopped before running");
+    runloop.quasar_CFRunLoopSourceInvalidate(src);
+    check.that(runloop.quasar_CFRunLoopContainsSource(rl, src, m) == 0 && runloop.quasar_CFRunLoopRunInMode(m, 1.0, 0) == runloop.FINISHED, "runloop: an invalidated source leaves");
+    object.release(src);
+    object.release(obs);
+
+    // The names.
+    u32 wrong = 0;
+    for (u32 i = 0; i < runloop.COUNT; i++) {
+        if (frameworks.resolve(frameworks.CORE_FOUNDATION, runloop.name(i)) is some(a)) {
+            if (a != runloop.address(i)) wrong++;
+        } else {
+            wrong++;
+        }
+    }
+    check.that(wrong == 0 && runloop.name(runloop.COUNT).len == 0, "runloop: names resolve");
+    if (frameworks.resolve(frameworks.CORE_FOUNDATION, "_kCFRunLoopDefaultMode") is some(a)) {
+        check.that(string.equal(base.load64(a), string.from_str("kCFRunLoopDefaultMode")), "runloop: kCFRunLoopDefaultMode");
+    }
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSDefaultRunLoopMode").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSTimer").is_some(), "runloop: Foundation's names");
+    object.release(m);
+    object.release(m2);
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -1745,5 +1877,6 @@ i32 main() {
     test_prefs();
     test_json_rfc();
     test_json_wide_surrogates();
+    test_runloop();
     return check.finish("test_frameworks");
 }

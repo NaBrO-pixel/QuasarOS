@@ -180,7 +180,12 @@ Behaviour and limits:
   written; any user's and other users' domains are kept in memory only
   (FOUNDATION.md §7, F4c). `CFPreferencesCopyApplicationList` is not
   provided.
-- **Not available:** `CFRunLoop`, `CFTree`, `CFAttributedString`,
+- **CFRunLoop** (`CFRunLoop.h`): run loops, modes and common modes,
+  timers (with handler blocks), version-0 sources, observers,
+  `CFRunLoopPerformBlock`; the main run loop runs the main dispatch
+  queue (FOUNDATION.md §7, F5b). Version-1 (Mach port) sources are not
+  supported.
+- **Not available:** `CFMachPort`, `CFTree`, `CFAttributedString`,
   `CFNumberFormatter`, `CFStream`,
   `CFNotificationCenter` (toll-free bridging is in §5a).
 
@@ -405,7 +410,7 @@ through a hidden pointer.
     unsupported formats.
   - Negative cases:
     - `CFRelease(NULL)` stops with the message and status 134;
-    - a program importing `_CFRunLoopGetCurrent` is refused (status 5), and
+    - a program importing `_CFMachPortGetTypeID` is refused (status 5), and
       `quasar deps` marks the import `MISSING`;
     - an Objective-C root class with a class method (`objc-class`) runs
       and exits 42 (the runtime's own tests are `tests/objc/runtime.sh`).

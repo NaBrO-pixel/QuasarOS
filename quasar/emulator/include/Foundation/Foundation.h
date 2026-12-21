@@ -46,6 +46,8 @@
 #include <Foundation/NSAutoreleasePool.h>
 #include <Foundation/NSMethodSignature.h>
 #include <Foundation/NSInvocation.h>
+#include <Foundation/NSRunLoop.h>
+#include <Foundation/NSTimer.h>
 typedef NSString *QuasarNSStringRef;
 typedef NSArray *QuasarNSArrayRef;
 #else
@@ -125,6 +127,9 @@ extern const CFStringRef NSRegistrationDomain;
 extern const CFStringRef NSInvalidArchiveOperationException;
 extern const CFStringRef NSInvalidUnarchiveOperationException;
 extern const CFStringRef NSKeyedArchiveRootObjectKey;
+/* The run loop modes (NSRunLoop.h declares them for Objective-C). */
+extern const CFStringRef NSDefaultRunLoopMode;
+extern const CFStringRef NSRunLoopCommonModes;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);

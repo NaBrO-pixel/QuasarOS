@@ -94,7 +94,10 @@ public constexpr u32 NSUSERDEFAULTS = 61;
 public constexpr u32 NSCODER = 62;
 public constexpr u32 NSKEYEDARCHIVER = 63;
 public constexpr u32 NSKEYEDUNARCHIVER = 64;
-public constexpr u32 COUNT = 65;
+public constexpr u32 NSRUNLOOP = 65;
+public constexpr u32 NSTIMER = 66;
+public constexpr u32 NSCFTIMER = 67;
+public constexpr u32 COUNT = 68;
 
 static u64[COUNT] CLASSES = {};
 

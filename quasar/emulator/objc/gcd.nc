@@ -21,7 +21,8 @@
 // queue runs any number, except that a barrier runs alone. dispatch_sync
 // runs its work on the calling thread once the queue lets it (as
 // libdispatch does). The main queue is drained by the main thread, in
-// dispatch_main and (F5b) in the main run loop. dispatch_after and timer
+// dispatch_main and in the main run loop (libraries/cf/runloop.nc), which
+// is woken when the main queue gets work. dispatch_after and timer
 // sources are kept by one timer thread. All the state is guarded by one
 // lock.
 //
@@ -42,6 +43,7 @@
 import core.ffi;
 import emulator.core.log;
 import emulator.libraries.cf.base;
+import emulator.libraries.cf.runloop;
 import emulator.objc.arc;
 import emulator.objc.blocks;
 import emulator.objc.classes;
@@ -330,8 +332,6 @@ static u64 READY_HEAD = 0;
 static u64 READY_TAIL = 0;
 static u64 THREADS = 0;
 static u64 IDLE = 0;
-static u64 MAIN_WAKE = 0;   // called (no arguments) when the main queue gets work (F5b)
-public void set_main_wake(u64 f) { unsafe { MAIN_WAKE = f; } }
 
 bool is_main(u64 q) { return q == main_queue(); }
 
@@ -374,9 +374,7 @@ void ready_pop() {
 void kick(u64 q) {
     if (is_main(q)) {
         changed();
-        u64 w = 0;
-        unsafe { w = MAIN_WAKE; }
-        if (w != 0) u64 r = base.call1(w, 0);
+        runloop.wake_main();
         return;
     }
     if (!can_run(q)) return;

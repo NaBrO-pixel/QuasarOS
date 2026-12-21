@@ -42,6 +42,8 @@ import emulator.objc.fplist;
 import emulator.objc.fjson;
 import emulator.objc.fdefaults;
 import emulator.objc.fcoder;
+import emulator.libraries.cf.runloop;
+import emulator.objc.frunloop;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -55,7 +57,7 @@ static u64[8] KEEP = {};
 bool bridged_type(u64 t) {
     return t == base.TYPE_STRING || t == base.TYPE_NUMBER || t == base.TYPE_BOOLEAN || t == base.TYPE_NULL ||
            t == base.TYPE_ARRAY || t == base.TYPE_DICTIONARY || t == base.TYPE_DATA ||
-           t == base.TYPE_SET || t == base.TYPE_BAG || t == charset.TYPE || t == error.TYPE || t == date.TYPE || t == timezone.TYPE || t == calendar.TYPE || t == locale.TYPE || t == url.TYPE;
+           t == base.TYPE_SET || t == base.TYPE_BAG || t == charset.TYPE || t == error.TYPE || t == date.TYPE || t == timezone.TYPE || t == calendar.TYPE || t == locale.TYPE || t == url.TYPE || t == runloop.TYPE_TIMER;
 }
 
 public void init() {
@@ -103,6 +105,7 @@ public void init() {
     fjson.install();
     fdefaults.install();
     fcoder.install();
+    frunloop.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -126,7 +129,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 51;
+constexpr u32 NCLASSES = 53;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -179,7 +182,9 @@ u32 class_id(u32 i) {
         case 47: return fbase.NSUSERDEFAULTS;
         case 48: return fbase.NSCODER;
         case 49: return fbase.NSKEYEDARCHIVER;
-        default: return fbase.NSKEYEDUNARCHIVER;
+        case 50: return fbase.NSKEYEDUNARCHIVER;
+        case 51: return fbase.NSRUNLOOP;
+        default: return fbase.NSTIMER;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -234,7 +239,9 @@ str<'static> class_symbol(u32 i) {
         case 47: return "_OBJC_CLASS_$_NSUserDefaults";
         case 48: return "_OBJC_CLASS_$_NSCoder";
         case 49: return "_OBJC_CLASS_$_NSKeyedArchiver";
-        default: return "_OBJC_CLASS_$_NSKeyedUnarchiver";
+        case 50: return "_OBJC_CLASS_$_NSKeyedUnarchiver";
+        case 51: return "_OBJC_CLASS_$_NSRunLoop";
+        default: return "_OBJC_CLASS_$_NSTimer";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -289,7 +296,9 @@ str<'static> meta_symbol(u32 i) {
         case 47: return "_OBJC_METACLASS_$_NSUserDefaults";
         case 48: return "_OBJC_METACLASS_$_NSCoder";
         case 49: return "_OBJC_METACLASS_$_NSKeyedArchiver";
-        default: return "_OBJC_METACLASS_$_NSKeyedUnarchiver";
+        case 50: return "_OBJC_METACLASS_$_NSKeyedUnarchiver";
+        case 51: return "_OBJC_METACLASS_$_NSRunLoop";
+        default: return "_OBJC_METACLASS_$_NSTimer";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -304,8 +313,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 108;
-constexpr u32 EHTYPE = 107;
+public constexpr u32 COUNT = 112;
+constexpr u32 EHTYPE = 111;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.

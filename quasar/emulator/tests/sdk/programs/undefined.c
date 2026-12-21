@@ -3,8 +3,8 @@
  * at run time. */
 #include <CoreFoundation/CoreFoundation.h>
 
-extern const void *CFRunLoopGetCurrent(void);
+extern unsigned long CFMachPortGetTypeID(void);
 
 int main(void) {
-    return CFRunLoopGetCurrent() != NULL;
+    return CFMachPortGetTypeID() != 0;
 }

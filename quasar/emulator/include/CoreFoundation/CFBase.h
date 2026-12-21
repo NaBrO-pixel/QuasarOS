@@ -5,6 +5,7 @@
 #define QUASAR_CFBASE_H
 
 #include <stddef.h>   /* NULL, size_t (the compiler's own header) */
+#include <stdbool.h>  /* true, false, as Apple's CFBase.h gives them (the compiler's own header) */
 
 #ifdef __cplusplus
 #define CF_EXTERN_C_BEGIN extern "C" {

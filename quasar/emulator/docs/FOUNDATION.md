@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); F5b (run loop) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); F5c (notifications, threads, locks) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -1412,3 +1412,74 @@ results, mutants, measurements, differences from macOS.
   concurrent queue) survived the first run; `dispatch.m` gained both
   checks and catches them. One (a barrier running beside other work) is
   caught only by the 200-round stress run.
+
+**F5b, run loops and timers (2026-12-21).**
+- `libraries/cf/runloop.nc`: `CFRunLoop` (one per thread, made when first
+  asked for; the main thread's is `CFRunLoopGetMain`'s), modes and
+  `kCFRunLoopCommonModes` (the run loop's set of common modes,
+  `kCFRunLoopDefaultMode` at first; `CFRunLoopAddCommonMode`),
+  `CFRunLoopRun`/`RunInMode` with their four results, `Stop` (also before
+  a run: the next run returns at once), `WakeUp`, `IsWaiting`,
+  `CopyCurrentMode`, `CopyAllModes`, `GetNextTimerFireDate`,
+  `PerformBlock` (a mode or an array of modes). `CFRunLoopTimer` (also
+  with a handler block): fire dates, intervals, order, tolerance (kept),
+  contexts whose info is retained and released by their callbacks.
+  Version-0 `CFRunLoopSource`s (schedule, cancel, perform, signal,
+  invalidate) and `CFRunLoopObserver`s (the six activities, repeating or
+  not, handler blocks). 51 functions and the two mode constants.
+- One pass of a run: observers before timers and before sources, the
+  performed blocks, the signalled sources by order, the main dispatch
+  queue (the main run loop in a common mode, F5a's queue woken through the
+  run loop), the timers due by date and order; then the run returns or
+  sleeps on a condition variable until the next timer, the limit, a
+  wakeup or a stop, with observers before and after waiting. A timer that
+  falls behind fires once and moves to the first date after now; a
+  one-shot timer is invalidated after it fires; a timer is in one run
+  loop only (a second is refused with a warning). No callout runs while
+  the run loop's lock is held: releases and cancel callbacks are queued
+  until it is released.
+- `objc/frunloop.nc`: `NSRunLoop` (`currentRunLoop`, `mainRunLoop`,
+  `getCFRunLoop`, `currentMode`, `addTimer:forMode:`, `run`,
+  `runUntilDate:`, `runMode:beforeDate:` (NO only when the mode has
+  nothing to run, as Apple documents), `acceptInputForMode:beforeDate:`,
+  `limitDateForMode:`, `performBlock:`, `performInModes:block:`), each
+  pass in its own autorelease pool; `NSDefaultRunLoopMode`,
+  `NSRunLoopCommonModes`. `NSTimer`, toll-free bridged with
+  `CFRunLoopTimer` (`__NSCFTimer`): the target-and-selector and block
+  forms, scheduled or not, the two initializers, `fire`, `invalidate`,
+  `isValid`, `fireDate`, `timeInterval` (0 for one-shot timers),
+  `userInfo`, `tolerance`; the target and user info are retained until the
+  timer is invalidated; a repeating interval of 0 or less is 0.1 ms.
+- Headers: `CoreFoundation/CFRunLoop.h`, `Foundation/NSRunLoop.h`,
+  `Foundation/NSTimer.h`; `CFBase.h` now includes `<stdbool.h>` as
+  Apple's does (`true` and `false` for `Boolean` arguments).
+- Quasar's choices: waiting is a condition variable, not Mach ports;
+  version-1 sources are refused (NULL, with a warning); timer tolerance
+  is not used; a thread's run loop is not freed when the thread ends.
+  Planned: `CFRunLoopObserver` and timer `copyDescription` in
+  descriptions, `NSPort` and `NSMachPort`.
+- Tests: `test_frameworks` (33 more checks: the order of timers due
+  together, contexts retained and released, late repeating timers and
+  their schedule, common modes, sources (performed once per signal), a
+  one-shot observer, stop, the names). `tests/foundation`: `runloop.m` for the
+  five builds (modes and common modes, timer order, repeating and late
+  timers, a timer in a second run loop, sources signalled from another
+  thread, observers, stop from another thread and before a run, the main
+  queue in the main run loop, performed blocks, NSTimer's forms and the
+  life of its target, three refused arguments, a run loop on another
+  thread, woken without waiting for the timeout), run 25 more times, and
+  its two warnings. The programs
+  `tests/sdk` and `tests/frameworks` used as missing functions now use
+  `CFMachPortGetTypeID`.
+- Mutants: 21, all caught: the order of timers due together, a one-shot
+  timer left valid, a late repeating timer's schedule, the common modes
+  (never matching; the main loop empty), stop before a run and after a
+  handled source, a signal left set, the cancel and schedule callbacks,
+  one-shot observers, a timer added to two run loops, the context's
+  retain, the wakeup broadcast, blocks in any mode, sources not
+  performed, `runMode:beforeDate:` on an empty mode, `fire` on a one-shot
+  NSTimer, a zero interval, an unretained target, a nil target. Five
+  survived the first run and are caught by the checks added for them
+  (timer order, the late timer's schedule, the signal reset, stop before
+  a run, waking a waiting thread).
+- Counts: CoreFoundation 416 symbols, Foundation 182 (1,109 in all).

@@ -84,7 +84,7 @@ expect() {
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
 # url.m needs a subdirectory "sub" of the working directory.
 mkdir -p sub
-for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch; do
+for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch runloop; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -359,6 +359,21 @@ if [ -x dispatch-11 ]; then
              resume:"over-resume of an object"; do
         expect "dispatch ${m%%:*}" 134 /dev/null -- "$Q" run ./dispatch-11 "${m%%:*}"
         if grep -qF "libdispatch: ${m#*:}" err.txt; then ok; else bad "dispatch ${m%%:*}: no message"; sed 's/^/  | /' err.txt | head -3; fi
+    done
+fi
+
+# Run loops (F5b): runloop.m again 25 times (its timers and threads make
+# each run different).
+if [ -x runloop-11 ]; then
+    i=0
+    while [ $i -lt 25 ]; do
+        i=$((i + 1))
+        if "$Q" run ./runloop-11 >out.txt 2>err.txt && cmp -s out.txt "$E/runloop.txt"; then ok; else
+            bad "runloop run $i"; diff "$E/runloop.txt" out.txt | head -5; tail -3 err.txt
+        fi
+    done
+    for w in "CFRunLoopAddTimer: a timer can be in one run loop only; not added" "CFRunLoopSourceCreate: version 1 (Mach port) sources are not supported"; do
+        if grep -qF "$w" err.txt; then ok; else bad "runloop: no warning $w"; fi
     done
 fi
 

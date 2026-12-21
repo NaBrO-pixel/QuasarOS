@@ -1,0 +1,44 @@
+current is main: 1, NSRunLoop: 1 1
+type ids differ: 1
+empty mode: finished
+default mode on main: timed out
+runMode on an empty mode: 0
+no current mode outside a run: 1
+next fire is b: 1, contains: 1, other mode: 0
+one-shot timers: bca, then finished; valid after: 0; repeats: 0
+custom mode: fired "c" (finished)
+default mode: fired "b"
+common timer valid after firing: 0
+custom as a common mode: fired "b"
+modes include other: 1
+other mode now empty: finished
+repeating: 5 fires, finished, interval 0.005, saw its mode 1
+behind by 5 intervals: fired 1, next is later than now: 1
+timer in a second run loop: contained 0, other loop 1
+source: scheduled 1, contained 1
+not signalled: timed out, performed 0
+signalled from another thread: handled source, performed 1, woken promptly 1
+removed: cancelled 1, contained 0
+invalidated: valid 0, cancelled 2, signal ignored: timed out
+version-1 source is NULL: 1
+observer: starts ETS, waits 1, ends X, finished; one-shot called 1, valid 0
+observer removed: contained 0, activities 268435455
+stopped from another thread: stopped, promptly 1
+stopped before running: stopped, nothing run 1
+main queue in the run loop: 10 blocks, out of order 0, on the main thread 1
+runMode returns after a main-queue block: 1 1
+perform block: 1 (handled source); the other mode's waits
+both ran: 111
+performBlock in the default mode: 1111
+NSTimer is a CFRunLoopTimer: 1, valid 1, interval 0.005, user info info
+target freed after invalidation: 1
+block timer: interval 0.000 (one-shot)
+block timer fired 1, valid 0
+fire: 11, one-shot invalidated 1
+fire a repeating timer: 111, still valid 1
+after setFireDate: 211, tolerance 0.5, limit date set 1
+repeating with interval 0: 0.0001
+addTimer:nil: NSInvalidArgumentException
+nil target: NSInvalidArgumentException
+nil block: NSInvalidArgumentException
+worker run loop: its own 1, fired 1, runMode 1 then 0
