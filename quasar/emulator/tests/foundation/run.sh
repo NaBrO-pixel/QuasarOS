@@ -84,7 +84,7 @@ expect() {
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
 # url.m needs a subdirectory "sub" of the working directory.
 mkdir -p sub
-for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch runloop threads; do
+for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch runloop threads operations; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -389,6 +389,18 @@ if [ -x threads-11 ]; then
     done
     for w in "*** -[NSLock unlock]: unlocked when not locked" "*** -[NSConditionLock unlock]: unlocked when not locked"; do
         if grep -qF -- "$w" err.txt; then ok; else bad "threads: no warning $w"; fi
+    done
+fi
+
+# Operation queues (F5d): operations.m again 25 times (its queues run on
+# the dispatch workers, so each run is scheduled differently).
+if [ -x operations-11 ]; then
+    i=0
+    while [ $i -lt 25 ]; do
+        i=$((i + 1))
+        if "$Q" run ./operations-11 >out.txt 2>err.txt && cmp -s out.txt "$E/operations.txt"; then ok; else
+            bad "operations run $i"; diff "$E/operations.txt" out.txt | head -5; tail -3 err.txt
+        fi
     done
 fi
 

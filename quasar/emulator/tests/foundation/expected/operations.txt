@@ -1,0 +1,30 @@
+new: ready 1 executing 0 finished 0 cancelled 0 async 0
+started: ran 1, finished 1, completion 1
+start again: NSInvalidArgumentException
+execution blocks: 2
+with a dependency: ready 0, dependencies 1
+start before ready: NSInvalidArgumentException
+depend on itself: NSInvalidArgumentException
+dependency done: ready 1
+blocks in order: Cd12
+add a block when finished: NSInvalidArgumentException
+cancelled: ran 0, finished 1
+waiting on a dependency: ready 0; cancelled: ready 1; started: ran 0, finished 1
+queued behind a hand-started operation: ran 0; after it finished: ran 1
+dependencies: abc, name work, count 0
+enqueue a finished operation: NSInvalidArgumentException
+suspended: 1, queued 5, ran ""
+by priority, then in order: vhnNl
+limit 2: done 12, at most 2 at once
+100 operations: ran 100, on main 0, currentQueue right 100, default max -1
+cancelled in a queue: ran 0 0, finished 1 1, cancelled 1
+across queues: FS
+main queue: kept 1, max 1, ran before the run loop 0
+main queue: ran 1 on the main thread 1; currentQueue on main 1
+notification via a queue: 1, on it 1 (the post waited)
+main-queue observer posted from main: 1
+released queue finished its work: 1
+add nil: NSInvalidArgumentException
+negative limit: NSInvalidArgumentException
+nil block: NSInvalidArgumentException
+exiting with work queued

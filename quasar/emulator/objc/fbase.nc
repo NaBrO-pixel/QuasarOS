@@ -104,7 +104,10 @@ public constexpr u32 NSLOCK = 71;
 public constexpr u32 NSRECURSIVELOCK = 72;
 public constexpr u32 NSCONDITION = 73;
 public constexpr u32 NSCONDITIONLOCK = 74;
-public constexpr u32 COUNT = 75;
+public constexpr u32 NSOPERATION = 75;
+public constexpr u32 NSBLOCKOPERATION = 76;
+public constexpr u32 NSOPERATIONQUEUE = 77;
+public constexpr u32 COUNT = 78;
 
 static u64[COUNT] CLASSES = {};
 

@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); F5d (operation queues) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); F6 (key-value coding and observing, predicates, undo) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -1571,3 +1571,77 @@ results, mutants, measurements, differences from macOS.
   mutant: messaging nil does nothing, so it cannot be told apart.
 - Counts: Foundation 198 symbols (seven classes and two notification
   names more; 1,125 in all).
+
+**F5d, operation queues (2026-12-21).**
+
+- `objc/foperation.nc`: `NSOperation` (`start`, refused when not ready,
+  executing or finished; `main`; `cancel`, which makes an operation
+  ready and finishes it without running `main`; `isReady`,
+  `isExecuting`, `isFinished`, `isCancelled`, `isConcurrent` and
+  `isAsynchronous` (NO); `addDependency:` (not on itself, not once
+  executing), `removeDependency:`, `dependencies`; `completionBlock`, run
+  once after the operation finishes; `waitUntilFinished`;
+  `queuePriority`, rounded to the five documented values; `name`;
+  `qualityOfService`), `NSBlockOperation` (`blockOperationWithBlock:`,
+  `addExecutionBlock:` (refused once started), `executionBlocks`; the
+  blocks run in the order added on the operation's thread) and
+  `NSOperationQueue` (`addOperation:`, refused for an operation already
+  in a queue, executing or finished; `addOperations:waitUntilFinished:`,
+  `addOperationWithBlock:`, `operations`, `operationCount`,
+  `maxConcurrentOperationCount` (the default -1 runs up to 64 at once,
+  the dispatch pool's size; below -1 refused), `suspended`,
+  `cancelAllOperations`, `waitUntilAllOperationsAreFinished`, `name`,
+  `qualityOfService`, `currentQueue`, `mainQueue`). A queue starts ready
+  operations, highest priority first and then in the order added, on a
+  global dispatch queue (the main queue's on the main dispatch queue, so
+  on the main thread from its run loop); a finished operation makes every
+  queue look again, so dependencies work across queues. A queue holding
+  operations keeps itself alive until they finish. One lock and
+  condition variable guard all operations and queues and are never held
+  while an operation, a completion block or a release runs.
+- `NSNotificationCenter`'s `addObserverForName:object:queue:usingBlock:`
+  now takes a queue: the block runs as an operation on it and the post
+  waits for it (at once when the queue is the current one, or the main
+  queue on the main thread, where waiting could not end).
+- Header: `Foundation/NSOperation.h`.
+- Quasar's choices: asynchronous operations (`isAsynchronous` YES,
+  finished later through key-value observing) wait for KVO (F6);
+  operations are not observable through KVO until then;
+  `addBarrierBlock:`, `progress` and `underlyingQueue` are planned; quality
+  of service is recorded, not applied.
+- Tests: `tests/foundation` `operations.m` for the five builds (an
+  operation started by hand with its completion block, block operations
+  and their blocks' order, dependencies and readiness, cancellation
+  before start (also of one whose dependency never ran) and in a
+  suspended queue, a queued operation behind one started by hand, dependency order in a queue,
+  priority order in a serial queue, at most two at once under a limit of
+  two, 100 operations on worker threads with `currentQueue`, a dependency
+  across queues, the main queue on the main thread from the run loop,
+  notifications through a queue, a released queue finishing its work,
+  six refused calls, and exiting with work still queued), run 25 more
+  times; `test_frameworks` checks the new class names.
+- Mutants: 21, all caught: readiness ignoring dependencies or
+  cancellation, `main` run for a cancelled operation, a second start,
+  the completion block, a self-dependency, queues not looking again when
+  an operation finishes, priority, the concurrency limit, suspension,
+  the main queue's thread and limit, `currentQueue`, the running count,
+  an operation enqueued twice, a queue not keeping itself alive,
+  `cancelAllOperations`, both waits, the inline delivery of main-queue
+  notifications on the main thread, a negative limit. Two (cancellation
+  making an operation ready; a queued operation behind one started by
+  hand) survived the first run and are caught by checks added for them.
+- Counts: Foundation 204 symbols (three classes more; 1,131 in all).
+
+**F5, closed (2026-12-21).** The plan's checks for F5 (§4): timers fire in
+date order and in their modes (`runloop.m`; tolerance is recorded, not
+used); a run loop with nothing in its mode finishes; notifications are
+delivered on the posting thread; `dispatch_async` to the main queue is
+drained by `NSRunLoop`; operation dependencies hold, also across queues;
+groups, semaphores and `dispatch_once` from many threads
+(`dispatch.m`, its stress mode 200 times); the program ends with work
+still queued (`operations.m`). Negative: invalidated timers, observers
+removed during delivery, `dispatch_sync` to the current queue (stopped
+with libdispatch's message). Each concurrency program runs 25 more times
+in `tests/foundation`. Differences from the plan: run loops wait on a
+condition variable, not `eventfd`/`poll`, as no file-descriptor sources
+exist yet; `CFNotificationCenter` is planned.

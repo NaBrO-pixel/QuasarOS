@@ -51,6 +51,7 @@
 #include <Foundation/NSNotification.h>
 #include <Foundation/NSThread.h>
 #include <Foundation/NSLock.h>
+#include <Foundation/NSOperation.h>
 typedef NSString *QuasarNSStringRef;
 typedef NSArray *QuasarNSArrayRef;
 #else

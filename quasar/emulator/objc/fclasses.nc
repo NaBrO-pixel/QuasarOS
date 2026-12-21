@@ -46,6 +46,7 @@ import emulator.libraries.cf.runloop;
 import emulator.objc.frunloop;
 import emulator.objc.fnotify;
 import emulator.objc.fthread;
+import emulator.objc.foperation;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -110,6 +111,7 @@ public void init() {
     frunloop.install();
     fnotify.install();
     fthread.install();
+    foperation.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -133,7 +135,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 60;
+constexpr u32 NCLASSES = 63;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -195,7 +197,10 @@ u32 class_id(u32 i) {
         case 56: return fbase.NSLOCK;
         case 57: return fbase.NSRECURSIVELOCK;
         case 58: return fbase.NSCONDITION;
-        default: return fbase.NSCONDITIONLOCK;
+        case 59: return fbase.NSCONDITIONLOCK;
+        case 60: return fbase.NSOPERATION;
+        case 61: return fbase.NSBLOCKOPERATION;
+        default: return fbase.NSOPERATIONQUEUE;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -259,7 +264,10 @@ str<'static> class_symbol(u32 i) {
         case 56: return "_OBJC_CLASS_$_NSLock";
         case 57: return "_OBJC_CLASS_$_NSRecursiveLock";
         case 58: return "_OBJC_CLASS_$_NSCondition";
-        default: return "_OBJC_CLASS_$_NSConditionLock";
+        case 59: return "_OBJC_CLASS_$_NSConditionLock";
+        case 60: return "_OBJC_CLASS_$_NSOperation";
+        case 61: return "_OBJC_CLASS_$_NSBlockOperation";
+        default: return "_OBJC_CLASS_$_NSOperationQueue";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -323,7 +331,10 @@ str<'static> meta_symbol(u32 i) {
         case 56: return "_OBJC_METACLASS_$_NSLock";
         case 57: return "_OBJC_METACLASS_$_NSRecursiveLock";
         case 58: return "_OBJC_METACLASS_$_NSCondition";
-        default: return "_OBJC_METACLASS_$_NSConditionLock";
+        case 59: return "_OBJC_METACLASS_$_NSConditionLock";
+        case 60: return "_OBJC_METACLASS_$_NSOperation";
+        case 61: return "_OBJC_METACLASS_$_NSBlockOperation";
+        default: return "_OBJC_METACLASS_$_NSOperationQueue";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -338,8 +349,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 126;
-constexpr u32 EHTYPE = 125;
+public constexpr u32 COUNT = 132;
+constexpr u32 EHTYPE = 131;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.
