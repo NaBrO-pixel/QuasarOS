@@ -159,10 +159,12 @@ Behaviour and limits:
 - **URLs (F3a):** `CFURL` (31 functions): RFC 3986 parsing and
   resolution, the parts of a URL, path edits, file system paths (POSIX
   style only) and percent escapes (FOUNDATION.md §7, F3a).
-- **Bundles (F3c):** `CFBundle` (16 functions): the main bundle, bundles
+- **Bundles (F3c, F4e):** `CFBundle` (19 functions): the main bundle, bundles
   for other directories, the information dictionary from `Info.plist`
   (any property-list format since F4a), resources by name, type,
-  subdirectory and `.lproj` (FOUNDATION.md §7, F3c). No code loading.
+  subdirectory and `.lproj`, and (F4e) localized strings from `.strings`
+  tables in the localization chosen from the user's languages, with the
+  `CFCopyLocalizedString` macros (FOUNDATION.md §7, F3c, F4e). No code loading.
 - **Property lists (F4a):** `CFPropertyList` (6 functions):
   `CFPropertyListCreateWithData` (XML, binary and OpenStep, with the three
   mutability options), `CFPropertyListCreateData` (XML and binary),
@@ -235,7 +237,7 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   with `CFLocale`), (F2d) `NSProcessInfo`, (F3a) `NSURL` (bridged with
   `CFURL`), `NSURLComponents` and `NSURLQueryItem`, (F3b) `NSFileManager`,
   `NSDirectoryEnumerator` and `NSFileHandle` (with `NSData` and `NSString`
-  reading and writing files and file URLs), (F3c) `NSBundle`, (F4a)
+  reading and writing files and file URLs), (F3c) `NSBundle` (with (F4e) `NSLocalizedString`), (F4a)
   `NSPropertyListSerialization` (with `NSDictionary` and `NSArray`
   reading property-list files and writing them as XML), (F4b)
   `NSJSONSerialization`, (F4c) `NSUserDefaults`, (F4d) `NSCoder`, `NSKeyedArchiver` and

@@ -228,7 +228,7 @@ PLIST
     mkdir -p "$A/others/Array.bundle"
     printf '<plist><array><string>x</string></array></plist>\n' >"$A/others/Array.bundle/Info.plist"
     printf 'applications = %s\n' "$A" >"$W/bapps-$v.conf"
-    expect "bundle-$v app" 0 "$E/bundle-app.txt" -- env QUASAR_CONFIG="$W/bapps-$v.conf" "$Q" open BundleTest app
+    expect "bundle-$v app" 0 "$E/bundle-app.txt" -- env LANGUAGE=en QUASAR_CONFIG="$W/bapps-$v.conf" "$Q" open BundleTest app
     if grep -q 'Broken.app/Contents/Info.plist: ignored (a <key> without a value at byte' err.txt; then ok; else
         bad "bundle-$v: no warning for the malformed Info.plist"
         sed 's/^/  | /' err.txt | head -5
@@ -236,7 +236,7 @@ PLIST
     if grep -q 'Array.bundle/Info.plist: ignored (the top level is not a dictionary' err.txt; then ok; else bad "bundle-$v: no warning for an Info.plist that is not a dictionary"; fi
     cp "bundle-$v" "$W/bare-$v/bundle-bare"
     printf 'n' >"$W/bare-$v/neighbour.txt"
-    expect "bundle-$v bare" 0 "$E/bundle-bare.txt" -- "$Q" run "$W/bare-$v/bundle-bare"
+    expect "bundle-$v bare" 0 "$E/bundle-bare.txt" -- env LANGUAGE=en "$Q" run "$W/bare-$v/bundle-bare"
 done
 
 # NSProcessInfo (process.m): arguments and environment as given, the
@@ -338,6 +338,59 @@ if [ -x archive-11 ]; then
     if "$Q" run ./archive-11 fuzz 3000 >out.txt 2>err.txt && grep -q "^fuzz 3000 done" out.txt; then ok; else
         bad "archive fuzz: status $?"; tail -5 err.txt
     fi
+fi
+
+# Localized strings (F4e): localize.m with Loc.bundle (development
+# region en; en, fr and de; tables as OpenStep text, UTF-16 in both byte
+# orders and binary; malformed tables) and the program's own directory as
+# its main bundle. LANGUAGE chooses French, then a language the bundle
+# lacks (the development region), then the argument domain's
+# AppleLanguages wins over LANGUAGE.
+build localize -O2 $ARC "$P/localize.m"
+if [ -x localize ]; then
+    rm -rf "$W/loc"
+    L=$W/loc/Loc.bundle
+    mkdir -p "$L/en.lproj" "$L/fr.lproj" "$L/de.lproj" "$L/Base.lproj" "$W/loc/bare/en.lproj"
+    cat >"$L/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>org.quasar.loc</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleName</key>
+	<string>Thing</string>
+</dict>
+</plist>
+PLIST
+    printf '/* English */\n"hello" = "Hello";\n"escapes" = "tab\\there \\"quoted\\" \\U00e9";\n"only-en" = "English only";\n' >"$L/en.lproj/Localizable.strings"
+    printf '"hello" = "Bonjour";\n"escapes" = "fr";\n' >"$L/fr.lproj/Localizable.strings"
+    printf '"hello" = "Hallo";\n' >"$L/de.lproj/Localizable.strings"
+    printf '"title" = "English title";\n' >"$L/en.lproj/Other.strings"
+    printf '"title" = "Titre";\n' >"$L/fr.lproj/Other.strings"
+    printf '"CFBundleName" = "Chose";\n' >"$L/fr.lproj/InfoPlist.strings"
+    printf '"CFBundleName" = "Ding";\n' >"$L/de.lproj/InfoPlist.strings"
+    # UTF-16LE with a byte order mark: "wide" = "\u00e9t\u00e9";
+    printf '\377\376"\000w\000i\000d\000e\000"\000 \000=\000 \000"\000\351\000t\000\351\000"\000;\000\n\000' >"$L/Base.lproj/Wide.strings"
+    # UTF-16BE with a byte order mark: "big" = "\u03a9"; and one with an odd
+    # number of bytes, which is refused.
+    printf '\376\377\000"\000b\000i\000g\000"\000=\000"\003\251\000"\000;' >"$L/Base.lproj/WideBE.strings"
+    printf '\376\377\000"\000k\000"\000=\000"\000v\000"\000;\000' >"$L/Base.lproj/BadWide.strings"
+    # Binary (made with Python's plistlib): {packed = "binary value"}.
+    printf 'bplist00\321\001\002Vpacked\134binary value\010\013\022\000\000\000\000\000\000\001\001\000\000\000\000\000\000\000\003\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\037' >"$L/Base.lproj/Packed.strings"
+    printf '"x" = ;\n' >"$L/Base.lproj/Broken.strings"
+    printf 'en' >"$L/en.lproj/flag.txt"
+    printf 'fr' >"$L/fr.lproj/flag.txt"
+    printf '"main-key" = "main value";\n' >"$W/loc/bare/en.lproj/Localizable.strings"
+    cp localize "$W/loc/bare/localize"
+    LENV="env -u LC_ALL -u LC_MESSAGES -u LANG"
+    expect "localize fr" 0 "$E/localize-fr.txt" -- $LENV LANGUAGE=fr:en "$Q" run "$W/loc/bare/localize" "$W/loc/Loc.bundle"
+    for w in "Broken.strings: ignored (expected a string at byte 6)" "BadWide.strings: ignored (UTF-16 text that does not decode)"; do
+        if grep -qF "$w" err.txt; then ok; else bad "localize: no warning $w"; fi
+    done
+    expect "localize development region" 0 "$E/localize-ja.txt" -- $LENV LANGUAGE=ja "$Q" run "$W/loc/bare/localize" "$W/loc/Loc.bundle"
+    expect "localize arguments" 0 "$E/localize-args.txt" -- $LENV LANGUAGE=fr "$Q" run "$W/loc/bare/localize" "$W/loc/Loc.bundle" -AppleLanguages '(de)'
 fi
 
 for o in O0 O2; do

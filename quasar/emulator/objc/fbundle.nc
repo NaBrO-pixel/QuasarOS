@@ -8,6 +8,7 @@ import emulator.libraries.cf.array;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.buf;
 import emulator.libraries.cf.bundle;
+import emulator.libraries.cf.dictionary;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.libraries.cf.url;
@@ -134,23 +135,32 @@ extern "C" u64 quasar_NSBundle_objectForInfoDictionaryKey(u64 o, u64 cmd, u64 k)
 }
 extern "C" u64 quasar_NSBundle_developmentLocalization(u64 o, u64 cmd) { return bundle.quasar_CFBundleGetDevelopmentRegion(cf(o)); }
 extern "C" u64 quasar_NSBundle_localizations(u64 o, u64 cmd) { return fbase.ar(bundle.quasar_CFBundleCopyBundleLocalizations(cf(o))); }
-// The development region when the bundle has it, else the first
-// localization, else "en" (the user's language list is not consulted).
+// The localization chosen for the bundle (CFBundle, F4e), alone.
 extern "C" u64 quasar_NSBundle_preferredLocalizations(u64 o, u64 cmd) {
     u64 a = array.make(object.array_callbacks(), false);
-    u64 dev = bundle.quasar_CFBundleGetDevelopmentRegion(cf(o));
-    u64 locs = bundle.quasar_CFBundleCopyBundleLocalizations(cf(o));
-    if (dev != 0) {
-        array.append(a, dev);
-    } else if (array.count(locs) > 0) {
-        array.append(a, array.value(locs, 0));
-    } else {
-        u64 en = string.from_str("en");
-        array.append(a, en);
-        object.release(en);
-    }
-    object.release(locs);
+    array.append(a, bundle.chosen(cf(o)));
     return fbase.ar(a);
+}
+extern "C" u64 quasar_NSBundle_preferredFromArray(u64 c, u64 cmd, u64 locs) {
+    return fbase.ar(bundle.quasar_CFBundleCopyLocalizationsForPreferences(locs, 0));
+}
+extern "C" u64 quasar_NSBundle_preferredFromArrayFor(u64 c, u64 cmd, u64 locs, u64 prefs) {
+    return fbase.ar(bundle.quasar_CFBundleCopyLocalizationsForPreferences(locs, prefs));
+}
+extern "C" u64 quasar_NSBundle_localizedString(u64 o, u64 cmd, u64 key, u64 value, u64 table) {
+    return fbase.ar(bundle.quasar_CFBundleCopyLocalizedString(cf(o), key, value, table));
+}
+// The information dictionary with the values of InfoPlist.strings in
+// place of its own (Quasar's reading of "localized").
+extern "C" u64 quasar_NSBundle_localizedInfoDictionary(u64 o, u64 cmd) {
+    u64 d = dictionary.quasar_CFDictionaryCreateMutableCopy(0, 0, bundle.info_of(cf(o)));
+    u64 local = bundle.quasar_CFBundleGetLocalInfoDictionary(cf(o));
+    for (i64 i = 0; local != 0 && i < dictionary.count(local); i++) {
+        dictionary.quasar_CFDictionarySetValue(d, dictionary.key_at(local, i), dictionary.value_at(local, i));
+    }
+    u64 r = dictionary.quasar_CFDictionaryCreateCopy(0, d);
+    object.release(d);
+    return fbase.ar(r);
 }
 extern "C" u8 quasar_NSBundle_load(u64 o, u64 cmd) { return cf(o) == bundle.main_bundle() ? 1 : 0; }
 extern "C" u8 quasar_NSBundle_isLoaded(u64 o, u64 cmd) { return cf(o) == bundle.main_bundle() ? 1 : 0; }
@@ -230,7 +240,10 @@ public void install() {
     fbase.im(nb, "executableURL", "@16@0:8", base.fn_addr(quasar_NSBundle_executableURL));
     fbase.im(nb, "bundleIdentifier", "@16@0:8", base.fn_addr(quasar_NSBundle_bundleIdentifier));
     fbase.im(nb, "infoDictionary", "@16@0:8", base.fn_addr(quasar_NSBundle_infoDictionary));
-    fbase.im(nb, "localizedInfoDictionary", "@16@0:8", base.fn_addr(quasar_NSBundle_infoDictionary));
+    fbase.im(nb, "localizedInfoDictionary", "@16@0:8", base.fn_addr(quasar_NSBundle_localizedInfoDictionary));
+    fbase.im(nb, "localizedStringForKey:value:table:", "@40@0:8@16@24@32", base.fn_addr(quasar_NSBundle_localizedString));
+    fbase.cm(nb, "preferredLocalizationsFromArray:", "@24@0:8@16", base.fn_addr(quasar_NSBundle_preferredFromArray));
+    fbase.cm(nb, "preferredLocalizationsFromArray:forPreferences:", "@32@0:8@16@24", base.fn_addr(quasar_NSBundle_preferredFromArrayFor));
     fbase.im(nb, "objectForInfoDictionaryKey:", "@24@0:8@16", base.fn_addr(quasar_NSBundle_objectForInfoDictionaryKey));
     fbase.im(nb, "developmentLocalization", "@16@0:8", base.fn_addr(quasar_NSBundle_developmentLocalization));
     fbase.im(nb, "localizations", "@16@0:8", base.fn_addr(quasar_NSBundle_localizations));

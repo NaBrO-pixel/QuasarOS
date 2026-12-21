@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4d done** (keyed archives, 2026-12-21); F4e (localized strings) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); F5 (run loop and concurrency) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -1290,3 +1290,59 @@ results, mutants, measurements, differences from macOS.
   name. Five survived the first run (nesting, `initWithCoder:`, one
   past the end, `$version`, the second class check); the malformed
   archives above were added for them and catch them.
+
+**F4e, localized strings (2026-12-21).**
+- `libraries/cf/bundle.nc`: `CFBundleCopyLocalizedString`,
+  `CFBundleCopyPreferredLocalizationsFromArray`,
+  `CFBundleCopyLocalizationsForPreferences`; `CFBundleGetLocalInfoDictionary`
+  now gives the chosen localization's `InfoPlist.strings`, and
+  `CFBundleGetValueForInfoDictionaryKey` prefers its values. The
+  `CFCopyLocalizedString...` macros in `CFBundle.h`.
+- The user's languages: `AppleLanguages` from the argument domain
+  (`-AppleLanguages '(fr)'`), else along
+  the application's preference search list, else
+  `CFLocaleCopyPreferredLanguages` (LANGUAGE, LC_ALL, LC_MESSAGES, LANG).
+  A bundle's localization is chosen once, at first use: the first of the
+  user's languages it has, exactly, by a shorter form ("fr-CA" gives
+  "fr", "zh-Hant-TW" gives "zh-Hant") or by language ("en" finds
+  "en-GB"); else the development region; else its first localization.
+  Names compare without case, with "_" as "-", and the old names
+  (English, French, German, Japanese, Spanish, Italian, Dutch) as codes.
+- Resources are found in the resources directory, then the chosen
+  localization's `.lproj`, `Base.lproj` and the development region's
+  `.lproj`; a string table is the first `<table>.strings` found that
+  way ("Localizable" when no table is named). Tables may be OpenStep
+  text, XML or binary property lists, in UTF-8 or UTF-16 with a byte
+  order mark; each file is read once. A table that does not read is
+  ignored with a warning. A missing key gives the value when it is not
+  empty, else the key.
+- `NSBundle`: `localizedStringForKey:value:table:`,
+  `+preferredLocalizationsFromArray:` and `...forPreferences:`,
+  `localizedInfoDictionary` (the information dictionary with the
+  `InfoPlist.strings` values in place), `preferredLocalizations` (the
+  chosen localization); the `NSLocalizedString...` macros in
+  `NSBundle.h`.
+- Quasar's choices: a key missing from the chosen table is not looked
+  up in the development region's table (whether macOS does is not
+  verified); a lone surrogate in a UTF-16 table becomes U+FFFD; the
+  localization is fixed for the process (later `AppleLanguages` changes
+  are not seen). Planned: `.stringsdict` plurals (they need CLDR plural
+  rules), `NSShowNonLocalizedStrings`, `CFBundleCopyResourceURLForLocalization`.
+- Tests: `test_frameworks`: 14 checks of choosing a localization.
+  `tests/foundation`: `localize.m` with a bundle made by `run.sh`
+  (development region en; en, fr, de; tables in text, UTF-16 in both
+  byte orders and binary; two malformed tables, whose warnings are
+  checked), under French, under a language the bundle lacks, and with
+  `-AppleLanguages '(de)'` over LANGUAGE: tables, missing keys and
+  tables, values, localized resources, `InfoPlist.strings`, the CF
+  functions and macros, the main bundle. The bundle tests now fix
+  LANGUAGE=en (their bundle has de.lproj).
+- Counts: CoreFoundation 363 symbols (989 in all).
+- Mutants: 12, all caught: shortening a language ("fr-CA" to "fr"), matching
+  by language, case, "_" as "-", the old names, the development-region
+  fallback, the chosen `.lproj` in the resource search, UTF-16 tables
+  and their byte order, an empty value, localized information values,
+  and the argument domain's `AppleLanguages`. Two (case and matching
+  by language) survived the first run because their test's expected
+  answer was also the fallback; the tests were reordered and catch
+  them.

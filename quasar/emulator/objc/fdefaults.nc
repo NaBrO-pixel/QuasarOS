@@ -464,7 +464,23 @@ public optional<u64> lookup(str n) {
     return none;
 }
 
+// AppleLanguages from the argument domain ("-AppleLanguages '(fr)'"), else
+// along the search list (+1), or NULL: CFBundle's language source (F4e;
+// Foundation is installed at start for every program).
+extern "C" u64 quasar_fdefaults_languages(u64 ignored) {
+    u64 k = string.from_str("AppleLanguages");
+    u64 v = dictionary.quasar_CFDictionaryGetValue(arguments(), k);
+    if (bundle.is_language_list(v)) {
+        object.retain(v);
+    } else {
+        v = prefs.app_value(k, prefs.constant(prefs.CURRENT_APPLICATION));
+    }
+    object.release(k);
+    return v;
+}
+
 public void install() {
+    bundle.set_languages(base.fn_addr(quasar_fdefaults_languages));
     for (u32 i = 0; i < COUNT; i++) u64 ignored = cell(i);
     u64 root = nsobject.class_object();
     u64 k = fbase.define("NSUserDefaults", root, 0, SIZE);

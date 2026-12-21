@@ -1,6 +1,6 @@
 /* Quasar SDK: NSBundle (docs/FOUNDATION.md F3c). Written for Quasar from
  * Apple's public documentation of Foundation; not an Apple header.
- * Declares only what Quasar implements. One directory gives one NSBundle;
+ * Declares only what Quasar implements (localized strings: F4e). One directory gives one NSBundle;
  * loading code is not supported (-load is YES only for the main bundle). */
 #ifndef QUASAR_NSBUNDLE_H
 #define QUASAR_NSBUNDLE_H
@@ -30,6 +30,11 @@
 @property (readonly, copy) NSString *developmentLocalization;
 @property (readonly, copy) NSArray *localizations;
 @property (readonly, copy) NSArray *preferredLocalizations;
++ (NSArray *)preferredLocalizationsFromArray:(NSArray *)localizationsArray;
++ (NSArray *)preferredLocalizationsFromArray:(NSArray *)localizationsArray forPreferences:(NSArray *)preferencesArray;
+/* F4e: the string for key in <tableName>.strings ("Localizable" for nil);
+ * a missing key gives value when it is not empty, else the key. */
+- (NSString *)localizedStringForKey:(NSString *)key value:(NSString *)value table:(NSString *)tableName;
 - (BOOL)load;
 @property (readonly, getter=isLoaded) BOOL loaded;
 - (NSString *)pathForResource:(NSString *)name ofType:(NSString *)ext;
@@ -39,5 +44,14 @@
 - (NSArray *)URLsForResourcesWithExtension:(NSString *)ext subdirectory:(NSString *)subpath;
 - (NSArray *)pathsForResourcesOfType:(NSString *)ext inDirectory:(NSString *)subpath;
 @end
+
+#define NSLocalizedString(key, comment) \
+    [[NSBundle mainBundle] localizedStringForKey:(key) value:@"" table:nil]
+#define NSLocalizedStringFromTable(key, tbl, comment) \
+    [[NSBundle mainBundle] localizedStringForKey:(key) value:@"" table:(tbl)]
+#define NSLocalizedStringFromTableInBundle(key, tbl, bundle, comment) \
+    [(bundle) localizedStringForKey:(key) value:@"" table:(tbl)]
+#define NSLocalizedStringWithDefaultValue(key, tbl, bundle, val, comment) \
+    [(bundle) localizedStringForKey:(key) value:(val) table:(tbl)]
 
 #endif

@@ -11,8 +11,9 @@
 //   program that is not in a bundle is its directory, as on macOS).
 // Info.plist is read with emulator.support.plist (any of the three
 // formats; a malformed one gives an empty dictionary and a warning). Resources are looked up in
-// the resources directory (and a subdirectory), then in Base.lproj and the
-// development region's .lproj. Loading a bundle's code is not supported:
+// the resources directory (and a subdirectory), then in the chosen
+// localization's .lproj, Base.lproj and the development region's .lproj;
+// string tables (.strings) are read from there (F4e). Loading a bundle's code is not supported:
 // only the main program's bundle has code.
 @mode(controlled) module emulator.libraries.cf.bundle;
 import core.ffi;
@@ -21,6 +22,7 @@ import emulator.libraries.cf.array;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.buf;
 import emulator.libraries.cf.dictionary;
+import emulator.libraries.cf.locale;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.plist;
 import emulator.libraries.cf.string;
@@ -40,8 +42,9 @@ extern "C" {
 
 public constexpr u64 TYPE = 32;
 // +16 the bundle's directory URL, +24 the information dictionary, +32 the
-// layout (L_APP, L_FLAT, L_PLAIN).
-constexpr usize SIZE = 40;
+// layout (L_APP, L_FLAT, L_PLAIN), +40 the chosen localization (0 until
+// first used).
+constexpr usize SIZE = 48;
 public constexpr u64 L_APP = 0;
 public constexpr u64 L_FLAT = 1;
 public constexpr u64 L_PLAIN = 2;
@@ -347,16 +350,23 @@ void dev_region_into(u64 b, buf.Buf& out) {
 }
 
 // Path bytes of name.ext (ext may be empty; name may hold the extension)
-// in subdir of b's resources, then in Base.lproj and the development
-// region's .lproj; false when none exists.
+// in subdir of b's resources, then in the chosen localization's .lproj,
+// Base.lproj and the development region's .lproj; false when none exists.
 public bool resource_into(u64 b, str<'static> name, str<'static> ext, str<'static> subdir, buf.Buf& out) {
     buf.Buf region = buf.make();
     dev_region_into(b, &mut region);
+    buf.Buf mine = buf.make();
+    string.utf8(chosen(b), &mut mine);
     bool found = false;
-    for (u32 place = 0; place < 3 && !found; place++) {
+    for (u32 place = 0; place < 4 && !found; place++) {
         resources_into(b, out);
-        if (place == 1) buf.text(out, "/Base.lproj");
-        if (place == 2) {
+        if (place == 1) {
+            buf.byte(out, u8('/'));
+            buf.text(out, buf.view(&mine));
+            buf.text(out, ".lproj");
+        }
+        if (place == 2) buf.text(out, "/Base.lproj");
+        if (place == 3) {
             buf.byte(out, u8('/'));
             buf.text(out, buf.view(&region));
             buf.text(out, ".lproj");
@@ -373,6 +383,7 @@ public bool resource_into(u64 b, str<'static> name, str<'static> ext, str<'stati
         }
         found = kind(out) != 0;
     }
+    buf.release(&mut mine);
     buf.release(&mut region);
     return found;
 }
@@ -467,14 +478,18 @@ public extern "C" u64 quasar_CFBundleGetInfoDictionary(u64 b) {
     check(b, "CFBundleGetInfoDictionary");
     return info_of(b);
 }
+// The InfoPlist.strings table of the chosen localization, or NULL.
 public extern "C" u64 quasar_CFBundleGetLocalInfoDictionary(u64 b) {
     check(b, "CFBundleGetLocalInfoDictionary");
-    return info_of(b);
+    return table_of(b, "InfoPlist");
 }
 public extern "C" u64 quasar_CFBundleGetValueForInfoDictionaryKey(u64 b, u64 key) {
     check(b, "CFBundleGetValueForInfoDictionaryKey");
     if (key == 0) return 0;
-    return dictionary.quasar_CFDictionaryGetValue(info_of(b), key);
+    // A localized value (InfoPlist.strings) first.
+    u64 local = table_of(b, "InfoPlist");
+    u64 v = local != 0 ? dictionary.quasar_CFDictionaryGetValue(local, key) : 0;
+    return v != 0 ? v : dictionary.quasar_CFDictionaryGetValue(info_of(b), key);
 }
 public extern "C" u64 quasar_CFBundleGetDevelopmentRegion(u64 b) {
     check(b, "CFBundleGetDevelopmentRegion");
@@ -575,6 +590,7 @@ public extern "C" u64 quasar_CFBundleCopyInfoDictionaryInDirectory(u64 u) {
 public extern "C" void quasar_cf_bundle_finalize(u64 b) {
     object.release(url_of(b));
     object.release(info_of(b));
+    if (base.load64(b + 40) != 0) object.release(base.load64(b + 40));
 }
 public extern "C" u64 quasar_cf_bundle_describe_op(u64 b) {
     u64 m = string.empty_mutable();
@@ -589,9 +605,279 @@ public extern "C" u64 quasar_cf_bundle_describe_op(u64 b) {
     return r;
 }
 
+// ---- localization (F4e) -------------------------------------------------------------------------
+//
+// The user's languages: the source Foundation installs (the AppleLanguages
+// preference, from the argument domain or the application's search list)
+// when it gives a list, else
+// CFLocaleCopyPreferredLanguages (LANGUAGE, LC_ALL, LC_MESSAGES, LANG).
+// A bundle's localization is chosen once, at its first use, as macOS
+// fixes it for the process: the first of the user's languages that the
+// bundle has (exactly, or a shorter form of it, "fr-CA" giving "fr", or
+// one with the same language, "en" giving "en-GB"), else the development
+// region when the bundle has it, else the first localization, else the
+// development region (or "en") when it has none. Names compare without
+// case, with "_" as "-", and the old names English, French, German,
+// Japanese, Spanish, Italian and Dutch as their codes.
+
+static u64 LANGUAGES = 0;
+// f: a C function taking one ignored argument and returning a CFArray of
+// strings (+1) or NULL.
+public void set_languages(u64 f) { unsafe { LANGUAGES = f; } }
+
+// v is a non-empty CFArray of CFStrings.
+public bool is_language_list(u64 v) {
+    if (v == 0 || base.type_of(v) != base.TYPE_ARRAY || array.count(v) == 0) return false;
+    for (i64 i = 0; i < array.count(v); i++) {
+        if (!string.is_string(array.value(v, i))) return false;
+    }
+    return true;
+}
+
+// The user's languages (+1), never empty.
+public u64 languages() {
+    u64 f = 0;
+    unsafe { f = LANGUAGES; }
+    if (f != 0) {
+        u64 v = base.call1(f, 0);
+        if (is_language_list(v)) return v;
+        if (v != 0) object.release(v);
+    }
+    return locale.quasar_CFLocaleCopyPreferredLanguages();
+}
+
+u8 lower_ascii(u8 c) { return c >= u8('A') && c <= u8('Z') ? c + 32 : c; }
+
+// The comparable form of localization name s in out: lowercase ASCII, "_"
+// as "-", old names as codes.
+void norm_into(u64 s, buf.Buf& out) {
+    out->len = 0;
+    buf.Buf t = buf.make();
+    string.utf8(s, &mut t);
+    str<'static> v = buf.view(&t);
+    str<'static>[7] old = {"English", "French", "German", "Japanese", "Spanish", "Italian", "Dutch"};
+    str<'static>[7] code = {"en", "fr", "de", "ja", "es", "it", "nl"};
+    bool done = false;
+    for (usize k = 0; k < 7 && !done; k++) {
+        if (base.same(v, old[k])) {
+            buf.text(out, code[k]);
+            done = true;
+        }
+    }
+    if (!done) {
+        unsafe {
+            for (usize i = 0; i < v.len; i++) {
+                u8 c = v.as_ptr()[i];
+                buf.byte(out, c == u8('_') ? u8('-') : lower_ascii(c));
+            }
+        }
+    }
+    buf.release(&mut t);
+}
+
+// The length of the language part of normalized name v (up to the first "-").
+usize language_len(str<'static> v) {
+    usize n = 0;
+    unsafe { while (n < v.len && v.as_ptr()[n] != u8('-')) n++; }
+    return n;
+}
+
+// The index in locs (CFStrings) that matches wanted, or -1: exactly, then
+// wanted shortened at each "-" from the end, then any with its language.
+i64 match_in(u64 locs, u64 wanted) {
+    buf.Buf w = buf.make();
+    buf.Buf l = buf.make();
+    norm_into(wanted, &mut w);
+    i64 found = -1;
+    usize len = w.len;
+    // Exact, then shorter forms.
+    while (found < 0 && len > 0) {
+        str<'static> want = buf.view(&w).sub(0, len);
+        for (i64 i = 0; i < array.count(locs) && found < 0; i++) {
+            norm_into(array.value(locs, i), &mut l);
+            if (base.same(buf.view(&l), want)) found = i;
+        }
+        usize k = len;
+        unsafe { while (k > 0 && buf.view(&w).as_ptr()[k - 1] != u8('-')) k--; }
+        len = k > 0 ? k - 1 : 0;
+    }
+    if (found < 0 && w.len > 0) {
+        str<'static> all = buf.view(&w);
+        str<'static> lang = all.sub(0, language_len(all));
+        for (i64 i = 0; i < array.count(locs) && found < 0; i++) {
+            norm_into(array.value(locs, i), &mut l);
+            str<'static> lv = buf.view(&l);
+            if (base.same(lv.sub(0, language_len(lv)), lang)) found = i;
+        }
+    }
+    buf.release(&mut l);
+    buf.release(&mut w);
+    return found;
+}
+
+// The element (+0) of locs to use for the languages prefs, with dev (or
+// 0) as the fallback; 0 when locs is empty.
+u64 pick(u64 locs, u64 prefs, u64 dev) {
+    if (locs == 0 || array.count(locs) == 0) return 0;
+    for (i64 p = 0; prefs != 0 && p < array.count(prefs); p++) {
+        u64 want = array.value(prefs, p);
+        if (!string.is_string(want)) continue;
+        i64 i = match_in(locs, want);
+        if (i >= 0) return array.value(locs, i);
+    }
+    if (dev != 0) {
+        buf.Buf d = buf.make();
+        buf.Buf l = buf.make();
+        norm_into(dev, &mut d);
+        i64 found = -1;
+        for (i64 i = 0; i < array.count(locs) && found < 0; i++) {
+            norm_into(array.value(locs, i), &mut l);
+            if (base.same(buf.view(&l), buf.view(&d))) found = i;
+        }
+        buf.release(&mut l);
+        buf.release(&mut d);
+        if (found >= 0) return array.value(locs, found);
+    }
+    return array.value(locs, 0);
+}
+
+// The localization (+0) chosen for b (see above).
+public u64 chosen(u64 b) {
+    u64 have = 0;
+    unsafe { have = atomic_load::<u64>(ptr_from_addr::<u64>(usize(b + 40)), seq_cst); }
+    if (have != 0) return have;
+    u64 locs = quasar_CFBundleCopyBundleLocalizations(b);
+    u64 prefs = languages();
+    u64 dev = info_string(b, "CFBundleDevelopmentRegion");
+    u64 c = pick(locs, prefs, dev);
+    if (c == 0) c = dev;
+    u64 r = c != 0 ? string.quasar_CFStringCreateCopy(0, c) : string.from_str("en");
+    object.release(prefs);
+    object.release(locs);
+    u64 old = 0;
+    unsafe { old = atomic_cas::<u64>(ptr_from_addr::<u64>(usize(b + 40)), 0, r, seq_cst, seq_cst); }
+    if (old != 0) {
+        object.release(r);
+        return old;
+    }
+    return r;
+}
+
+// String tables already read: path (CFString) to dictionary, an empty one
+// for a file that is missing or does not read. Kept for the process's
+// life, as the bundles are.
+static u64 TABLES = 0;
+
+// The table (+0) in the file at path bytes p.
+u64 table_at(buf.Buf& p) {
+    u64 k = string.from_str(buf.view(p));
+    lock();
+    u64 t = 0;
+    unsafe {
+        if (TABLES == 0) TABLES = dictionary.make_of(base.TYPE_DICTIONARY, object.key_callbacks(), object.value_callbacks(), true);
+        t = dictionary.quasar_CFDictionaryGetValue(TABLES, k);
+    }
+    unlock();
+    if (t != 0) {
+        object.release(k);
+        return t;
+    }
+    u64 v = 0;
+    buf.Buf body = buf.make();
+    bool readable = read_all(p, &mut body);
+    // String tables are often UTF-16 with a byte order mark (Xcode wrote
+    // them so); the property list reader takes UTF-8 text.
+    if (readable && body.len >= 2) {
+        u8 b0 = base.load8(body.p);
+        u8 b1 = base.load8(body.p + 1);
+        if ((b0 == 0xff && b1 == 0xfe) || (b0 == 0xfe && b1 == 0xff)) {
+            u64 text = string.from_bytes(body.p + 2, body.len - 2, b0 == 0xff ? string.ENC_UTF16LE : string.ENC_UTF16BE);
+            body.len = 0;
+            if (text == 0) {
+                log.warn("{}: ignored (UTF-16 text that does not decode)", buf.view(p));
+                readable = false;
+            } else {
+                string.utf8(text, &mut body);
+                object.release(text);
+            }
+        }
+    }
+    if (readable) {
+        str<'static> why = "";
+        usize at = 0;
+        i64 format = 0;
+        unsafe { v = plist.from_bytes(slice_from_raw(ptr_from_addr::<u8>(usize(body.p)), body.len), plist.IMMUTABLE, &mut format, &mut why, &mut at); }
+        if (v == 0 || base.type_of(v) != base.TYPE_DICTIONARY) {
+            if (v != 0) {
+                object.release(v);
+                v = 0;
+                why = "the top level is not a dictionary";
+            }
+            log.warn("{}: ignored ({} at byte {})", buf.view(p), why, at);
+        }
+    }
+    buf.release(&mut body);
+    if (v == 0) v = dictionary.make_of(base.TYPE_DICTIONARY, object.key_callbacks(), object.value_callbacks(), false);
+    lock();
+    unsafe {
+        t = dictionary.quasar_CFDictionaryGetValue(TABLES, k);
+        if (t == 0) {
+            dictionary.quasar_CFDictionarySetValue(TABLES, k, v);
+            t = v;
+        }
+    }
+    unlock();
+    object.release(v);
+    object.release(k);
+    return t;
+}
+
+// The table (+0) named name ("Localizable" for an empty name) of b as the
+// resources are searched, or 0 when there is none.
+public u64 table_of(u64 b, str<'static> name) {
+    buf.Buf p = buf.make();
+    u64 t = 0;
+    if (resource_into(b, name.len > 0 ? name : "Localizable", "strings", "", &mut p)) t = table_at(&mut p);
+    buf.release(&mut p);
+    return t;
+}
+
+// Foundation's text for key in table of b: the table's string, else value
+// when it is not empty, else key (+1).
+public extern "C" u64 quasar_CFBundleCopyLocalizedString(u64 b, u64 key, u64 value, u64 table) {
+    check(b, "CFBundleCopyLocalizedString");
+    if (key == 0 || !string.is_string(key)) {
+        if (value != 0) object.retain(value);
+        return value != 0 ? value : string.from_str("");
+    }
+    buf.Buf tb = buf.make();
+    u64 t = table_of(b, table != 0 && string.is_string(table) ? text_of(table, &mut tb) : "");
+    buf.release(&mut tb);
+    u64 v = t != 0 ? dictionary.quasar_CFDictionaryGetValue(t, key) : 0;
+    if (v == 0 || !string.is_string(v)) v = value != 0 && string.is_string(value) && string.length(value) > 0 ? value : key;
+    object.retain(v);
+    return v;
+}
+// The one localization of locs to use for the user's languages, in an
+// array (+1); empty when locs is.
+public extern "C" u64 quasar_CFBundleCopyPreferredLocalizationsFromArray(u64 locs) {
+    return quasar_CFBundleCopyLocalizationsForPreferences(locs, 0);
+}
+// The same for the languages prefs (the user's for NULL).
+public extern "C" u64 quasar_CFBundleCopyLocalizationsForPreferences(u64 locs, u64 prefs) {
+    u64 r = array.make(object.array_callbacks(), true);
+    if (locs == 0 || base.type_of(locs) != base.TYPE_ARRAY) return r;
+    u64 own = prefs != 0 && base.type_of(prefs) == base.TYPE_ARRAY ? 0 : languages();
+    u64 m = main_bundle();
+    u64 c = pick(locs, own != 0 ? own : prefs, m != 0 ? info_string(m, "CFBundleDevelopmentRegion") : 0);
+    if (c != 0 && string.is_string(c)) array.append(r, c);
+    if (own != 0) object.release(own);
+    return r;
+}
+
 // ---- exports ------------------------------------------------------------------------------------
 
-public constexpr u32 COUNT = 16;
+public constexpr u32 COUNT = 19;
 public str<'static> name(u32 i) {
     switch (i) {
         case 0: return "_CFBundleGetTypeID";
@@ -609,7 +895,10 @@ public str<'static> name(u32 i) {
         case 12: return "_CFBundleCopyResourceURL";
         case 13: return "_CFBundleCopyResourceURLsOfType";
         case 14: return "_CFBundleCopyBundleLocalizations";
-        default: return "_CFBundleCopyInfoDictionaryInDirectory";
+        case 15: return "_CFBundleCopyInfoDictionaryInDirectory";
+        case 16: return "_CFBundleCopyLocalizedString";
+        case 17: return "_CFBundleCopyPreferredLocalizationsFromArray";
+        default: return "_CFBundleCopyLocalizationsForPreferences";
     }
 }
 public u64 address(u32 i) {
@@ -629,7 +918,10 @@ public u64 address(u32 i) {
         case 12: return base.fn_addr(quasar_CFBundleCopyResourceURL);
         case 13: return base.fn_addr(quasar_CFBundleCopyResourceURLsOfType);
         case 14: return base.fn_addr(quasar_CFBundleCopyBundleLocalizations);
-        default: return base.fn_addr(quasar_CFBundleCopyInfoDictionaryInDirectory);
+        case 15: return base.fn_addr(quasar_CFBundleCopyInfoDictionaryInDirectory);
+        case 16: return base.fn_addr(quasar_CFBundleCopyLocalizedString);
+        case 17: return base.fn_addr(quasar_CFBundleCopyPreferredLocalizationsFromArray);
+        default: return base.fn_addr(quasar_CFBundleCopyLocalizationsForPreferences);
     }
 }
 public optional<u64> lookup(str n) {

@@ -1,0 +1,27 @@
+bundle 1 dev en localizations de,en,fr
+preferred en
+hello Hello
+escapes [tab	here "quoted" é]
+only-en English only
+missing missing
+missing with value fallback
+missing with empty value missing
+other table English title
+no table v
+utf16 table été
+utf16be table Ω
+bad utf16 table refused
+binary table binary value
+malformed table x
+nil key v
+resource flag.txt
+resource text en
+name Thing info Thing localized Thing
+cf hello Hello
+cf other English title
+cf local (none)
+from array de
+for preferences de
+from nothing 0
+main main value absent
+main cf main value

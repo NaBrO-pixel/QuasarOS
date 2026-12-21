@@ -14,6 +14,7 @@ import std.heap.{Heap};
 import alloc.vec.{Vec};
 import emulator.libraries.frameworks;
 import emulator.libraries.cf.base;
+import emulator.libraries.cf.bundle;
 import emulator.libraries.cf.buf;
 import emulator.libraries.cf.number;
 import emulator.libraries.cf.object;
@@ -40,7 +41,7 @@ import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 360, "CoreFoundation: 360 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 363, "CoreFoundation: 363 symbols");
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 176, "Foundation: 176 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
@@ -1667,6 +1668,62 @@ void test_prefs() {
     object.release(app);
 }
 
+// F4e: choosing a localization. Names separated by "," (an empty text
+// gives an empty array).
+u64 loc_list(str<'static> t) {
+    u64 a = array.make(object.array_callbacks(), true);
+    usize i = 0;
+    while (i < t.len) {
+        usize j = i;
+        unsafe { while (j < t.len && t.as_ptr()[j] != u8(',')) j++; }
+        u64 s = string.from_str(t.sub(i, j));
+        array.append(a, s);
+        object.release(s);
+        i = j + 1;
+    }
+    return a;
+}
+// The localization of locs chosen for prefs, as text ("-" for none).
+bool chooses(str<'static> locs, str<'static> wanted, str want) {
+    u64 l = loc_list(locs);
+    u64 p = loc_list(wanted);
+    u64 r = bundle.quasar_CFBundleCopyLocalizationsForPreferences(l, p);
+    bool ok = false;
+    if (array.count(r) == 0) {
+        ok = base.same(want, "-");
+    } else {
+        ok = array.count(r) == 1 && text_is(array.value(r, 0), want);
+    }
+    object.release(r);
+    object.release(p);
+    object.release(l);
+    return ok;
+}
+void test_localizations() {
+    check.that(chooses("de,en,fr", "fr,en", "fr"), "localization: the first preferred language the bundle has");
+    check.that(chooses("de,en,fr", "ja,en", "en"), "localization: a later preferred language when the first is missing");
+    check.that(chooses("de,en,fr", "fr-CA,en", "fr"), "localization: fr-CA falls back to fr");
+    check.that(chooses("zh-Hans,zh-Hant", "zh-Hant-TW", "zh-Hant"), "localization: zh-Hant-TW falls back to zh-Hant");
+    check.that(chooses("de,en-GB", "en", "en-GB"), "localization: en finds en-GB by its language");
+    check.that(chooses("pt-BR,pt-PT,en", "pt_PT", "pt-PT"), "localization: _ and - are the same");
+    check.that(chooses("de,en-us", "EN-US", "en-us"), "localization: names compare without case");
+    check.that(chooses("English,German", "de-DE", "German"), "localization: old names (German) are their codes");
+    check.that(chooses("en-GB,en", "en", "en"), "localization: an exact match beats one by language");
+    check.that(chooses("de,fr", "ja", "de"), "localization: no match gives the first (no development region here)");
+    check.that(chooses("", "en", "-"), "localization: no localizations give none");
+    // The user's languages: never empty.
+    u64 langs = bundle.languages();
+    check.that(bundle.is_language_list(langs), "localization: the user's languages are a list of strings");
+    object.release(langs);
+    u64 n = number.make_int(1);
+    u64 bad = array.make(object.array_callbacks(), true);
+    check.that(!bundle.is_language_list(bad), "localization: an empty list is not a language list");
+    array.append(bad, n);
+    check.that(!bundle.is_language_list(bad) && !bundle.is_language_list(n) && !bundle.is_language_list(0), "localization: non-strings are not a language list");
+    object.release(bad);
+    object.release(n);
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -1684,6 +1741,7 @@ i32 main() {
     test_plist();
     test_plist_formats();
     test_json();
+    test_localizations();
     test_prefs();
     test_json_rfc();
     test_json_wide_surrogates();
