@@ -48,6 +48,9 @@
 #include <Foundation/NSInvocation.h>
 #include <Foundation/NSRunLoop.h>
 #include <Foundation/NSTimer.h>
+#include <Foundation/NSNotification.h>
+#include <Foundation/NSThread.h>
+#include <Foundation/NSLock.h>
 typedef NSString *QuasarNSStringRef;
 typedef NSArray *QuasarNSArrayRef;
 #else
@@ -130,6 +133,9 @@ extern const CFStringRef NSKeyedArchiveRootObjectKey;
 /* The run loop modes (NSRunLoop.h declares them for Objective-C). */
 extern const CFStringRef NSDefaultRunLoopMode;
 extern const CFStringRef NSRunLoopCommonModes;
+/* NSThread's notifications (NSThread.h declares them for Objective-C). */
+extern const CFStringRef NSWillBecomeMultiThreadedNotification;
+extern const CFStringRef NSThreadWillExitNotification;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);

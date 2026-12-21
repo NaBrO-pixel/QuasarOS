@@ -242,7 +242,7 @@ public extern "C" c_int quasar_pthread_create(u64* t, const c_void* attr, u64 ro
     return 0;
 }
 
-extern "C" void quasar_pthread_exit(u64 value) {
+public extern "C" void quasar_pthread_exit(u64 value) {
     bool mine = false;
     unsafe { mine = GUEST_THREAD; }
     if (mine) guest.leave(value);

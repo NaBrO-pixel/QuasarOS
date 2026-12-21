@@ -84,7 +84,7 @@ expect() {
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
 # url.m needs a subdirectory "sub" of the working directory.
 mkdir -p sub
-for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch runloop; do
+for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch runloop threads; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -374,6 +374,21 @@ if [ -x runloop-11 ]; then
     done
     for w in "CFRunLoopAddTimer: a timer can be in one run loop only; not added" "CFRunLoopSourceCreate: version 1 (Mach port) sources are not supported"; do
         if grep -qF "$w" err.txt; then ok; else bad "runloop: no warning $w"; fi
+    done
+fi
+
+# Notifications, threads and locks (F5c): threads.m again 25 times, and
+# the two lock warnings (unlocking an unlocked NSLock and NSConditionLock).
+if [ -x threads-11 ]; then
+    i=0
+    while [ $i -lt 25 ]; do
+        i=$((i + 1))
+        if "$Q" run ./threads-11 >out.txt 2>err.txt && cmp -s out.txt "$E/threads.txt"; then ok; else
+            bad "threads run $i"; diff "$E/threads.txt" out.txt | head -5; tail -3 err.txt
+        fi
+    done
+    for w in "*** -[NSLock unlock]: unlocked when not locked" "*** -[NSConditionLock unlock]: unlocked when not locked"; do
+        if grep -qF -- "$w" err.txt; then ok; else bad "threads: no warning $w"; fi
     done
 fi
 

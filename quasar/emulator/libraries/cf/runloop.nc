@@ -823,18 +823,34 @@ public extern "C" u8 quasar_CFRunLoopContainsObserver(u64 rl, u64 o, u64 mode) {
 // ---- blocks ----------------------------------------------------------------------------------
 //
 // A queued block: +0 next, +8 mode (retained, or a CFArray of modes), +16
-// the copied block.
+// the copied block, or 0 for a function: +24 the function, +32 its
+// argument (perform_fn).
 
 public extern "C" void quasar_CFRunLoopPerformBlock(u64 rl, u64 mode, u64 b) {
     need_loop(rl, "CFRunLoopPerformBlock");
     if (b == 0 || mode == 0) return;
-    u64 n = base.mem_zalloc(24);
+    u64 n = base.mem_zalloc(40);
     object.retain(mode);
     wr(n, 8, mode);
     wr(n, 16, block_copy(b));
     lock();
     if (rd(rl, 152) == 0) wr(rl, 144, n); else wr(rd(rl, 152), 0, n);
     wr(rl, 152, n);
+    unlock();
+}
+// Queues func(arg) to run in rl in modes (a mode or a CFArray of modes),
+// as a performed block is, and wakes rl (NSObject's performSelector:
+// onThread: and onMainThread:).
+public void perform_fn(u64 rl, u64 modes, u64 func, u64 arg) {
+    u64 n = base.mem_zalloc(40);
+    object.retain(modes);
+    wr(n, 8, modes);
+    wr(n, 24, func);
+    wr(n, 32, arg);
+    lock();
+    if (rd(rl, 152) == 0) wr(rl, 144, n); else wr(rd(rl, 152), 0, n);
+    wr(rl, 152, n);
+    wake_locked(rl);
     unlock();
 }
 // Whether queued block n's modes cover mode.
@@ -883,8 +899,12 @@ bool do_blocks(u64 rl, u64 mode) {
     while (take != 0) {
         u64 next = rd(take, 0);
         u64 b = rd(take, 16);
-        u64 r = base.call1(invoke_of(b), b);
-        block_release(b);
+        if (b != 0) {
+            u64 r = base.call1(invoke_of(b), b);
+            block_release(b);
+        } else {
+            u64 r = base.call1(rd(take, 24), rd(take, 32));
+        }
         object.release(rd(take, 8));
         base.mem_free(take);
         take = next;

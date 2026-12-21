@@ -37,6 +37,7 @@ import emulator.objc.fclasses;
 import emulator.objc.fcalendar;
 import emulator.objc.fcoder;
 import emulator.objc.frunloop;
+import emulator.objc.fthread;
 import emulator.objc.fdefaults;
 import emulator.objc.ffile;
 import emulator.objc.flocale;
@@ -161,6 +162,7 @@ public optional<u64> resolve(u32 id, str n) {
         if (fdefaults.lookup(n) is some(a)) return some(a);
         if (fcoder.lookup(n) is some(a)) return some(a);
         if (frunloop.lookup(n) is some(a)) return some(a);
+        if (fthread.lookup(n) is some(a)) return some(a);
         return core_foundation(n);   // re-exported
     }
     if (id == CORE_GRAPHICS) {
@@ -185,7 +187,7 @@ public u32 symbol_count(u32 id) {
     if (id == CORE_FOUNDATION) {
         return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + url.COUNT + bundle.COUNT + plist.COUNT + prefs.COUNT + runloop.COUNT + fmisc.NEMPTY + format.COUNT + 2;
     }
-    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT + ffile.COUNT + fdefaults.COUNT + fcoder.COUNT + frunloop.COUNT;
+    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT + ffile.COUNT + fdefaults.COUNT + fcoder.COUNT + frunloop.COUNT + fthread.COUNT;
     if (id == CORE_GRAPHICS) return geometry.COUNT + bitmap.COUNT;
     return appkit.COUNT;
 }
@@ -254,7 +256,9 @@ public str<'static> symbol(u32 id, u32 i) {
         if (k < fdefaults.COUNT) return fdefaults.symbol_name(k);
         k = k - fdefaults.COUNT;
         if (k < fcoder.COUNT) return fcoder.symbol_name(k);
-        return frunloop.symbol_name(k - fcoder.COUNT);
+        k = k - fcoder.COUNT;
+        if (k < frunloop.COUNT) return frunloop.symbol_name(k);
+        return fthread.symbol_name(k - frunloop.COUNT);
     }
     if (id == CORE_GRAPHICS) {
         if (k < geometry.COUNT) return geometry.name(k);
@@ -266,7 +270,7 @@ public str<'static> symbol(u32 id, u32 i) {
 // Whether symbol n of framework id is data (a variable) rather than a
 // function, for the SDK's link stubs.
 public bool is_data(str n) {
-    return fclasses.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
+    return fclasses.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fthread.lookup(n).is_some() || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
            base.same(n, "_CGPointZero") || base.same(n, "_CGSizeZero") || base.same(n, "_CGRectNull") ||
            base.same(n, "_CGRectInfinite") || base.same(n, "_CGAffineTransformIdentity");
 }

@@ -1,0 +1,46 @@
+default center is kept: 1
+notification: A, object 1, info 1
+delivered in order: ab*a*; a 2 b 1 any 2
+b saw the user info: 2, object 1
+removing another name leaves it: ab*
+after removals: a
+block observer: 1 (C), token 1
+freed observer: deallocs 1, called ""
+removed while delivering: 1
+added while delivering: 1; next post: 1L
+subclass: 1, is MyNote 1, info v
+own center: 1
+post a nil name: NSInvalidArgumentException
+observe with no selector: NSInvalidArgumentException
+post nil: NSInvalidArgumentException
+main: 1 1 1
+multithreaded before: 0
+before start: executing 0 finished 0, stack 524288
+ran: on its thread 1, named "worker one", main 0, argument 1
+after: finished 1, executing 0, multithreaded 1 (posted 1)
+exit notification: 1, for it 1
+its dictionary: worker; main's: 0
+start again: NSInvalidArgumentException
+subclass main: 1
+detached block: 1
+exit: finished 1, code after it ran 0
+stack size rounded: 1003520
+cancelled: 1
+slept at least 30 ms: 1
+became multithreaded once, after five threads: 1
+lock: try 1, try again 0, name the lock
+held elsewhere: lockBeforeDate 0
+recursive: try 1
+recursive released: 1
+counted under NSLock: 80000
+condition: consumed 100, timed wait 0
+condition lock: try 1 0, try any 1, order 123, condition 4, timed 0
+not yet: ""
+after a delay: "ab"
+all cancelled: "ab"; another target's kept: "o"
+on the main thread from it, waiting: "m"
+to the main thread: "12", on main 1, seen when the wait returned "12"
+on a worker thread: "w", there 1, woken promptly 1
+worker stopped: 1
+in the background: "g", on main 0
+perform on a nil thread: NSInvalidArgumentException

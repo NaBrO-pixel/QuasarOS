@@ -32,4 +32,12 @@ extern NSRunLoopMode const NSRunLoopCommonModes;
 - (void)performInModes:(NSArray *)modes block:(void (^)(void))block;
 @end
 
+/* A one-shot timer in the current run loop (docs/FOUNDATION.md F5c). */
+@interface NSObject (NSDelayedPerforming)
+- (void)performSelector:(SEL)aSelector withObject:(id)anArgument afterDelay:(NSTimeInterval)delay inModes:(NSArray *)modes;
+- (void)performSelector:(SEL)aSelector withObject:(id)anArgument afterDelay:(NSTimeInterval)delay;
++ (void)cancelPreviousPerformRequestsWithTarget:(id)aTarget selector:(SEL)aSelector object:(id)anArgument;
++ (void)cancelPreviousPerformRequestsWithTarget:(id)aTarget;
+@end
+
 #endif

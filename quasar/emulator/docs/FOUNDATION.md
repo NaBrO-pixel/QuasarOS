@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); F5c (notifications, threads, locks) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); F5d (operation queues) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -1483,3 +1483,91 @@ results, mutants, measurements, differences from macOS.
   (timer order, the late timer's schedule, the signal reset, stop before
   a run, waking a waiting thread).
 - Counts: CoreFoundation 416 symbols, Foundation 182 (1,109 in all).
+
+**F5c, notifications, threads and locks (2026-12-21).**
+
+- `objc/fnotify.nc`: `NSNotification` (`notificationWithName:object:`,
+  `...userInfo:`, `initWithName:object:userInfo:`, `name`, `object`,
+  `userInfo`, `copy`) and `NSNotificationCenter` (`defaultCenter`, made
+  at first use and kept; `addObserver:selector:name:object:`,
+  `addObserverForName:object:queue:usingBlock:` returning a token,
+  `removeObserver:`, `removeObserver:name:object:`, `postNotification:`,
+  `postNotificationName:object:` and `...userInfo:`). Delivery is
+  synchronous on the posting thread, in the order observers were added;
+  a nil name or object matches any, an object by identity. Selector
+  observers are held weakly (an observer freed without being removed is
+  skipped and forgotten, as since macOS 10.11); an observer removed while
+  a notification is delivered does not receive it if it has not yet, and
+  one added then does not receive it. A subclass of `NSNotification` is
+  matched through its own accessors and delivered as itself. The center's
+  lock is never held while an observer runs.
+- `objc/fthread.nc`: `NSThread` (`currentThread`, `mainThread`,
+  `isMainThread`, `isMultiThreaded`, `detachNewThreadSelector:...`,
+  `detachNewThreadWithBlock:`, `initWithTarget:selector:object:`,
+  `initWithBlock:`, `start` (an exception the second time), `main`
+  (overridable), `exit`, `sleepForTimeInterval:`, `sleepUntilDate:`,
+  `isExecuting`, `isFinished`, `isCancelled`, `cancel`, `name`,
+  `threadDictionary`, `stackSize` (512 KB by default, rounded to pages),
+  `threadPriority`, `qualityOfService`); threads are made with
+  `quasar_pthread_create`, each `main` in its own autorelease pool;
+  `NSWillBecomeMultiThreadedNotification` (once) and
+  `NSThreadWillExitNotification` are posted. `NSLock` (an error-checking
+  mutex: `tryLock`, `lockBeforeDate:`, `name`; relocking by the owner
+  logs a deadlock and waits for ever, as Apple's does; unlocking when not
+  locked logs), `NSRecursiveLock`, `NSCondition` (`wait`,
+  `waitUntilDate:`, `signal`, `broadcast`), `NSConditionLock`
+  (`initWithCondition:`, `condition`, `lockWhenCondition:` and the
+  `try` and `beforeDate:` forms, `unlockWithCondition:`). NSObject's
+  `performSelector:withObject:afterDelay:` (and `inModes:`, a one-shot
+  timer in the current run loop), `cancelPreviousPerformRequestsWithTarget:`
+  (and `selector:object:`, arguments compared with `isEqual:`),
+  `performSelectorOnMainThread:...` and `performSelector:onThread:...`
+  (with and without `modes:`; queued on the thread's run loop, which is
+  woken, in the common modes by default; `waitUntilDone:YES` on the
+  target thread itself performs at once) and
+  `performSelectorInBackground:withObject:`.
+- `libraries/cf/runloop.nc`: `perform_fn`, a native function queued
+  with the performed blocks, waking the run loop.
+- Headers: `Foundation/NSNotification.h`, `Foundation/NSThread.h`,
+  `Foundation/NSLock.h` (with `NSLocking`); `NSRunLoop.h` gained
+  NSObject's delayed-performing methods.
+- Quasar's choices: a queue passed to `addObserverForName:...` raises
+  `NSInvalidArgumentException` until operation queues exist (F5d);
+  the object of a thread NSThread did not start (a dispatch worker, a
+  plain pthread) is made at first use and kept while the process runs;
+  `threadPriority` and `qualityOfService` are recorded, not applied; a
+  `performSelector:onThread:` to a thread that is not running logs and
+  does nothing. Planned: `CFNotificationCenter`,
+  `NSDistributedNotificationCenter`, `NSNotificationQueue`.
+- Tests: `tests/foundation` `threads.m` for the five builds
+  (delivery order and filters, removal by name and in full, block
+  observers and tokens, a freed observer, removal and addition during
+  delivery, a subclass, separate centers, three refused arguments;
+  thread start, identity, name, argument, dictionary, the two
+  notifications, a second start refused, a subclass's main, detached
+  blocks, `exit`, stack size, cancel, sleeping, the multithreaded
+  notification posted once; locks tried and timed,
+  recursive locks, 80,000 increments from four threads, a
+  producer and consumer, timed waits, condition-lock steps in order;
+  delayed performs and their cancellation (another target's kept),
+  performs to the main thread
+  and to a worker thread waiting and not, woken without waiting for a
+  timeout, background performs, a nil thread refused), run 25 more times,
+  and its two lock warnings. `test_frameworks`: the new names (two more
+  checks).
+- Mutants: 22, all caught: the name and object filters, delivery to a
+  record removed during delivery, removal by name, a nil name accepted,
+  a second start accepted, the multithreaded notification posted each
+  time, the finished state, the current thread's object, stack rounding,
+  NSLock without error checking, NSRecursiveLock not recursive, the
+  condition lock's condition and any-condition taking, `exit` not
+  finishing the thread, cancellation by identity or for every target,
+  `waitUntilDone:` not waiting or deadlocking on its own thread, the
+  perform wakeup, the thread argument, `lockBeforeDate:` not timing
+  out. Three (the multithreaded notification, cancellation for every
+  target, NSLock without error checking) survived the first run and are
+  caught by checks added for them (the last by the warning check of
+  `run.sh`). Delivering to a freed selector observer was not used as a
+  mutant: messaging nil does nothing, so it cannot be told apart.
+- Counts: Foundation 198 symbols (seven classes and two notification
+  names more; 1,125 in all).

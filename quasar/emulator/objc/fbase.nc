@@ -97,7 +97,14 @@ public constexpr u32 NSKEYEDUNARCHIVER = 64;
 public constexpr u32 NSRUNLOOP = 65;
 public constexpr u32 NSTIMER = 66;
 public constexpr u32 NSCFTIMER = 67;
-public constexpr u32 COUNT = 68;
+public constexpr u32 NSNOTIFICATION = 68;
+public constexpr u32 NSNOTIFICATIONCENTER = 69;
+public constexpr u32 NSTHREAD = 70;
+public constexpr u32 NSLOCK = 71;
+public constexpr u32 NSRECURSIVELOCK = 72;
+public constexpr u32 NSCONDITION = 73;
+public constexpr u32 NSCONDITIONLOCK = 74;
+public constexpr u32 COUNT = 75;
 
 static u64[COUNT] CLASSES = {};
 

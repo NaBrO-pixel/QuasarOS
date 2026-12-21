@@ -44,6 +44,8 @@ import emulator.objc.fdefaults;
 import emulator.objc.fcoder;
 import emulator.libraries.cf.runloop;
 import emulator.objc.frunloop;
+import emulator.objc.fnotify;
+import emulator.objc.fthread;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -106,6 +108,8 @@ public void init() {
     fdefaults.install();
     fcoder.install();
     frunloop.install();
+    fnotify.install();
+    fthread.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -129,7 +133,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 53;
+constexpr u32 NCLASSES = 60;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -184,7 +188,14 @@ u32 class_id(u32 i) {
         case 49: return fbase.NSKEYEDARCHIVER;
         case 50: return fbase.NSKEYEDUNARCHIVER;
         case 51: return fbase.NSRUNLOOP;
-        default: return fbase.NSTIMER;
+        case 52: return fbase.NSTIMER;
+        case 53: return fbase.NSNOTIFICATION;
+        case 54: return fbase.NSNOTIFICATIONCENTER;
+        case 55: return fbase.NSTHREAD;
+        case 56: return fbase.NSLOCK;
+        case 57: return fbase.NSRECURSIVELOCK;
+        case 58: return fbase.NSCONDITION;
+        default: return fbase.NSCONDITIONLOCK;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -241,7 +252,14 @@ str<'static> class_symbol(u32 i) {
         case 49: return "_OBJC_CLASS_$_NSKeyedArchiver";
         case 50: return "_OBJC_CLASS_$_NSKeyedUnarchiver";
         case 51: return "_OBJC_CLASS_$_NSRunLoop";
-        default: return "_OBJC_CLASS_$_NSTimer";
+        case 52: return "_OBJC_CLASS_$_NSTimer";
+        case 53: return "_OBJC_CLASS_$_NSNotification";
+        case 54: return "_OBJC_CLASS_$_NSNotificationCenter";
+        case 55: return "_OBJC_CLASS_$_NSThread";
+        case 56: return "_OBJC_CLASS_$_NSLock";
+        case 57: return "_OBJC_CLASS_$_NSRecursiveLock";
+        case 58: return "_OBJC_CLASS_$_NSCondition";
+        default: return "_OBJC_CLASS_$_NSConditionLock";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -298,7 +316,14 @@ str<'static> meta_symbol(u32 i) {
         case 49: return "_OBJC_METACLASS_$_NSKeyedArchiver";
         case 50: return "_OBJC_METACLASS_$_NSKeyedUnarchiver";
         case 51: return "_OBJC_METACLASS_$_NSRunLoop";
-        default: return "_OBJC_METACLASS_$_NSTimer";
+        case 52: return "_OBJC_METACLASS_$_NSTimer";
+        case 53: return "_OBJC_METACLASS_$_NSNotification";
+        case 54: return "_OBJC_METACLASS_$_NSNotificationCenter";
+        case 55: return "_OBJC_METACLASS_$_NSThread";
+        case 56: return "_OBJC_METACLASS_$_NSLock";
+        case 57: return "_OBJC_METACLASS_$_NSRecursiveLock";
+        case 58: return "_OBJC_METACLASS_$_NSCondition";
+        default: return "_OBJC_METACLASS_$_NSConditionLock";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -313,8 +338,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 112;
-constexpr u32 EHTYPE = 111;
+public constexpr u32 COUNT = 126;
+constexpr u32 EHTYPE = 125;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.
