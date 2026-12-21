@@ -39,6 +39,7 @@ import emulator.objc.arc;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
 import emulator.objc.fbase;
+import emulator.objc.fkvo;
 import emulator.objc.fmethod;
 import emulator.objc.nsobject;
 
@@ -345,10 +346,14 @@ public void set_value_for_key(u64 o, u64 value, u64 key) {
         if (v != 0) {
             u64 t = api.quasar_ivar_getTypeEncoding(v);
             u64 p = o + bitcast::<u64>(api.quasar_ivar_getOffset(v));
+            // Observers of key hear of it (F6b), as for a setter.
+            bool kvo = fkvo.observed(o) && (dispatch.send1(dispatch.send0(o, fbase.sel("class")), fbase.sel("automaticallyNotifiesObserversForKey:"), key) & 0xff) != 0;
             if (is_object_type(ch(t, 0))) {
+                if (kvo) fkvo.will_change(o, key);
                 u64 old = base.load64(p);
                 base.store64(p, arc.quasar_objc_retain(value));
                 arc.quasar_objc_release(old);
+                if (kvo) fkvo.did_change(o, key);
             } else if (value == 0) {
                 buf.release(&mut b);
                 u64 x = dispatch.send1(o, fbase.sel("setNilValueForKey:"), key);
@@ -359,7 +364,9 @@ public void set_value_for_key(u64 o, u64 value, u64 key) {
                 u64 size = fmethod.type_size(it.p);
                 u64 tmp = base.mem_zalloc(usize(size < 16 ? 16 : size));
                 unbox(value, it.p, tmp);
+                if (kvo) fkvo.will_change(o, key);
                 base.copy(p, tmp, usize(size));
+                if (kvo) fkvo.did_change(o, key);
                 base.mem_free(tmp);
                 buf.release(&mut it);
             }

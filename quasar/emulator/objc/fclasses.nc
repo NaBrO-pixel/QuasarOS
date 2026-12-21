@@ -48,6 +48,7 @@ import emulator.objc.fnotify;
 import emulator.objc.fthread;
 import emulator.objc.foperation;
 import emulator.objc.fkvc;
+import emulator.objc.fkvo;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -114,6 +115,7 @@ public void init() {
     fthread.install();
     foperation.install();
     fkvc.install();
+    fkvo.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;

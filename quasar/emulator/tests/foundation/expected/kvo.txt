@@ -1,0 +1,28 @@
+class still Person: 1; isa changed: 1 (NSKVONotifying_Person)
+setter: [first old=Ann new=Bo]
+setValue:forKey: : [first old=Bo new=Cy]
+another key: ""
+scalars: [age new=30][height old=0][ratio old=0 new=0.5][member]
+values kept: 30 1.50 0.50 1
+scalar by KVC: [age new=31]
+initial: [last new=Ng]
+prior: [last prior old=Ng][last old=Ng new=Ho]
+dependent: [full old=Cy Ho new=Cy Yu]
+dependent only: [label new=card: one]
+ivar written by KVC: [secret old=<null> new=s1]
+manual: [manual old=0 new=5]
+automatic off: ""
+then by hand: [quiet old=9 new=9]
+path end: [friend.first old=F1 new=F1b]
+path middle: [friend.first old=F1b new=F2]
+moved to the new value: [friend.first old=F2 new=F2b]
+to nil: [friend.first old=F2b new=<null>]
+removed: ""
+two observers: [first old=Cy new=Di] [first new=Di]
+one removed: "" [first new=Ed]
+remove twice: NSRangeException
+remove with another context: NSRangeException
+an observer that does not handle it: NSInternalInconsistencyException
+nil key path: NSInvalidArgumentException
+freed after observing: 1, notified [v ctx?]
+all removed: ""

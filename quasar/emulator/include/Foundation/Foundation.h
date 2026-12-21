@@ -53,6 +53,7 @@
 #include <Foundation/NSLock.h>
 #include <Foundation/NSOperation.h>
 #include <Foundation/NSKeyValueCoding.h>
+#include <Foundation/NSKeyValueObserving.h>
 typedef NSString *QuasarNSStringRef;
 typedef NSArray *QuasarNSArrayRef;
 #else
@@ -140,6 +141,13 @@ extern const CFStringRef NSWillBecomeMultiThreadedNotification;
 extern const CFStringRef NSThreadWillExitNotification;
 /* NSKeyValueCoding.h declares it for Objective-C. */
 extern const CFStringRef NSUndefinedKeyException;
+/* The change dictionary's keys (NSKeyValueObserving.h declares them for
+ * Objective-C). */
+extern const CFStringRef NSKeyValueChangeKindKey;
+extern const CFStringRef NSKeyValueChangeNewKey;
+extern const CFStringRef NSKeyValueChangeOldKey;
+extern const CFStringRef NSKeyValueChangeIndexesKey;
+extern const CFStringRef NSKeyValueChangeNotificationIsPriorKey;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);

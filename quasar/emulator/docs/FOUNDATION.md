@@ -1700,3 +1700,59 @@ exist yet; `CFNotificationCenter` is planned.
   paths, NSNull not turned into nil. Two (the ivar retain, NSNull for nil)
   survived the first run and are caught by checks added for them.
 - Counts: Foundation 205 symbols (1,132 in all).
+
+**F6b, key-value observing (2026-12-21).**
+
+- `objc/fkvo.nc`: `addObserver:forKeyPath:options:context:` (the
+  observer is not retained), `removeObserver:forKeyPath:` and
+  `...context:` (the most recent matching observance; none raises
+  `NSRangeException` with Apple's reason text), `willChangeValueForKey:`
+  and `didChangeValueForKey:` (nested changes kept per thread),
+  `+automaticallyNotifiesObserversForKey:` (by default
+  `+automaticallyNotifiesObserversOf<Key>` when the class has it, else
+  YES), `+keyPathsForValuesAffectingValueForKey:` (by default
+  `+keyPathsForValuesAffecting<Key>`, else an empty set), and NSObject's
+  `observeValueForKeyPath:ofObject:change:context:`, which raises
+  `NSInternalInconsistencyException`. Automatic notification switches
+  the observed object to a class made at run time,
+  `NSKVONotifying_<Class>`, whose `set<Key>:` wraps the original in
+  will/did and whose `-class` answers the original class; setters taking
+  an object, an integer of up to 8 bytes, a float or a double are
+  wrapped, and so are the setters of the keys a dependent key depends on.
+  Key-value coding's direct instance-variable writes notify too. The
+  change dictionary: `NSKeyValueChangeKindKey` (setting), the old and new
+  values as the options ask (NSNull for nil), and
+  `NSKeyValueChangeNotificationIsPriorKey` for the prior notification;
+  `NSKeyValueObservingOptionInitial` sends one at once. Key paths are
+  observed through a helper that observes the rest of the path on the
+  first key's current value and is moved when that value changes. An
+  object freed with observances drops them, with a warning.
+- The five change keys are exported. Header
+  `Foundation/NSKeyValueObserving.h`.
+- Quasar's choices: only setting changes; the insertion, removal and
+  replacement kinds and `NSKeyValueChangeIndexesKey` wait for the mutable
+  collection proxies (planned); setters of structures are not wrapped
+  (manual notification works); toll-free bridged CF objects are observed
+  with manual notification only; `observationInfo` is planned.
+  `NSOperation` remains not observable for its state keys (asynchronous
+  operations stay planned).
+- Tests: `tests/foundation` `kvo.m` for the five builds (`-class`
+  unchanged while the isa is `NSKVONotifying_Person`, setters and
+  `setValue:forKey:`, int, double, float and BOOL setters, each option
+  alone and together, initial and prior, a dependent key, manual
+  notification with automatic notification off, a key path's end and
+  middle changing, moving to the new value and to nil, two observers in
+  order, a class where only a dependent key is observed, an ivar written
+  by key-value coding, four refused calls, an observed object freed);
+  `test_frameworks` checks two change keys.
+- Mutants: 16, all caught: `-class` answering the run-time class, the
+  old and new values regardless of options, prior and initial
+  notifications, dependent keys, automatic notification ignoring
+  `+automaticallyNotifiesObserversForKey:` and its per-key form, the key
+  path helper not moved, double and float setters not wrapped, removal
+  ignoring the context, removal of an unknown observer accepted, the
+  ivar path of key-value coding not notifying, the dependent keys'
+  setters not wrapped, the default `observeValueForKeyPath:...` not
+  raising. Two (the ivar path, the dependent keys' setters) survived the
+  first run and are caught by checks added for them.
+- Counts: Foundation 210 symbols (1,137 in all).
