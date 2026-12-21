@@ -49,6 +49,7 @@ import emulator.objc.fthread;
 import emulator.objc.foperation;
 import emulator.objc.fkvc;
 import emulator.objc.fkvo;
+import emulator.objc.fpredicate;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -116,6 +117,7 @@ public void init() {
     foperation.install();
     fkvc.install();
     fkvo.install();
+    fpredicate.install(fvarargs.entry(fvarargs.PREDICATE_WITH_FORMAT));
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -139,7 +141,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 63;
+constexpr u32 NCLASSES = 67;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -204,7 +206,11 @@ u32 class_id(u32 i) {
         case 59: return fbase.NSCONDITIONLOCK;
         case 60: return fbase.NSOPERATION;
         case 61: return fbase.NSBLOCKOPERATION;
-        default: return fbase.NSOPERATIONQUEUE;
+        case 62: return fbase.NSOPERATIONQUEUE;
+        case 63: return fbase.NSPREDICATE;
+        case 64: return fbase.NSCOMPARISONPREDICATE;
+        case 65: return fbase.NSCOMPOUNDPREDICATE;
+        default: return fbase.NSEXPRESSION;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -271,7 +277,11 @@ str<'static> class_symbol(u32 i) {
         case 59: return "_OBJC_CLASS_$_NSConditionLock";
         case 60: return "_OBJC_CLASS_$_NSOperation";
         case 61: return "_OBJC_CLASS_$_NSBlockOperation";
-        default: return "_OBJC_CLASS_$_NSOperationQueue";
+        case 62: return "_OBJC_CLASS_$_NSOperationQueue";
+        case 63: return "_OBJC_CLASS_$_NSPredicate";
+        case 64: return "_OBJC_CLASS_$_NSComparisonPredicate";
+        case 65: return "_OBJC_CLASS_$_NSCompoundPredicate";
+        default: return "_OBJC_CLASS_$_NSExpression";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -338,7 +348,11 @@ str<'static> meta_symbol(u32 i) {
         case 59: return "_OBJC_METACLASS_$_NSConditionLock";
         case 60: return "_OBJC_METACLASS_$_NSOperation";
         case 61: return "_OBJC_METACLASS_$_NSBlockOperation";
-        default: return "_OBJC_METACLASS_$_NSOperationQueue";
+        case 62: return "_OBJC_METACLASS_$_NSOperationQueue";
+        case 63: return "_OBJC_METACLASS_$_NSPredicate";
+        case 64: return "_OBJC_METACLASS_$_NSComparisonPredicate";
+        case 65: return "_OBJC_METACLASS_$_NSCompoundPredicate";
+        default: return "_OBJC_METACLASS_$_NSExpression";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -354,8 +368,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 133;
-constexpr u32 EHTYPE = 132;
+public constexpr u32 COUNT = 141;
+constexpr u32 EHTYPE = 140;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.

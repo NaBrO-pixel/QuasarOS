@@ -54,6 +54,10 @@
 #include <Foundation/NSOperation.h>
 #include <Foundation/NSKeyValueCoding.h>
 #include <Foundation/NSKeyValueObserving.h>
+#include <Foundation/NSExpression.h>
+#include <Foundation/NSPredicate.h>
+#include <Foundation/NSComparisonPredicate.h>
+#include <Foundation/NSCompoundPredicate.h>
 typedef NSString *QuasarNSStringRef;
 typedef NSArray *QuasarNSArrayRef;
 #else

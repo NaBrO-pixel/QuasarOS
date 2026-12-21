@@ -107,7 +107,11 @@ public constexpr u32 NSCONDITIONLOCK = 74;
 public constexpr u32 NSOPERATION = 75;
 public constexpr u32 NSBLOCKOPERATION = 76;
 public constexpr u32 NSOPERATIONQUEUE = 77;
-public constexpr u32 COUNT = 78;
+public constexpr u32 NSPREDICATE = 78;
+public constexpr u32 NSCOMPARISONPREDICATE = 79;
+public constexpr u32 NSCOMPOUNDPREDICATE = 80;
+public constexpr u32 NSEXPRESSION = 81;
+public constexpr u32 COUNT = 82;
 
 static u64[COUNT] CLASSES = {};
 

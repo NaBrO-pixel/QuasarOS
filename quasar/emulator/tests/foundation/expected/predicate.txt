@@ -1,0 +1,87 @@
+== 1 0, = 1, != 0, <> 1
+< 1, <= 1 0, =< 1, > 1, >= 0, => 1
+double: 1 1
+strings: 1 0 1
+[c]: 1 1
+[d]: 1 0, [cd]: 1
+BEGINSWITH 1 0 1, ENDSWITH 1 1 0
+CONTAINS 1 1, on a collection 1 0
+LIKE 1 1 0 1 1, a prefix only 0
+BETWEEN an argument: 1 0
+IN 1 0, in a string 1, BETWEEN 1 0 1
+key paths: 1 0 1
+SELF: 1 0, nil: 1 0 0
+ordering with nil: 0 0 0 0
+booleans: 1 0 1 1
+numbers: 1 1 1 1
+arithmetic: 1 1 1 1
+AND 1 0, && 1, OR 1 0, || 1
+NOT 0, ! 1, precedence 1 1, parentheses 0
+keywords in any case: 1
+ANY 1 0, SOME 1, ALL 0 1, NONE 1 0
+on an empty collection: ANY 0, ALL 1
+arguments: 1 0; name == "Apple" AND price > 20 AND weight < 10
+long arguments, nil argument: 1
+negative and unsigned: SELF == -5 OR SELF == 4000000000
+argument array: Apple,Durian
+bindings: 1 0
+substituted: price > 20 AND price < 60; template kept: price > $low AND price < $high
+partly substituted: price > 1 AND price < $high
+filtered by it: Apple,Café
+format: name BEGINSWITH[cd] 'a' AND (price < 10 OR price > 50) -> name BEGINSWITH[cd] "a" AND (price < 10 OR price > 50) (reparses equal)
+format: NOT name == nil -> NOT name == nil (reparses equal)
+format: ANY tags IN {'a', "b"} -> ANY tags IN {"a", "b"} (reparses equal)
+format: ALL tags.length > 1 -> ALL tags.length > 1 (reparses equal)
+format: SELF == $x -> SELF == $x (reparses equal)
+format: price BETWEEN {1, 2} -> price BETWEEN {1, 2} (reparses equal)
+format: weight < 2.5 OR TRUEPREDICATE -> weight < 2.5 OR TRUEPREDICATE (reparses equal)
+format: a == 1 AND b == 2 AND (c == 3 OR NOT d == 4) -> a == 1 AND b == 2 AND (c == 3 OR NOT d == 4) (reparses equal)
+format: name == 'a"b\\c' -> name == "a\"b\\c" (reparses equal)
+comparison: 1, op 99, modifier 2, options 3, left tags, right x
+compound: 1, type 2, 2 subpredicates
+built: name BEGINSWITH[c] "ban" AND price < 20 -> banana
+not/or: NOT name BEGINSWITH[c] "ban" OR FALSEPREDICATE -> Apple,Café,Durian
+empty AND 1, empty OR 0
+expression: type 3, value Acme, self me, variable 2 $v
+block: Apple,banana,Durian
+value: 1 0 TRUEPREDICATE FALSEPREDICATE
+copy is the object: 1
+array: Apple,banana
+mutable array: Apple,banana
+set: Apple,Café,Durian,banana
+mutable set: Apple,Café,Durian
+ordered set: Apple,banana
+strings: alpha,gamma
+malformed "": NSInvalidArgumentException
+malformed "price ==": NSInvalidArgumentException
+malformed "== 3": NSInvalidArgumentException
+malformed "price = = 3": NSInvalidArgumentException
+malformed "price 3": NSInvalidArgumentException
+malformed "(price == 3": NSInvalidArgumentException
+malformed "price == 3)": NSInvalidArgumentException
+malformed "price == 'open": NSInvalidArgumentException
+malformed "AND price == 3": NSInvalidArgumentException
+malformed "price == 3 AND": NSInvalidArgumentException
+malformed "price == 3 OR OR x == 1": NSInvalidArgumentException
+malformed "price LIKE[x] 'a'": NSInvalidArgumentException
+malformed "price == %@": NSInvalidArgumentException
+malformed "%K == 1": NSInvalidArgumentException
+malformed "price == $": NSInvalidArgumentException
+malformed "price == AND": NSInvalidArgumentException
+malformed "SELF IN OR": NSInvalidArgumentException
+malformed "price IN {1, 2": NSInvalidArgumentException
+malformed "price BETWEEN 3": NSInvalidArgumentException
+malformed "name MATCHES 'a.*'": NSInvalidArgumentException
+malformed "price == 0x": NSInvalidArgumentException
+malformed "price # 3": NSInvalidArgumentException
+a variable without a binding: NSInvalidArgumentException
+a missing binding: NSInvalidArgumentException
+BEGINSWITH on a number: NSInvalidArgumentException
+ANY on a string: NSInvalidArgumentException
+IN a number: NSInvalidArgumentException
+an undefined key: NSUndefinedKeyException
+a nil predicate: NSInvalidArgumentException
+a format that is not a string: NSInvalidArgumentException
+NOT with two subpredicates: NSInvalidArgumentException
+the constant of a key path: NSInvalidArgumentException
+after refusals: 1

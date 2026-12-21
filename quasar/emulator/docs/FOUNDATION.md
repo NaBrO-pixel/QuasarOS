@@ -1756,3 +1756,68 @@ exist yet; `CFNotificationCenter` is planned.
   raising. Two (the ivar path, the dependent keys' setters) survived the
   first run and are caught by checks added for them.
 - Counts: Foundation 210 symbols (1,137 in all).
+
+**F6c, predicates (2026-12-21).**
+
+- `objc/fpredicate.nc`: NSPredicate, NSComparisonPredicate,
+  NSCompoundPredicate and NSExpression, from Apple's "Predicate Format
+  String Syntax". A recursive-descent parser over the format's UTF-16
+  units: OR below AND below NOT; comparisons with `=`/`==`, `!=`/`<>`,
+  `<`, `<=`/`=<`, `>`, `>=`/`=>`, `BEGINSWITH`, `ENDSWITH`, `CONTAINS`,
+  `LIKE`, `IN`, `BETWEEN` and the `[c]`, `[d]`, `[n]` options;
+  `ANY`/`SOME`, `ALL`, `NONE` (written back as `NOT ANY`);
+  `TRUEPREDICATE`, `FALSEPREDICATE`; parentheses around a predicate or
+  an expression (a parenthesized predicate is tried first, then the
+  parser backs up); keywords in any case; `#` before a reserved word
+  used as a key. Expressions: key paths (with `@` operators), `SELF`,
+  `$variables`, `nil`/`NULL`, `TRUE`/`YES`, `FALSE`/`NO`, decimal and
+  `0x` numbers (a fraction or exponent makes a double), quoted strings
+  with `\` escapes, `{...}` aggregates, `+ - * /`. Arguments `%@`, `%K`,
+  `%d %i %u` with `l`/`ll`/`q`, `%f %lf %e %g`, from the variadic list
+  (a new `fvarargs` entry), a `va_list` or an argument array. A
+  malformed format raises `NSInvalidArgumentException` with "Unable to
+  parse the format string".
+- Evaluation as the module comment says: `isEqual:`, `compare:`,
+  strings folded for `[c]`/`[d]` by `CFStringFold`, `LIKE` with `*`, `?`
+  and `\`, `CONTAINS`/`IN` on collections or strings, inclusive
+  `BETWEEN`; a substring operation on a non-string, `ANY`/`ALL` on a
+  non-collection, `IN` something that is neither, and a variable with no
+  binding raise `NSInvalidArgumentException`.
+  `predicateWithSubstitutionVariables:` replaces the bound variables and
+  keeps the rest. `predicateFormat` (and `description`) writes the
+  predicate back in a form that parses to an equal predicate; equality
+  of predicates compares those forms. `predicateWithValue:`,
+  `predicateWithBlock:`, the compound and comparison constructors and
+  accessors, NSExpression's constant, evaluated-object, variable, key
+  path and aggregate expressions with `expressionValueWithObject:context:`.
+- Filtering: `filteredArrayUsingPredicate:`, `-[NSMutableArray
+  filterUsingPredicate:]`, `filteredSetUsingPredicate:`, `-[NSMutableSet
+  filterUsingPredicate:]`, `filteredOrderedSetUsingPredicate:`.
+- Exported classes NSPredicate, NSComparisonPredicate,
+  NSCompoundPredicate, NSExpression. Headers `NSPredicate.h`,
+  `NSComparisonPredicate.h`, `NSCompoundPredicate.h`, `NSExpression.h`.
+- Quasar's choices: arithmetic on two integers stays integral except
+  division; `[n]` is accepted and has no effect. Planned: `MATCHES`
+  (with NSRegularExpression, F7; refused until then, by the parser and
+  by the comparison constructor), `FUNCTION()` and the aggregate
+  functions, `SUBQUERY`, indexing (`[FIRST]`, `[LAST]`, `[SIZE]`,
+  `[n]`), `expressionWithFormat:`, custom-selector predicates, NSCoding.
+- Tests: `tests/foundation` `predicate.m` for the five builds (every
+  operator and option, nil handling, key paths and `@count`, numbers and
+  arithmetic, precedence and parentheses, the modifiers including empty
+  collections, each kind of argument including negative and unsigned
+  integers, bindings and partial substitution, nine formats written back
+  and reparsed, the classes built by hand, filtering five collection
+  kinds, 22 malformed formats and ten other refusals); `test_frameworks`
+  checks two of the new class symbols.
+- Mutants: 22, 21 caught: precedence, the parenthesis backtracking,
+  the `[c]` option, diacritic folding, `LIKE` accepting a prefix,
+  `ENDSWITH`, `IN` a string reversed, `BETWEEN`'s upper bound, `ALL` of
+  an empty collection, `NONE`, ordering with nil, nil equality, 32-bit
+  integer arguments, double arguments, partial substitution, the
+  end-of-format check, reserved words as keys, division, hexadecimal,
+  escaping quotes when writing back, `filterUsingPredicate:`. Six of
+  them survived the first run and are caught by checks added for them.
+  Equivalent: `LIKE` trying a star's match at the end of the string
+  (the rest of the pattern, with no star, cannot match nothing).
+- Counts: Foundation 218 symbols (1,145 in all).
