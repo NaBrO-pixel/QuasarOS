@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); F4d (archives) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4d done** (keyed archives, 2026-12-21); F4e (localized strings) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -202,6 +202,26 @@ keyed archives, so this format matters beyond Foundation. Without a Mac
 (OW-1) Quasar can only check that its archives round-trip and that they
 are well-formed property lists; reading archives written on macOS is
 unproven until such files are tested.
+
+*Amended in F4d (2026-12-21): which classes archive themselves.* The
+milestone asked for `NSCoding` on every class Quasar provides. An archive
+is only useful if its keys are the ones macOS writes and reads, and
+without a Mac (OW-1) Quasar can check those only where public material
+describes them. Alternatives:
+- (a) Archive the classes whose keys are publicly described and widely
+  seen in archives (strings, numbers, data, dates, arrays, sets,
+  dictionaries and their mutable forms, `NSNull`, `NSUUID`, `NSURL`) and
+  a program's own classes; the other classes refuse, as a class without
+  `NSCoding` does on macOS.
+- (b) Archive every class now, choosing keys where they are not described:
+  archives would round-trip within Quasar but could disagree with macOS
+  in ways no test here can find.
+- (c) Wait for archives written on macOS (OW-1) and archive nothing
+  before.
+Recommended and done: (a). The remaining classes (`NSValue` structures,
+`NSIndexSet`, `NSOrderedSet`, `NSCharacterSet`, `NSError`, `NSException`,
+`NSTimeZone`, `NSLocale`, `NSCalendar`, `NSDateComponents` and the
+rest) are planned, each when archives from macOS can test it.
 
 **FD-9. The macOS version a program sees.** `NSProcessInfo`'s
 `operatingSystemVersion`, `isOperatingSystemAtLeastVersion:` and
@@ -1201,3 +1221,72 @@ results, mutants, measurements, differences from macOS.
   the first run; the integer-string tests were added for it. The lock
   mutant is caught by the two-process run, which depends on the
   processes overlapping.
+
+**F4d, keyed archives (2026-12-21).**
+- `objc/fcoder.nc`: `NSCoder`, `NSKeyedArchiver`, `NSKeyedUnarchiver`
+  (FD-8 as amended). Archives are property lists (binary, or XML on
+  request) with `$archiver`, `$version` 100000, `$top` and `$objects`
+  (`$null` first); each object is written once and referenced by UID,
+  so shared objects and cycles survive. Strings, numbers and immutable
+  data are stored as themselves; other objects as dictionaries with
+  `$class` naming `$classname` and `$classes`. Built in: `NSString`,
+  `NSMutableString` (`NS.string`), `NSNumber`, `NSData`,
+  `NSMutableData` (`NS.data`), `NSDate` (`NS.time`), `NSArray`, `NSSet`
+  and their mutable forms (`NS.objects`), `NSDictionary`,
+  `NSMutableDictionary` (`NS.keys`, `NS.objects`), `NSNull`, `NSUUID`
+  (`NS.uuidbytes`), `NSURL` (`NS.base`, `NS.relative`). Any other object
+  is sent `encodeWithCoder:` and decoded with `alloc` and
+  `initWithCoder:`; an object without them raises
+  `NSInvalidArgumentException` when archived, and an archive naming a
+  class without `initWithCoder:` is refused.
+- The API: the class methods (with and without secure coding, the
+  deprecated ones, files), `initRequiringSecureCoding:`,
+  `initForWritingWithMutableData:`, `outputFormat`, the keyed encoders
+  and decoders of objects, booleans, integers of each width, floats,
+  doubles and bytes, `containsValueForKey:`,
+  `decodeObjectOfClass(es):forKey:`, `decodingFailurePolicy`, `error`;
+  `NSCoding`/`NSSecureCoding` and `+supportsSecureCoding` (YES) on the
+  built-in classes and `NSValue`. Exports `NSInvalidArchiveOperationException`,
+  `NSInvalidUnarchiveOperationException`, `NSKeyedArchiveRootObjectKey`.
+  Header `NSKeyedArchiver.h`.
+- Secure coding: a class must answer YES to `+supportsSecureCoding` and
+  each decoded object (and a collection's elements) must be of an
+  allowed class. Errors are `NSCocoaErrorDomain` 4864 (corrupt, or an
+  unexpected class), 4865 (no root object), 4866 (a value that cannot be
+  archived); with the raising policy, the matching exceptions. Nesting
+  stops at 512; a collection that contains itself fails as corrupt; a
+  64-bit value read as 32 bits fails the decoding.
+- Quasar's choices, recorded in the module: `-[NSKeyedArchiver init]`
+  requires secure coding (not verified on macOS);
+  `encodeConditionalObject:forKey:` encodes the object;
+  `decodeObjectForKey:` under secure coding accepts any class that
+  supports it. Planned: unkeyed coding, `classForKeyedArchiver`,
+  `awakeAfterUsingCoder:`, delegates, class-name mappings, and the
+  classes FD-8 lists.
+- Tests: `tests/foundation`: `archive.m` in all five builds — every
+  built-in class round trip (mutability kept), a program's classes with
+  a cycle and a shared object, the archive's layout, XML output, every
+  scalar width with missing keys, unexpected classes, classes without
+  secure coding, an object that cannot be archived, ten malformed
+  archives with their reasons (a reference one past the end, a class that
+  does not decode itself, 600 levels of nesting where 500 read), both
+  failure policies, a file; and 3,000
+  damaged copies of an archive decoded securely and not, with no crash.
+  The leak check covers archiving.
+- Robustness: 40,000 damaged archives decoded with no crash, once the two
+  faults the first runs found were fixed:
+  a dictionary lookup on a value of another type
+  (every lookup now checks the kind) and the property-list bug fixed
+  in F4b's record. Memcheck: the decoder runs only inside `quasar run`,
+  which valgrind cannot host (VALIDATION.md); the property-list layer it
+  reads through is covered by plistcheck's memcheck runs.
+- Counts: Foundation 176 symbols (986 in all); 51 exported Foundation
+  classes.
+- Mutants: 11, all caught: the kind check of every dictionary lookup (by the
+  fuzzing), the nesting limit, a collection that contains itself, the
+  allowed classes, secure coding, a class without `initWithCoder:`, a
+  reference one past the end, `$version`, the class check of an object
+  decoded before, the 32-bit range, and the mutable array's class
+  name. Five survived the first run (nesting, `initWithCoder:`, one
+  past the end, `$version`, the second class check); the malformed
+  archives above were added for them and catch them.

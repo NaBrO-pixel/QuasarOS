@@ -41,6 +41,7 @@ import emulator.objc.fbundle;
 import emulator.objc.fplist;
 import emulator.objc.fjson;
 import emulator.objc.fdefaults;
+import emulator.objc.fcoder;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -101,6 +102,7 @@ public void init() {
     fplist.install();
     fjson.install();
     fdefaults.install();
+    fcoder.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -124,7 +126,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 48;
+constexpr u32 NCLASSES = 51;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -174,7 +176,10 @@ u32 class_id(u32 i) {
         case 44: return fbase.NSBUNDLE;
         case 45: return fbase.NSPROPERTYLISTSERIALIZATION;
         case 46: return fbase.NSJSONSERIALIZATION;
-        default: return fbase.NSUSERDEFAULTS;
+        case 47: return fbase.NSUSERDEFAULTS;
+        case 48: return fbase.NSCODER;
+        case 49: return fbase.NSKEYEDARCHIVER;
+        default: return fbase.NSKEYEDUNARCHIVER;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -226,7 +231,10 @@ str<'static> class_symbol(u32 i) {
         case 44: return "_OBJC_CLASS_$_NSBundle";
         case 45: return "_OBJC_CLASS_$_NSPropertyListSerialization";
         case 46: return "_OBJC_CLASS_$_NSJSONSerialization";
-        default: return "_OBJC_CLASS_$_NSUserDefaults";
+        case 47: return "_OBJC_CLASS_$_NSUserDefaults";
+        case 48: return "_OBJC_CLASS_$_NSCoder";
+        case 49: return "_OBJC_CLASS_$_NSKeyedArchiver";
+        default: return "_OBJC_CLASS_$_NSKeyedUnarchiver";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -278,7 +286,10 @@ str<'static> meta_symbol(u32 i) {
         case 44: return "_OBJC_METACLASS_$_NSBundle";
         case 45: return "_OBJC_METACLASS_$_NSPropertyListSerialization";
         case 46: return "_OBJC_METACLASS_$_NSJSONSerialization";
-        default: return "_OBJC_METACLASS_$_NSUserDefaults";
+        case 47: return "_OBJC_METACLASS_$_NSUserDefaults";
+        case 48: return "_OBJC_METACLASS_$_NSCoder";
+        case 49: return "_OBJC_METACLASS_$_NSKeyedArchiver";
+        default: return "_OBJC_METACLASS_$_NSKeyedUnarchiver";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -293,8 +304,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 102;
-constexpr u32 EHTYPE = 101;
+public constexpr u32 COUNT = 108;
+constexpr u32 EHTYPE = 107;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.

@@ -1,0 +1,60 @@
+round trip 1 count 18 error nil
+  0 equal 1 mutable 1
+  1 equal 1 mutable 1
+  2 equal 1
+  3 equal 1
+  4 equal 1
+  5 equal 1 mutable 1
+  6 equal 1 mutable 1
+  7 equal 1
+  8 equal 1
+  9 equal 1
+  10 equal 1
+  11 equal 1
+  12 equal 1
+  13 equal 1
+  14 equal 1
+  15 equal 1
+  16 equal 1
+  17 equal 1
+mutated mutable! 3 2 2 2
+url http://example.com/dir/sub/page.html?q=1 base http://example.com/dir/
+immutable NSInvalidArgumentException
+graph root a b weight 7 error nil
+cycle 1 1 shared 1
+layout format 200 NSKeyedArchiver 100000 top root first $null
+class Node Node,NSObject
+class entries 2
+xml 1 (
+    xml
+)
+scalars 1 -5 2147483647 -9223372036854775808 1234567890123 1.5 0.10000000000000001 bytes 3 1 0 255
+missing 0 0 0 nil 1 contains 1 0
+int64 as int32 0
+scalar error 4864
+unexpected class nil NSCocoaErrorDomain 4864 value was of unexpected class 'NSDictionary'
+unexpected element nil 4864
+insecure archive nil 4866
+insecure decode nil 4864
+not secure 9
+deprecated 9
+unarchivable NSInvalidArgumentException
+nested 500 1 nil
+malformed nil 4864 the data is not a property list (content after the value (at byte 4))
+malformed nil 4864 the data is not a keyed archive (missing or wrong $archiver, $version, $objects or $top)
+malformed nil 4865 the archive has no root object
+malformed nil 4864 an object reference past the end of $objects
+malformed nil 4864 cannot decode object of class (NoSuchClass)
+malformed nil 4864 a collection that contains itself
+malformed nil 4864 the data is not a property list (too short for a binary property list (at byte 20))
+malformed nil 4864 an object reference past the end of $objects
+malformed nil 4864 class (NSObject) does not decode itself
+malformed nil 4864 objects nested deeper than 512 levels
+malformed nil 4864 the data is not a keyed archive (missing or wrong $archiver, $version, $objects or $top)
+malformed nil 4864 value was of unexpected class '__NSCFString'
+deprecated malformed NSInvalidUnarchiveOperationException
+init malformed nil 4864
+policy NSInvalidUnarchiveOperationException constant
+file 1 (
+    "on disk"
+)

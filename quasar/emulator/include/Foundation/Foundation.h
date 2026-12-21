@@ -120,6 +120,10 @@ extern const CFStringRef NSFileTypeUnknown;
 extern const CFStringRef NSGlobalDomain;
 extern const CFStringRef NSArgumentDomain;
 extern const CFStringRef NSRegistrationDomain;
+/* NSKeyedArchiver.h declares these for Objective-C. */
+extern const CFStringRef NSInvalidArchiveOperationException;
+extern const CFStringRef NSInvalidUnarchiveOperationException;
+extern const CFStringRef NSKeyedArchiveRootObjectKey;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);
@@ -155,6 +159,8 @@ CF_EXTERN_C_END
 #include <Foundation/NSJSONSerialization.h>
 /* Defaults (F4c). */
 #include <Foundation/NSUserDefaults.h>
+/* Keyed archiving (F4d). */
+#include <Foundation/NSKeyedArchiver.h>
 #endif
 
 #endif

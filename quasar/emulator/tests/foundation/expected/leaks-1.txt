@@ -7,4 +7,5 @@ exceptions 5
 plist 342 78 1 1 1 3840 3852
 json 94 1 3840 1
 defaults 1 0 1 1 1
+archive 1 1 4864 4864
 rounds 1

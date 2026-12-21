@@ -41,7 +41,7 @@ import emulator.tests.support.check;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 360, "CoreFoundation: 360 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 167, "Foundation: 167 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 176, "Foundation: 176 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;

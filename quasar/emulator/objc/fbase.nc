@@ -91,7 +91,10 @@ public constexpr u32 NSBUNDLE = 58;
 public constexpr u32 NSPROPERTYLISTSERIALIZATION = 59;
 public constexpr u32 NSJSONSERIALIZATION = 60;
 public constexpr u32 NSUSERDEFAULTS = 61;
-public constexpr u32 COUNT = 62;
+public constexpr u32 NSCODER = 62;
+public constexpr u32 NSKEYEDARCHIVER = 63;
+public constexpr u32 NSKEYEDUNARCHIVER = 64;
+public constexpr u32 COUNT = 65;
 
 static u64[COUNT] CLASSES = {};
 

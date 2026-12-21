@@ -84,7 +84,7 @@ expect() {
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
 # url.m needs a subdirectory "sub" of the working directory.
 mkdir -p sub
-for prog in foundation sets charsets misc text dates calendar locale url files plist json; do
+for prog in foundation sets charsets misc text dates calendar locale url files plist json archive; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -331,6 +331,14 @@ for v in O2 O0; do
     if grep -q "defaults-$v.plist: preferences ignored" err.txt; then ok; else bad "defaults-$v corrupt: no warning"; fi
     expect "defaults-$v cf" 0 "$E/defaults-cf.txt" -- $D cf
 done
+
+# Damaged archives (F4d): 3000 copies of an archive with a few bytes
+# changed, each decoded securely and not, with no crash.
+if [ -x archive-11 ]; then
+    if "$Q" run ./archive-11 fuzz 3000 >out.txt 2>err.txt && grep -q "^fuzz 3000 done" out.txt; then ok; else
+        bad "archive fuzz: status $?"; tail -5 err.txt
+    fi
+fi
 
 for o in O0 O2; do
     build "mrc-$o" "-$o" -fno-objc-arc "$P/mrc.m"

@@ -196,6 +196,17 @@ static void round_once(int i) {
                        cv != NULL);
     if (cv) CFRelease(cv);
     [ud removeObjectForKey:@"leakKey"];
+    // F4d: archives written and read, a refusal, a failure.
+    NSData *ad = [NSKeyedArchiver archivedDataWithRootObject:@{@"a" : @[ @1, @"s", [NSDate date], [NSUUID UUID] ]} requiringSecureCoding:YES error:nil];
+    NSError *aerr = nil;
+    id ao = [NSKeyedUnarchiver unarchivedObjectOfClasses:[NSSet setWithObjects:[NSDictionary class], [NSArray class], [NSString class], [NSNumber class],
+                                                                               [NSDate class], [NSUUID class], nil]
+                                                fromData:ad error:&aerr];
+    NSError *aerr2 = nil;
+    id ano = [NSKeyedUnarchiver unarchivedObjectOfClass:[NSArray class] fromData:ad error:&aerr2];
+    NSError *aerr3 = nil;
+    [NSKeyedUnarchiver unarchiveTopLevelObjectWithData:[ad subdataWithRange:NSMakeRange(0, 10)] error:&aerr3];
+    if (i == 0) printf("archive %d %d %ld %ld\n", [ao count] == 1, ano == nil, (long)aerr2.code, (long)aerr3.code);
 }
 
 int main(int argc, char **argv) {
