@@ -43,7 +43,7 @@ import emulator.tests.support.check;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 416, "CoreFoundation: 416 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 204, "Foundation: 204 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 205, "Foundation: 205 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -1859,6 +1859,7 @@ void test_runloop() {
         if (frameworks.resolve(frameworks.FOUNDATION, names[i]).is_some()) cls++;
     }
     check.that(cls == 7 && frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSOperationQueue").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSBlockOperation").is_some(), "threads: the classes, and the operation classes");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSUndefinedKeyException").is_some(), "kvc: NSUndefinedKeyException");
     object.release(m);
     object.release(m2);
 }

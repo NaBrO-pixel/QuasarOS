@@ -1,0 +1,40 @@
+get<Key> first: getX
+<key> next: x
+is<Key> next: isX
+_<key> last: _x
+countOf/objectIn: 0,10,20
+ivars: _x, then _isY
+ivar set: _x set, x x
+ivar keeps what it was given: 42-made
+ivars closed: NSUndefinedKeyException
+name Ann, age 41, height 1.62, member 1, score 7, ratio 0.25
+range 3,4; age is a number 1
+structure: 1.5 2.5
+setter used: score 12, calls 2
+nil for a scalar: NSInvalidArgumentException
+setNilValueForKey: overridden: -1
+nil for an object: (nil)
+undefined key: NSUndefinedKeyException
+set an undefined key: NSUndefinedKeyException
+valueForUndefinedKey: overridden: undefined handled
+reason names the key: 1
+key path: Bob, 5
+set by key path: Bobby; through nil: (nil)
+dictionary: 1, key, @count 2
+dictionary set and removed: 2 (nil)
+dictionary key path: Bobby
+dictionaryWithValuesForKeys: Ann 12, nil as NSNull 1
+setValuesForKeysWithDictionary: Bo 9 (nil)
+array of names: Dee,Eve,Fay
+nil values as NSNull: 2, last is NSNull 1
+@count 3, @sum 18, @avg 6, @max Fay, @min 4
+@distinctUnionOfObjects: 4,10; @unionOfObjects: 3
+@unionOfArrays: 4, @distinctUnionOfArrays: 4,10
+set of values: a set 1, 2 distinct; @sum on a set 18
+key path through an array: 3,3,3
+set on each: 3
+@avg of none: (nil)
+unknown operator: NSUndefinedKeyException
+operator without a key: NSInvalidArgumentException
+sorted by a key path: Ann,Bo
+nil key: NSInvalidArgumentException

@@ -20,9 +20,7 @@
 //   CFUUID, as on macOS); UUIDString is uppercase.
 // - NSSortDescriptor compares objects with a selector (compare: by
 //   default) or a comparator block, ascending or not. A descriptor with a
-//   key asks each object for -valueForKey:, which needs key-value coding
-//   (milestone F6): until then, objects that do not implement
-//   valueForKey: themselves raise the unrecognized-selector exception.
+//   key asks each object for -valueForKeyPath: (key-value coding, F6a).
 //   -sortedArrayUsingDescriptors: is a stable merge sort.
 @mode(controlled) module emulator.objc.fmisc;
 import emulator.libraries.cf.array;
@@ -462,7 +460,7 @@ public i64 sort_compare(u64 d, u64 a, u64 b) {
     u64 y = b;
     u64 key = classes.rd(d + 8);
     if (key != 0) {
-        u64 vfk = fbase.sel("valueForKey:");
+        u64 vfk = fbase.sel("valueForKeyPath:");
         x = dispatch.send1(a, vfk, key);
         y = dispatch.send1(b, vfk, key);
     }

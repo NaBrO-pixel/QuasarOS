@@ -47,6 +47,7 @@ import emulator.objc.frunloop;
 import emulator.objc.fnotify;
 import emulator.objc.fthread;
 import emulator.objc.foperation;
+import emulator.objc.fkvc;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -112,6 +113,7 @@ public void init() {
     fnotify.install();
     fthread.install();
     foperation.install();
+    fkvc.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -343,14 +345,15 @@ str<'static> name_symbol(u32 i) {
         case 1: return "_NSRangeException";
         case 2: return "_NSGenericException";
         case 3: return "_NSInternalInconsistencyException";
-        default: return "_NSFileHandleOperationException";
+        case 4: return "_NSFileHandleOperationException";
+        default: return "_NSUndefinedKeyException";
     }
 }
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 132;
-constexpr u32 EHTYPE = 131;
+public constexpr u32 COUNT = 133;
+constexpr u32 EHTYPE = 132;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.

@@ -52,6 +52,7 @@
 #include <Foundation/NSThread.h>
 #include <Foundation/NSLock.h>
 #include <Foundation/NSOperation.h>
+#include <Foundation/NSKeyValueCoding.h>
 typedef NSString *QuasarNSStringRef;
 typedef NSArray *QuasarNSArrayRef;
 #else
@@ -137,6 +138,8 @@ extern const CFStringRef NSRunLoopCommonModes;
 /* NSThread's notifications (NSThread.h declares them for Objective-C). */
 extern const CFStringRef NSWillBecomeMultiThreadedNotification;
 extern const CFStringRef NSThreadWillExitNotification;
+/* NSKeyValueCoding.h declares it for Objective-C. */
+extern const CFStringRef NSUndefinedKeyException;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);

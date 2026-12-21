@@ -49,7 +49,7 @@ value of an unknown type: NSInvalidArgumentException
 value getValue:size: too small: NSInvalidArgumentException
 sort with a non-descriptor: NSInvalidArgumentException
 sort an immutable array: NSInvalidArgumentException
-sort by a key without key-value coding: NSInvalidArgumentException
+sort by an undefined key: NSUndefinedKeyException
 comparator nil: NSInvalidArgumentException
 uuid compare with a string: NSInvalidArgumentException
 done

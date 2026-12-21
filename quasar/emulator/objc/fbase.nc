@@ -303,8 +303,9 @@ public constexpr u32 RANGE = 1;
 public constexpr u32 GENERIC = 2;
 public constexpr u32 INTERNAL_INCONSISTENCY = 3;
 public constexpr u32 FILE_HANDLE_OPERATION = 4;
-public constexpr u32 NAMES = 5;
-static u64[5] NAME_CELLS = {};
+public constexpr u32 UNDEFINED_KEY = 5;
+public constexpr u32 NAMES = 6;
+static u64[6] NAME_CELLS = {};
 
 public str<'static> name_text(u32 i) {
     switch (i) {
@@ -312,7 +313,8 @@ public str<'static> name_text(u32 i) {
         case 1: return "NSRangeException";
         case 2: return "NSGenericException";
         case 3: return "NSInternalInconsistencyException";
-        default: return "NSFileHandleOperationException";
+        case 4: return "NSFileHandleOperationException";
+        default: return "NSUndefinedKeyException";
     }
 }
 public u64 name_cell(u32 i) { unsafe { return u64(addr(&NAME_CELLS[usize(i)])); } }

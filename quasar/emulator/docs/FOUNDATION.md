@@ -1645,3 +1645,58 @@ with libdispatch's message). Each concurrency program runs 25 more times
 in `tests/foundation`. Differences from the plan: run loops wait on a
 condition variable, not `eventfd`/`poll`, as no file-descriptor sources
 exist yet; `CFNotificationCenter` is planned.
+
+**F6a, key-value coding (2026-12-21).**
+
+- `objc/fkvc.nc`: NSObject's `valueForKey:` in the search order Apple's
+  Key-Value Coding Programming Guide documents: the methods `get<Key>`,
+  `<key>`, `is<Key>`, `_<key>`; then `countOf<Key>` with
+  `objectIn<Key>AtIndex:`; then, when `+accessInstanceVariablesDirectly`
+  is YES (the default), the instance variables `_<key>`, `_is<Key>`,
+  `<key>`, `is<Key>`; then `valueForUndefinedKey:`, which raises
+  `NSUndefinedKeyException` with Apple's reason text. `setValue:forKey:`
+  tries `set<Key>:` and `_set<Key>:`, then the same instance variables
+  (an object is retained, the old one released), then
+  `setValue:forUndefinedKey:`. Scalars and structures are boxed in
+  NSNumber and NSValue and unboxed (through `NSInvocation` for accessors
+  that do not take or return objects); nil for a scalar sends
+  `setNilValueForKey:`, which raises `NSInvalidArgumentException`. Key
+  paths (`valueForKeyPath:`, `setValue:forKeyPath:`; nil part-way gives
+  nil), `dictionaryWithValuesForKeys:` (nil as NSNull),
+  `setValuesForKeysWithDictionary:` (NSNull as nil). NSArray and NSSet:
+  the collection of their elements' values (NSNull for nil),
+  `setValue:forKey:` on each element, `@count`, and in key paths the
+  operators `@count`, `@sum`, `@avg`, `@max`, `@min`, `@unionOfObjects`,
+  `@distinctUnionOfObjects`, `@unionOfArrays`, `@distinctUnionOfArrays`,
+  `@unionOfSets`; an unknown operator raises `NSUndefinedKeyException`.
+  NSDictionary's `valueForKey:` is `objectForKey:` (an @-key goes to
+  NSObject's without the @); NSMutableDictionary's `setValue:forKey:`
+  sets, or removes for nil. `NSSortDescriptor` keys are now key paths
+  answered by key-value coding for any object.
+- `NSUndefinedKeyException` is exported (`fbase` gains it as its sixth
+  exception name). Header `Foundation/NSKeyValueCoding.h`.
+- Quasar's choices: `countOf<Key>`/`objectIn<Key>AtIndex:` give a
+  snapshot array, not Apple's live proxy; `@sum` and `@avg` answer an
+  NSNumber holding a double (Apple: NSDecimalNumber, not in Quasar yet),
+  and `@avg` of an empty collection answers nil. Planned:
+  `mutableArrayValueForKey:` and the other mutable proxies,
+  `validateValue:forKey:error:`, NSOrderedSet's collection forms.
+- Tests: `tests/foundation` `kvc.m` for the five builds (each step of the
+  getter search order, the indexed form, the instance variable order and
+  `accessInstanceVariablesDirectly` NO, int, double, BOOL, long, float,
+  NSRange and a custom structure in and out, a setter preferred over the
+  ivar, nil for scalars and objects, overridden undefined-key and
+  nil-value methods, key paths through objects, dictionaries and arrays,
+  each collection operator, sets, sort descriptors with key paths, six
+  refused calls); `test_frameworks` checks the new name. `misc.m`'s
+  sort by a key on plain NSObjects now raises `NSUndefinedKeyException`,
+  as on macOS (it raised the unrecognized-selector exception before KVC).
+- Mutants: 17, all caught: the getter order, the capitalized names, the
+  indexed form, `accessInstanceVariablesDirectly` ignored, the ivar
+  order, int boxing, nil for a scalar, an ivar not retaining what it is
+  given, the rest of a key path dropped, NSNull for nil in collections,
+  `@sum`, `@max` and `@min` swapped, distinct unions, NSDictionary's
+  @-keys, NSMutableDictionary's removal, sort descriptors without key
+  paths, NSNull not turned into nil. Two (the ivar retain, NSNull for nil)
+  survived the first run and are caught by checks added for them.
+- Counts: Foundation 205 symbols (1,132 in all).

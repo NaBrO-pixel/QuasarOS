@@ -187,7 +187,7 @@ static void failures(void) {
     });
     raises("sort with a non-descriptor", ^{ (void)[@[ @1, @2 ] sortedArrayUsingDescriptors:@[ @"x" ]]; });
     raises("sort an immutable array", ^{ [(NSMutableArray *)@[ @2, @1 ] sortUsingDescriptors:@[]]; });
-    raises("sort by a key without key-value coding", ^{
+    raises("sort by an undefined key", ^{
         (void)[@[ [NSObject new], [NSObject new] ] sortedArrayUsingDescriptors:@[ [NSSortDescriptor sortDescriptorWithKey:@"x" ascending:YES] ]];
     });
     raises("comparator nil", ^{ (void)[NSSortDescriptor sortDescriptorWithKey:nil ascending:YES comparator:(NSComparator _Nonnull)nil]; });
