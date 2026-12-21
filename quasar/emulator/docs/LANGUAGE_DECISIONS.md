@@ -129,7 +129,7 @@ not only by reading documentation.
 | LD-003 | Objective-C runtime | NovaC with module-asm trampolines (planned: OBJC_RUNTIME.md §7, OD-1) | Phase 6, plan 2026-12-19 |
 | LD-004 | Unwinding for guest exceptions | NovaC (`objc/unwind.nc`) with module-asm entry points; NovaC built with `-funwind-tables` | Implemented (OBJC_RUNTIME.md §7.5, O6) |
 | LD-005 | Graphics bindings (Vulkan/OpenGL/Wayland) | Planned: NovaC over C ABI first | Phase 6 |
-| LD-006 | libdispatch for guest programs | Proposed: a subset in NovaC (FOUNDATION.md FD-5); alternative swift-corelibs-libdispatch in C, recommended against | Decided at the start of Foundation milestone F5 |
+| LD-006 | libdispatch for guest programs | NovaC: a subset in `objc/gcd.nc`, served by Quasar's libSystem (FOUNDATION.md FD-5 (a)) | Decided 2026-12-21; implemented (FOUNDATION.md §7, F5a) |
 | LD-007 | Unicode and locale data | NovaC: tables generated at build time from the Unicode Character Database by a NovaC tool (`tools/ucdgen.nc`), lookups in `libraries/cf/unicode.nc`; `en_US_POSIX` behaviour | Decided 2026-12-20; implemented (FOUNDATION.md §7, F1) |
 
 ### LD-001: C side of the NovaC/C interop test
@@ -273,6 +273,27 @@ The original plan, kept for reference:
 - C is introduced only if a binding needs bitfields, unions with
   non-trivial layout, or macros that cannot be expressed in NovaC.
 - No such need has been found yet.
+
+### LD-006: libdispatch (decided 2026-12-21)
+
+- **Component:** Grand Central Dispatch for guest programs (queues,
+  groups, semaphores, once, timers), which macOS programs import from
+  libSystem (FOUNDATION.md FD-5, milestone F5).
+- **Alternatives:** (a) a subset in NovaC inside Quasar's libSystem;
+  (b) swift-corelibs-libdispatch (Apache-2.0, C) built for the host: C
+  code in the emulator, and it copies blocks with the host's
+  `libBlocksRuntime`, which does not know Quasar's guest blocks or
+  guest threads, so every entry point would need a shim; (c) refusing
+  programs that use it.
+- **Decision:** (a). The prototype (queues, the worker pool, the main
+  queue's drain) settled the size: the whole subset is one module of
+  about 1,500 lines, `objc/gcd.nc`, with no new dependency. Dispatch
+  objects are Objective-C objects of Quasar's runtime, work runs on
+  guest threads started like `pthread_create`'s, and blocks go through
+  Quasar's block runtime (O4). File-descriptor sources, dispatch I/O and
+  dispatch data are planned, not part of the subset.
+- **License:** nothing copied; written from Apple's public documentation
+  of the dispatch API. swift-corelibs-libdispatch was not read.
 
 ### LD-007: Unicode data (decided 2026-12-20)
 

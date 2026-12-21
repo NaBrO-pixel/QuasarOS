@@ -2,7 +2,8 @@
 // (docs/LOADING.md, docs/RUNTIME.md, ARCHITECTURE.md §4, strategy B).
 //
 // A name is resolved, in order, to: Quasar's ___stack_chk_guard; the
-// block runtime (objc.blocks); an assembly shim (loader.shims); a runtime shim (runtime.symbols), for the
+// block runtime (objc.blocks); Grand Central Dispatch (objc.gcd,
+// libdispatch on macOS, re-exported by libSystem); an assembly shim (loader.shims); a runtime shim (runtime.symbols), for the
 // functions whose Darwin interface differs from glibc's (flags, structure
 // layouts, errno values, signal numbers, pthread objects); or, from the
 // table below, a glibc function whose x86_64 System V interface is the
@@ -22,6 +23,7 @@ import emulator.loader.shims;
 import emulator.libraries.cf.base;
 import emulator.objc.blocks;
 import emulator.objc.dispatch;
+import emulator.objc.gcd;
 import emulator.objc.unwind;
 import emulator.runtime.symbols;
 
@@ -159,8 +161,8 @@ static u64 STACK_GUARD = 0;
 public bool is_libsystem(str name) { return text.equals(name, install_name()); }
 
 // The table, the runtime shims, ___stack_chk_guard, _atexit,
-// __Unwind_Resume and the block runtime.
-public u32 count() { return N + symbols.COUNT + 3 + blocks.COUNT; }
+// __Unwind_Resume, the block runtime and dispatch.
+public u32 count() { return N + symbols.COUNT + 3 + blocks.COUNT + gcd.COUNT; }
 
 // The address of the Darwin symbol name in Quasar's libSystem subset.
 public optional<u64> resolve(str name) {
@@ -178,6 +180,7 @@ public optional<u64> resolve(str name) {
     // (docs/OBJC_RUNTIME.md OD-7): it stops the program with a message.
     if (text.equals(name, "__Unwind_Resume")) return some(unwind.resume_entry());
     if (blocks.resolve(name) is some(a)) return some(a);
+    if (gcd.lookup(name) is some(a)) return some(a);
     if (shims.address(name) is some(a)) return some(a);
     if (symbols.lookup(name) is some(a)) return some(a);
     if (host_name(name) is some(host)) {
@@ -201,6 +204,7 @@ public optional<str<'static>> provider(str name) {
     if (text.equals(name, "__Unwind_Resume")) return some("Quasar: Objective-C exceptions (docs/OBJC_RUNTIME.md, O6)");
     if (text.equals(name, "dyld_stub_binder")) return some("Quasar: never called, binding is done at load");
     if (blocks.resolve(name).is_some()) return some("Quasar: block runtime");
+    if (gcd.lookup(name).is_some()) return some("Quasar: dispatch (objc/gcd.nc)");
     if (symbols.lookup(name).is_some()) return some("Quasar runtime");
     if (host_name(name).is_some() && resolve(name).is_some()) return some("glibc");
     return none;

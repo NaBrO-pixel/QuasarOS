@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); F5 (run loop and concurrency) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); F5b (run loop) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -124,7 +124,7 @@ and so on through `NSSearchPathForDirectoriesInDomains` and
 result of `NSSearchPathForDirectoriesInDomains` (FRAMEWORKS.md §5), so it
 is made before F3 starts.
 
-**FD-5. libdispatch (LD-006, proposed).** `NSOperationQueue`, many
+**FD-5. libdispatch (LD-006, decided 2026-12-21: (a)).** `NSOperationQueue`, many
 completion-handler APIs and most modern programs use Grand Central
 Dispatch. On macOS its functions are in `libdispatch.dylib`, re-exported
 by libSystem, so programs bind them to `libSystem.B.dylib`.
@@ -144,6 +144,8 @@ by libSystem, so programs bind them to `libSystem.B.dylib`.
 **Recommendation: (a)**, decided at the start of F5 after a prototype of
 queues and the main-queue drain shows its size. File-descriptor sources
 (`DISPATCH_SOURCE_TYPE_READ`) and I/O channels are left out at first.
+**Decided (a)** on 2026-12-21: the prototype grew into the whole subset
+in one NovaC module of about 1,500 lines (F5a record, §7).
 
 **FD-6. Unicode and locales (LD-007, proposed).** Case mapping beyond
 Latin-1, normalization (`precomposedStringWithCanonicalMapping`), character
@@ -1346,3 +1348,67 @@ results, mutants, measurements, differences from macOS.
   by language) survived the first run because their test's expected
   answer was also the fallback; the tests were reordered and catch
   them.
+
+**F5a, Grand Central Dispatch (2026-12-21).** LD-006 decided: FD-5 (a)
+(LANGUAGE_DECISIONS.md).
+- `objc/gcd.nc` (NovaC, about 1,500 lines), resolved by Quasar's
+  libSystem after the block runtime: 61 names (58 functions; the data
+  symbols `_dispatch_main_q`, `_dispatch_queue_attr_concurrent`,
+  `_dispatch_source_type_timer`). Queues (serial, concurrent, the main
+  queue, four global queues for the QoS classes and priorities),
+  `dispatch_async`/`sync`, the barrier forms, `after`, `apply`, `once`,
+  `main`, groups (async, enter/leave, wait with a timeout, notify),
+  semaphores, `dispatch_time`/`walltime`, contexts and finalizers,
+  queue-specific data, suspend/resume, timer sources (repeating and
+  one-shot, event and cancel handlers, `get_data` counting missed
+  firings), and every `_f` form.
+- Dispatch objects are Objective-C objects (`OS_dispatch_queue` and the
+  others, subclasses of `NSObject`), so ARC manages them; the main and
+  global queues are never freed. Work runs on a pool of guest threads
+  (started as `pthread_create`'s are), added while no thread is idle, up
+  to 64; each block runs in its own autorelease pool. A queued item keeps
+  its queue alive, and a resumed source stays alive until it is
+  cancelled, as on macOS. `dispatch_sync` runs on the calling thread, at
+  once when the queue is free; to the main queue it runs on the main
+  thread. The main queue is drained by `dispatch_main` (and by the main
+  run loop from F5b on).
+- Stopped with libdispatch's message, status 134, as on macOS:
+  `dispatch_sync` onto the serial queue (or the main queue) the thread
+  is already running, an unbalanced `dispatch_group_leave`, and
+  `dispatch_resume` of an object that is not suspended.
+- `include/dispatch/dispatch.h`, included by `Foundation/Foundation.h`:
+  in Objective-C the types are `NSObject<OS_dispatch_queue> *` and the
+  others, and the create functions return retained objects; in C they are
+  opaque pointers. `dispatch_retain`/`release` are declared only without
+  ARC.
+- Quasar's choices: `dispatch_set_target_queue` records the target but
+  work runs on the object's own queue; QoS, inactive and
+  autorelease-frequency attributes are accepted and not kept
+  (`dispatch_activate` does nothing); `dispatch_apply` on a serial queue
+  runs on the calling thread in order; timer leeway is not used.
+  Planned: file-descriptor, signal and other sources (their types are
+  not provided, so programs using them fail to load with the name),
+  dispatch I/O, dispatch data, `dispatch_block_create`.
+- Tests: `test_dispatch` (54 checks on one thread: time arithmetic and
+  its limits, the global queues and the identifiers and flags they
+  refuse, labels, semaphores and groups with timeouts, once, specific
+  data, contexts, `dispatch_sync` and serial `dispatch_apply`, timer
+  sources, the names). `tests/foundation`: `dispatch.m` for the five
+  builds (ordering of 1,000 blocks, a group of 200, barriers, semaphores
+  across threads, once from 8 threads, nested sync, apply, after,
+  finalizers, suspend, repeating, one-shot and released timers, the main
+  queue from 20 threads and `dispatch_sync` to it), run 25 more times;
+  the core checks 200 times in one process; the four misuses.
+  `tests/sdk`: the header as C11, C++17 and Objective-C.
+- Counts: libSystem 318 names (61 dispatch).
+- Mutants: 22, all caught: serial queues running two blocks at once,
+  barriers (running, at the head, a `barrier_sync` on a free queue),
+  suspension, group leave and notify, semaphore counts and their
+  timeouts, once, the sync-to-own-queue check, time clamping, `after`'s
+  deadline, serial `apply`, specific-data destructors, the main queue's
+  sync run twice, queues and sources kept alive while used, timer
+  counts, over-resume, global-queue flags, label copies, finalizers. Two
+  (a notify registered on a busy group, a `barrier_sync` on a free
+  concurrent queue) survived the first run; `dispatch.m` gained both
+  checks and catches them. One (a barrier running beside other work) is
+  caught only by the 200-round stress run.

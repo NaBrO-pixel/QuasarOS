@@ -4,8 +4,9 @@
 // list is checked against them by tests/unit/test_sdk.nc (each name
 // resolves, and the count equals libsystem.count()).
 @mode(controlled) module emulator.loader.libsystem_names;
+import emulator.objc.gcd;
 
-public constexpr u32 COUNT = 257;
+public constexpr u32 COUNT = 257 + gcd.COUNT;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -266,6 +267,6 @@ public str<'static> name(u32 i) {
         case 254: return "__NSConcreteStackBlock";
         case 255: return "__NSConcreteMallocBlock";
         case 256: return "__NSConcreteGlobalBlock";
-        default: return "";
+        default: return i < COUNT ? gcd.name(i - 257) : "";
     }
 }

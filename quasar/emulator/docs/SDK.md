@@ -59,14 +59,14 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 
 | Library | Install name |
 |---|---|
-| libSystem (257 symbols) | `/usr/lib/libSystem.B.dylib` |
+| libSystem (318 symbols) | `/usr/lib/libSystem.B.dylib` |
 | CoreFoundation | `/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation` |
 | Foundation (re-exports CoreFoundation) | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` |
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` |
 | libobjc (112 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
 
-In all, 989 symbols (CoreFoundation 363; Foundation's 176 include its classes, error constants, NSLocale keys, file attribute keys, the defaults domain names and the archiving exception names). `quasar sdk info` prints the count for each library.
+In all, 1050 symbols (libSystem 318, CoreFoundation 363; Foundation's 176 include its classes, error constants, NSLocale keys, file attribute keys, the defaults domain names and the archiving exception names). `quasar sdk info` prints the count for each library.
 
 - **Text stubs.** The stubs are TAPI v4 `.tbd` files that ld64.lld reads.
   They are generated from the tables `quasar run` resolves symbols with:
@@ -99,9 +99,10 @@ In all, 989 symbols (CoreFoundation 363; Foundation's 176 include its classes, e
 **C headers.**
 
 - The framework headers declare exactly the functions in FRAMEWORKS.md.
-- The libSystem headers declare 132 of the subset's 257 names: the
+- The libSystem headers declare 193 of the subset's 318 names: the
   commonly used parts of stdio, stdlib, string, math, errno, fcntl
-  and unistd, and the block runtime (`Block.h`).
+  and unistd, the block runtime (`Block.h`) and Grand Central Dispatch
+  (`dispatch/dispatch.h`, included by `Foundation/Foundation.h`).
   - Not declared, though callable: the pthread, signal, stat, dirent,
     sysctl and Mach time functions. Their structures and constants need
     Darwin's layouts and values, written out and tested header by header.

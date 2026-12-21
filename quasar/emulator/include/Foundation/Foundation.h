@@ -14,6 +14,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 
 #include <Foundation/NSObjCRuntime.h>
+#include <dispatch/dispatch.h>
 
 #ifdef __OBJC__
 #include <Foundation/NSString.h>

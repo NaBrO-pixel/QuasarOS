@@ -84,7 +84,7 @@ expect() {
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
 # url.m needs a subdirectory "sub" of the working directory.
 mkdir -p sub
-for prog in foundation sets charsets misc text dates calendar locale url files plist json archive; do
+for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -338,6 +338,28 @@ if [ -x archive-11 ]; then
     if "$Q" run ./archive-11 fuzz 3000 >out.txt 2>err.txt && grep -q "^fuzz 3000 done" out.txt; then ok; else
         bad "archive fuzz: status $?"; tail -5 err.txt
     fi
+fi
+
+# Dispatch (F5a): the checks again 25 times (threads make each run
+# different), the ordering, group, barrier and semaphore checks 200 times
+# in one process, and the misuse that stops a program on macOS: each
+# stops with status 134 (SIGABRT) and libdispatch's message.
+if [ -x dispatch-11 ]; then
+    i=0
+    while [ $i -lt 25 ]; do
+        i=$((i + 1))
+        if "$Q" run ./dispatch-11 >out.txt 2>err.txt && cmp -s out.txt "$E/dispatch.txt"; then ok; else
+            bad "dispatch run $i"; diff "$E/dispatch.txt" out.txt | head -5; tail -3 err.txt
+        fi
+    done
+    expect "dispatch stress" 0 "$E/dispatch-stress.txt" -- "$Q" run ./dispatch-11 stress 200
+    for m in sync-self:"dispatch_sync called on queue already owned by current thread" \
+             sync-main:"dispatch_sync called on queue already owned by current thread" \
+             leave:"unbalanced call to dispatch_group_leave()" \
+             resume:"over-resume of an object"; do
+        expect "dispatch ${m%%:*}" 134 /dev/null -- "$Q" run ./dispatch-11 "${m%%:*}"
+        if grep -qF "libdispatch: ${m#*:}" err.txt; then ok; else bad "dispatch ${m%%:*}: no message"; sed 's/^/  | /' err.txt | head -3; fi
+    done
 fi
 
 # Localized strings (F4e): localize.m with Loc.bundle (development

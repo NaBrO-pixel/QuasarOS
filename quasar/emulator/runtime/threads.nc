@@ -221,7 +221,7 @@ extern "C" u64 quasar_thread_trampoline(u64 rec) {
     return r.unwrap();
 }
 
-extern "C" c_int quasar_pthread_create(u64* t, const c_void* attr, u64 routine, u64 arg) {
+public extern "C" c_int quasar_pthread_create(u64* t, const c_void* attr, u64 routine, u64 arg) {
     if (t == null || routine == 0) return c_int(darwin.EINVAL);
     usize size = 0;
     if (attr != null) {
@@ -255,7 +255,7 @@ extern "C" c_int quasar_pthread_join(u64 t, u64* ret) {
     unsafe { return c_int(darwin.errno_to_darwin(i32(pthread_join(t, ret)))); }
 }
 
-extern "C" c_int quasar_pthread_detach(u64 t) {
+public extern "C" c_int quasar_pthread_detach(u64 t) {
     unsafe { return c_int(darwin.errno_to_darwin(i32(pthread_detach(t)))); }
 }
 
@@ -289,7 +289,7 @@ extern "C" c_int quasar_pthread_threadid_np(u64 t, u64* id) {
     return 0;
 }
 
-extern "C" c_int quasar_pthread_main_np() {
+public extern "C" c_int quasar_pthread_main_np() {
     unsafe { return syscall(186) == c_long(getpid()) ? 1 : 0; }
 }
 

@@ -1,0 +1,31 @@
+queue class: OS_dispatch_queue, NSObject: 1
+label: org.quasar.test.q
+NULL label: ""
+main label: com.apple.main-thread
+global default: com.apple.root.default-qos
+global user-initiated is high: 1
+global 99 is nil: 1, flags 1 is nil: 1
+main queue on the main thread: 1
+group and semaphore classes: OS_dispatch_group OS_dispatch_semaphore
+negative semaphore is nil: 1
+non-timer source is nil: 1
+time: now > 0: 1, +1s: 1, forever stays: 1, -: 1
+walltime: negative: 1, later is smaller: 1
+serial order: ok
+group of 200: ok
+barrier: ok
+semaphores: ok
+nested sync: 3
+once: 1 1, predicate -1
+group wait: timed out 1, then 0
+apply: 499500, serial in order: 1, blocks: 2016
+after: waited 1, function form 1
+specific: inside 1, outside NULL 1, by queue 1
+specific removed: destructor 100, now NULL 1
+context: 7
+finalizer: 7
+suspend: 0 then 1
+timer: 0 before resume, fired 5, data >= 5: 1, testcancel 1
+one-shot timer: 1
+released timer still fires: 1
+main queue: 20 blocks, on the main thread: 1, sync on the main thread: 1
