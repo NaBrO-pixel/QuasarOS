@@ -319,13 +319,13 @@ public void raise(u32 name, str reason) {
     u64 r = cfstr(reason);
     u64 e = make_exception(cls(NSEXCEPTION), name_of(name), r, 0);
     object.release(r);
-    dispatch.quasar_objc_exception_throw(e);
+    dispatch.quasar_objc_exception_throw(ar(e));
 }
 // The same with a reason already made (a CF string, consumed).
 public void raise_cf(u32 name, u64 reason) {
     u64 e = make_exception(cls(NSEXCEPTION), name_of(name), reason, 0);
     object.release(reason);
-    dispatch.quasar_objc_exception_throw(e);
+    dispatch.quasar_objc_exception_throw(ar(e));
 }
 
 extern "C" u64 quasar_NSException_exceptionWithName(u64 c, u64 cmd, u64 name, u64 reason, u64 info) {
@@ -346,7 +346,7 @@ public extern "C" void quasar_NSException_raiseFormatv(u64 c, u64 cmd, u64 name,
     u64 r = fmt != 0 ? format.quasar_CFStringCreateWithFormatAndArguments(0, 0, fmt, va) : 0;
     u64 e = make_exception(c, name, r, 0);
     if (r != 0) object.release(r);
-    dispatch.quasar_objc_exception_throw(e);
+    dispatch.quasar_objc_exception_throw(ar(e));
 }
 extern "C" u64 quasar_NSException_description(u64 e, u64 cmd) {
     u64 r = classes.rd(e + 16);

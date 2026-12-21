@@ -127,6 +127,26 @@ static void round_once(int i) {
         printf("%s %lu %s %ld %lu %lu %lu\n", ftext.UTF8String, (unsigned long)bytes.length, [attrs[NSFileType] UTF8String], (long)ferr.code,
                (unsigned long)sub.count, (unsigned long)walked, (unsigned long)head.length);
     }
+    // Exceptions: Foundation's, the program's own (made, allocated,
+    // +raise:format:, a string), a rethrow; each is released once caught.
+    int caught = 0;
+    for (int k = 0; k < 5; k++) {
+        @try {
+            @try {
+                if (k == 0) @throw [NSException exceptionWithName:@"Mine" reason:@"made" userInfo:@{@"k" : @1}];
+                if (k == 1) @throw [[NSException alloc] initWithName:@"Alloc" reason:@"init" userInfo:nil];
+                if (k == 2) [NSException raise:@"Fmt" format:@"n=%d", k];
+                if (k == 3) @throw @"a string";
+                [@[] objectAtIndex:9];
+            } @catch (NSException *x) {
+                if (k == 0) @throw;
+                caught++;
+            }
+        } @catch (id outer) {
+            caught++;
+        }
+    }
+    if (i == 0) printf("exceptions %d\n", caught);
     // F4a: property lists in every format, errors, mutable reading.
     NSDictionary *pl = @{@"k" : @[ @1, @"two", [NSData dataWithBytes:"x" length:1] ], @"d" : [NSDate dateWithTimeIntervalSinceReferenceDate:0]};
     NSData *pxml = [NSPropertyListSerialization dataWithPropertyList:pl format:NSPropertyListXMLFormat_v1_0 options:0 error:nil];

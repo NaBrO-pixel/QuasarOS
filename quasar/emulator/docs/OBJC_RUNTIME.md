@@ -908,6 +908,18 @@ the SDK (O2b, after it).
   or `objc_setUncaughtExceptionHandler`. C++ exceptions are not served.
   DWARF expressions in CFI (`DW_CFA_def_cfa_expression` and the like) end
   the walk, which then counts as uncaught.
+- **Fixed in F4 (2026-12-21): caught exceptions leaked.** Every exception
+  that a `@catch` handled stayed alive, with its reason: Foundation threw
+  its own exceptions at +1 and nothing released them, and the throw
+  record did not own the object. Found by Foundation's leak check (FOUNDATION.md
+  §4), which counts CoreFoundation objects; `exceptions.m`'s "every
+  object back to 0" counted only the program's own. Now the record keeps a
+  reference from `objc_exception_throw` to `objc_end_catch` (a
+  rethrow keeps the same record), and Foundation throws an autoreleased
+  exception, like one made with `+exceptionWithName:reason:userInfo:`. The leak check gains a
+  round with every kind of throw (made, allocated, `+raise:format:`, a
+  string, a rethrow and Foundation's own); live objects no longer grow
+  with the rounds.
 
 **O7, validation and SDK: done (2026-12-19).**
 - **SDK:** the headers (`objc/*.h` with `objc/objc-exception.h`,

@@ -40,6 +40,7 @@
 import std.io;
 import emulator.core.text;
 import emulator.libraries.cf.base;
+import emulator.libraries.cf.object;
 import emulator.macho.bytes;
 import emulator.macho.format;
 import emulator.macho.parse;
@@ -1020,8 +1021,11 @@ void cleanup(u64 ctx, u64 rec) {
 }
 
 // objc_exception_throw(o), with ctx the thrower's context.
+// The record holds a reference to the object until the @catch that
+// handles it ends (objc_end_catch).
 public extern "C" void quasar_uw_throw(u64 o, u64 ctx) {
     u64 rec = base.mem_zalloc(usize(REC_SIZE));
+    if (o != 0) object.retain(o);
     base.store64(rec, o);
     if (search(ctx, o, rec) == 0) uncaught(o);
     cleanup(ctx, rec);
@@ -1055,7 +1059,8 @@ public extern "C" u64 quasar_objc_begin_catch(u64 rec) {
     return base.load64(rec);
 }
 
-// objc_end_catch: the innermost exception is done with.
+// objc_end_catch: the innermost exception is done with; its record's
+// reference to the object goes.
 public extern "C" void quasar_objc_end_catch() {
     u64 rec = 0;
     unsafe {
@@ -1064,7 +1069,9 @@ public extern "C" void quasar_objc_end_catch() {
         if (NCAUGHT < MAX_CAUGHT) rec = CAUGHT[usize(NCAUGHT)];
     }
     if (rec == 0) return;
+    u64 o = base.load64(rec);
     base.mem_free(rec);
+    if (o != 0) object.release(o);
 }
 
 // objc_exception_rethrow: @throw; inside a @catch throws the exception
