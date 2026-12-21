@@ -163,6 +163,19 @@ static void round_once(int i) {
         printf("plist %lu %lu %d %d %lu %ld %ld\n", (unsigned long)pxml.length, (unsigned long)pbin.length, [px isEqual:pl], [pb isEqual:pl],
                (unsigned long)[po count], (long)perr.code, (long)werr.code);
     }
+    // F4b: JSON in, out (pretty and sorted), errors, exceptions.
+    NSDictionary *jo = @{@"a" : @[ @1, @2.5, @"s/t", [NSNull null], @YES ], @"b" : @{@"c" : @"\u00e9"}};
+    NSData *jd = [NSJSONSerialization dataWithJSONObject:jo options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys error:nil];
+    id jb = [NSJSONSerialization JSONObjectWithData:jd options:NSJSONReadingMutableContainers | NSJSONReadingMutableLeaves error:nil];
+    NSError *jerr = nil;
+    [NSJSONSerialization JSONObjectWithData:[@"[1,]" dataUsingEncoding:NSUTF8StringEncoding] options:0 error:&jerr];
+    BOOL jraised = NO;
+    @try {
+        [NSJSONSerialization dataWithJSONObject:@[ [NSDate date] ] options:0 error:nil];
+    } @catch (NSException *x) {
+        jraised = YES;
+    }
+    if (i == 0) printf("json %lu %d %ld %d\n", (unsigned long)jd.length, [jb isEqual:jo], (long)jerr.code, jraised);
 }
 
 int main(int argc, char **argv) {

@@ -1,0 +1,36 @@
+sorted: {"Upper":-3,"big":1e+21,"count":42,"list":[1,[],{}],"name":"Quasar \"q\" \/ \\ é\n","none":null,"ratio":0.1,"yes":true}
+pretty: {
+  "Upper" : -3,
+  "big" : 1e+21,
+  "count" : 42,
+  "list" : [
+    1,
+    [],
+    {}
+  ],
+  "name" : "Quasar \"q\" \/ \\ é\n",
+  "none" : null,
+  "ratio" : 0.1,
+  "yes" : true
+}
+slashes: ["a/b"]
+control: ["\u0001\u001f"]
+fragment: "just text"
+valid dict 1 fragment 0 url 0 nan 0 number key 0
+write a fragment: NSInvalidArgumentException: *** +[NSJSONSerialization dataWithJSONObject:options:error:]: Invalid top-level type in JSON write
+write NaN: NSInvalidArgumentException: *** +[NSJSONSerialization dataWithJSONObject:options:error:]: Invalid number value (NaN) in JSON write
+write infinity: NSInvalidArgumentException: *** +[NSJSONSerialization dataWithJSONObject:options:error:]: Invalid number value (infinite) in JSON write
+write a number key: NSInvalidArgumentException: *** +[NSJSONSerialization dataWithJSONObject:options:error:]: Invalid (non-string) key in JSON dictionary
+write a date: NSInvalidArgumentException: *** +[NSJSONSerialization dataWithJSONObject:options:error:]: Invalid type in JSON write (__NSDate)
+read: ok count 3
+a: 1 2.5 -300 1 0 NSNull
+b: café 😀
+round trip equal 1
+malformed: nil NSCocoaErrorDomain 3840 expected ":" after an object key (line 3, column 7)
+fragment: nil 3840
+fragment allowed: 42
+utf-16: é
+mutable containers: 3 2
+mutable leaves: xyz
+repeated key: a 2 count 2
+nil data: NSInvalidArgumentException: *** +[NSJSONSerialization JSONObjectWithData:options:error:]: data parameter is nil

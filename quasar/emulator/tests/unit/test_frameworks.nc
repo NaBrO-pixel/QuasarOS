@@ -34,12 +34,13 @@ import emulator.libraries.cf.url;
 import emulator.libraries.cf.plist as cfplist;
 import emulator.libraries.cf.array;
 import emulator.support.plist;
+import emulator.support.json;
 import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 340, "CoreFoundation: 340 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 160, "Foundation: 160 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 162, "Foundation: 162 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -1225,6 +1226,24 @@ void test_plist_formats() {
                "plist: and is written back as a UID");
     if (cu != 0) object.release(cu);
 
+    // A repeated key whose first value is used again later: ("x" replaced
+    // by "y" under k, then "x" itself) — [{k = x; k = y}, x]. The object
+    // made for "x" must stay alive for its second use (a damaged keyed
+    // archive found this).
+    bool repeated = true;
+    for (u32 round = 0; round < 64; round++) {
+        buf.Buf rk = bp("\xa2\x01\x03\xd2\x02\x02\x03\x04QkQxQy", "\x08\x0b\x10\x12\x14");
+        u64 rv = cfplist.from_bytes(buf_bytes(&rk), cfplist.IMMUTABLE, &mut format, &mut why, &mut at);
+        buf.release(&mut rk);
+        u64 churn = string.from_str("churn churn churn");
+        u64 rd = rv != 0 ? array.value(rv, 0) : 0;
+        repeated = repeated && rv != 0 && array.count(rv) == 2 && dictionary.count(rd) == 1 && text_is(get(rd, "k"), "y") &&
+                   text_is(array.value(rv, 1), "x");
+        object.release(churn);
+        if (rv != 0) object.release(rv);
+    }
+    check.that(repeated, "plist: a repeated key keeps its last value and the first stays usable");
+
     // Round trips of every type through all the writers and readers.
     plist.Doc all = plist.empty_doc();
     u64 root = every_type(&mut all);
@@ -1395,6 +1414,163 @@ void test_plist_formats() {
     check.that(!on.ok && base.same(on.error, "nesting deeper than 256"), "OpenStep: nesting is limited to 256");
 }
 
+// ---- F4b: JSON -----------------------------------------------------------
+
+json.Doc jread(str<'static> t, bool fragments) { return json.read(bytes_of(t), fragments); }
+bool jrefused(str<'static> t) {
+    json.Doc d = jread(t, true);
+    return !d.ok && d.error.len > 0 && d.line >= 1 && d.column >= 1;
+}
+// The string value of key in object node n.
+bool jstr_is(const json.Doc& d, u64 n, str key, str want) {
+    for (u64 i = 0; i < json.count(d, n); i++) {
+        slice<const u8> k = json.bytes(d, json.key_at(d, n, i));
+        if (k.len == key.len && base.same(key, key) && same_bytes(k, bytes_of_str(key))) {
+            u64 v = json.value_at(d, n, i);
+            return json.kind(d, v) == json.T_STRING && same_bytes(json.bytes(d, v), bytes_of_str(want));
+        }
+    }
+    return false;
+}
+slice<const u8> bytes_of_str(str t) { unsafe { return slice_from_raw(t.as_ptr(), t.len); } }
+// The value node for key in object node n (0 when absent: node 0 is
+// never a value of the root in these tests).
+u64 jget(const json.Doc& d, u64 n, str key) {
+    for (u64 i = 0; i < json.count(d, n); i++) {
+        if (same_bytes(json.bytes(d, json.key_at(d, n, i)), bytes_of_str(key))) return json.value_at(d, n, i);
+    }
+    return 0;
+}
+
+void test_json() {
+    str<'static> doc = "{\n  \"name\": \"Widget \\\"Pro\\\"\",\n  \"path\": \"a\\/b\\\\c\",\n  \"ctl\": \"\\b\\f\\n\\r\\t\",\n  \"accent\": \"caf\\u00e9 \xc3\xa9\",\n  \"emoji\": \"\\ud83d\\ude00\",\n  \"sizes\": [0, -0, 42, -7, 1.5e3, 2.5, -9223372036854775808, 9223372036854775807, 9223372036854775808, 123456789012345678901234567890],\n  \"flags\": {\"on\": true, \"off\": false, \"none\": null},\n  \"empty\": [{}, [], \"\"],\n  \"dup\": 1, \"dup\": 2\n}\n";
+    json.Doc d = jread(doc, false);
+    check.that(d.ok && json.kind(&d, d.root) == json.T_OBJECT && json.count(&d, d.root) == 10, "json: an object with every kind of value");
+    check.that(jstr_is(&d, d.root, "name", "Widget \"Pro\"") && jstr_is(&d, d.root, "path", "a/b\\c") && jstr_is(&d, d.root, "ctl", "\x08\x0c\n\r\t"),
+               "json: the escapes");
+    check.that(jstr_is(&d, d.root, "accent", "caf\xc3\xa9 \xc3\xa9") && jstr_is(&d, d.root, "emoji", "\xf0\x9f\x98\x80"), "json: \\u, raw UTF-8 and surrogate pairs");
+    u64 sizes = jget(&d, d.root, "sizes");
+    check.that(json.count(&d, sizes) == 10 && json.integer(&d, json.element(&d, sizes, 0)) == 0 && json.integer(&d, json.element(&d, sizes, 1)) == 0 &&
+               json.integer(&d, json.element(&d, sizes, 3)) == -7, "json: integers");
+    check.that(json.kind(&d, json.element(&d, sizes, 4)) == json.T_REAL && json.real(&d, json.element(&d, sizes, 4)) == 1500.0 &&
+               json.real(&d, json.element(&d, sizes, 5)) == 2.5, "json: fractions and exponents are reals");
+    check.that(json.integer(&d, json.element(&d, sizes, 6)) == -9223372036854775807 - 1 && json.integer(&d, json.element(&d, sizes, 7)) == 9223372036854775807,
+               "json: the 64-bit limits are integers");
+    check.that(json.kind(&d, json.element(&d, sizes, 8)) == json.T_REAL && json.real(&d, json.element(&d, sizes, 8)) == 9223372036854775808.0 &&
+               json.real(&d, json.element(&d, sizes, 9)) > 1.2e29, "json: integers past 64 bits are reals");
+    u64 flags = jget(&d, d.root, "flags");
+    check.that(json.kind(&d, jget(&d, flags, "on")) == json.T_TRUE && json.kind(&d, jget(&d, flags, "off")) == json.T_FALSE &&
+               json.kind(&d, jget(&d, flags, "none")) == json.T_NULL, "json: true, false, null");
+    u64 em = jget(&d, d.root, "empty");
+    check.that(json.count(&d, em) == 3 && json.count(&d, json.element(&d, em, 0)) == 0 && json.count(&d, json.element(&d, em, 1)) == 0,
+               "json: empty containers and strings");
+
+    // Fragments: refused unless allowed.
+    check.that(!jread("42", false).ok && jread("42", true).ok && jread(" \"Hello world!\" ", true).ok && jread("true", true).ok &&
+               jread("null", true).ok, "json: fragments only when allowed");
+    json.Doc frag = jread("  -1.25e-2 ", true);
+    check.that(frag.ok && json.real(&frag, frag.root) == -0.0125, "json: a number as the whole text");
+
+    // Encodings: UTF-8 with a BOM, UTF-16 and UTF-32 in both byte orders,
+    // with and without a BOM.
+    u32 encodings = 0;
+    if (jread("\xef\xbb\xbf[\"\xc3\xa9\"]", false).ok) encodings++;
+    if (jread("[\x00\"\x00\xe9\x00\"\x00]\x00", false).ok) encodings++;
+    if (jread("\x00[\x00\"\x00\xe9\x00\"\x00]", false).ok) encodings++;
+    if (jread("\xff\xfe[\x00\"\x00\x3d\xd8\x00\xde\"\x00]\x00", false).ok) encodings++;
+    if (jread("\xfe\xff\x00[\x00]", false).ok) encodings++;
+    if (jread("[\x00\x00\x00]\x00\x00\x00", false).ok) encodings++;
+    if (jread("\x00\x00\x00[\x00\x00\x00]", false).ok) encodings++;
+    if (jread("\x00\x00\xfe\xff\x00\x00\x00[\x00\x00\x00]", false).ok) encodings++;
+    json.Doc wide = jread("\xff\xfe[\x00\"\x00\x3d\xd8\x00\xde\"\x00]\x00", false);
+    check.that(encodings == 8 && wide.ok && same_bytes(json.bytes(&wide, json.element(&wide, wide.root, 0)), bytes_of_str("\xf0\x9f\x98\x80")),
+               "json: UTF-8, UTF-16 and UTF-32 in both byte orders");
+
+    // The error's place.
+    json.Doc at = jread("{\n  \"a\": 1,\n  \"b\" 2\n}", false);
+    check.that(!at.ok && at.line == 3 && at.column == 7 && base.same(at.error, "expected \":\" after an object key"), "json: the error names its line and column");
+    json.Doc crlf = jread("[1,\r\n 2,\r\n x]", false);
+    check.that(!crlf.ok && crlf.line == 3 && crlf.column == 2, "json: CR LF ends one line");
+
+    // Malformed and hostile texts.
+    str<'static>[38] bad = {"", "   ", "[", "]", "[1,]", "[,1]", "{\"a\":1,}", "{a:1}", "[01]", "[1.]", "[.5]", "[1e]", "[+1]", "[-]",
+                            "[\"a\nb\"]", "[\"\t\"]", "[\"\\x\"]", "[\"\\u12\"]", "[\"\\ud800\"]", "[\"\\udc00\"]", "[\"\\ud800\\u0041\"]",
+                            "[tru]", "[nul]", "[1 2]", "{\"a\" 1}", "[1]x", "[1e400]", "[NaN]", "[Infinity]", "\xff", "{\"a\":1 \"b\":2}",
+                            "['a']", "// c\n[]", "[\"\xed\xa0\x80\"]", "\xfe\xff\x00[\x00", "[\x00]", "{\"a\":}", "[\"unterminated"};
+    u32 accepted = 0;
+    for (usize i = 0; i < 38; i++) {
+        if (!jrefused(bad[i])) accepted++;
+    }
+    check.that(accepted == 0, "json: 38 malformed texts are refused with a reason and a place");
+
+    // Nesting: 512 levels read, 513 are refused.
+    buf.Buf deep = buf.make();
+    for (u32 i = 0; i < 512; i++) buf.text(&mut deep, "[");
+    for (u32 i = 0; i < 512; i++) buf.text(&mut deep, "]");
+    json.Doc ok512 = json.read(buf_bytes(&deep), false);
+    deep.len = 0;
+    for (u32 i = 0; i < 513; i++) buf.text(&mut deep, "[");
+    for (u32 i = 0; i < 513; i++) buf.text(&mut deep, "]");
+    json.Doc bad513 = json.read(buf_bytes(&deep), false);
+    check.that(ok512.ok && !bad513.ok && base.same(bad513.error, "nesting deeper than 512"), "json: nesting is limited to 512");
+    buf.release(&mut deep);
+}
+
+// RFC 8259 §13's two examples, as the RFC prints them.
+void test_json_rfc() {
+    str<'static> image = "{\n  \"Image\": {\n    \"Width\":  800,\n    \"Height\": 600,\n    \"Title\":  \"View from 15th Floor\",\n    \"Thumbnail\": {\n      \"Url\":    \"http://www.example.com/image/481989943\",\n      \"Height\": 125,\n      \"Width\":  100\n    },\n    \"Animated\" : false,\n    \"IDs\": [116, 943, 234, 38793]\n  }\n}\n";
+    json.Doc d = jread(image, false);
+    u64 img = d.ok ? jget(&d, d.root, "Image") : 0;
+    check.that(img != 0 && json.kind(&d, img) == json.T_OBJECT && json.count(&d, img) == 6, "json: RFC 8259 example 1 reads");
+    if (img != 0) {
+        u64 thumb = jget(&d, img, "Thumbnail");
+        u64 ids = jget(&d, img, "IDs");
+        check.that(json.integer(&d, jget(&d, img, "Width")) == 800 && json.integer(&d, jget(&d, img, "Height")) == 600 &&
+                   jstr_is(&d, img, "Title", "View from 15th Floor") && json.kind(&d, jget(&d, img, "Animated")) == json.T_FALSE,
+                   "json: RFC 8259 example 1's values");
+        check.that(thumb != 0 && jstr_is(&d, thumb, "Url", "http://www.example.com/image/481989943") && json.integer(&d, jget(&d, thumb, "Width")) == 100,
+                   "json: RFC 8259 example 1's nested object");
+        check.that(ids != 0 && json.count(&d, ids) == 4 && json.integer(&d, json.element(&d, ids, 0)) == 116 && json.integer(&d, json.element(&d, ids, 3)) == 38793,
+                   "json: RFC 8259 example 1's array");
+    }
+    str<'static> places = "[\n  {\n    \"precision\": \"zip\",\n    \"Latitude\":  37.7668,\n    \"Longitude\": -122.3959,\n    \"Address\":   \"\",\n    \"City\":      \"SAN FRANCISCO\",\n    \"State\":     \"CA\",\n    \"Zip\":       \"94107\",\n    \"Country\":   \"US\"\n  },\n  {\n    \"precision\": \"zip\",\n    \"Latitude\":  37.371991,\n    \"Longitude\": -122.026020,\n    \"Address\":   \"\",\n    \"City\":      \"SUNNYVALE\",\n    \"State\":     \"CA\",\n    \"Zip\":       \"94085\",\n    \"Country\":   \"US\"\n  }\n]\n";
+    json.Doc p = jread(places, false);
+    check.that(p.ok && json.kind(&p, p.root) == json.T_ARRAY && json.count(&p, p.root) == 2, "json: RFC 8259 example 2 reads");
+    if (p.ok && json.count(&p, p.root) == 2) {
+        u64 a = json.element(&p, p.root, 0);
+        u64 b = json.element(&p, p.root, 1);
+        check.that(json.count(&p, a) == 8 && json.real(&p, jget(&p, a, "Latitude")) == 37.7668 && json.real(&p, jget(&p, a, "Longitude")) == -122.3959 &&
+                   jstr_is(&p, a, "City", "SAN FRANCISCO") && jstr_is(&p, a, "Address", "") && jstr_is(&p, a, "Zip", "94107"),
+                   "json: RFC 8259 example 2's first object");
+        check.that(json.real(&p, jget(&p, b, "Latitude")) == 37.371991 && json.real(&p, jget(&p, b, "Longitude")) == -122.026020 &&
+                   jstr_is(&p, b, "City", "SUNNYVALE"), "json: RFC 8259 example 2's second object");
+    }
+}
+
+// Surrogates in UTF-16 and UTF-32 text (not in escapes): refused.
+void test_json_wide_surrogates() {
+    // UTF-32LE ["<U+D800>"]: a surrogate is not a character.
+    check.that(jrefused("[\x00\x00\x00\"\x00\x00\x00\x00\xd8\x00\x00\"\x00\x00\x00]\x00\x00\x00"), "json: a surrogate in UTF-32 text is refused");
+    // UTF-32BE ["<U+DFFF>"].
+    check.that(jrefused("\x00\x00\x00[\x00\x00\x00\"\x00\x00\xdf\xff\x00\x00\x00\"\x00\x00\x00]"), "json: a low surrogate in UTF-32 text is refused");
+    // UTF-16LE ["<D800><E000>"]: a high surrogate before a unit that is not a low one.
+    check.that(jrefused("[\x00\"\x00\x00\xd8\x00\xe0\"\x00]\x00"), "json: a high surrogate before U+E000 in UTF-16 is refused");
+    // U+001F unescaped, and escapes JSON does not have (\v, \x, \0, \').
+    check.that(jrefused("[\"\x1f\"]") && jrefused("[\"\\v\"]") && jrefused("[\"\\x41\"]") && jrefused("[\"\\0\"]") && jrefused("[\"\\'\"]"),
+               "json: U+001F unescaped and unknown escapes are refused");
+    // Whitespace is space, tab, LF and CR only: form feed and vertical tab
+    // between tokens are refused.
+    check.that(jrefused("[1\x0c,2]") && jrefused("[1\x0b,2]") && jrefused("\x0c[1]"), "json: whitespace other than the four is refused");
+    // An object key must start with a quote: {x":1} is not the key "x".
+    json.Doc nk = jread("{x\":1}", false);
+    check.that(!nk.ok && base.same(nk.error, "an object key that is not a string") && nk.column == 2, "json: a key without its opening quote is refused");
+    // Overlong UTF-8 ("/" in three and four bytes) is not UTF-8.
+    check.that(jrefused("[\"\xe0\x80\xaf\"]") && jrefused("[\"\xf0\x80\x80\xaf\"]"), "json: overlong UTF-8 is refused");
+    // UTF-16LE ["<D800><DC00>"] is U+10000.
+    json.Doc ok = jread("[\x00\"\x00\x00\xd8\x00\xdc\"\x00]\x00", false);
+    check.that(ok.ok && same_bytes(json.bytes(&ok, json.element(&ok, ok.root, 0)), bytes_of_str("\xf0\x90\x80\x80")), "json: a UTF-16 surrogate pair is one character");
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -1411,5 +1587,8 @@ i32 main() {
     test_url();
     test_plist();
     test_plist_formats();
+    test_json();
+    test_json_rfc();
+    test_json_wide_surrogates();
     return check.finish("test_frameworks");
 }

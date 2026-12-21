@@ -46,7 +46,7 @@ public constexpr i64 E_WRITE_INVALID = 3852;
 constexpr u32 MAX_WRITE_DEPTH = 512;
 
 struct Ctx {
-    Vec<u64, Heap> memo;   // the object made for each node (immutable reading)
+    Vec<u64, Heap> memo;   // the object made for each node (immutable reading), held
     u64 left;              // objects that may still be made
     str<'static> why;
 }
@@ -69,7 +69,13 @@ u64 convert(const pl.Doc& d, u64 n, u64 options, Ctx& c) {
     c->left--;
     u64 r = convert_new(d, n, options, c);
     if (r == 0 && c->why.len == 0) c->why = "a string that is not UTF-8";
-    if (options == IMMUTABLE && r != 0) *c->memo.at_mut(usize(n)) = r;
+    // The memo holds its own reference: the object may lose every other
+    // owner (a repeated dictionary key replaces it) before a later
+    // reference to the same node.
+    if (options == IMMUTABLE && r != 0) {
+        object.retain(r);
+        *c->memo.at_mut(usize(n)) = r;
+    }
     return r;
 }
 u64 convert_new(const pl.Doc& d, u64 n, u64 options, Ctx& c) {
@@ -159,6 +165,10 @@ public u64 object_why(const pl.Doc& d, u64 n, u64 options, str<'static>& why) {
     Ctx c = Ctx{.memo = Vec::<u64, Heap>.with(Heap.new()), .left = 16 * u64(nodes) + 65536, .why = ""};
     for (usize k = 0; k < nodes; k++) c.memo.push(0);
     u64 r = convert(d, n, options, &mut c);
+    for (usize k = 0; k < nodes; k++) {
+        u64 held = *c.memo.at(k);
+        if (held != 0) object.release(held);
+    }
     *why = c.why;
     return r;
 }

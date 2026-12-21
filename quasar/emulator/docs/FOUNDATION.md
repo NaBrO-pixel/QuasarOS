@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); F4b (JSON) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); F4c (defaults) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -1071,3 +1071,73 @@ results, mutants, measurements, differences from macOS.
   Each was caught by a failing test, a panic or a crash, before the
   Foundation suite or in it.
 
+**F4b, JSON (2026-12-21).**
+- `support/json.nc`: RFC 8259 text read into a tree, in pure NovaC.
+  The text may be UTF-8, UTF-16 or UTF-32 in either byte order, with or
+  without a byte order mark (the encoding found from the zero bytes of
+  the first characters, as RFC 4627 §3 described); overlong UTF-8,
+  surrogates in UTF-8, UTF-16 and UTF-32 text, and odd UTF-16 lengths
+  are refused. Strings take the escapes of RFC 8259 §7 only, a `\u`
+  surrogate pair for characters above U+FFFF and no unpaired surrogate,
+  and no unescaped character below U+0020. Numbers follow the grammar (no
+  leading zero, digits after the point and in the exponent); an integer
+  that fits in 64 bits is an integer, anything else a double, and one
+  beyond a double's range is refused. Whitespace is space, tab, LF and CR
+  only. Nesting stops at 512 levels. Every error has a reason, a line and
+  a column (in characters; CR LF counts as one line end).
+- `objc/fjson.nc`: `NSJSONSerialization` (`JSONObjectWithData:options:error:`,
+  `dataWithJSONObject:options:error:`, `isValidJSONObject:`) with the
+  reading options (mutable containers, mutable leaves, fragments) and
+  the writing options (pretty printed, sorted keys, fragments, no slash
+  escape). Errors are `NSCocoaErrorDomain` 3840 with
+  `NSDebugDescription` naming the problem and its place; writing an
+  invalid object (NaN, an infinity, a non-string key, a type JSON lacks)
+  raises `NSInvalidArgumentException` (Apple documents that it raises). Header
+  `NSJSONSerialization.h`.
+- Quasar's choices, recorded in the module: numbers that are not 64-bit
+  integers read as doubles (Apple may give `NSDecimalNumber`); a repeated
+  key keeps its last value; error wording is Quasar's; pretty printing
+  indents by two spaces and writes `"key" : value`, `[]` and `{}` for
+  empty containers (macOS's spelling not verified); doubles are written
+  in the shortest form that reads back. Planned: the JSON5 and
+  top-level-dictionary reading options (the text is read as strict JSON
+  with them) and the stream methods (Quasar has no `NSStream`).
+- Tests: `test_frameworks`: 31 JSON checks — RFC 8259 §13's two examples
+  read value by value, every encoding with and without a byte order mark,
+  surrogate pairs and lone surrogates (escaped and in UTF-16/UTF-32
+  text), overlong UTF-8, control characters, unknown escapes, whitespace
+  other than the four, a key without its opening quote, number limits
+  (i64's ends, 2^64, 1e400), leading zeros, nesting of 512 and 513, line
+  and column of errors with CR LF. `tests/foundation`: `json.m` in all
+  five builds (writing with each option, sorted keys in
+  `CFStringCompare` order, escapes, invalid objects raising, reading
+  with each option, errors with their positions, UTF-16 data, a repeated
+  key, nil data raising). The leak check covers reading and writing.
+- Robustness: `tests/validate/jsoncheck.nc` (VALIDATION.md): its four
+  fixtures mutated, each copy read with fragments allowed, converted
+  with each reading option, written compact and pretty with sorted keys
+  and read back equal; a refusal must name a reason, line and column.
+  Runs so far: 8,000 mutated documents with no failure; 204 memcheck runs
+  with no error.
+- Counts: Foundation 162 symbols (952 in all); 47 exported Foundation
+  classes.
+- Mutants: 35, all caught: 22 in the reader (byte order marks, the
+  UTF-32 range and surrogate checks, odd UTF-16 lengths and unpaired
+  UTF-16 surrogates, overlong UTF-8, control characters, unknown
+  escapes, lone and unpaired `\u` surrogates, leading zeros, digits
+  after the point and in the exponent, i64's two ends, numbers past a
+  double, the nesting limit, the opening quote of keys, the colon,
+  fragments, text after the value, whitespace, CR LF), 9 in the writer
+  (the slash escape, control characters, NaN, infinities, non-string
+  keys, sorted keys and their order, fragments, empty containers when
+  pretty-printing) and 4 in reading through `NSJSONSerialization`
+  (mutable leaves, mutable containers, a repeated key, nil data). Six
+  survived the first run (overlong UTF-8, U+001F, unknown escapes,
+  whitespace, a key without its opening quote, the repeated key); the
+  tests above were added for them and catch them.
+- Found by fuzzing the keyed-archive decoder being written for F4d, and
+  fixed here (in F4a's code): reading a binary property list
+  whose dictionary repeats a key could hand a freed object to a later
+  reference to the replaced value (the memo of objects made for shared
+  nodes held no reference). The memo now holds one; `test_frameworks`
+  reads [{k = x; k = y}, x] 64 times (it crashed before the fix).

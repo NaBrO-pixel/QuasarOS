@@ -170,12 +170,22 @@ unmasked by the guest.
   write more than 200,000 elements of XML), and converts it to CF objects
   with each mutability option and writes those. A refusal with a reason
   is fine; a crash, a panic, a time-out or a broken round trip fails.
+
+  JSON (since FOUNDATION.md F4b) is checked the same way by
+  `tests/validate/jsoncheck.nc`: its four fixtures (an object with every
+  kind of value and escape, nested arrays and objects, UTF-16 text, a
+  string fragment) are mutated and each
+  copy read with fragments allowed; what reads is converted to CF objects
+  with each reading option, written compact and pretty with sorted keys,
+  and must read back equal. A refusal must name a reason, a line and a
+  column.
 - **Memory checking:** valgrind's memcheck runs:
   - the unit tests that work under it;
   - `quasar inspect --symbols --objc` on every fixture;
   - `quasar inspect --symbols --objc` on mutants of five fixtures and of
     five Objective-C fixtures.
-  - `plistcheck` on the property-list fixtures and ten mutants of each.
+  - `plistcheck` on the property-list fixtures and ten mutants of each;
+  - `jsoncheck` on the JSON fixtures and ten mutants of each.
 
   Any invalid read or write, use of uninitialised memory or invalid free
   is a failure. `test_memory`, `test_cpu` and `test_trap`, and `quasar

@@ -228,7 +228,8 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   `NSDirectoryEnumerator` and `NSFileHandle` (with `NSData` and `NSString`
   reading and writing files and file URLs), (F3c) `NSBundle`, (F4a)
   `NSPropertyListSerialization` (with `NSDictionary` and `NSArray`
-  reading property-list files and writing them as XML), with `NSValue` holding structures
+  reading property-list files and writing them as XML), (F4b)
+  `NSJSONSerialization`, with `NSValue` holding structures
   (`NSRange`, `NSPoint`, `NSSize`, `NSRect`, pointers, any C type whose
   encoding can be sized) and the error domains and keys; the exception
   names `NSInvalidArgumentException`,
@@ -242,8 +243,7 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   collection (so messages say `__NSCFArray`), `%@` of a CF boolean
   prints `true` (`-description` of `@YES` is `1`). Foundation's
   exceptions can be caught with `@try`/`@catch` (O6).
-- The rest of Foundation (JSON,
-  defaults, archiving, run loops, KVC/KVO, formatters, ...) is planned in
+- The rest of Foundation (defaults, archiving, run loops, KVC/KVO, formatters, ...) is planned in
   FOUNDATION.md, milestones F1–F8.
 
 ## 5. Foundation (C functions)

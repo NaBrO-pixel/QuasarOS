@@ -5,4 +5,5 @@ http://h/c%20d#f /c d /tmp/x y/z http://h/c%20d?k=v%20w#f a b 2
 text ü 7 NSFileTypeRegular 260 4 4 4
 exceptions 5
 plist 342 78 1 1 1 3840 3852
+json 94 1 3840 1
 rounds 1
