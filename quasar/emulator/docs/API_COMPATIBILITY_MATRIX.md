@@ -72,10 +72,10 @@ column.
 
 | API/framework | Category | Interface status | Existing implementation | Declarations | Runtime | Developer SDK | Test coverage | Compatibility status | Legal notes |
 |---|---|---|---|---|---|---|---|---|---|
-| AppKit (NSApplication, NSWindow, NSEvent, NSMenu, controls) | A | documented | Cocotron (MIT); GNUstep gui (LGPL-2.1); darling-appkit (GPL-3.0); PureDarwin (MPL/BSD claim) | `include/AppKit/` (`NSBeep`) | `cocoa/appkit.nc` (`NSBeep` only) | `NSBeep` header, stub and binding (SDK.md) | `tests/unit/test_frameworks.nc` | planned: classes need the Objective-C runtime and a window-system backend | No Apple artwork may be copied |
+| AppKit (NSApplication, NSWindow, NSEvent, NSMenu, controls) | A | documented | Cocotron (MIT); GNUstep gui (LGPL-2.1); darling-appkit (GPL-3.0); PureDarwin (MPL/BSD claim) | `include/AppKit/` (`NSBeep`) | `cocoa/appkit.nc` (`NSBeep` only) | `NSBeep` header, stub and binding (SDK.md) | `tests/unit/test_frameworks.nc` | planned: APPKIT.md A4–A9 (classes over the runtime and Foundation, a GTK 4 window-system backend, AD-3) | No Apple artwork, fonts or branding may be copied (APPKIT.md rules) |
 | CoreGraphics (Quartz 2D) | A | documented | Cocotron (MIT); PureDarwin (project claim) | `include/CoreGraphics/` | `graphics/` (80 symbols: geometry, affine transforms, RGB/gray 8-bit bitmap contexts, rect and ellipse fills) | headers, link stubs and NovaC bindings (SDK.md) | `tests/unit/test_frameworks.nc`; `tests/frameworks` (graphics) | partial (FRAMEWORKS.md §6); no paths, images, text, clipping | — |
-| CoreText | A | documented | PureDarwin (project claim) | none | none | none | none | planned | — |
-| QuartzCore / Core Animation | A | documented | PureDarwin (project claim) | none | none | none | none | planned | — |
+| CoreText | A | documented | PureDarwin (project claim) | none | none | none | none | planned: APPKIT.md A3 (a subset over Pango, HarfBuzz and fontconfig) | Apple fonts are not bundled (APPKIT.md AD-6) |
+| QuartzCore / Core Animation | A | documented | PureDarwin (project claim) | none | none | none | none | planned (later); not in APPKIT.md beyond layer-backed drawing | — |
 | OpenGL / CGL | A (deprecated) | documented | Mesa (MIT) as backend; CGL glue in Darling/PureDarwin | none | none | none | none | planned | — |
 | Metal | A (API) / B (AIR binary format) | partial | Darling (Vulkan backend, project claim); PureDarwin air2spv (MPL/BSD, project claim) | none | none | none | none | planned. No claim until a real application renders. | — |
 | Private window-server calls (`CGS*`, SkyLight) | B | unknown | Darling/PureDarwin partial (not inspected) | none | none | none | none | planned (only on evidence that target applications need it) | Clean-room only |

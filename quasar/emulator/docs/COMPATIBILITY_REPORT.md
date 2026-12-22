@@ -376,9 +376,9 @@ test as working.
   1. the planned parts of Foundation (§2b; FOUNDATION.md F1–F8 are
      done, OBJC_RUNTIME.md O5 and O6 before them), and locale data
      beyond en_US_POSIX;
-  2. AppKit's classes;
+  2. AppKit's classes (planned: APPKIT.md, A1–A10);
   3. thread-local variables;
   4. libc++;
   5. arm64 code, which needs binary translation on x86_64 hosts or an
      arm64 host;
-  6. AppKit and a window system bridge.
+  6. AppKit and a window system bridge (APPKIT.md A5).

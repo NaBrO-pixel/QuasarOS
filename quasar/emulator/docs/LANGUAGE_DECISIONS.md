@@ -273,6 +273,11 @@ The original plan, kept for reference:
 - C is introduced only if a binding needs bitfields, unions with
   non-trivial layout, or macros that cannot be expressed in NovaC.
 - No such need has been found yet.
+- **2026-12-22:** APPKIT.md proposes how this applies to AppKit: cairo
+  for CoreGraphics's rasterizing (AD-2), GTK 4 as the window, input
+  and clipboard layer (AD-3), both loaded with `dlopen` on first use
+  (AD-4), all called from NovaC. Decided per milestone (A2, A5) after
+  their prototypes.
 
 ### LD-006: libdispatch (decided 2026-12-21)
 

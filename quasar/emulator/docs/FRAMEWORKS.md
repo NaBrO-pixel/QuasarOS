@@ -333,7 +333,9 @@ caller-provided or Quasar-allocated memory.
 Only `NSBeep`. It writes BEL to standard error when that is a terminal.
 Every AppKit class, and so every window, menu, view and event, needs a
 window-system backend and AppKit's classes over the Objective-C runtime
-and Foundation (OBJC_RUNTIME.md §7, O3 and O5). Neither exists yet.
+and Foundation (OBJC_RUNTIME.md §7, O3 and O5, and FOUNDATION.md, both
+done). The window-system backend and the classes are planned in
+APPKIT.md (milestones A1–A10, not started).
 Programs that import any other AppKit symbol are refused with the list of
 missing symbols.
 

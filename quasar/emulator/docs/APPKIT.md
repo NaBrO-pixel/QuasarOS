@@ -1,0 +1,350 @@
+# AppKit: plan for windows, views, events and controls
+
+Status: **plan, nothing started** (2026-12-22). Milestones A1–A10 in §4;
+records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+
+Quasar runs no general macOS application today. This plan alone will not
+change that either. Most applications distributed for macOS are also:
+- written partly or entirely in Swift, or in C++ (they need libc++);
+- built for arm64, or as universal binaries whose x86_64 slice Quasar could
+  run;
+- linked against other frameworks that are not planned here (§2, "Not in
+  this plan").
+
+What this plan aims for: Objective-C applications built with clang for
+x86_64 that use AppKit's common classes open windows on the QuasarOS
+desktop, draw, take keyboard and mouse input, show menus, controls, text,
+tables, panels and documents, and are tested doing so. The first such
+applications are the plan's own test programs and SDK samples. No
+application distributed for macOS is promised by any milestone.
+
+Rules that apply throughout (the project's rules, repeated here because
+AppKit is where they are easiest to break):
+
+- Written in NovaC from Apple's public documentation and from the
+  observed behaviour of programs Quasar runs. Apple's AppKit,
+  CoreGraphics, CoreText and QuartzCore binaries, headers and sources
+  are not read, used or bundled.
+- **No Apple interface assets or branding.** Quasar draws its own
+  controls in the QuasarOS look (DESKTOP.md DD-6), not Aqua. Images that
+  AppKit names (`NSImageNameCaution`, `NSImageNameFolder`, ...) are
+  original drawings or come from the host's icon theme. Apple's fonts
+  (San Francisco, Helvetica Neue, Lucida Grande, Menlo) are not bundled;
+  their names are mapped to fonts on the host (AD-6).
+- Other projects' code (GNUstep gui and back, Cocotron, Darling) is not
+  copied unless its license has been inspected and the copy recorded
+  (LANGUAGE_DECISIONS.md). None is planned to be copied.
+- A class or method declared in the SDK is implemented and tested.
+  Nothing is declared as a placeholder; what is missing stays
+  undeclared, so a program using it fails to link with the SDK, or is
+  refused at load (status 5) when built otherwise.
+- Host libraries are called from NovaC through `extern "C"`
+  declarations, as the desktop programs already call GTK 4
+  (DESKTOP.md §3; LANGUAGE_DECISIONS.md LD-005). No C or C++ is added
+  without a recorded LD decision.
+
+## 1. Where things stand (checked 2026-12-22)
+
+| Area | State |
+|---|---|
+| AppKit | One symbol, `NSBeep` (FRAMEWORKS.md §7). No class. Programs importing any other AppKit symbol are refused at load with the list. |
+| CoreGraphics | 80 symbols (FRAMEWORKS.md §6): geometry, affine transforms, and RGB/gray 8-bit bitmap contexts that fill rectangles and ellipses by pixel centre, without antialiasing. No paths, strokes, clipping, images, gradients, text, `CGColor`, `CGColorSpace` beyond the two device spaces. Written in NovaC with no host library. |
+| CoreText, QuartzCore, ImageIO | Nothing (API_COMPATIBILITY_MATRIX.md: planned). |
+| Objective-C and Foundation | The runtime, ARC, blocks, exceptions, and Foundation's classes as COMPATIBILITY_REPORT.md §2b lists them: run loops and timers, notifications, KVC and KVO, `NSUndoManager`, `NSAttributedString`, keyed archives, `NSUserDefaults`, bundles. Foundation's classes are written so that guest subclasses' overrides are reached (native code sends messages for overridable methods); AppKit needs the same everywhere. |
+| Run loop | `libraries/cf/runloop.nc` waits on a condition variable with a time limit. It cannot wait for a file descriptor, so a window-system connection cannot wake it. `CFRunLoopObserver`, `CFFileDescriptor` and dispatch file-descriptor sources are not provided (FOUNDATION.md F5a, F5b: planned). |
+| Main thread | The guest's main thread is the process's main thread (`objc/fthread.nc` `is_main`), which GTK also requires. |
+| Host (QuasarOS image) | GTK 4.18, GLib 2.84, cairo 1.18, Pango 1.56, HarfBuzz 10.2, FreeType 2.13, fontconfig 2.15, gdk-pixbuf, libpng, libjpeg, libwayland-client 1.23, xkbcommon 1.7, Xwayland. Fonts: DejaVu only. No xdg-desktop-portal, no input-method framework (IBus, Fcitx), AT-SPI libraries present. |
+| Desktop | labwc 0.8.3 (wlroots, Wayland), QuasarOS's panel, launcher, dock, settings and dark and light themes (DESKTOP.md D1–D7). Desktop tests already start labwc headless with the pixman renderer (`desktop/tests/windows.sh`, `dock.sh`), and the image test takes screen dumps in QEMU. |
+| Tools | No Xcode, no `ibtool`, no Mac: nib files cannot be compiled here, and no program's appearance can be compared with macOS. |
+
+## 2. What AppKit is
+
+Grouped by what each part depends on. The lists are the scope of the
+plan; each milestone's record will say what was done and what is
+planned.
+
+| Area | Classes and functions | Depends on | Milestone |
+|---|---|---|---|
+| Waiting for the window system | `CFRunLoop` waiting on file descriptors and a wake-up descriptor; `CFFileDescriptor`; `CFRunLoopObserver`; dispatch read and write sources | — | A1 |
+| Drawing | `CGPath`, `CGMutablePath`, stroking (width, caps, joins, dashes, miter limit), fill rules, antialiasing, clipping to paths and rectangles, `CGColor`, `CGColorSpace` (sRGB, generic gray, device), `CGGradient` (linear, radial), `CGImage` from data providers and bitmap contexts, `CGImageSource`/`CGImageDestination` for PNG and JPEG (ImageIO), blend modes, shadows, transparency layers, `CGLayer` (planned) | — | A2 |
+| Text | `CTFont` (by name and descriptor, metrics, glyphs), `CTFontDescriptor`, `CTLine` and `CTRun` (shaping, typographic bounds, drawing), `CTFramesetter` and `CTFrame` (wrapping in a rectangle), `CTParagraphStyle`; `NSFont`, `NSFontDescriptor`, `NSFontManager` (basic); the attribute keys `NSFontAttributeName`, `NSForegroundColorAttributeName`, `NSParagraphStyleAttributeName`, ...; `NSParagraphStyle`; `-[NSString drawAtPoint:withAttributes:]`, `sizeWithAttributes:`, `boundingRectWithSize:...` | A2 | A3 |
+| Application core | `NSApplication` (`NSApp`, `NSApplicationMain`, delegate, `run`, `stop:`, `terminate:`, `sendEvent:`, `nextEventMatchingMask:...`, activation), `NSResponder` and the responder chain, `NSEvent` (mouse, key, scroll, flags-changed, application-defined; modifier flags; key codes; `addLocalMonitorForEventsMatchingMask:`), `NSWindow` (frame and content, title, style mask, key and main window, `makeKeyAndOrderFront:`, close, miniaturize, zoom, delegate, first responder, field editor), `NSView` (hierarchy, frame and bounds, flipped coordinates, coordinate conversion, `drawRect:`, `setNeedsDisplay:`, `displayIfNeeded`, hit testing, `NSTrackingArea`, cursor rectangles), `NSGraphicsContext`, `NSColor` (RGB, gray, named and dynamic system colours), `NSBezierPath`, `NSImage` (from files, bundles, data and drawing; `imageNamed:`), `NSAffineTransform`, `NSScreen`, `NSCursor`, `NSAppearance` (aqua and darkAqua names, mapped to QuasarOS's light and dark) | A1–A3 | A4 |
+| The window system | Each `NSWindow` shown in a host window on the QuasarOS desktop: drawing, resizing, closing, minimizing, full screen, scale factor; pointer, scroll and keyboard events (xkbcommon key codes to macOS virtual key codes and characters; dead keys; input methods through GTK); `NSPasteboard` (the general pasteboard: strings, RTF planned, PNG and TIFF images, file URLs) over the Wayland clipboard; cursors; `NSScreen` from the outputs; the appearance from the session's theme | A4 | A5 |
+| Controls and menus | `NSControl`, `NSCell` (as far as controls need it), target and action, `NSButton` (push, check box, radio, image), `NSTextField` (labels and editable fields with a field editor), `NSSecureTextField`, `NSSlider`, `NSStepper`, `NSPopUpButton`, `NSSegmentedControl`, `NSProgressIndicator`, `NSColorWell` (planned), `NSImageView`, `NSBox`; the key view loop and focus rings; `NSMenu`, `NSMenuItem`, key equivalents, `validateMenuItem:` and `NSUserInterfaceValidations`, context menus, the application's main menu (AD-8) | A4, A5 | A6 |
+| Containers, layout and text views | `NSScrollView`, `NSClipView`, `NSScroller`; `NSTableView` (view-based, data source and delegate, selection, sorting with `NSSortDescriptor`, columns), `NSOutlineView`; `NSSplitView`, `NSTabView`, `NSStackView`; Auto Layout (`NSLayoutConstraint`, layout anchors, intrinsic content size, priorities; a solver in NovaC); `NSViewController`, `NSWindowController`; `NSTextView` with `NSTextStorage`, `NSLayoutManager`, `NSTextContainer` (TextKit 1: editing, selection, undo through `NSUndoManager`, find planned) | A3, A6 | A7 |
+| Panels, sheets and documents | `NSAlert`, sheets (`beginSheet:completionHandler:`), modal sessions (`runModalForWindow:`), `NSOpenPanel`, `NSSavePanel`, `NSDocument`, `NSDocumentController`, `NSWindow` frame autosave in `NSUserDefaults`, `NSWorkspace` (opening files and URLs with the host's handlers, icons for files), `NSSound` (planned), drag and drop within and between applications (`NSDraggingSource`, `NSDraggingDestination`) | A5–A7 | A8 |
+| Interface files | Loading `.nib` files: `NSNib`, `-[NSBundle loadNibNamed:owner:topLevelObjects:]`, `NSApplicationMain`'s `NSMainNibFile`, outlets and actions; `NSCoding` for the AppKit classes the nibs contain | A4–A8; owner decision AO-3 | A9 |
+| Validation | SDK headers and samples, an AppKit application in the image test, the report class by class | A1–A9 | A10 |
+
+Not in this plan: Core Animation beyond `wantsLayer` drawing into the
+view's own surface (no `CALayer` animations, transforms or filters);
+OpenGL views (`NSOpenGLView`) and Metal; printing (`NSPrintOperation`);
+PDF (`PDFKit`, `CGPDFContext`); accessibility (AT-SPI could carry it
+later); services, `NSStatusBar` items, the dock tile beyond the
+application's icon, AppleScript, Spotlight; Touch Bar; SwiftUI; Mac
+Catalyst and UIKit; the Carbon and HIToolbox remnants; spelling and
+grammar checking; the colour and font panels (planned after A10 if
+needed).
+
+## 3. Decisions
+
+**AD-1. Language.** NovaC, as FOUNDATION.md FD-1: classes in `cocoa/`
+(one module per area, `cocoa/app.nc`, `cocoa/window.nc`, `cocoa/view.nc`,
+...), CoreGraphics in `graphics/`, CoreText in `graphics/text/`. Host
+libraries (cairo, Pango, HarfBuzz, GTK 4, GLib) are called through
+`extern "C"` declarations from NovaC.
+
+**AD-2. Which library draws (CoreGraphics).** A2 needs paths, strokes,
+antialiasing, clipping, gradients, images and later text.
+- (a) Extend Quasar's own NovaC rasterizer: no dependency, every pixel
+  under Quasar's control. Antialiased path filling, stroking with joins
+  and dashes, gradients and image resampling are a large, well-trodden
+  but error-prone body of work.
+- (b) Draw with cairo, which the image already has (LGPL-2.1 or
+  MPL-1.1, dynamically linked, as GTK uses it). CoreGraphics's state,
+  paths, colour spaces and objects stay Quasar's (NovaC); cairo
+  rasterizes. Cairo's model is close to Quartz 2D's (paths, CTM,
+  premultiplied ARGB, operators, clipping), which is why GTK and other
+  ports use it.
+- (c) Draw with a GPU (EGL, Vulkan): fast, but needs a renderer, and
+  headless tests would need a software GPU.
+
+Recommendation: **(b)**. The existing renderer's output (pixel-centre
+coverage, no antialiasing) stays exactly reproducible by drawing with
+cairo's `CAIRO_ANTIALIAS_NONE` when a program turns antialiasing off;
+with antialiasing on (macOS's default), expected images change, and the
+tests that compare pixels compare with a tolerance and with exact
+pixels where a shape's edges lie on pixel boundaries. A2 starts with a
+prototype that runs the existing `draw.c` and `shapes.nc` samples and
+the `tests/frameworks` graphics program both ways, to show this.
+
+**AD-3. How windows reach the desktop.**
+- (a) GTK 4 as the backend: each `NSWindow` is a `GtkWindow` holding
+  one drawing widget. Quasar draws the whole content view hierarchy,
+  controls included, into that widget's cairo surface, and turns GTK's
+  events into `NSEvent`s. GTK supplies the Wayland connection, the
+  title bar (GTK's own or the compositor's; A5 records which labwc
+  gives), scale factors, keyboard
+  handling with xkbcommon, input methods (`GtkIMContext`), the
+  clipboard and drag and drop (GDK), cursors and monitors.
+- (b) A Wayland client of Quasar's own (xdg-shell, `wl_shm`,
+  xkbcommon, `wl_data_device`, text-input): no toolkit in between, but
+  everything GTK supplies is written again, and input methods and
+  decorations are hard to get right.
+- (c) AppKit controls as GTK widgets (`NSButton` as `GtkButton`):
+  native look for free, but AppKit's model (subclassing `NSView`,
+  overriding `drawRect:` and event methods, cells, its own layout) does
+  not map onto GTK's widgets, and every control would behave like GTK's,
+  not like AppKit's.
+
+Recommendation: **(a)**. Quasar keeps AppKit's semantics (it owns the
+views, drawing and event dispatch) and uses GTK only as the window,
+input and clipboard layer. The desktop programs already bind GTK 4 from
+NovaC (`desktop/gtk/gtk.nc`); A5 reuses that experience but not that
+module (the emulator and the desktop are built separately).
+
+**AD-4. Loading the host libraries.** `quasar` today needs only glibc
+and libm, and command-line programs must keep running where no display
+and no GTK exist (servers, the test chroot without a session).
+- (a) Link `quasar` against GTK, cairo and Pango: simple, but every
+  `quasar run` then needs them installed and loads them.
+- (b) `dlopen` them on first use: CoreGraphics loads cairo when a
+  program first draws; AppKit's GTK backend loads GTK when the first
+  window is shown or `NSApplication` connects. A missing library gives
+  a clear error at that point (and `quasar doctor` reports it), not a
+  failure at start-up.
+
+Recommendation: **(b)**, with the library names and versions checked
+(`cairo_version`, `gtk_get_major_version`). The `quasar-emulator`
+package `Recommends` them; the image installs them already.
+
+**AD-5. One event loop.** GTK has GLib's main loop; AppKit programs run
+`CFRunLoop` (through `NSApplication`'s `run`, modal loops, event
+tracking and `nextEventMatchingMask:` in its own modes).
+- (a) CFRunLoop is the master: each wait of the main thread's run loop
+  also prepares, polls and dispatches GLib's main context
+  (`g_main_context_prepare`, `query`, `check`, `dispatch`), so GLib's
+  file descriptors and timeouts join the run loop's own. GDK's events
+  become `NSEvent`s queued for `nextEventMatchingMask:`.
+- (b) GLib is the master and CFRunLoop runs inside it: run-loop modes,
+  nested loops and AppKit's tracking loops do not fit GLib's model.
+
+Recommendation: **(a)**. It needs the run loop to wait on file
+descriptors (A1), which dispatch sources need anyway.
+
+**AD-6. Fonts.** Programs ask for fonts by PostScript or family name
+(`Helvetica`, `Menlo`, `.AppleSystemUIFont` through `systemFontOfSize:`).
+Quasar asks fontconfig, with a mapping table for Apple's names to
+generic families (system UI font → `sans-serif`, `Menlo` and `Monaco` →
+`monospace`, `Times` → `serif`) and documents it. Metrics differ from
+macOS's, so text measures differently; tests check Quasar's own
+consistency (a line measured equals the line drawn), not macOS's
+numbers. More fonts in the image (for example `fonts-noto-core`,
+covering more scripts) is owner decision AO-2.
+
+**AD-7. Coordinates and window placement under Wayland.** AppKit uses
+a bottom-left origin and global screen coordinates; programs place
+windows (`setFrameOrigin:`, `center`, `cascadeTopLeftFromPoint:`) and
+read their positions. Wayland does not let clients place windows or
+learn where they are.
+- Quasar keeps each window's frame as the program set it and reports
+  it back (so a program's arithmetic stays consistent), and lets the
+  compositor place the window. Sizes are honoured.
+- `NSScreen` frames come from GDK's monitors, arranged left to right in
+  GDK's order, with the main screen at the origin.
+- Window levels (`NSFloatingWindowLevel`, ...), mouse warping and
+  `windowNumberAtPoint:` follow what the compositor allows: levels are
+  kept but not enforced unless a Wayland protocol labwc offers can
+  express them; the record lists what was possible.
+
+This is a documented difference from macOS, recorded in the report.
+
+**AD-8. The main menu.** macOS shows the active application's menu bar
+at the top of the screen; QuasarOS's panel has no global menu, and
+labwc offers no global-menu protocol.
+- (a) A menu bar drawn by Quasar at the top of each main window's
+  content area (above the content view, which is shortened by its
+  height), as on Linux toolkits. Key equivalents work from any window.
+- (b) A global menu exported over D-Bus (the `com.canonical.dbusmenu`
+  protocol) and shown by a new panel applet: closer to macOS, but needs
+  desktop work outside the emulator, and a session without the applet
+  shows no menu at all.
+- (c) A single menu button in each window's content.
+
+Recommendation: **(a)** for A6; (b) is owner decision AO-4, to be done
+later with the desktop if wanted.
+
+**AD-9. The Command key.** Programs check
+`NSEventModifierFlagCommand` for shortcuts (⌘C, ⌘Q). PC keyboards have
+Ctrl, Alt and Super; QuasarOS's compositor uses Super for its own
+shortcuts (DESKTOP.md).
+- (a) Ctrl reports Command and Alt reports Option; Control cannot be
+  typed. ⌘C is Ctrl+C, as Linux users expect, but programs that use
+  Control shortcuts (Emacs-style text bindings in `NSTextView`,
+  ⌃-click) lose them.
+- (b) Super reports Command, Ctrl reports Control, Alt reports Option:
+  faithful, but Super shortcuts conflict with the compositor's.
+- (c) (a) by default, with a configuration key to choose (b).
+
+Recommendation: **(c)**, decided by the owner as AO-1, since it is what
+every user meets first.
+
+**AD-10. Tests without a display.** Most of AppKit (views, drawing,
+layout, controls, the responder chain, text) does not need a window
+system.
+- An **offscreen backend** in `cocoa/`: windows draw into cairo image
+  surfaces; events come from a test script (`QUASAR_APPKIT_SCRIPT`, a
+  file of lines like `click 40 30`, `key cmd+s`, `type hello`,
+  `resize 400 300`, `snapshot name`) read only when that variable is
+  set. Snapshots are written as PNG and compared by a NovaC checker with
+  expected images (exact, or within a stated tolerance where
+  antialiasing makes edges vary). `make test` uses it.
+- The **GTK backend** is tested in the package build's test environment
+  under headless labwc (as `desktop/tests/windows.sh` does), and in the
+  image test in QEMU with screen dumps and both themes.
+- Expected images are Quasar's own, reviewed by eye once when created;
+  they show that output does not change, not that it equals macOS's.
+
+The test script is a test interface of the offscreen backend only; it
+is documented as such and is not a placeholder for anything.
+
+**AD-11. Interface files (nibs).** Applications load their windows and
+menus from compiled `.nib` files. Xcode writes them in a binary format
+of its own ("NIBArchive", category B: undocumented) and, with
+`ibtool`'s older options, as keyed archives (`NSKeyedArchiver`, which
+Quasar reads, F4d). The keys AppKit classes use inside them are not
+documented. Neither format can be produced here without Xcode, and
+reading nibs from distributed applications to learn the format raises
+license questions. Options and the source of test material are owner
+decision AO-3; until then A9 is planned, not started, and applications
+whose `Info.plist` names `NSMainNibFile` stop with an error saying nib
+loading is not available (status 5 at the point of loading, with the
+file's name).
+
+**AD-12. Class layouts and subclassing.** Programs subclass `NSView`,
+`NSWindow`, `NSApplication`, `NSDocument`, controls and cells, and
+override drawing, event and layout methods. As in Foundation, Quasar's
+classes have their own instance layouts (non-fragile instance variables
+make that possible for subclasses), and Quasar's code calls every
+overridable method by message send, never directly, so overrides are
+reached. Each milestone's tests include a guest subclass overriding the
+methods that milestone dispatches.
+
+## 4. Milestones
+
+In order; each ends with code, SDK headers for exactly what it
+implements, tests (including negative ones), the docs updated, a commit
+and a push. Test programs are built with clang and ld64.lld for macOS
+10.13, 11 and 14, with and without chained fixups, at -O0 and -O2,
+under ARC, in a new `tests/appkit/` suite, and run with the offscreen
+backend (AD-10). Each milestone also runs a set of mutants (deliberate
+bugs in its modules) that the tests must catch, and its programs under
+the leak check FOUNDATION.md F1e introduced.
+
+| Milestone | Content | Tests that prove it |
+|---|---|---|
+| A1 Waiting on descriptors | The run loop waits with `poll` on its wake-up descriptor (an `eventfd`) and on registered descriptors, with the timer deadline as the time limit; `CFFileDescriptor` (callbacks, enabling and disabling, invalidation); `CFRunLoopObserver` (all activities, order, repeats, removal); dispatch read and write sources on file descriptors (`DISPATCH_SOURCE_TYPE_READ`, `WRITE`), cancel handlers. | `test_frameworks` and a `tests/foundation` program: a pipe written by another thread wakes the run loop within its timer's deadline; observers called in macOS's documented order around timers and sources; a closed descriptor and an invalid one (refused, not a hang); dispatch sources reading a pipe to its end; the existing run-loop, timer and dispatch tests unchanged; the stability runs over them. |
+| A2 Drawing | AD-2 prototype and decision, then `CGPath` and the drawing state over cairo, loaded per AD-4: paths, strokes, fill rules, clipping, colours and colour spaces, gradients, images (`CGImage`, ImageIO's PNG and JPEG through cairo and libjpeg or gdk-pixbuf), blend modes, shadows, transparency layers; `CGBitmapContextCreateImage`. | Pixel tests: each operation drawn into a bitmap context and compared with an expected image (exact for axis-aligned shapes without antialiasing, within a tolerance otherwise); PNG written and read back equal; JPEG decoded within a tolerance; damaged PNG and JPEG files refused with `NULL`, not crashed on (and in VALIDATION.md's robustness runs); the existing CoreGraphics tests pass unchanged with antialiasing off; cairo missing gives the documented error. |
+| A3 Text | CoreText's subset over Pango, HarfBuzz and fontconfig, with AD-6's name mapping: fonts, descriptors, metrics, lines and runs, framesetters; `NSFont`, `NSFontDescriptor`, `NSParagraphStyle`, the attribute keys; `NSString` and `NSAttributedString` drawing and measuring. | Lines shaped and measured: widths add up, a line drawn covers its measured bounds; wrapping at word boundaries and at a width; combining marks and right-to-left text (Hebrew, Arabic) shaped in order; a font name that does not exist falls back as documented; the system font sizes; text drawn into a bitmap compared with expected images. |
+| A4 Application core (offscreen) | `NSApplication` and `NSApplicationMain` (principal class, delegate, launching notifications, `run`, `stop:`, `terminate:` with `applicationShouldTerminate:`), the responder chain, `NSEvent`, `NSWindow` and `NSView` as §2 lists them, `NSGraphicsContext`, `NSColor`, `NSBezierPath`, `NSImage`, `NSAffineTransform`, `NSScreen`, `NSCursor`, `NSAppearance`; the offscreen backend and its script (AD-10). | Programs subclassing `NSView`: drawing order of subviews, flipped and unflipped views, bounds rotation and scaling, coordinate conversion between views and windows, `setNeedsDisplayInRect:` redrawing only what is dirty, hit testing, mouse down/dragged/up and key events reaching the right responder, `acceptsFirstResponder`, tracking areas' entered and exited events, the run loop modes during event tracking, `terminate:` cancelled and allowed; a window snapshot compared with an expected image; negative: `nextEventMatchingMask:` off the main thread raises as documented, drawing outside `drawRect:` without a focused context logs and does nothing. |
+| A5 The window system | AD-3's GTK backend, loaded per AD-4, with AD-5's event loop and AD-7's coordinates: windows, sizes, scale factors, closing and minimizing, full screen, keyboard (xkbcommon to virtual key codes and characters, dead keys, input methods), pointer and scroll (precise and wheel), cursors, `NSPasteboard` (strings, PNG and TIFF, file URLs) over GDK's clipboard, `NSScreen` from monitors, the appearance from the session's theme (DESKTOP.md DD-6). | Under headless labwc in the package build's tests: a window appears in the compositor's list with its title and app ID, takes keys and clicks sent through the compositor (`wtype`, or a test client), resizes and redraws; text copied by one Quasar program is pasted by another and by a GTK program; a screen dump of the window compared with the offscreen backend's snapshot of the same program; no display (`WAYLAND_DISPLAY` unset) gives the documented error and status, not a crash. |
+| A6 Controls and menus | §2's controls, target and action, the field editor, the key view loop, focus rings, `NSMenu` and `NSMenuItem`, key equivalents, menu validation, context menus, AD-8's in-window menu bar, AD-9's Command mapping. All controls drawn in the QuasarOS look in light and dark. | Each control driven by script: clicks, keys and the space bar toggling buttons, radio groups, sliders by drag and keys, pop-up menus choosing items, text fields editing, selecting, cutting and pasting and ending with Return and Tab; actions sent to the first responder that answers; disabled controls and menu items refusing input; key equivalents found in the menu and in the window; snapshots of every control in both appearances. |
+| A7 Containers, layout and text views | §2's scroll views, tables and outlines, split, tab and stack views, Auto Layout with a solver in NovaC, view and window controllers, `NSTextView` with TextKit 1. | A table of 10,000 rows scrolling and drawing only visible rows, sorting by clicked column, selection by keys and clicks; outline expansion; constraints solved to the expected frames, priorities breaking ties, unsatisfiable sets logged and broken as documented; a text view editing, wrapping, scrolling to the caret, undoing and redoing through the window's undo manager; snapshots. |
+| A8 Panels, sheets and documents | `NSAlert`, sheets, modal sessions, `NSOpenPanel` and `NSSavePanel` (GTK's file dialog; with the offscreen backend, a scripted answer), `NSDocument` and `NSDocumentController` (new, open, save, save as, revert, the dirty state, closing with unsaved changes), frame autosave, `NSWorkspace` (opening files and URLs with the host's handlers through GIO), drag and drop. | A document-based sample: create, edit, save, close with the "save changes" sheet answered each way, reopen and find the content; panels returning chosen paths; modal loops ending with each response; a drag from one view to another delivering the data; `openURL:` of a file handled by the host's handler (checked with a test handler). |
+| A9 Interface files | Planned after owner decision AO-3 (AD-11): nib loading, outlets and actions, `NSMainNibFile`. | Decided with AO-3. |
+| A10 Validation | SDK headers and samples for A1–A8; COMPATIBILITY_REPORT.md and API_COMPATIBILITY_MATRIX.md updated with each class's status and test; an AppKit `.app` in the image test, started from the launcher, driven by keys and clicks through the compositor, checked by screen dumps in both themes; VALIDATION.md's stability and robustness runs over the new programs and image files. | The SDK builds and runs the samples; the image test passes; the report lists every class of §2 as working, partial (with what is missing) or missing, each with its test. |
+
+## 5. Owner decisions
+
+- **AO-1. The Command key** (AD-9): Ctrl as Command by default with a
+  configuration key for Super as Command, or another choice.
+- **AO-2. Fonts in the image** (AD-6): whether to add font packages
+  (for example `fonts-noto-core` and `fonts-noto-mono`) for wider script
+  coverage and closer metrics to the fonts programs ask for. They add
+  size to the image and are not needed to start.
+- **AO-3. Interface files** (AD-11): whether nib loading is pursued, and
+  from which material: keyed-archive nibs written by Quasar's own tool
+  from documented structures only, nibs from applications whose licenses
+  allow study, or none (programs must build their interfaces in code).
+  Until decided, A9 is planned and A10 does not wait for it.
+- **AO-4. A global menu** (AD-8 (b)): whether the desktop gets a global
+  menu applet later.
+- **AO-5. Input methods**: the image has no input-method framework.
+  A5 supports whatever GTK's `GtkIMContext` offers (simple compose and
+  dead keys without one). Adding IBus or Fcitx is a desktop decision.
+
+## 6. Risks and limits
+
+- **Scale.** AppKit is the largest framework programs use: hundreds of
+  classes and thousands of methods. The plan's scope (§2) is the common
+  subset; real applications also call private methods, rely on
+  undocumented ordering of delegate calls and drawing, and link
+  frameworks outside this plan (QuartzCore animations, CoreServices,
+  Security, WebKit). Each milestone's record will list what was left out.
+- **No reference.** Without a Mac, behaviour is checked against Apple's
+  documentation only. Where it is silent (event ordering, exact layout
+  of text, control metrics), Quasar makes a choice and records it, as
+  FOUNDATION.md OW-1 did.
+- **Look and metrics.** Controls are drawn in QuasarOS's look with its
+  own sizes; programs that hard-code macOS control sizes or pixel
+  positions will look wrong, and text measures differently (AD-6).
+- **Wayland limits** (AD-7): window positions, global coordinates,
+  levels and warping cannot all follow macOS.
+- **Performance.** Drawing is in software (cairo image surfaces); large
+  windows redrawn in full every frame would be slow. `setNeedsDisplay`
+  regions are kept and only dirty areas redrawn; GPU drawing is not
+  planned.
+- **Threads.** AppKit and GTK are main-thread-only. Programs that touch
+  views from other threads misbehave on macOS too; Quasar does not make
+  that safe, but checks the common cases (A4's negative tests).
+- **Licensing.** GTK, GLib, cairo, Pango and HarfBuzz are LGPL or MIT
+  and dynamically loaded (AD-4); nothing from them is copied into
+  Quasar. NovaC's own license question (LANGUAGE_DECISIONS.md §2)
+  applies to AppKit as to the rest of Quasar.
+- **Swift, C++ and arm64** remain unsolved and decide more applications
+  than AppKit's completeness does (COMPATIBILITY_REPORT.md §6).
+
+## 7. Progress
+
+Nothing started. Records go here, one per milestone, as in
+FOUNDATION.md §7.
