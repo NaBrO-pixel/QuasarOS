@@ -43,6 +43,7 @@ build/out/sdk/
 │   └── corefoundation.nc foundation.nc coregraphics.nc appkit.nc libsystem.nc
 ├── samples/c/            hello.c wordfreq.c draw.c
 ├── samples/novac/        hello.nc shapes.nc
+├── samples/objc/         zoo.m shelter.m library.m glossary.m tasks.m journal.m workshop.m toolbox.m
 └── share/doc/            SDK.md, FRAMEWORKS.md
 ```
 
@@ -211,6 +212,9 @@ only when built with `-fobjc-arc-exceptions`, as on macOS.
 | `samples/objc/library.m` | Objective-C with Foundation under ARC: an NSMutableArray of objects, counts in an NSMutableDictionary, sorting with a block, literals, for-in, `-description` (`quasar-cc -fobjc-arc library.m -framework Foundation -lobjc`) |
 | `samples/objc/glossary.m` | Objective-C with F1's Foundation classes under ARC: `NSScanner`, character sets for trimming and splitting, `NSCountedSet`, `NSOrderedSet`, an `NSSortDescriptor` comparator that folds case and accents, path methods, `NSError` (`quasar-cc -fobjc-arc -fobjc-exceptions glossary.m -framework Foundation -lobjc`) |
 | `samples/objc/tasks.m` | Objective-C exceptions under ARC: `+raise:format:`, `@throw` of an NSException subclass, `@catch` by class, `@finally`, Foundation's NSRangeException, `@throw;` to an outer handler (`quasar-cc -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions tasks.m -framework Foundation -lobjc`) |
+| `samples/objc/journal.m` | F2–F4: `NSCalendar` and `NSDateComponents`, `NSDateFormatter` and `NSISO8601DateFormatter`, a directory made with `NSURL` and `NSFileManager`, the entries stored as JSON, as a binary property list and as an `NSKeyedArchiver` archive of `NSSecureCoding` objects, an `NSError` for a missing file (`quasar-cc -fobjc-arc journal.m -framework Foundation -lobjc`) |
+| `samples/objc/workshop.m` | F5–F6: key-value coding with collection operators, `NSPredicate`, an `NSOperationQueue` with dependencies, a dispatch group, key-value observing, `NSNotificationCenter`, a repeating `NSTimer` in the run loop, `NSUndoManager` with `prepareWithInvocationTarget:` (`quasar-cc -fobjc-arc workshop.m -framework Foundation -lobjc`) |
+| `samples/objc/toolbox.m` | F7: `NSRegularExpression` with groups and a template, `NSNumberFormatter` (currency, spell-out), `NSByteCountFormatter`, `NSMutableAttributedString` with attributes from matches, `NSTask` running the host's `/usr/bin/sort` through two `NSPipe`s (`quasar-cc -fobjc-arc toolbox.m -framework Foundation -lobjc`) |
 | `samples/objc/zoo.m` | Objective-C: a root class of its own, inheritance, a protocol, a category, a method added with `class_addMethod` and sent with `objc_msgSend` (`quasar-cc zoo.m -lobjc`) |
 
 ## 6. What the SDK found in Quasar

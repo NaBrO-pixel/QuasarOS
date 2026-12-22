@@ -1,0 +1,13 @@
+hours: total 9, longest 3, average 1.8
+long jobs starting with s: sand
+operations ran: sand -> glue -> paint -> varnish -> deliver
+dispatch group total: 9
+  observed done of sand: 0 -> 1
+  observed done of glue: 0 -> 1
+  observed done of paint: 0 -> 1
+  observed done of varnish: 0 -> 1
+  observed done of deliver: 0 -> 1
+done: 5, notifications 5, observed changes 5
+  observed done of deliver: 1 -> 0
+  observed done of varnish: 1 -> 0
+after two undos, open: varnish,deliver; can redo 0

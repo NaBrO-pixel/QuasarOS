@@ -1,0 +1,9 @@
+3 lines matched
+  pear    $ 1250.50   2 KB       (four)
+  apple   $ 99.99     1.5 MB     (five)
+  cherry  $ 12000.00  734 MB     (six)
+template: pear=2048
+apple=1500000
+cherry=734003200
+marked numbers: 8, 34 characters
+sorted by /usr/bin/sort: apple cherry pear (status 0)

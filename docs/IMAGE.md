@@ -183,14 +183,18 @@ The results come back on the second serial port.
   binfmt_misc, and `quasar list` and `quasar open` of a bundle in
   `/usr/local/lib/quasar/Applications`;
 - an Objective-C bundle, `Notes.app` (`tests/image/notes.m`: classes,
-  ARC, blocks, Foundation's collections, a caught NSRangeException),
+  ARC, blocks, Foundation's collections, a caught NSRangeException, a
+  default kept in FD-4's `Preferences`, a repeating timer in the run
+  loop, a file written to and read from `Application Support`),
   built with the packaged SDK: `quasar list` shows it and `quasar open`
   runs it as root, with the expected output and report file; in the
   desktop session (after the Files checks, so that the lists in earlier
   screen dumps are unchanged) it gets a launcher entry, QuasarOS
   Launcher starts it in foot under its app ID, it writes its report,
   owned by the user, to the user's home, and its entry goes when it is
-  removed (docs/OBJC_RUNTIME.md, milestone O7);
+  removed (docs/OBJC_RUNTIME.md, milestone O7); as root, its defaults
+  file and its file are under `~/.local/share/quasar/Library`, and in the
+  session its file belongs to the user (FOUNDATION.md F8);
 - desktop entries: root's user manager is started, the packaged
   `quasar-app-entries` units are active, the entry for the bundle appears
   after it is copied in (the directory is created at that point, so the

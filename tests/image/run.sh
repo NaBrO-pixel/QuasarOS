@@ -63,8 +63,8 @@ cat > "$TD/Hello.app/Contents/Info.plist" <<'EOF'
 </plist>
 EOF
 # Notes.app: an Objective-C program (classes, ARC, blocks, Foundation,
-# exceptions), started from the launcher in the guest
-# (docs/OBJC_RUNTIME.md, milestone O7).
+# exceptions; defaults, a timer and a file in FD-4's library), started from
+# the launcher in the guest (docs/OBJC_RUNTIME.md O7, docs/FOUNDATION.md F8).
 "$S/bin/quasar-cc" -O2 -fobjc-arc -fobjc-exceptions -Wall -Wextra -Werror -o "$TD/notes" "$HERE/notes.m" \
     -framework Foundation -lobjc >"$W/cc-notes.log" 2>&1 \
     || { echo "FAIL: building the Objective-C test program"; cat "$W/cc-notes.log"; exit 1; }

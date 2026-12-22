@@ -1,7 +1,9 @@
 /* The image test's Objective-C bundle (Notes.app, tests/image/run.sh):
  * built with the SDK from the quasar-sdk package and started by the
  * launcher in the guest (tests/image/guest-checks.sh). It uses classes,
- * properties, ARC, blocks, Foundation's collections and exceptions, and
+ * properties, ARC, blocks, Foundation's collections and exceptions,
+ * NSUserDefaults (kept in FD-4's Preferences), a repeating NSTimer in the
+ * run loop and a file in FD-4's library (Application Support), and
  * writes what it found to standard output and to $HOME/notes-report.txt,
  * which the guest checks (the launcher starts it in a terminal, whose
  * screen the checks cannot read). */
@@ -37,8 +39,36 @@ int main(void) {
         } @catch (NSException *e) {
             caught = e.name;
         }
-        NSString *report = [NSString stringWithFormat:@"notes: %@ | caught: %@ | runtime: Quasar Objective-C",
-                                                      [notes componentsJoinedByString:@", "], caught];
+        /* Defaults: the top note, written, synchronized and read back. */
+        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+        [defaults setObject:[notes.firstObject text] forKey:@"TopNote"];
+        [defaults synchronize];
+        NSString *top = [defaults stringForKey:@"TopNote"];
+
+        /* A timer that ticks three times in the run loop. */
+        __block int ticks = 0;
+        NSTimer *timer = [NSTimer scheduledTimerWithTimeInterval:0.02 repeats:YES block:^(NSTimer *t) {
+            if (++ticks == 3) [t invalidate];
+        }];
+        while (timer.valid) [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:1]];
+
+        /* The notes in a file in Application Support. */
+        NSFileManager *fm = [NSFileManager defaultManager];
+        NSURL *support = [[fm URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
+        NSURL *dir = [support URLByAppendingPathComponent:@"Notes"];
+        NSError *error = nil;
+        NSString *lines = @"none";
+        if ([fm createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:&error]) {
+            NSURL *file = [dir URLByAppendingPathComponent:@"notes.txt"];
+            NSString *text = [[notes valueForKey:@"text"] componentsJoinedByString:@"\n"];
+            if ([text writeToURL:file atomically:YES encoding:NSUTF8StringEncoding error:&error]) {
+                NSString *back = [NSString stringWithContentsOfURL:file encoding:NSUTF8StringEncoding error:&error];
+                lines = [NSString stringWithFormat:@"%lu lines", (unsigned long)[back componentsSeparatedByString:@"\n"].count];
+            }
+        }
+
+        NSString *report = [NSString stringWithFormat:@"notes: %@ | caught: %@ | defaults: %@ | timer: %d ticks | library file: %@ | runtime: Quasar Objective-C",
+                                                      [notes componentsJoinedByString:@", "], caught, top, ticks, lines];
         printf("%s\n", report.UTF8String);
         const char *home = getenv("HOME");
         if (home == NULL) return 1;

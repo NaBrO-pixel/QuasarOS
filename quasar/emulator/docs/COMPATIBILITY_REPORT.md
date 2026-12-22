@@ -9,9 +9,10 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
 - **Quasar cannot run macOS applications.** No graphical application,
   Swift program, C++ program or program built by Apple's toolchain has
   been run. Objective-C programs built with clang run when they use
-  their own classes, NSObject, blocks, exceptions and Foundation's basic
-  classes (§2a, OBJC_RUNTIME.md §7.5); AppKit's classes and a window
-  system are not implemented.
+  their own classes, NSObject, blocks, exceptions and the Foundation
+  classes §2b lists as working or partial (§2a, §2b, OBJC_RUNTIME.md
+  §7.5, FOUNDATION.md); AppKit's classes and a window system are not
+  implemented.
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
   or NovaC, built with clang and ld64.lld, either:
   - against Quasar's SDK;
@@ -124,7 +125,8 @@ tests that show it; the programs are built with clang 18 and ld64.lld
 | Forwarding through `-forwardInvocation:` for every kind of argument and return value, NSInvocation, NSMethodSignature | `runtime.sh` (forward) |
 | Exceptions: `@try`, `@catch`, `@finally`, `@throw;`, Foundation's exceptions, across blocks, forwarding and threads | `runtime.sh` (exceptions), SDK sample `tasks.m` |
 | Binaries for macOS 10.13, 11 and 14, with and without chained fixups; classes whose superclass is in another image and grew (non-fragile ivars) | `runtime.sh` (the -10.13, -14 and -chained variants, slide-v1, slide-v2) |
-| An application bundle, `Notes.app`, built with the packaged SDK, installed in the image, listed by `quasar list`, run by `quasar open` and started from QuasarOS Launcher in the desktop session | image test (docs/IMAGE.md §5) |
+| Foundation's other classes (F1–F7): see §2b, class by class | `tests/foundation`, SDK samples `glossary.m`, `journal.m`, `workshop.m`, `toolbox.m` |
+| An application bundle, `Notes.app`, built with the packaged SDK, installed in the image, listed by `quasar list`, run by `quasar open` and started from QuasarOS Launcher in the desktop session; it keeps a default in, and writes a file to, FD-4's library and runs a timer (F8) | image test (docs/IMAGE.md §5) |
 
 **Stopped as on macOS** (exit status 134, macOS's message): an unknown
 selector without Foundation, an exception no `@catch` takes, a weak
@@ -136,7 +138,7 @@ weak-refused).
 
 | Program | Status | Test |
 |---|---|---|
-| uses a Foundation class Quasar does not have (NSDate, NSFileManager, NSURL, ...) | 5, naming the missing symbols | `runtime.sh` (missing-classes) |
+| uses a Foundation class Quasar does not have (the test uses NSXMLDocument and NSUserNotification) | 5, naming the missing symbols | `runtime.sh` (missing-classes) |
 | garbage-collected image | 5 | `runtime.sh` (gc) |
 | Swift | 5 | `runtime.sh` (swift) |
 | superclass that is not an Objective-C class Quasar knows | 5 | `runtime.sh` (fake-base) |
@@ -148,6 +150,85 @@ weak-refused).
 Apple's SDK (not tried: Quasar may not use Apple's SDK). No application
 distributed for macOS has been run.
 
+## 2b. Foundation classes (2026-12-22, FOUNDATION.md F8)
+
+Every class and function group of FOUNDATION.md §2, after milestones
+F1–F7. "Working" means the scope §2 and §4 give for it is implemented
+and tested; "partial" names what is missing (each item is recorded as
+planned in that milestone's record in FOUNDATION.md §7); "missing"
+means not implemented. The tests are `tests/foundation` programs (most
+built five ways: for macOS 10.13, 11 and 14, at -O0, and with chained
+fixups, and checked against one expected output), `test_frameworks`
+for the C layer, and the SDK samples (`tests/sdk`, at -O0 and -O2).
+Output is checked against what the macOS documentation describes, not
+against a Mac (no Mac is available, §7); where Quasar's output is a
+choice, FOUNDATION.md records it (OW-1).
+
+| Class or group | Status | What is missing | Tests |
+|---|---|---|---|
+| `NSSet`, `NSMutableSet`, `NSCountedSet` | working | — | sets, glossary.m |
+| `NSOrderedSet`, `NSMutableOrderedSet` | working | its key-value coding collection forms (see KVC) | sets, glossary.m |
+| `NSIndexSet`, `NSMutableIndexSet` | working | — | sets |
+| `NSCharacterSet`, `NSMutableCharacterSet` | working | — (the description is Quasar's own) | charsets, glossary.m |
+| `NSValue` with `NSRange`, `NSPoint`, `NSSize`, `NSRect` | working | — | misc |
+| `NSError` | working | — | misc, files, journal.m |
+| `NSUUID` | working | — | misc |
+| `NSSortDescriptor` | working | — | misc, kvc, glossary.m |
+| NSString's text, encoding and path methods | working | locale-aware comparison beyond the root locale | text, glossary.m |
+| `NSScanner` | working | — | text, glossary.m |
+| `NSDate` | working | — | dates |
+| `NSTimeZone` | partial | abbreviations other than UTC and GMT, `abbreviationDictionary`, localized names | dates (and the system-zone cases in `tests/foundation/run.sh`) |
+| `NSCalendar`, `NSDateComponents` | partial | calendars other than Gregorian and ISO 8601; CFCalendar's variadic functions | calendar, journal.m |
+| `NSDateInterval`, `NSISO8601DateFormatter` | working | — | calendar, journal.m |
+| `NSLocale` | partial | locale data: every locale has en_US_POSIX's (FD-6); display names (OW-3); `availableLocaleIdentifiers` is en_US_POSIX alone | locale |
+| `NSProcessInfo` | working | — (thermal state is always nominal) | process |
+| `NSURL` | partial | path styles other than POSIX; loading anything but files (networking is not planned, FD-11) | url, journal.m |
+| `NSURLComponents`, `NSURLQueryItem` | working | — | url |
+| `NSFileManager`, `NSDirectoryEnumerator` | working | — (listings are sorted; the creation date is the status-change time) | files, journal.m |
+| `NSFileHandle` | working | — | files, toolbox.m |
+| `NSSearchPathForDirectoriesInDomains`, `URLsForDirectory:inDomains:` (FD-4) | working | — | files; the image test's Notes.app |
+| `NSBundle` | partial | loading code from a bundle | bundle |
+| `NSPropertyListSerialization` | working | the stream methods (there is no `NSStream`) | plist, journal.m |
+| `NSJSONSerialization` | partial | the JSON5 and top-level-dictionary reading options; the stream methods | json, journal.m |
+| `NSUserDefaults` | partial | `setURL:forKey:`, `URLForKey:`, `NSUserDefaultsDidChangeNotification` | defaults; the image test's Notes.app |
+| `NSCoder`, `NSKeyedArchiver`, `NSKeyedUnarchiver` | partial | unkeyed coding, `classForKeyedArchiver`, `awakeAfterUsingCoder:`, delegates, class-name mappings | archive, journal.m |
+| `.strings` files, `NSLocalizedString` | partial | `.stringsdict` plurals | localize |
+| libdispatch (FD-5) | partial | file-descriptor and signal sources, dispatch I/O, dispatch data, `dispatch_block_create` | dispatch, workshop.m |
+| `NSRunLoop`, `NSTimer` | partial | `NSPort`, `NSMachPort` | runloop, workshop.m; the image test's Notes.app |
+| `NSNotificationCenter`, `NSNotification` | partial | `NSNotificationQueue`, `NSDistributedNotificationCenter` | threads, workshop.m |
+| `NSThread`, `NSLock`, `NSRecursiveLock`, `NSCondition`, `NSConditionLock`, `performSelector:` after a delay and on threads | working | — | threads |
+| `NSOperation`, `NSBlockOperation`, `NSOperationQueue` | partial | asynchronous operations; `addBarrierBlock:`, `progress`, `underlyingQueue`; quality of service is kept, not applied | operations, workshop.m |
+| Key-value coding | partial | `mutableArrayValueForKey:` and the other mutable proxies, `validateValue:forKey:error:` | kvc, workshop.m |
+| Key-value observing | partial | changes of collections (they need the mutable proxies), `observationInfo`, automatic notification of structure setters and of bridged CF objects | kvo, workshop.m |
+| `NSPredicate`, `NSComparisonPredicate`, `NSCompoundPredicate`, `NSExpression` | partial | `FUNCTION()`, aggregate functions, `SUBQUERY`, indexing, `expressionWithFormat:`, NSCoding | predicate, regex (MATCHES), workshop.m |
+| `NSUndoManager` | partial | `undoNestedGroup`, `runLoopModes`, discardable actions | undo, workshop.m |
+| `NSRegularExpression`, `NSTextCheckingResult` | partial | look-behind; set operations, scripts and binary properties in classes; `\G`, `\X`, `\N{...}` | regex, toolbox.m |
+| `NSNumberFormatter` | partial | locale data beyond en_US_POSIX; NSDecimalNumber results; plural and accounting currency styles; padding | numfmt, toolbox.m |
+| `NSDateFormatter` | partial | locale data beyond en_US_POSIX; `dateFormatFromTemplate:options:locale:`; relative formatting | datefmt, journal.m |
+| `NSByteCountFormatter` | working | — | numfmt, toolbox.m |
+| `NSAttributedString`, `NSMutableAttributedString` | partial | `mutableString` as a live proxy, NSCoding, HTML and RTF | attr, toolbox.m |
+| `NSTask`, `NSPipe` | partial | process groups and sessions; quality of service is kept, not applied | task, toolbox.m |
+| CFNumberFormatter, CFDateFormatter, CFAttributedString, CFNotificationCenter | missing | the CF types of the formatters, attributed strings and notifications (the Objective-C classes exist) | — (programs using them are refused at load, naming the symbol) |
+
+Not in the plan, so not implemented (FOUNDATION.md §6): networking
+(`NSURLSession`, `NSURLConnection`, `NSStream`), distributed objects,
+XPC, AppleScript, Spotlight, iCloud, `NSXMLDocument`,
+`NSUserNotification`, `NSHost` lookups, `NSPort` messaging.
+
+**Validation of the Foundation programs (F8).**
+- *Stability:* the 26 programs of `tests/foundation`'s main loop (the macOS 11 build of
+  each) and the eight Objective-C SDK samples (-O2) are now in
+  VALIDATION.md's stability runs: each runs `VALIDATE_RUNS` times and
+  every run must equal the first.
+- *Differential:* VALIDATION.md's differential tests compare a Mach-O
+  build with a native Linux build of the same C program. Foundation
+  programs have no native counterpart on Linux (Quasar does not use
+  GNUstep, and no Mac is available), so for them the comparison is
+  between Quasar's builds: the five builds of each program must give the
+  same output, which is also the expected file. This finds differences
+  between deployment targets, optimisation levels and link modes, not
+  differences from macOS.
+
 ## 3. What does not work
 
 **Applications and languages:**
@@ -157,9 +238,11 @@ distributed for macOS has been run.
   exceptions (`@try`, `@catch`, `@finally`) and Foundation's basic
   classes (strings, numbers, collections, data, exceptions, invocations
   and forwarding) work (milestones O2–O6 of OBJC_RUNTIME.md §7), tested
-  on programs built with clang. Programs that use other Foundation classes
-  (`NSURL`, `NSDate`, `NSFileManager` and the rest) are refused at load
-  (status 5, naming the missing symbols).
+  on programs built with clang, and so do the Foundation classes of
+  FOUNDATION.md F1–F7, with the gaps §2b lists. Programs that use a
+  Foundation class or function Quasar does not have (§2b's missing row
+  and FOUNDATION.md §6: networking, `NSXMLDocument` and the rest) are
+  refused at load (status 5, naming the missing symbols).
 - AppKit beyond `NSBeep`, windows, events, drawing to a screen; Metal,
   OpenGL, CoreText, Core Animation, audio and video frameworks.
 - Swift: no runtime. Programs are refused.
@@ -290,8 +373,9 @@ test as working.
   milestones D1–D7 (`../../../docs/DESKTOP.md`). Not done: an installer,
   and publishing.
 - **Before applications can run:**
-  1. the rest of Foundation's classes (the basic ones are done,
-     OBJC_RUNTIME.md §7, O5; exceptions work, O6);
+  1. the planned parts of Foundation (§2b; FOUNDATION.md F1–F8 are
+     done, OBJC_RUNTIME.md O5 and O6 before them), and locale data
+     beyond en_US_POSIX;
   2. AppKit's classes;
   3. thread-local variables;
   4. libc++;

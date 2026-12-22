@@ -12,7 +12,7 @@
 #   differential  tests/validate/programs/*.c built natively for Linux and
 #                 as Mach-O (SDK, -O0 and -O2, both link modes); the output
 #                 and exit status under `quasar run` must equal the native run
-#   stability     the same programs and the threaded, framework and SDK
+#   stability     the same programs and the threaded, framework, Foundation and SDK
 #                 programs run many times; every run must give the first
 #                 run's output and status
 #   robustness    every Mach-O fixture mutated (mutate.nc); `quasar inspect` (plain, --symbols, --objc);
@@ -106,8 +106,20 @@ fi
 
 # ---- stability ------------------------------------------------------------------------
 # repeat NAME COUNT CMD...: COUNT runs must all equal the first. NSLog's
-# date, time and process id are replaced by "<log>".
-norm() { sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:.]+ [^ []+\[[0-9]+:[0-9]+\] /<log> /' "$1" >"$1.n"; }
+# date, time and process id are replaced by "<log>", and addresses of 8
+# or more hexadecimal digits (objects in diagnostics, which move with
+# address-space randomization) by "<addr>". Quasar's notice that it ran
+# the program again with randomization off (system/host.nc: the kernel
+# put something at the commpage's or __PAGEZERO's address) depends on
+# where the kernel placed the first try, so it is dropped and counted.
+relaunched=0
+norm() {
+    if grep -q '^quasar: the .* address is in use; running again with address randomization off$' "$1"; then
+        relaunched=$((relaunched + 1))
+    fi
+    sed -E '/^quasar: the .* address is in use; running again with address randomization off$/d
+        s/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:.]+ [^ []+\[[0-9]+:[0-9]+\] /<log> /; s/0x[0-9a-f]{8,}/<addr>/g' "$1" >"$1.n"
+}
 repeat() {
     name=$1 count=$2
     shift 2
@@ -128,6 +140,9 @@ repeat() {
     done
     ok
 }
+# The Foundation programs of tests/foundation/run.sh (docs/FOUNDATION.md F8).
+FOUNDATION_PROGRAMS="foundation sets charsets misc text dates calendar locale url files plist json archive
+    dispatch runloop threads operations kvc kvo predicate undo regex numfmt datefmt attr task"
 stable=0
 if want stability; then
 for f in cpu-O2-default libc-O2-default stdio-O2-default threads-O2-default cpu-O0-chained libc-O0-chained stdio-O0-chained threads-O0-chained; do
@@ -136,7 +151,10 @@ done
 # Programs from make test, run from their own directories as there.
 for f in run/threads run/threads-chained run/signals run/files run/syscalls run/errors \
     frameworks/cf-collections frameworks/cf-strings frameworks/foundation frameworks/graphics \
-    sdk-test/hello-O2 sdk-test/wordfreq-O2 sdk-test/draw-O2 sdk-test/hello-nc sdk-test/shapes-nc; do
+    sdk-test/hello-O2 sdk-test/wordfreq-O2 sdk-test/draw-O2 sdk-test/hello-nc sdk-test/shapes-nc \
+    sdk-test/zoo-O2 sdk-test/shelter-O2 sdk-test/library-O2 sdk-test/tasks-O2 sdk-test/glossary-O2 \
+    sdk-test/journal-O2 sdk-test/workshop-O2 sdk-test/toolbox-O2 \
+    $(for p in $FOUNDATION_PROGRAMS; do echo "foundation/$p-11"; done); do
     [ -x "$OUT/$f" ] || continue
     cd "$OUT/$(dirname "$f")" || continue
     repeat "$f" "$RUNS" "$Q" run "./$(basename "$f")"
@@ -146,7 +164,10 @@ done
 fi
 if ! want stability; then
     :
-elif [ "$stable" = 1 ]; then section_end stability; else skip stability "no programs were built (run make test first)"; fi
+elif [ "$stable" = 1 ]; then
+    echo "stability: $relaunched runs were started again with address randomization off"
+    section_end stability
+else skip stability "no programs were built (run make test first)"; fi
 
 # ---- robustness -----------------------------------------------------------------------
 # Mach-O fixtures: files starting with a Mach-O or universal magic number.

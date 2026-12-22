@@ -222,6 +222,12 @@ for o in -O0 -O2; do
     expect "tasks.m $o runs" 0 "$E/tasks.txt" -- "$Q" run "./tasks$o"
     builds "glossary.m $o" "$CC" $o -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions -Wall -Wextra -Werror -o "glossary$o" "$S/objc/glossary.m" -framework Foundation -lobjc
     expect "glossary.m $o runs" 0 "$E/glossary.txt" -- "$Q" run "./glossary$o"
+    builds "journal.m $o" "$CC" $o -fobjc-arc -Wall -Wextra -Werror -o "journal$o" "$S/objc/journal.m" -framework Foundation -lobjc
+    expect "journal.m $o runs" 0 "$E/journal.txt" -- "$Q" run "./journal$o"
+    builds "workshop.m $o" "$CC" $o -fobjc-arc -Wall -Wextra -Werror -o "workshop$o" "$S/objc/workshop.m" -framework Foundation -lobjc
+    expect "workshop.m $o runs" 0 "$E/workshop.txt" -- "$Q" run "./workshop$o"
+    builds "toolbox.m $o" "$CC" $o -fobjc-arc -Wall -Wextra -Werror -o "toolbox$o" "$S/objc/toolbox.m" -framework Foundation -lobjc
+    expect "toolbox.m $o runs" 0 "$E/toolbox.txt" -- "$Q" run "./toolbox$o"
 done
 # `quasar deps` agrees with what the linker recorded.
 expect "deps of a sample" 0 "$E/deps-hello.txt" -- "$Q" deps ./hello-O2

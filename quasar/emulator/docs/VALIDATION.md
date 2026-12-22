@@ -133,10 +133,23 @@ unmasked by the guest.
   - the threaded, signal, file and system-call programs from
     `tests/run`;
   - the framework programs;
-  - the SDK samples.
+  - the Foundation programs of `tests/foundation` (since FOUNDATION.md
+    F8; the macOS 11 build of each);
+  - the SDK samples in C, NovaC and (at -O2) Objective-C.
+
+  Foundation programs have no native Linux build to compare with, so
+  the differential tests do not cover them; `tests/foundation` instead
+  checks five builds of each (three deployment targets, -O0, chained
+  fixups) against one expected output.
 
   Every run must give exactly the first run's output and exit status.
-  NSLog's date, time and process id are masked. Thread interleavings
+  NSLog's date, time and process id are masked, and so are addresses
+  (`0x` and 8 or more hexadecimal digits), which Foundation's
+  diagnostics print and address-space randomization moves. Quasar's
+  notice that it ran a program again with randomization off (the
+  kernel had put something where the commpage or `__PAGEZERO` must go)
+  depends on that run's layout; it is removed before comparing and the
+  number of such runs is printed. Thread interleavings
   differ between runs, so a race in Quasar's thread, mutex or signal code
   would show up as a difference or a hang.
 - **Robustness:** every Mach-O file that `make test` built is a fixture:

@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); **F6 done** (F6a key-value coding, F6b key-value observing, F6c predicates, F6d undo; 2026-12-22); **F7a done** (regular expressions, 2026-12-22); **F7b done** (formatters, 2026-12-22); **F7 done** (F7a regular expressions, F7b formatters, F7c attributed strings, F7d tasks and pipes; 2026-12-22); F8 (validation) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); **F6 done** (F6a key-value coding, F6b key-value observing, F6c predicates, F6d undo; 2026-12-22); **F7a done** (regular expressions, 2026-12-22); **F7b done** (formatters, 2026-12-22); **F7 done** (F7a regular expressions, F7b formatters, F7c attributed strings, F7d tasks and pipes; 2026-12-22); **F8 done** (validation, 2026-12-22): **the plan is done**; what each class still lacks is in COMPATIBILITY_REPORT.md §2b and the records below. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -2113,3 +2113,71 @@ formatters write English for every locale (the plan's en_US_POSIX scope);
 NSRegularExpression has no look-behind, as planned, nor set operations
 in classes; the CF counterparts (CFNumberFormatter, CFDateFormatter,
 CFAttributedString) are planned.
+
+**F8, validation (2026-12-22).**
+- SDK samples: three Objective-C samples in `sdk/samples/objc`, built
+  by `tests/sdk/run.sh` at -O0 and -O2 with `-Wall -Wextra -Werror` and
+  run against expected output (12 more SDK checks, 210 in all):
+  - `journal.m` (F2–F4): NSCalendar, NSDateComponents, NSDateFormatter,
+    NSISO8601DateFormatter, a directory made with NSURL and
+    NSFileManager, the same entries as JSON, as a binary property list
+    and as a keyed archive of an `NSSecureCoding` class, and NSError for
+    a missing file;
+  - `workshop.m` (F5, F6): collection operators, NSPredicate, an
+    NSOperationQueue with a chain of dependencies, a dispatch group,
+    KVO, a block observer of NSNotificationCenter, a repeating NSTimer
+    in the run loop, NSUndoManager;
+  - `toolbox.m` (F7): NSRegularExpression with groups and a template,
+    NSNumberFormatter (currency, spell-out), NSByteCountFormatter,
+    NSMutableAttributedString, NSTask running the host's `sort` through
+    two NSPipes.
+
+  F1's sample is `glossary.m` (F1e). SDK.md lists all eight Objective-C
+  samples. The headers for F1–F7 were added with each milestone.
+- Image test: `tests/image/notes.m` (Notes.app) also keeps a default
+  with NSUserDefaults, runs a repeating NSTimer three times in the run
+  loop, and writes and reads back a file in `Application Support` found
+  through `URLsForDirectory:inDomains:`. `guest-checks.sh` checks the
+  longer report, that the defaults file and the file are in FD-4's
+  library (`~/.local/share/quasar/Library`), and, in the desktop
+  session, that the file belongs to the user. One run of
+  `build-in-chroot.sh` and `image-in-chroot.sh`: package tests 128,
+  repository tests 29, refusal tests 7; the image 3330 MiB, 433
+  packages, two builds identical (SOURCE_DATE_EPOCH=1797906347,
+  SHA-256 750652ce...f572ce); boot 1 164 checks, boot 2 168, host side
+  49, none failed. The screen dump of the launcher-started Notes shows
+  the report.
+- Validation (VALIDATION.md §5): the stability runs now include the 26
+  Foundation programs of `tests/foundation`'s main loop (macOS 11
+  builds) and the eight Objective-C samples (-O2). The first run found
+  two things in the harness, not in Quasar: Foundation's diagnostics
+  print object addresses, which move with address-space randomization
+  (4 programs differed), and one run of `hello` printed Quasar's notice
+  that it started the program again with randomization off (the
+  kernel had placed something at a fixed address Quasar needs; the
+  relaunch is tested in `tests/run`). Addresses are now masked, and the
+  notice is removed and counted. Result: 49 programs × 25 runs, 0
+  failed (0 relaunches in that run).
+- The differential tests compare a Mach-O build with a native Linux
+  build of the same C program; Foundation programs have no native Linux
+  counterpart (no GNUstep, no Mac), so they are not in that section.
+  Their cross-check is the five builds per program against one expected
+  output in `tests/foundation`. VALIDATION.md and the report say so.
+- COMPATIBILITY_REPORT.md §2b: every class and group of §2 with its
+  status (20 rows working, 22 partial with what is missing, one row of
+  missing CF types) and its tests; §2a, §3 and §6 updated (§2a's
+  refused-at-load row named NSDate and NSURL, which now exist).
+  API_COMPATIBILITY_MATRIX.md points to §2b and lists the samples.
+- Full `make test`: test_frameworks 468, cli 92, objc 246, foundation
+  437, sdk 210, the rest unchanged; none failed.
+- Not done: no Foundation program was compared with macOS (no Mac);
+  the robustness and memcheck sections were not run again (F8 adds no
+  parser; F4's plist and JSON checks are unchanged).
+
+**Foundation plan, closed (2026-12-22).** F1–F8 are done. The plan's
+checks for F8 (§4): the SDK builds and runs the samples (`tests/sdk`);
+the image test passes; the report lists every class of §2 as working,
+partial (with what is missing) or missing, each with its test
+(COMPATIBILITY_REPORT.md §2b). Quasar still runs no general macOS
+application: AppKit's classes, a window system, libc++ and arm64 remain
+(COMPATIBILITY_REPORT.md §6).
