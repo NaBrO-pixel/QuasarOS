@@ -58,6 +58,7 @@
 #include <Foundation/NSPredicate.h>
 #include <Foundation/NSComparisonPredicate.h>
 #include <Foundation/NSCompoundPredicate.h>
+#include <Foundation/NSUndoManager.h>
 typedef NSString *QuasarNSStringRef;
 typedef NSArray *QuasarNSArrayRef;
 #else
@@ -152,6 +153,16 @@ extern const CFStringRef NSKeyValueChangeNewKey;
 extern const CFStringRef NSKeyValueChangeOldKey;
 extern const CFStringRef NSKeyValueChangeIndexesKey;
 extern const CFStringRef NSKeyValueChangeNotificationIsPriorKey;
+/* NSUndoManager's notification names (NSUndoManager.h declares them for
+ * Objective-C). */
+extern const CFStringRef NSUndoManagerCheckpointNotification;
+extern const CFStringRef NSUndoManagerWillUndoChangeNotification;
+extern const CFStringRef NSUndoManagerWillRedoChangeNotification;
+extern const CFStringRef NSUndoManagerDidUndoChangeNotification;
+extern const CFStringRef NSUndoManagerDidRedoChangeNotification;
+extern const CFStringRef NSUndoManagerDidOpenUndoGroupNotification;
+extern const CFStringRef NSUndoManagerWillCloseUndoGroupNotification;
+extern const CFStringRef NSUndoManagerDidCloseUndoGroupNotification;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);

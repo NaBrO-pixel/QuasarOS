@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); F6 (key-value coding and observing, predicates, undo) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); **F6 done** (F6a key-value coding, F6b key-value observing, F6c predicates, F6d undo; 2026-12-22); F7 (formatters, regular expressions, attributed strings, tasks) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -1821,3 +1821,66 @@ exist yet; `CFNotificationCenter` is planned.
   Equivalent: `LIKE` trying a star's match at the end of the string
   (the rest of the pattern, with no star, cannot match nothing).
 - Counts: Foundation 218 symbols (1,145 in all).
+
+**F6d, undo (2026-12-22).**
+
+- `objc/fundo.nc`: NSUndoManager as the module comment says. Actions
+  (private `_QuasarUndoAction` objects: a selector with its object, an
+  invocation with its arguments retained and its target cleared, or a
+  copied block) go into groups (private `_QuasarUndoGroup`: items and an
+  action name); the open groups are a stack, outermost first; a closed
+  outermost group goes onto the undo stack, or onto the redo stack while
+  undoing. `prepareWithInvocationTarget:` stores the target and returns
+  the manager, whose `methodSignatureForSelector:` and
+  `forwardInvocation:` then ask the target and record the invocation
+  (with no target prepared they are NSObject's: an unknown message
+  raises `NSInvalidArgumentException`). Grouping by event uses a
+  `CFRunLoopObserver` (before waiting, exit) in the common modes of the
+  run loop current when the first automatic group opens. `undo` with
+  more than one group open, `redo` with a group open, `undo`/`redo`
+  while undoing or redoing, an unmatched `endUndoGrouping` or
+  `enableUndoRegistration`, and a registration with no group open and
+  `groupsByEvent` off raise `NSInternalInconsistencyException`.
+  `setActionName:` names the outermost open group (else the top of the
+  undo stack); the group made while undoing starts with the undone
+  group's name, and a name set during the undo replaces it.
+  Notifications: checkpoint (opening and closing a group outside undo
+  and redo, `canRedo`), will/did undo and redo, did open, will close and
+  did close (for groups opened by `beginUndoGrouping` or a
+  registration, not the groups undo and redo open for themselves).
+- The eight notification names are exported. Header
+  `Foundation/NSUndoManager.h`.
+- Planned: `undoNestedGroup`, `runLoopModes`, discardable actions,
+  localized menu titles.
+- Tests: `tests/foundation` `undo.m` for the five builds (selector,
+  invocation and block actions; undo, redo, undo again; groups undone
+  last first; a new change clearing redo; nested groups; empty groups
+  dropped; the redo name; levels of undo; disabling twice; removing one
+  target's actions, also inside a nested group; grouping by run loop
+  pass; the notification sequence; menu titles; seven refusals; targets
+  not retained); `test_frameworks` checks the class and a notification
+  name.
+- Mutants: 16, all caught: actions performed in order instead of
+  reversed, undo groups going onto the undo stack, redo not cleared,
+  empty groups kept, nested undo accepted, the automatic group not
+  closed by undo, levels off by one, registration while disabled,
+  unmatched enable accepted, nested groups not stripped, the run loop
+  observer, the redo name, an empty name in titles, invocations run
+  without their target, `canUndo` ignoring the open group, the
+  `canRedo` checkpoint. Two (nested stripping, the redo name) survived
+  the first run and are caught by checks added for them. The mutant
+  that kept undo groups on the undo stack loops until memory runs out
+  (status 137).
+- Counts: Foundation 228 symbols (1,155 in all).
+
+**F6, closed (2026-12-22).** The plan's checks for F6 (§4): the
+documented accessor search order, method by method (`kvc.m`); KVO of a
+property changed by its setter, by `setValue:forKey:` and by a key path,
+with `class` still returning the original class (`kvo.m`); predicate
+parsing of the documented forms and refusal of malformed formats with
+`NSInvalidArgumentException` (`predicate.m`, 22 malformed formats);
+filtering arrays, sets and ordered sets; undo groups, redo and
+`prepareWithInvocationTarget:` (`undo.m`). Differences from the plan:
+KVO sends only setting changes (the collection mutation kinds wait for
+mutable proxies); `MATCHES` waits for F7's regular expressions;
+`NSUndoManager`'s nested undo and discardable actions are planned.

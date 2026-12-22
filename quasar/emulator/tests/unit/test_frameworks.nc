@@ -43,7 +43,7 @@ import emulator.tests.support.check;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 416, "CoreFoundation: 416 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 218, "Foundation: 218 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 228, "Foundation: 228 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -1862,6 +1862,7 @@ void test_runloop() {
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSUndefinedKeyException").is_some(), "kvc: NSUndefinedKeyException");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSKeyValueChangeNewKey").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_NSKeyValueChangeNotificationIsPriorKey").is_some(), "kvo: the change keys");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSPredicate").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSExpression").is_some(), "predicate: the classes");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSUndoManager").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_NSUndoManagerDidUndoChangeNotification").is_some(), "undo: the class and a notification name");
     object.release(m);
     object.release(m2);
 }

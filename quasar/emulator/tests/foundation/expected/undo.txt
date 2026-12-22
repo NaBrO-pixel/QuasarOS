@@ -1,0 +1,36 @@
+defaults: groupsByEvent 1, levels 0, level 0, canUndo 0, canRedo 0, enabled 1, titles "Undo" "Redo"
+after a change: title One, level 1, canUndo 1, undo name Title, menu Undo Title
+undone: title "", level 0, canUndo 0, canRedo 1, redo name Title, menu Redo Title
+redone: title One, canUndo 1, canRedo 0, undo name Title
+undone again: title ""
+grouped: title B count 2, level 0, undo name Edits
+group undone: title "" count 0; log 1 by user, 2 by user, 1 by undo, 0 by undo
+group redone: title B count 2; redo name "", undo name Title
+a new change clears redo: canRedo 0
+redo name: Count, menu Redo Count
+nested: level 2
+undo with nested groups open: NSInternalInconsistencyException
+nested undone: count 0; log 10 by outer, 11 by inner, 12 by outer, 11 by undo, 10 by undo, 0 by undo
+an empty group: canUndo 0
+handler: target is d 1, undoing 1
+block undone: 5, canRedo 1
+block redone: 6
+levels 2: 2 undos, count 102
+disabled twice, enabled once: enabled 0, canUndo 0
+enabled: 1
+an unmatched enable: NSInternalInconsistencyException
+other's actions removed: d "Hidden", other o2, canUndo 0
+inside a nested group too: canUndo 0
+after a run loop pass: level 0
+one pass undone: loop1
+the other: "Hidden"
+registration with no group and groupsByEvent off: NSInternalInconsistencyException
+notifications: Checkpoint DidOpenUndoGroup Checkpoint WillCloseUndoGroup DidCloseUndoGroup WillUndoChange DidUndoChange WillRedoChange DidRedoChange Checkpoint (canRedo 0)
+titles: Undo Typing, Redo Typing, Undo
+an unmatched end: NSInternalInconsistencyException
+redo with a group open: NSInternalInconsistencyException
+a NULL selector: NSInvalidArgumentException
+an unknown message with no target prepared: NSInvalidArgumentException
+undo with nothing to undo: level 0, canUndo 0
+an unretained target freed: 1
+freed: 3

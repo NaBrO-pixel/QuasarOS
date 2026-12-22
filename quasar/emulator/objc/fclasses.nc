@@ -50,6 +50,7 @@ import emulator.objc.foperation;
 import emulator.objc.fkvc;
 import emulator.objc.fkvo;
 import emulator.objc.fpredicate;
+import emulator.objc.fundo;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -118,6 +119,7 @@ public void init() {
     fkvc.install();
     fkvo.install();
     fpredicate.install(fvarargs.entry(fvarargs.PREDICATE_WITH_FORMAT));
+    fundo.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -141,7 +143,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 67;
+constexpr u32 NCLASSES = 68;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -210,7 +212,8 @@ u32 class_id(u32 i) {
         case 63: return fbase.NSPREDICATE;
         case 64: return fbase.NSCOMPARISONPREDICATE;
         case 65: return fbase.NSCOMPOUNDPREDICATE;
-        default: return fbase.NSEXPRESSION;
+        case 66: return fbase.NSEXPRESSION;
+        default: return fbase.NSUNDOMANAGER;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -281,7 +284,8 @@ str<'static> class_symbol(u32 i) {
         case 63: return "_OBJC_CLASS_$_NSPredicate";
         case 64: return "_OBJC_CLASS_$_NSComparisonPredicate";
         case 65: return "_OBJC_CLASS_$_NSCompoundPredicate";
-        default: return "_OBJC_CLASS_$_NSExpression";
+        case 66: return "_OBJC_CLASS_$_NSExpression";
+        default: return "_OBJC_CLASS_$_NSUndoManager";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -352,7 +356,8 @@ str<'static> meta_symbol(u32 i) {
         case 63: return "_OBJC_METACLASS_$_NSPredicate";
         case 64: return "_OBJC_METACLASS_$_NSComparisonPredicate";
         case 65: return "_OBJC_METACLASS_$_NSCompoundPredicate";
-        default: return "_OBJC_METACLASS_$_NSExpression";
+        case 66: return "_OBJC_METACLASS_$_NSExpression";
+        default: return "_OBJC_METACLASS_$_NSUndoManager";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -368,8 +373,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 141;
-constexpr u32 EHTYPE = 140;
+public constexpr u32 COUNT = 143;
+constexpr u32 EHTYPE = 142;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.
