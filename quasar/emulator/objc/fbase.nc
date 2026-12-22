@@ -114,7 +114,10 @@ public constexpr u32 NSEXPRESSION = 81;
 public constexpr u32 NSUNDOMANAGER = 82;
 public constexpr u32 NSREGULAREXPRESSION = 83;
 public constexpr u32 NSTEXTCHECKINGRESULT = 84;
-public constexpr u32 COUNT = 85;
+public constexpr u32 NSNUMBERFORMATTER = 85;
+public constexpr u32 NSBYTECOUNTFORMATTER = 86;
+public constexpr u32 NSDATEFORMATTER = 87;
+public constexpr u32 COUNT = 88;
 
 static u64[COUNT] CLASSES = {};
 

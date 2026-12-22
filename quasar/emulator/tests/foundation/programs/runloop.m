@@ -236,11 +236,16 @@ int main(void) {
     r = CFRunLoopRunInMode(kCFRunLoopDefaultMode, 10.0, false);
     printf("stopped before running: %s, nothing run %d\n", result(r), queued_ran == 0);
 
-    /* The main queue runs in the main run loop, in order. */
+    /* The main queue runs in the main run loop, in order. The blocks are
+     * queued from another thread through a serial queue, so the order in
+     * which they reach the main queue is fixed (queuing them from the
+     * global queue after staggered sleeps made the order depend on when
+     * its workers started). */
     __block int main_order = 0, main_bad = 0, main_thread = 1;
+    dispatch_queue_t feeder = dispatch_queue_create("feeder", DISPATCH_QUEUE_SERIAL);
     for (int i = 0; i < 10; i++) {
-        dispatch_async(dispatch_get_global_queue(0, 0), ^{
-            usleep(1000 * (unsigned)i);
+        dispatch_async(feeder, ^{
+            usleep(500);
             dispatch_async(dispatch_get_main_queue(), ^{
                 if (main_order != i) main_bad++;
                 if (!pthread_main_np()) main_thread = 0;

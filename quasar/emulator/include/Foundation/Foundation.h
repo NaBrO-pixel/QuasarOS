@@ -37,6 +37,9 @@
 #include <Foundation/NSDateInterval.h>
 #include <Foundation/NSFormatter.h>
 #include <Foundation/NSISO8601DateFormatter.h>
+#include <Foundation/NSNumberFormatter.h>
+#include <Foundation/NSByteCountFormatter.h>
+#include <Foundation/NSDateFormatter.h>
 #include <Foundation/NSLocale.h>
 #include <Foundation/NSProcessInfo.h>
 #include <Foundation/NSURL.h>

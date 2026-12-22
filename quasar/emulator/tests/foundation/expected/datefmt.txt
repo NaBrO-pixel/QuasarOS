@@ -1,0 +1,133 @@
+fields:
+  G GGGG GGGGG                       GMT                  AD Anno Domini A
+  y yy yyy yyyy yyyyy                GMT                  2024 24 2024 2024 02024
+  Y YY YYYY u                        GMT                  2024 24 2024 2024
+  Q QQ QQQ QQQQ QQQQQ q              GMT                  1 01 Q1 1st quarter 1 1
+  M MM MMM MMMM MMMMM                GMT                  2 02 Feb February F
+  L LL LLL LLLL                      GMT                  2 02 Feb February
+  w ww W                             GMT                  9 09 5
+  d dd D DDD F                       GMT                  29 29 60 060 5
+  E EE EEE EEEE EEEEE EEEEEE         GMT                  Thu Thu Thu Thursday T Th
+  e ee eee eeee c ccc                GMT                  5 05 Thu Thursday 5 Thu
+  a aaaaa                            GMT                  PM p
+  h hh H HH K KK k kk                GMT                  1 01 13 13 1 01 13 13
+  m mm s ss                          GMT                  5 05 9 09
+  S SS SSS SSSSSS SSSSSSSSSS         GMT                  1 12 123 123000 1230000000
+  A                                  GMT                  47109123
+  V VV                               GMT                  GMT GMT
+  h hh K k kk H a                    GMT                  12 12 0 24 24 0 AM
+  h hh K k kk H a                    GMT                  12 12 0 12 12 12 PM
+zones:
+  z zzzz                             GMT                  GMT GMT
+  Z ZZZZ ZZZZZ                       GMT                  +0000 GMT Z
+  O OOOO                             GMT                  GMT GMT
+  X XX XXX XXXX XXXXX                GMT                  Z Z Z Z Z
+  x xx xxx                           GMT                  +00 +0000 +00:00
+  v vvvv VV                          GMT                  GMT GMT GMT
+  z zzzz                             America/New_York     EST GMT-05:00
+  Z ZZZZ ZZZZZ                       America/New_York     -0500 GMT-05:00 -05:00
+  O OOOO                             America/New_York     GMT-5 GMT-05:00
+  X XX XXX XXXX XXXXX                America/New_York     -05 -0500 -05:00 -0500 -05:00
+  x xx xxx                           America/New_York     -05 -0500 -05:00
+  v vvvv VV                          America/New_York     EST GMT-05:00 America/New_York
+  z zzzz                             Asia/Kolkata         IST GMT+05:30
+  Z ZZZZ ZZZZZ                       Asia/Kolkata         +0530 GMT+05:30 +05:30
+  O OOOO                             Asia/Kolkata         GMT+5:30 GMT+05:30
+  X XX XXX XXXX XXXXX                Asia/Kolkata         +0530 +0530 +05:30 +0530 +05:30
+  x xx xxx                           Asia/Kolkata         +0530 +0530 +05:30
+  v vvvv VV                          Asia/Kolkata         IST GMT+05:30 Asia/Kolkata
+  z zzzz                             Australia/Adelaide   ACDT GMT+10:30
+  Z ZZZZ ZZZZZ                       Australia/Adelaide   +1030 GMT+10:30 +10:30
+  O OOOO                             Australia/Adelaide   GMT+10:30 GMT+10:30
+  X XX XXX XXXX XXXXX                Australia/Adelaide   +1030 +1030 +10:30 +1030 +10:30
+  x xx xxx                           Australia/Adelaide   +1030 +1030 +10:30
+  v vvvv VV                          Australia/Adelaide   ACDT GMT+10:30 Australia/Adelaide
+  z Z                                America/New_York     EDT -0400
+week years and eras:
+  YYYY-'W'ww-e yyyy-MM-dd EEE        GMT                  2009-W01-2 2008-12-29 Mon
+  ISO weeks: 2009-W01-1
+  G y-MM-dd u                        GMT                  BC 44-03-15 -43
+literals:
+  'o''clock' h 'at' '' yyyy          GMT                  o'clock 1 at ' 2024
+  yyyy.MM.dd 'T' HH:mm:ss            GMT                  2024.02.29 T 13:05:09
+  bBjJ                               GMT                  bBjJ
+  été yyyy 😀                    GMT                  été 2024 😀
+styles:
+  none   none                                    
+  none   short  h:mm a                           5:05 AM
+  none   medium h:mm:ss a                        5:05:09 AM
+  none   long   h:mm:ss a z                      5:05:09 AM PST
+  none   full   h:mm:ss a zzzz                   5:05:09 AM GMT-08:00
+  short  none   M/d/yy                           2/29/24
+  short  medium M/d/yy, h:mm:ss a                2/29/24, 5:05:09 AM
+  short  full   M/d/yy, h:mm:ss a zzzz           2/29/24, 5:05:09 AM GMT-08:00
+  medium none   MMM d, y                         Feb 29, 2024
+  medium short  MMM d, y, h:mm a                 Feb 29, 2024, 5:05 AM
+  medium medium MMM d, y, h:mm:ss a              Feb 29, 2024, 5:05:09 AM
+  medium long   MMM d, y, h:mm:ss a z            Feb 29, 2024, 5:05:09 AM PST
+  medium full   MMM d, y, h:mm:ss a zzzz         Feb 29, 2024, 5:05:09 AM GMT-08:00
+  long   none   MMMM d, y                        February 29, 2024
+  long   medium MMMM d, y 'at' h:mm:ss a         February 29, 2024 at 5:05:09 AM
+  long   full   MMMM d, y 'at' h:mm:ss a zzzz    February 29, 2024 at 5:05:09 AM GMT-08:00
+  full   none   EEEE, MMMM d, y                  Thursday, February 29, 2024
+  full   short  EEEE, MMMM d, y 'at' h:mm a      Thursday, February 29, 2024 at 5:05 AM
+  full   medium EEEE, MMMM d, y 'at' h:mm:ss a   Thursday, February 29, 2024 at 5:05:09 AM
+  full   long   EEEE, MMMM d, y 'at' h:mm:ss a z Thursday, February 29, 2024 at 5:05:09 AM PST
+  full   full   EEEE, MMMM d, y 'at' h:mm:ss a zzzz Thursday, February 29, 2024 at 5:05:09 AM GMT-08:00
+  format after style: 2024 (styles 1 0)
+  no format: "" ""
+  class method: Feb 29, 2024
+  symbols: 5:05 am
+  months January,February,March,April,May,June,July,August,September,October,November,December, JFMAMJJASOND; weekdays Sun,Mon,Tue,Wed,Thu,Fri,Sat, Sunday; eras Before Christ,Anno Domini; quarters Q1,Q2,Q3,Q4
+  defaults: lenient 0, behavior 1040, relative 0, zone default 1, calendar gregorian
+reading:
+  yyyy-MM-dd HH:mm:ss            "2024-02-29 13:05:09" -> 730904709.000
+  yyyy-MM-dd HH:mm:ss            "2024-2-9 1:5:9" -> 729133509.000
+  yyyy-MM-dd HH:mm:ss            "2023-02-29 00:00:00" -> nil
+  yyyy-MM-dd HH:mm:ss            "2024-13-01 00:00:00" -> nil
+  yyyy-MM-dd HH:mm:ss            "2024-01-01 24:00:00" -> nil
+  yyyy-MM-dd HH:mm:ss            "2024-01-01 00:00:00 " -> nil
+  yyyy-MM-dd HH:mm:ss            "2024-01-01" -> nil
+  yyyy-MM-dd HH:mm:ss            "x2024-01-01 00:00:00" -> nil
+  yyyy-MM-dd HH:mm:ss            "0001-01-01 00:00:00" -> -63114076800.000
+  yyyyMMddHHmmss                 "20240229130509" -> 730904709.000
+  yyyyMMdd                       "2024022" -> 728524800.000
+  yyMMdd                         "490101" -> 1514764800.000
+  yyMMdd                         "500101" -> -1609459200.000
+  dd/MM/yy                       "31/12/99" -> -31708800.000
+  MMM d, yyyy                    "feb 29, 2024" -> 730857600.000
+  MMMM d, yyyy                   "February 29, 2024" -> 730857600.000
+  MMMM d, yyyy                   "Febr 29, 2024" -> nil
+  EEE, d MMM yyyy HH:mm:ss Z     "Thu, 29 Feb 2024 13:05:09 +0000" -> 730904709.000
+  EEE, d MMM yyyy HH:mm:ss Z     "Thu, 29 Feb 2024 08:05:09 -0500" -> 730904709.000
+  yyyy-MM-dd'T'HH:mm:ssXXX       "2024-02-29T18:35:09+05:30" -> 730904709.000
+  yyyy-MM-dd'T'HH:mm:ssXXX       "2024-02-29T13:05:09Z" -> 730904709.000
+  yyyy-MM-dd'T'HH:mm:ss.SSSZZZZZ "2024-02-29T13:05:09.123Z" -> 730904709.123
+  yyyy-MM-dd HH:mm zzzz          "2024-02-29 05:05 GMT-08:00" -> 730904700.000
+  yyyy-MM-dd HH:mm z             "2024-02-29 08:05 EST" -> 730904700.000
+  yyyy-MM-dd HH:mm z             "2024-07-01 08:05 EDT" -> 741528300.000
+  yyyy-MM-dd HH:mm               "2024-02-29 08:05" -> 730904700.000
+  yyyy-MM-dd HH:mm               "2024-03-10 02:30" -> 731748600.000
+  h:mm a                         "1:05 PM" -> -31575300.000
+  h:mm a                         "12:05 am" -> -31622100.000
+  h:mm a                         "13:05 PM" -> nil
+  HH:mm                          "13:05" -> -31575300.000
+  G yyyy-MM-dd                   "BC 0044-03-15" -> -64496304000.000
+  yyyy-DDD                       "2024-060" -> 730857600.000
+  YYYY-'W'ww-e                   "2009-W01-2" -> 252201600.000
+  yyyy-MM-dd                     "" -> nil
+  yyyy-MM-dd HH:mm               "2024-02-30 10:00" -> 730980000.000
+  yyyy-MM-dd HH:mm               "  2024-02-29   10:00  " -> 730893600.000
+  yyyy-MM-dd HH:mm               "2024-01-01 25:00" -> 725850000.000
+  HH:mm                          "07:30" -> 730884609.123
+  yy                             "00" -> 3124137600.000
+  yy                             "99" -> 3092601600.000
+  two-digit start: -1609459200
+  getObjectValue: 0 nil has an error
+  getObjectValue: 1 10
+  round trip: same same same same
+refusals:
+  nil date: nil, object value string: nil, nil string: nil
+  date style 9: NSInvalidArgumentException
+  a string as a date: NSInvalidArgumentException
+  ISO 8601 calendar: NSInvalidArgumentException

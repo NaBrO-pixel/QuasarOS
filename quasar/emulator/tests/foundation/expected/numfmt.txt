@@ -1,0 +1,198 @@
+none:
+  0                        -> 0
+  1                        -> 1
+  -1                       -> -1
+  1234567                  -> 1234567
+  -9876.54321              -> -9877
+  0.5                      -> 0
+  2.675                    -> 3
+  1e-07                    -> 0
+  123456789012345678       -> 123456789012345678
+  inf                      -> INF
+  -inf                     -> -INF
+  nan                      -> NaN
+decimal:
+  0                        -> 0
+  1                        -> 1
+  -1                       -> -1
+  1234567                  -> 1234567
+  -9876.54321              -> -9876.54321
+  0.5                      -> 0.5
+  2.675                    -> 2.675
+  1e-07                    -> 0
+  123456789012345678       -> 123456789012345678
+  inf                      -> INF
+  -inf                     -> -INF
+  nan                      -> NaN
+currency:
+  0                        -> $ 0.00
+  1                        -> $ 1.00
+  -1                       -> -$ 1.00
+  1234567                  -> $ 1234567.00
+  -9876.54321              -> -$ 9876.54
+  0.5                      -> $ 0.50
+  2.675                    -> $ 2.68
+  1e-07                    -> $ 0.00
+  123456789012345678       -> $ 123456789012345678.00
+  inf                      -> INF
+  -inf                     -> -INF
+  nan                      -> NaN
+ISO currency:
+  12.5                     -> USD 12.50
+  -3                       -> -USD 3.00
+percent:
+  0                        -> 0%
+  0.25                     -> 25%
+  1.5                      -> 150%
+  -0.123                   -> -12%
+scientific:
+  0                        -> 0.000000E+000
+  1                        -> 1.000000E+000
+  12345                    -> 1.234500E+004
+  0.00012                  -> 1.200000E-004
+  -6.02214076e+23          -> -6.022141E+023
+  9.9999999                -> 1.000000E+001
+spell-out:
+  0                        -> zero
+  7                        -> seven
+  13                       -> thirteen
+  42                       -> forty-two
+  100                      -> one hundred
+  101                      -> one hundred one
+  1999                     -> one thousand nine hundred ninety-nine
+  1000000                  -> one million
+  -15                      -> minus fifteen
+  2.5                      -> two point five
+  1234567890123            -> one trillion two hundred thirty-four billion five hundred sixty-seven million eight hundred ninety thousand one hundred twenty-three
+ordinal:
+  1                        -> 1st
+  2                        -> 2nd
+  3                        -> 3rd
+  4                        -> 4th
+  11                       -> 11th
+  12                       -> 12th
+  13                       -> 13th
+  21                       -> 21st
+  22                       -> 22nd
+  101                      -> 101st
+  111                      -> 111th
+  1000                     -> 1000th
+negative zero:
+  -0                       -> -0
+  0                        -> 0
+decimal defaults: min int 1, max frac 6, grouping 0 size 3, rounding 4
+decimal format: 0.###### / -0.######
+fraction digits 2..2:
+  1                        -> 1.00
+  1.005                    -> 1.00
+  1.015                    -> 1.02
+  1.025                    -> 1.02
+  -0.001                   -> -0.00
+  0.125                    -> 0.12
+  0.135                    -> 0.14
+rounding modes, 0 fraction digits:
+  ceiling    3 4 -2 3 3 -2 2
+  floor      2 3 -3 2 2 -3 2
+  down       2 3 -2 2 2 -2 2
+  up         3 4 -3 3 3 -3 2
+  half-even  2 4 -2 2 3 -3 2
+  half-down  2 3 -2 2 3 -3 2
+  half-up    3 4 -3 2 3 -3 2
+significant digits:
+  1                        -> 1.00
+  12345                    -> 12340
+  0.000123456              -> 0.0001235
+  9.9996                   -> 10.0
+  1.5                      -> 1.50
+patterns:
+  #,##0.00                     [1,234,567.89] [-0.50] [7.00]
+  0000                         [1234568] [-0000] [0007]
+  #,##,##0                     [12,34,568] [-0] [7]
+  '#'#                         [#1234568] [-#] [#7]
+  #.##%                        [123456789.1%] [-50%] [700%]
+  0.0‰                       [1234567891.0‰] [-500.0‰] [7000.0‰]
+  ¤#,##0.00;(¤#,##0.00)      [$1,234,567.89] [($0.50)] [$7.00]
+  00.###E0                     [12.346E5] [-50E-2] [70E-1]
+  ##0.##E+00                   [1.23E+06] [-500E-03] [7E+00]
+  'it''s' 0                    [it's 1234568] [-it's 0] [it's 7]
+symbols:
+  1234567.25               -> 1234567,25
+  "1.234.567,25" -> nil
+  "1234567,25" -> 1234567.25 (double)
+  0                        -> zip
+  nan                      -> not a number
+  nil -> nil, for object value nil -> nil, for a string -> nil
+  -5                       -> −5
+  5                        -> +5
+  EUR: € € 1234.50
+  GBP: £ £ 1234.50
+  JPY: ¥ ¥ 1234
+  CHF: CHF CHF 1234.50
+  0.042                    -> 42 per mille
+  4                        -> 10 per mille
+  7                        -> 007.
+  12345                    -> 45.
+parsing, decimal:
+  "1,234" -> nil
+  "1234.5" -> 1234.5 (double)
+  "-17" -> -17 (integer)
+  "0.000" -> 0 (integer)
+  "12abc" -> nil
+  "" -> nil
+  "1,2,3" -> nil
+  "9223372036854775807" -> 9223372036854775807 (integer)
+  "9223372036854775808" -> 9.223372036854776e+18 (double)
+  "-9223372036854775808" -> -9223372036854775808 (integer)
+  "-9223372036854775809" -> -9.223372036854776e+18 (double)
+  "99999999999999999999" -> 1e+20 (double)
+  " 5" -> nil
+  "1e5" -> nil
+  ".5" -> 0.5 (double)
+  "-.5" -> -0.5 (double)
+parsing, lenient:
+  " 5 " -> 5 (integer)
+  "$5" -> nil
+parsing, integers only:
+  "12" -> 12 (integer)
+  "12.5" -> nil
+parsing, bounds 0..100:
+  "0" -> 0 (integer)
+  "100" -> 100 (integer)
+  "100.5" -> nil
+  "-1" -> nil
+parsing, other styles:
+  "45%" -> 0.45 (double)
+  "45" -> nil
+  "$ 12.50" -> 12.5 (double)
+  "-$ 3.25" -> -3.25 (double)
+  "12.50" -> nil
+  "1.5E3" -> 1500 (integer)
+  "2e-2" -> 0.02 (double)
+  "2E" -> nil
+  "−5" -> -5 (integer)
+  "zip" -> 0 (integer)
+getObjectValue: 0 nil has an error
+getObjectValue: 1 41
+class method: 1234.5, 50%, twenty-one
+refusals:
+  format without digits: NSInvalidArgumentException
+  two decimal points: NSInvalidArgumentException
+  exponent without digits: NSInvalidArgumentException
+  style 7: NSInvalidArgumentException
+  rounding mode 9: NSInvalidArgumentException
+byte counts:
+  file     [Zero bytes] [1 byte] [2 bytes] [999 bytes] [1 KB] [1 KB] [1 KB] [2 KB] [1 MB] [1 MB] [1.5 MB] [123.5 MB] [1 GB] [1.23 TB] [-2 KB] [9.22 EB]
+  memory   [Zero bytes] [1 byte] [2 bytes] [999 bytes] [1,000 bytes] [1,023 bytes] [1 KB] [1 KB] [977 KB] [977 KB] [1.4 MB] [117.7 MB] [953.7 MB] [1.12 TB] [-2 KB] [8 EB]
+  decimal  [Zero bytes] [1 byte] [2 bytes] [999 bytes] [1 KB] [1 KB] [1 KB] [2 KB] [1 MB] [1 MB] [1.5 MB] [123.5 MB] [1 GB] [1.23 TB] [-2 KB] [9.22 EB]
+  binary   [Zero bytes] [1 byte] [2 bytes] [999 bytes] [1,000 bytes] [1,023 bytes] [1 KB] [1 KB] [977 KB] [977 KB] [1.4 MB] [117.7 MB] [953.7 MB] [1.12 TB] [-2 KB] [8 EB]
+  defaults: units 0, style 0, nonnumeric 1, unit 1, count 1, actual 0, adaptive 1, pads 0
+  KB only: 1,500 KB, 0 KB, Zero KB
+  MB and GB: 0 MB, 25 GB
+  numeric zero: 0 bytes
+  actual: 1.5 MB (1,500,000 bytes); 999 bytes
+  padded: 2.0 MB, 3.00 GB
+  not adaptive: 2 MB, 3 GB
+  no unit: 1.5
+  no count: MB
+  object value: 4 KB, nil
+  count style 9: NSInvalidArgumentException

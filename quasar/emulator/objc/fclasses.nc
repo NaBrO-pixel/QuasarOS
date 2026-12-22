@@ -52,6 +52,8 @@ import emulator.objc.fkvo;
 import emulator.objc.fpredicate;
 import emulator.objc.fundo;
 import emulator.objc.fregex;
+import emulator.objc.fnumfmt;
+import emulator.objc.fdatefmt;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
 import emulator.objc.fvarargs;
@@ -122,6 +124,8 @@ public void init() {
     fpredicate.install(fvarargs.entry(fvarargs.PREDICATE_WITH_FORMAT));
     fundo.install();
     fregex.install();
+    fnumfmt.install();
+    fdatefmt.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;
@@ -145,7 +149,7 @@ public void init() {
 // ---- exports ----------------------------------------------------------------------------
 
 // The exported classes, in symbol order.
-constexpr u32 NCLASSES = 70;
+constexpr u32 NCLASSES = 73;
 u32 class_id(u32 i) {
     switch (i) {
         case 0: return fbase.NSSTRING;
@@ -217,7 +221,10 @@ u32 class_id(u32 i) {
         case 66: return fbase.NSEXPRESSION;
         case 67: return fbase.NSUNDOMANAGER;
         case 68: return fbase.NSREGULAREXPRESSION;
-        default: return fbase.NSTEXTCHECKINGRESULT;
+        case 69: return fbase.NSTEXTCHECKINGRESULT;
+        case 70: return fbase.NSNUMBERFORMATTER;
+        case 71: return fbase.NSBYTECOUNTFORMATTER;
+        default: return fbase.NSDATEFORMATTER;
     }
 }
 str<'static> class_symbol(u32 i) {
@@ -291,7 +298,10 @@ str<'static> class_symbol(u32 i) {
         case 66: return "_OBJC_CLASS_$_NSExpression";
         case 67: return "_OBJC_CLASS_$_NSUndoManager";
         case 68: return "_OBJC_CLASS_$_NSRegularExpression";
-        default: return "_OBJC_CLASS_$_NSTextCheckingResult";
+        case 69: return "_OBJC_CLASS_$_NSTextCheckingResult";
+        case 70: return "_OBJC_CLASS_$_NSNumberFormatter";
+        case 71: return "_OBJC_CLASS_$_NSByteCountFormatter";
+        default: return "_OBJC_CLASS_$_NSDateFormatter";
     }
 }
 str<'static> meta_symbol(u32 i) {
@@ -365,7 +375,10 @@ str<'static> meta_symbol(u32 i) {
         case 66: return "_OBJC_METACLASS_$_NSExpression";
         case 67: return "_OBJC_METACLASS_$_NSUndoManager";
         case 68: return "_OBJC_METACLASS_$_NSRegularExpression";
-        default: return "_OBJC_METACLASS_$_NSTextCheckingResult";
+        case 69: return "_OBJC_METACLASS_$_NSTextCheckingResult";
+        case 70: return "_OBJC_METACLASS_$_NSNumberFormatter";
+        case 71: return "_OBJC_METACLASS_$_NSByteCountFormatter";
+        default: return "_OBJC_METACLASS_$_NSDateFormatter";
     }
 }
 str<'static> name_symbol(u32 i) {
@@ -381,8 +394,8 @@ str<'static> name_symbol(u32 i) {
 
 // Every symbol: the classes, the metaclasses, the exception names, and
 // NSException's @catch type (O6).
-public constexpr u32 COUNT = 147;
-constexpr u32 EHTYPE = 146;
+public constexpr u32 COUNT = 153;
+constexpr u32 EHTYPE = 152;
 
 // _OBJC_EHTYPE_$_NSException: {objc_ehtype_vtable + 16, "NSException",
 // the class}, what @catch (NSException *) refers to.

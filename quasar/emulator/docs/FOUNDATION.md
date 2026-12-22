@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); **F6 done** (F6a key-value coding, F6b key-value observing, F6c predicates, F6d undo; 2026-12-22); **F7a done** (regular expressions, 2026-12-22); F7b (formatters) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); **F6 done** (F6a key-value coding, F6b key-value observing, F6c predicates, F6d undo; 2026-12-22); **F7a done** (regular expressions, 2026-12-22); **F7b done** (formatters, 2026-12-22); F7c (attributed strings) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -1943,3 +1943,78 @@ mutable proxies); `MATCHES` waits for F7's regular expressions;
   (the memo's check, the text after the last replacement) survived the
   first run and are caught by checks added for them.
 - Counts: Foundation 232 symbols (1,159 in all).
+
+**F7b, formatters (2026-12-22).**
+
+- `objc/fnumfmt.nc`: NSNumberFormatter and NSByteCountFormatter, written
+  from Apple's class documentation and TR35's number patterns. Locale
+  data is en_US_POSIX's from CLDR for every locale (FD-6): decimal
+  "0.######", currency "¤ 0.00" (a no-break space) with USD, percent
+  "0%", scientific "0.000000E+000", "INF" and "NaN". Values are held as
+  decimal digits: doubles from their shortest round-trip digits (as ICU
+  does), integers exactly, so the seven rounding modes work on the
+  decimal value (2.675 half-even to two places is 2.68). Patterns read
+  prefixes and suffixes, quotes, # and 0, primary and secondary grouping,
+  %, ‰, ¤ and ¤¤, a ';' negative part, and exponents with TR35's
+  engineering notation ("##0.##E+00" makes multiples of 3). Spell-out
+  (English words) and ordinal ("21st", "111th") styles. Negative values
+  that round to zero keep the minus ("-0", as ICU writes them). Reading
+  takes the format's prefix and suffix, grouping (only when the format
+  groups), the decimal separator (only with allowsFloats), an exponent in
+  the scientific style, the zero and NaN and infinity symbols, minimum and
+  maximum; it gives an integer NSNumber when the value is whole and fits
+  in 64 bits, else a double. NSByteCountFormatter: the four count styles
+  (1000 and 1024), allowed units, adaptive fraction digits (0 for bytes
+  and KB, 1 for MB, 2 above), a count that rounds to 1,000 of a unit
+  moving to the next one ("1 MB" for 999,999 bytes), "Zero KB", "1 byte",
+  the actual byte count, zero padding.
+- `objc/fdatefmt.nc`: NSDateFormatter over F2's Gregorian calendar and
+  time zones: TR35 pattern letters G y Y u Q q M L w W d D F E e c a h H
+  K k m s S A z Z O X x v V with quoting; English names; fractions of a
+  second to the millisecond (ICU's precision); the date and time styles
+  with CLDR en's patterns, joined by ", " or " 'at' "; reading with
+  abutting numeric fields ("yyyyMMddHHmmss"), names in any case, "yy" in
+  the hundred years from twoDigitStartDate (1950), offsets in the GMT and
+  ISO forms and the zone's own abbreviations, missing fields from
+  defaultDate or 2000-01-01, out-of-range fields refused unless lenient
+  (which also takes runs of spaces), the whole string required.
+- Quasar's choices (OW-1, not yet compared with macOS): the en_US_POSIX
+  data above for every locale; ASCII spaces in the time styles (CLDR's
+  newer en data puts U+202F before AM/PM); long zone names written as
+  "GMT-08:00"; letters TR35 reserves but Quasar does not know written
+  literally; non-adaptive byte counts written without fraction digits.
+- Planned: NSDecimalNumber results, the plural and accounting currency
+  styles (treated as the currency style), currency symbols beyond USD,
+  EUR, GBP and JPY (others print their code), padding, CFNumberFormatter
+  and CFDateFormatter, dateFormatFromTemplate:options:locale:, relative
+  date formatting, getObjectValue:forString:range:error:, settable
+  symbol arrays, non-Gregorian calendars, long zone names.
+- Exported classes NSNumberFormatter, NSByteCountFormatter,
+  NSDateFormatter. Headers `NSNumberFormatter.h`, `NSByteCountFormatter.h`,
+  `NSDateFormatter.h`.
+- Tests: `tests/foundation` `numfmt.m` (every style over twelve values,
+  negative zero, fraction and significant digits, the seven rounding
+  modes, ten patterns, symbols, currency codes, multipliers, integer
+  digits, 36 strings read with lenient, integer-only, bounds and other
+  styles, 64-bit limits, five refusals, byte counts in four styles and
+  every option) and `datefmt.m` (all pattern letters, midnight and noon,
+  zones in four places, ISO weeks, eras, literals and quotes, all 25
+  style pairs, symbols, 41 strings read, lenient reading, default and
+  two-digit dates, round trips, four refusals); `test_frameworks` checks
+  the class symbols.
+- Mutants: 48, all caught: 24 in fnumfmt (rounding, carries, grouping,
+  fraction and significant digits, engineering notation, signs, ordinals,
+  quotes, integer limits, parsing rules, byte counts) and 24 in fdatefmt
+  (fields, zone forms, quotes, unknown letters, styles, abutting fields,
+  whole-string reading, AM/PM, two-digit years, strict checks, offsets,
+  abbreviations, default date, milliseconds, lenient spaces, name case,
+  week dates, eras). Four (integer limits, negative zero, 12-hour and
+  24-hour clocks) survived the first run and are caught by checks added
+  for them.
+- Counts: Foundation 238 symbols (1,165 in all).
+- Fixed in passing: `runloop.m`'s main-queue order check queued its
+  blocks from the global queue after staggered 1 ms sleeps, so a worker
+  that started late put two blocks out of order under load (one failure
+  in 25 repeated runs during the F7b full test). The blocks are now
+  queued through a serial queue, so only the main queue's own order is
+  tested.
