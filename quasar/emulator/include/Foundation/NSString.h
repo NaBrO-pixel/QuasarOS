@@ -21,14 +21,17 @@ enum {
 typedef NSUInteger NSStringCompareOptions;
 /* Searching applies case-insensitive (Unicode simple case folding),
  * literal (always), backwards and anchored; the other options are ignored
- * with a warning. Folding applies case, diacritic and width options. */
+ * with a warning. Folding applies case, diacritic and width options.
+ * NSRegularExpressionSearch takes the search string as an ICU pattern
+ * (NSRegularExpression.h). */
 enum {
     NSCaseInsensitiveSearch = 1,
     NSLiteralSearch = 2,
     NSBackwardsSearch = 4,
     NSAnchoredSearch = 8,
     NSDiacriticInsensitiveSearch = 128,
-    NSWidthInsensitiveSearch = 256
+    NSWidthInsensitiveSearch = 256,
+    NSRegularExpressionSearch = 1024
 };
 
 @class NSArray;

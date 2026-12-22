@@ -1,0 +1,147 @@
+abc                          {1,3}{4,3}
+a.c                          {0,3}{8,3}
+[a-c]+                       {2,5}
+[^a-c ]+                     {3,3}{8,1}
+\d+                          {1,2}{4,3}{8,1}
+\D+                          {2,2}
+\w+                          {0,5}{6,7}
+\s+                          {1,3}{5,1}
+\S+                          {2,2}{6,1}
+a*                           {0,2}{2,0}{3,0}
+x*                           {0,0}{1,0}{2,0}{3,0}
+a+?                          {0,1}{1,1}{2,1}
+a{2}                         {0,2}{2,2}
+a{2,}                        {2,2}{5,4}
+a{1,2}                       {0,2}{2,1}
+a{1,2}?                      {0,1}{1,1}{2,1}
+a{,2}                        {0,5}
+colou?r                      {0,5}{6,6}
+[[:alpha:]]+                 {0,2}{3,2}
+[[:^digit:]]+                {0,2}{3,2}
+[\p{Lu}\d]+                  {1,3}
+\p{L}+                       {0,5}
+\P{L}+                       {2,2}
+\p{Greek}                    error 2048
+[\x41-\x43]+                 {0,3}
+\x{1F600}                    {1,2}
+\u00e9                       {3,1}
+\t\n                         {1,2}
+\Q.*\E+                      {1,2}{3,3}
+\Q(a\E|b                     {0,2}{3,1}
+\.\*                         {1,2}
+\0101                        {0,1}
+\cA                          {0,1}
+[a\-z]+                      {0,4}
+[]a]+                        {0,3}
+(a)(b)?(c)                   {0,2}[a][-][c]{3,3}[a][b][c]
+(?:ab)+                      {0,6}
+cat|dog|bird                 {0,3}{4,3}{8,4}
+(a|ab)(c|bcd)(d*)            {0,4}[a][bcd][]
+(\w)\1                       {2,2}[l]{6,2}[a]{8,2}[b]
+(?<year>\d{4})-(?<month>\d\d) {3,7}[2024][05]{15,7}[1999][12]
+(?<x>a)\k<x>                 {0,2}[a]
+(a)|(b)                      {0,1}[-][b]{1,1}[a][-]
+((a)|b)+                     {0,2}[b][a]
+^a                           {0,1}
+^a                           {0,1}{3,1}
+a$                           {2,1}
+a$                           {0,1}{2,1}
+a$                           {1,1}
+\Aa                          {0,1}
+a\z                          none
+a\Z                          {0,1}
+\bis\b                       {5,2}{19,2}
+\Bis\B                       {14,2}
+^$                           {2,0}
+\w+(?=!)                     {0,2}
+\b\w+\b(?!,)                 {3,1}
+(?>a+)b                      {0,4}
+(?>a+)ab                     none
+a++b                         {0,4}
+a++ab                        none
+"[^"]*+"                     {2,8}
+hello                        {0,5}{6,5}
+(?i)straße                  {8,6}{15,6}
+é+                          {0,3}
+[a-z]+                       {0,3}
+a(?i)b(?-i)c                 {0,3}
+a(?i:b)c                     {0,3}
+a.b                          {0,3}
+(?s)a.b                      {0,3}
+a b # comment                {0,2}
+a.b(                         {1,4}
+a.b                          {0,3}
+(?m)^b                       {2,1}
+(?#note)ab                   {0,2}
+.                            {0,2}{2,1}
+[😀-😂]+                 {1,6}
+^.$                          {0,2}
+x*                           {0,0}{2,0}
+refused (                        nil 2048 ok
+refused a)                       nil 2048 ok
+refused [a                       nil 2048 ok
+refused a{2,1}                   nil 2048 ok
+refused *a                       nil 2048 ok
+refused a**                      nil 2048 ok
+refused a+*                      nil 2048 ok
+refused a{2}{3}                  nil 2048 ok
+refused (?<=a)b                  nil 2048 ok
+refused (?<!a)b                  nil 2048 ok
+refused \k<nope>                 nil 2048 ok
+refused \9                       nil 2048 ok
+refused \p{Bogus}                nil 2048 ok
+refused \N{LATIN SMALL LETTER A} nil 2048 ok
+refused a\                       nil 2048 ok
+refused [z-a]                    nil 2048 ok
+refused (?<n>a)(?<n>b)           nil 2048 ok
+refused [a&&b]                   nil 2048 ok
+refused (?z)                     nil 2048 ok
+refused \uZZZZ                   nil 2048 ok
+no error pointer: nil
+pattern (?<word>\w+)@(\w+), options 1, groups 2, equal copy 1
+first: {5,11}, ranges 3, word ann, unknown name not found, type 1024, expression 1
+adjusted: {15,11} {19,7}
+count 2, in a range 1, first range {20,8}, none {NSNotFound}
+no match: nil
+made: {1,2} 2 ranges, second NSNotFound
+enumerate: 1,22,333,4444,done(2)
+stopped: 1,22,
+anchored: 2 0
+anchoring bounds: 1, without 0
+opaque bounds: 1, transparent 0
+look-ahead at the range end: 0, transparent 1
+replace: world hello, cat big!
+escapes: $1=a \ a b  a2 $
+named: 1:a;2:b
+mutable: 5 _n_ tw_ thr__
+for a result: <hello|xx>
+escaped pattern: a\.b\*c\(d\)\[e\]\$f\^g\\h\|i\+j\?k\{l\}\/m\-n, template: \$1 \\ x
+escaped pattern matches itself: 1
+rangeOfString: {22,10}
+case-insensitive: {0,5}
+anchored: NSNotFound
+in a range: {22,4}
+without the option, literal: {6,2}
+replacing: Order #123 shipped on 06/05/2024
+mutable replacing: 3 a#b#c#
+a bad pattern in rangeOfString: NSInvalidArgumentException
+pathological (a*)*b       0 matches, within the limit
+  matching at the end: {0,2001}, within the limit
+pathological (a|a)*b      0 matches, within the limit
+  matching at the end: {0,2001}, within the limit
+pathological (a+)+$       0 matches, within the limit
+  matching at the end: none, within the limit
+pathological (a|aa)+c     0 matches, within the limit
+  matching at the end: none, within the limit
+pathological (.*a){12}x   0 matches, within the limit
+  matching at the end: none, within the limit
+pathological ((a*)*)*c    0 matches, within the limit
+  matching at the end: {2001,1}, within the limit
+back-references over budget: 1 call, flags 18, within the limit
+back-references in budget: 2
+a range past the end: NSRangeException
+a nil string: NSInvalidArgumentException
+rangeAtIndex: past the groups: NSRangeException
+a nil template: NSInvalidArgumentException
+a nil pattern: NSInvalidArgumentException
+a nil block: NSInvalidArgumentException

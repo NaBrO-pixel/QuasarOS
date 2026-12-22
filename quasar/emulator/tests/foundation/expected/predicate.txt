@@ -8,6 +8,7 @@ BEGINSWITH 1 0 1, ENDSWITH 1 1 0
 CONTAINS 1 1, on a collection 1 0
 LIKE 1 1 0 1 1, a prefix only 0
 BETWEEN an argument: 1 0
+MATCHES 1 0 1 0, [c] 1, [d] 1, not partial 0
 IN 1 0, in a string 1, BETWEEN 1 0 1
 key paths: 1 0 1
 SELF: 1 0, nil: 1 0 0
@@ -71,7 +72,7 @@ malformed "price == AND": NSInvalidArgumentException
 malformed "SELF IN OR": NSInvalidArgumentException
 malformed "price IN {1, 2": NSInvalidArgumentException
 malformed "price BETWEEN 3": NSInvalidArgumentException
-malformed "name MATCHES 'a.*'": NSInvalidArgumentException
+malformed "name MATCHES": NSInvalidArgumentException
 malformed "price == 0x": NSInvalidArgumentException
 malformed "price # 3": NSInvalidArgumentException
 a variable without a binding: NSInvalidArgumentException
@@ -79,6 +80,7 @@ a missing binding: NSInvalidArgumentException
 BEGINSWITH on a number: NSInvalidArgumentException
 ANY on a string: NSInvalidArgumentException
 IN a number: NSInvalidArgumentException
+MATCHES with a bad pattern: NSInvalidArgumentException
 an undefined key: NSUndefinedKeyException
 a nil predicate: NSInvalidArgumentException
 a format that is not a string: NSInvalidArgumentException

@@ -14,7 +14,7 @@
 
 /* Format strings: comparisons, BEGINSWITH, ENDSWITH, CONTAINS, LIKE, IN,
  * BETWEEN, [c]/[d] options, AND/OR/NOT, ANY/ALL/NONE, $variables, %@, %K
- * and the integer and double arguments. MATCHES is planned (F7). */
+ * and the integer and double arguments, MATCHES with ICU patterns. */
 @interface NSPredicate : NSObject
 + (NSPredicate *)predicateWithFormat:(NSString *)predicateFormat, ...;
 + (NSPredicate *)predicateWithFormat:(NSString *)predicateFormat argumentArray:(NSArray *)arguments;

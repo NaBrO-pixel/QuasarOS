@@ -29,8 +29,11 @@
 // without a binding raises NSInvalidArgumentException. Arithmetic on two
 // integers stays integral except division, which gives a double.
 //
-// Planned: MATCHES (it needs NSRegularExpression, F7; the format is
-// refused until then), FUNCTION(), the aggregate functions (sum:,
+// MATCHES (since F7a) matches the whole string against an ICU pattern
+// (libraries/cf/regex.nc); a pattern that does not compile raises
+// NSInvalidArgumentException when evaluated.
+//
+// Planned: FUNCTION(), the aggregate functions (sum:,
 // count: ...), SUBQUERY, array indexing ([FIRST], [LAST], [SIZE], [n]),
 // the [n] option (accepted, no effect), NSExpression's
 // expressionWithFormat:, custom-selector predicates, NSCoding of
@@ -40,6 +43,7 @@ import emulator.libraries.cf.base;
 import emulator.libraries.cf.buf;
 import emulator.libraries.cf.number;
 import emulator.libraries.cf.object;
+import emulator.libraries.cf.regex;
 import emulator.libraries.cf.string;
 import emulator.objc.arc;
 import emulator.objc.blocks;
@@ -568,8 +572,6 @@ u64 parse_comparison(Parser& p) {
     u64 op = 0;
     u64 opts = 0;
     if (!parse_op(p, &mut op, &mut opts)) return fail(p);
-    // MATCHES needs regular expressions (F7).
-    if (op == OP_MATCHES) return fail(p);
     u64 r = parse_expr(p);
     if (r == 0) return fail(p);
     // BETWEEN takes {low, high}, a variable, or an argument that is a
@@ -782,6 +784,34 @@ bool substring(u64 hay, u64 needle, u64 opts, u64 kind) {
     return string.find(h, n, 0, hn, 0).len != 0;
 }
 
+// MATCHES: the whole of s matches pattern pat (ICU syntax, F7a); [c]
+// matches case-insensitively, [d] folds s's diacritics first.
+bool matches(u64 s, u64 pat, u64 opts) {
+    str<'static> why = "";
+    u64 re = regex.compile(pat, (opts & OPT_CASE) != 0 ? regex.CASE_INSENSITIVE : 0, &mut why);
+    if (re == 0) {
+        buf.Buf t = buf.make();
+        buf.text(&mut t, "Can't do regex matching, reason: ");
+        buf.text(&mut t, why);
+        buf.text(&mut t, " (pattern ");
+        string.utf8(pat, &mut t);
+        buf.text(&mut t, ")");
+        u64 m = string.from_bytes(t.p, t.len, string.ENC_UTF8);
+        buf.release(&mut t);
+        fbase.raise_cf(fbase.INVALID_ARGUMENT, m);
+    }
+    u64 subject = folded(s, opts & OPT_DIACRITIC);
+    i64 n = string.length(subject);
+    u64 u = regex.units_of(subject);
+    regex.M m = regex.matcher(re, u, n);
+    m.need_end = n;
+    bool ok = regex.find(&mut m, 0, true);
+    regex.done(&mut m);
+    base.mem_free(u);
+    regex.release(re);
+    return ok;
+}
+
 bool compare_values(u64 l, u64 r, u64 op, u64 opts) {
     switch (op) {
         case OP_EQUAL: return equal(l, r, opts);
@@ -799,6 +829,11 @@ bool compare_values(u64 l, u64 r, u64 op, u64 opts) {
             if (l == 0 || r == 0) return false;
             need_strings(l, r);
             return substring(l, r, opts, op);
+        }
+        case OP_MATCHES: {
+            if (l == 0 || r == 0) return false;
+            need_strings(l, r);
+            return matches(l, r, opts);
         }
         case OP_LIKE: {
             if (l == 0 || r == 0) return false;
@@ -1105,7 +1140,6 @@ extern "C" u64 quasar_NSPredicate_hash(u64 p, u64 cmd) { return object.hash(quas
 
 extern "C" u64 quasar_NSComparisonPredicate_make(u64 c, u64 cmd, u64 l, u64 r, u64 modifier, u64 type, u64 opts) {
     if (l == 0 || r == 0) fbase.raise(fbase.INVALID_ARGUMENT, "+[NSComparisonPredicate predicateWithLeftExpression:rightExpression:modifier:type:options:]: nil expression");
-    if (type == OP_MATCHES) fbase.raise(fbase.INVALID_ARGUMENT, "NSMatchesPredicateOperatorType needs NSRegularExpression, which Quasar does not have yet (planned, F7)");
     return new_cmp(l, r, type, opts, modifier);
 }
 extern "C" u64 quasar_NSComparisonPredicate_left(u64 p, u64 cmd) { return rd(p, 24); }

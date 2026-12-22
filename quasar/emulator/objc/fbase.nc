@@ -112,7 +112,9 @@ public constexpr u32 NSCOMPARISONPREDICATE = 79;
 public constexpr u32 NSCOMPOUNDPREDICATE = 80;
 public constexpr u32 NSEXPRESSION = 81;
 public constexpr u32 NSUNDOMANAGER = 82;
-public constexpr u32 COUNT = 83;
+public constexpr u32 NSREGULAREXPRESSION = 83;
+public constexpr u32 NSTEXTCHECKINGRESULT = 84;
+public constexpr u32 COUNT = 85;
 
 static u64[COUNT] CLASSES = {};
 

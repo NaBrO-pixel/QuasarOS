@@ -59,6 +59,8 @@
 #include <Foundation/NSComparisonPredicate.h>
 #include <Foundation/NSCompoundPredicate.h>
 #include <Foundation/NSUndoManager.h>
+#include <Foundation/NSTextCheckingResult.h>
+#include <Foundation/NSRegularExpression.h>
 typedef NSString *QuasarNSStringRef;
 typedef NSArray *QuasarNSArrayRef;
 #else

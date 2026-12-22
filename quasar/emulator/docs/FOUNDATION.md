@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); **F6 done** (F6a key-value coding, F6b key-value observing, F6c predicates, F6d undo; 2026-12-22); F7 (formatters, regular expressions, attributed strings, tasks) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); **F6 done** (F6a key-value coding, F6b key-value observing, F6c predicates, F6d undo; 2026-12-22); **F7a done** (regular expressions, 2026-12-22); F7b (formatters) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -1884,3 +1884,62 @@ filtering arrays, sets and ordered sets; undo groups, redo and
 KVO sends only setting changes (the collection mutation kinds wait for
 mutable proxies); `MATCHES` waits for F7's regular expressions;
 `NSUndoManager`'s nested undo and discardable actions are planned.
+
+**F7a, regular expressions (2026-12-22).**
+
+- `libraries/cf/regex.nc`: an engine for ICU's documented syntax (the
+  module comment lists it), written from the ICU user guide's "Regular
+  Expressions" page; no ICU code was read or used. The pattern is parsed
+  into a tree and compiled to a program of instructions (character,
+  any, class, split, jump, save, anchors, word boundary,
+  back-reference, look-ahead, atomic, progress marks); counted
+  repetition is unrolled (refused past 400,000 instructions). Matching
+  backtracks over UTF-16 units with an explicit choice stack and a trail
+  of register changes. A search that runs more than 100,000 + 64 × n
+  steps restarts with a bitmap memo of (instruction, position) pairs that
+  failed, which bounds it by the program's size times the text's;
+  patterns with back-references cannot use the memo and have a budget of
+  50 million steps, after which the search stops (as ICU's time limit
+  does). Empty loop iterations are cut by the memo, or with
+  back-references by progress marks.
+- `objc/fregex.nc`: NSRegularExpression (creation with an NSError for a
+  bad pattern: NSCocoaErrorDomain 2048 with `NSInvalidValue`; the
+  matching, counting, enumerating, replacing and escaping methods; the
+  matching options as the module comment says) and NSTextCheckingResult
+  (regular expression results: ranges, named ranges, offsets, made by
+  hand). NSString's and NSMutableString's search and replace methods take
+  `NSRegularExpressionSearch`. NSPredicate's `MATCHES` (F6c's planned
+  item) now matches the whole string; `[c]` is case-insensitive, `[d]`
+  folds the string's diacritics.
+- Exported classes NSRegularExpression and NSTextCheckingResult. Headers
+  `NSRegularExpression.h`, `NSTextCheckingResult.h`;
+  `NSRegularExpressionSearch` in `NSString.h`.
+- Quasar's choices and differences: case-insensitive matching uses
+  simple case folding (`ß` does not match `SS`); a `{` that does not
+  start an interval is a literal; a quantifier after a quantifier (other
+  than the lazy `?` and possessive `+`) is refused; `\p{...}` knows
+  General_Category values and Any, ASCII, Alphabetic, White_Space, not
+  scripts or other properties; no progress calls; HitEnd and RequiredEnd
+  flags are not reported. Planned: look-behind, set operations in
+  classes, scripts and binary properties, `\G`, `\X`, `\N{...}`.
+- Tests: `tests/foundation` `regex.m` for the five builds (79
+  patterns across the syntax with their matches and groups; 20 refused
+  patterns with their errors; the result object; enumeration with
+  completion and stop; anchored, anchoring and transparent bounds;
+  templates with groups, names and escapes; NSString's search and
+  replace; six pathological patterns on 2,000 characters, failing and
+  matching at the far end, each within a 10-second limit, and a
+  back-reference pattern over its budget reporting
+  `NSMatchingInternalError`; six refusals); `predicate.m` gains
+  `MATCHES` checks; `test_frameworks` checks the class symbols.
+- Mutants: 26, all caught: the memo's check, lazy loops, alternation
+  order, negated classes, case folding, word boundaries, `\Z`, multiline
+  `^`, back-reference comparison, negative look-ahead, atomic groups,
+  interval bounds, surrogate pairs, `NSMatchingAnchored`, completion,
+  stop, unmatched groups, `rangeAtIndex:` bounds, stepping past an empty
+  match over a surrogate pair, `NSRegularExpressionSearch` and its case
+  option, the text after the last replacement, multi-digit template
+  groups, transparent bounds, `MATCHES` requiring the whole string. Two
+  (the memo's check, the text after the last replacement) survived the
+  first run and are caught by checks added for them.
+- Counts: Foundation 232 symbols (1,159 in all).

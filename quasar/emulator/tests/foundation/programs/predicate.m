@@ -66,6 +66,7 @@ int main(void) {
         printf("LIKE %d %d %d %d %d, a prefix only %d\n", check(@"name LIKE 'A*e'", a), check(@"name LIKE 'A?ple'", a), check(@"name LIKE 'A?le'", a), check(@"name LIKE[c] '*APP*'", a), check(@"name LIKE '\\\\*'", [Item name:@"*" price:0 tags:nil]), check(@"name LIKE 'App'", a));
         p0 = [NSPredicate predicateWithFormat:@"price BETWEEN %@", @[@10, @40]];
         printf("BETWEEN an argument: %d %d\n", [p0 evaluateWithObject:a], [p0 evaluateWithObject:d]);
+        printf("MATCHES %d %d %d %d, [c] %d, [d] %d, not partial %d\n", check(@"name MATCHES 'A.*'", a), check(@"name MATCHES 'a.*'", a), check(@"name MATCHES '[A-Z][a-z]+'", a), check(@"name MATCHES 'pp'", a), check(@"name MATCHES[c] 'apple'", a), check(@"name MATCHES[d] 'Cafe'", c), check(@"name MATCHES 'App'", a));
         printf("IN %d %d, in a string %d, BETWEEN %d %d %d\n", check(@"price IN {10, 30, 50}", a), check(@"price IN {10, 50}", a), check(@"'pp' IN name", a), check(@"price BETWEEN {30, 40}", a), check(@"price BETWEEN {31, 40}", a), check(@"price BETWEEN {0, 30}", a));
         printf("key paths: %d %d %d\n", check(@"maker.name == 'Acme'", a), check(@"maker.name == 'Acme'", b), check(@"tags.@count == 2", a));
         printf("SELF: %d %d, nil: %d %d %d\n", check(@"SELF == 'x'", @"x"), check(@"SELF BEGINSWITH 'x'", @"yx"), check(@"maker == nil", b), check(@"maker == NULL", a), check(@"maker.name < 'B'", b));
@@ -160,7 +161,7 @@ int main(void) {
         const char *bad[] = {
             "", "price ==", "== 3", "price = = 3", "price 3", "(price == 3", "price == 3)", "price == 'open",
             "AND price == 3", "price == 3 AND", "price == 3 OR OR x == 1", "price LIKE[x] 'a'", "price == %@", "%K == 1",
-            "price == $", "price == AND", "SELF IN OR", "price IN {1, 2", "price BETWEEN 3", "name MATCHES 'a.*'", "price == 0x", "price # 3",
+            "price == $", "price == AND", "SELF IN OR", "price IN {1, 2", "price BETWEEN 3", "name MATCHES", "price == 0x", "price # 3",
         };
         for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
             NSString *f = @(bad[i]);
@@ -176,6 +177,7 @@ int main(void) {
         expect_raise("BEGINSWITH on a number", ^{ check(@"price BEGINSWITH '3'", a); });
         expect_raise("ANY on a string", ^{ check(@"ANY name == 'x'", a); });
         expect_raise("IN a number", ^{ check(@"name IN price", a); });
+        expect_raise("MATCHES with a bad pattern", ^{ check(@"name MATCHES '('", a); });
         expect_raise("an undefined key", ^{ check(@"nosuchkey == 1", a); });
         expect_raise("a nil predicate", ^{ [items filteredArrayUsingPredicate:(NSPredicate *)nil]; });
         expect_raise("a format that is not a string", ^{ [NSPredicate predicateWithFormat:(NSString *)(id)@3]; });

@@ -19,8 +19,7 @@ enum {
     NSAllPredicateModifier = 1,
     NSAnyPredicateModifier = 2
 };
-/* NSMatchesPredicateOperatorType is refused until NSRegularExpression
- * (planned, F7); NSCustomSelectorPredicateOperatorType is planned. */
+/* NSCustomSelectorPredicateOperatorType is planned. */
 typedef NSUInteger NSPredicateOperatorType;
 enum {
     NSLessThanPredicateOperatorType = 0,
