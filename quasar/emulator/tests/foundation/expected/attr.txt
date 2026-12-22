@@ -1,0 +1,86 @@
+plain (5): [0,5 "plain" {}]
+empty (0):
+bold (4): [0,4 "bold" {weight=700}]
+string bold, class of copy is the same object 1, mutable copy class NSMutableAttributedString
+start (22): [0,22 "Hello, wonderful world" {}]
+add color 0-5 (22): [0,5 "Hello" {color=red}] [5,17 ", wonderful world" {}]
+add weight 3-13 (22): [0,3 "Hel" {color=red}] [3,2 "lo" {color=red,weight=700}] [5,8 ", wonder" {weight=700}] [13,9 "ful world" {}]
+add color+size 7-16 (22): [0,3 "Hel" {color=red}] [3,2 "lo" {color=red,weight=700}] [5,2 ", " {weight=700}] [7,6 "wonder" {color=blue,size=12,weight=700}] [13,3 "ful" {color=blue,size=12}] [16,6 " world" {}]
+remove color (22): [0,3 "Hel" {}] [3,4 "lo, " {weight=700}] [7,6 "wonder" {size=12,weight=700}] [13,3 "ful" {size=12}] [16,6 " world" {}]
+set size 0-7 (22): [0,7 "Hello, " {size=12}] [7,6 "wonder" {size=12,weight=700}] [13,3 "ful" {size=12}] [16,6 " world" {}]
+set nil 16-22 (22): [0,7 "Hello, " {size=12}] [7,6 "wonder" {size=12,weight=700}] [13,3 "ful" {size=12}] [16,6 " world" {}]
+remove weight (joins runs) (22): [0,16 "Hello, wonderful" {size=12}] [16,6 " world" {}]
+reading:
+runs (12): [0,3 "aaa" {k=1}] [3,3 "bbb" {j=2,k=1}] [6,3 "ccc" {j=2}] [9,3 "ddd" {}]
+  k at 4: 1 over [0,6]
+  k at 1: 1 over [0,6]
+  k at 9: nil over [6,6]
+  j at 0 (no range): nil
+  k at 4 within [2,3]: [2,3]
+  attributes at 5 within [4,8]: 2 keys over [4,2]
+  attributes at 1 within [0,2]: [0,2]
+  attributes at 11: 0 keys over [9,3]
+substring 2-9 (7): [0,1 "a" {k=1}] [1,3 "bbb" {j=2,k=1}] [4,3 "ccc" {j=2}]
+substring empty (0):
+  substring class NSAttributedString
+enumeration:
+  attrs [1,2] 1 keys
+  attrs [3,3] 2 keys
+  attrs [6,3] 1 keys
+  attrs [9,2] 0 keys
+  reverse [9,3]
+  reverse [6,3]
+  reverse [3,3]
+  reverse [0,3]
+  stopped after 2
+  k [0,6] 1
+  k [6,6] nil
+  j reverse [9,2] nil
+  j reverse [4,5] 2
+  empty string: 0 calls
+editing:
+base (6): [0,3 "abc" {x=1}] [3,3 "def" {y=2}]
+replace 3-5 at a run's start (the first replaced character's) (6): [0,3 "abc" {x=1}] [3,3 "__f" {y=2}]
+replace 2-4 (takes the first replaced character's) (7): [0,5 "abXYZ" {x=1}] [5,2 "ef" {y=2}]
+insert at 5 (takes the one before) (8): [0,6 "abXYZ+" {x=1}] [6,2 "ef" {y=2}]
+insert at 0 (takes the one after) (9): [0,7 "^abXYZ+" {x=1}] [7,2 "ef" {y=2}]
+delete 1-4 (6): [0,4 "^YZ+" {x=1}] [4,2 "ef" {y=2}]
+insert attributed at 2 (11): [0,2 "^Y" {x=1}] [2,5 "[ins]" {z=3}] [7,2 "Z+" {x=1}] [9,2 "ef" {y=2}]
+append matching attributes (joins) (12): [0,2 "^Y" {x=1}] [2,5 "[ins]" {z=3}] [7,2 "Z+" {x=1}] [9,3 "ef!" {y=2}]
+replace with itself (22): [0,2 "^Y" {x=1}] [2,5 "[ins]" {z=3}] [7,2 "Z+" {x=1}] [9,3 "ef!" {y=2}] [12,5 "[ins]" {z=3}] [17,2 "Z+" {x=1}] [19,3 "ef!" {y=2}]
+set to bold (4): [0,4 "bold" {weight=700}]
+delete all (0):
+insert into empty (3): [0,3 "new" {}]
+  string tracks edits: new
+surrogate pair (4): [0,1 "x" {a=1}] [1,2 "😀" {a=1,b=2}] [3,1 "y" {a=1}]
+equality and copies:
+  differ 0
+  same after joining 1, isEqual 1, hash equal 1
+  value differs 0
+  same runs, other value 0
+  not an attributed string 0, nil 0
+copy keeps its runs (4): [0,2 "sa" {k=1}] [2,2 "me" {}]
+  copy class NSAttributedString, from attributed string 1
+  mutable copy edits alone: ame / same
+  copies its string: src
+description:
+aaa{
+    k = 1;
+}bbb{
+    j = 2;
+    k = 1;
+}
+refusals:
+attributes past the end: NSRangeException
+attribute past the end: NSRangeException
+substring past the end: NSRangeException
+add past the end: NSRangeException
+add a nil value: NSInvalidArgumentException
+add a nil name: NSInvalidArgumentException
+replace past the end: NSRangeException
+replace with nil: NSInvalidArgumentException
+insert past the end: NSRangeException
+enumerate past the end: NSRangeException
+init with nil: NSInvalidArgumentException
+delete past the end: NSRangeException
+unchanged after refusals (12): [0,3 "aaa" {k=1}] [3,3 "bbb" {j=2,k=1}] [6,3 "ccc" {j=2}] [9,3 "ddd" {}]

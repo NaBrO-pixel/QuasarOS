@@ -117,7 +117,11 @@ public constexpr u32 NSTEXTCHECKINGRESULT = 84;
 public constexpr u32 NSNUMBERFORMATTER = 85;
 public constexpr u32 NSBYTECOUNTFORMATTER = 86;
 public constexpr u32 NSDATEFORMATTER = 87;
-public constexpr u32 COUNT = 88;
+public constexpr u32 NSATTRIBUTEDSTRING = 88;
+public constexpr u32 NSMUTABLEATTRIBUTEDSTRING = 89;
+public constexpr u32 NSTASK = 90;
+public constexpr u32 NSPIPE = 91;
+public constexpr u32 COUNT = 92;
 
 static u64[COUNT] CLASSES = {};
 

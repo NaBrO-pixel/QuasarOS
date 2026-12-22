@@ -40,6 +40,8 @@
 #include <Foundation/NSNumberFormatter.h>
 #include <Foundation/NSByteCountFormatter.h>
 #include <Foundation/NSDateFormatter.h>
+#include <Foundation/NSAttributedString.h>
+#include <Foundation/NSTask.h>
 #include <Foundation/NSLocale.h>
 #include <Foundation/NSProcessInfo.h>
 #include <Foundation/NSURL.h>
@@ -168,6 +170,8 @@ extern const CFStringRef NSUndoManagerDidRedoChangeNotification;
 extern const CFStringRef NSUndoManagerDidOpenUndoGroupNotification;
 extern const CFStringRef NSUndoManagerWillCloseUndoGroupNotification;
 extern const CFStringRef NSUndoManagerDidCloseUndoGroupNotification;
+/* NSTask's notification name (NSTask.h declares it for Objective-C). */
+extern const CFStringRef NSTaskDidTerminateNotification;
 #endif
 NSRange NSUnionRange(NSRange range1, NSRange range2);
 NSRange NSIntersectionRange(NSRange range1, NSRange range2);

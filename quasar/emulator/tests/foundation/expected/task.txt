@@ -1,0 +1,40 @@
+echo: [hello two words é|] status 0 reason 1 running 0
+exit 3: status 3 reason 1
+exit 255: status 255
+environment: ,FOO=bar,N=1
+inherited environment: not empty 1, as many variables as this process 1
+the child's end of the input pipe, here: NSFileHandleOperationException: *** -[NSConcreteFileHandle readDataOfLength:]: Bad file descriptor
+the child's end of the output pipe, here: NSFileHandleOperationException: *** -[NSConcreteFileHandle writeData:]: Bad file descriptor
+cat: [through cat|second line]
+separate: out [out|out2|] err [err|]
+one pipe for both: ,a,b
+null device: status 0
+large output: 300000 bytes
+working directory: /tmp
+  as a URL: /tmp
+sleep: running 1, pid positive 1
+status while running: NSInvalidArgumentException: *** -[NSTask terminationStatus]: task still running
+  suspend 1, resume 1
+  terminated: status 15 reason 2 running 0
+  signals after the end: suspend 0
+  interrupted: status 2 reason 2
+  killed itself: status 9 reason 2
+handler saw 5, notifications 1, name NSTaskDidTerminateNotification
+launchedTaskWithLaunchPath: status 0
+launchedTaskWithExecutableURL: status 1, handler 1, URL /bin/false
+  missing: task nil, error NSCocoaErrorDomain 4
+Mach-O: [child of Quasar: an argument|] status 7
+refusals:
+  missing program: NSInvalidArgumentException: *** -[NSTask launch]: launch path not accessible
+  missing program, error return: 0 NSCocoaErrorDomain 4 path /no/such/program
+  not executable: 0 NSCocoaErrorDomain 257
+  a directory: 0 NSCocoaErrorDomain 257
+  no launch path: NSInvalidArgumentException: *** -[NSTask launch]: launch path not accessible
+  missing working directory: NSInvalidArgumentException: *** -[NSTask launch]: working directory doesn't exist.
+  launched twice: NSInvalidArgumentException: *** -[NSTask launch]: task already launched
+  terminate before launch: NSInvalidArgumentException: *** -[NSTask terminate]: task not launched
+  wait before launch: NSInvalidArgumentException: *** -[NSTask waitUntilExit]: task not launched
+  a number as an argument: NSInvalidArgumentException: *** -[NSTask launch]: an argument is not a string
+  a string as standard output: NSInvalidArgumentException: *** -[NSTask setStandardOutput:]: not a pipe or file handle, or the task was launched
+  changing a launched task: NSInvalidArgumentException: *** -[NSTask setArguments:]: task already launched
+  defaults: arguments 0, environment nil, path nil, qos -1

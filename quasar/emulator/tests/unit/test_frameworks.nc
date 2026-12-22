@@ -43,7 +43,7 @@ import emulator.tests.support.check;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 416, "CoreFoundation: 416 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 238, "Foundation: 238 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 247, "Foundation: 247 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
@@ -1865,6 +1865,8 @@ void test_runloop() {
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSUndoManager").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_NSUndoManagerDidUndoChangeNotification").is_some(), "undo: the class and a notification name");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSRegularExpression").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSTextCheckingResult").is_some(), "regex: the classes");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSNumberFormatter").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSByteCountFormatter").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSDateFormatter").is_some(), "formatters: the classes");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSAttributedString").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSMutableAttributedString").is_some(), "attributed strings: the classes");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSTask").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSPipe").is_some() && frameworks.resolve(frameworks.FOUNDATION, "_NSTaskDidTerminateNotification").is_some(), "tasks: the classes and the notification name");
     object.release(m);
     object.release(m2);
 }

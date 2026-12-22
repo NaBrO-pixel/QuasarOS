@@ -1,6 +1,6 @@
 # Foundation: plan for the rest of the framework
 
-Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); **F6 done** (F6a key-value coding, F6b key-value observing, F6c predicates, F6d undo; 2026-12-22); **F7a done** (regular expressions, 2026-12-22); **F7b done** (formatters, 2026-12-22); F7c (attributed strings) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
+Status: **F1 done** (2026-12-20); **F2 done** (dates, time zones, calendars, locales, the process); **F3 done** (FD-4, URLs, files, bundles); **F4a done** (property lists, 2026-12-21); **F4b done** (JSON, 2026-12-21); **F4c done** (defaults, 2026-12-21); **F4 done** (F4a property lists, F4b JSON, F4c defaults, F4d keyed archives, F4e localized strings; 2026-12-21); **F5a done** (Grand Central Dispatch, LD-006, 2026-12-21); **F5b done** (run loops and timers, 2026-12-21); **F5c done** (notifications, threads, locks, performSelector; 2026-12-21); **F5 done** (F5a dispatch, F5b run loops, F5c notifications and threads, F5d operation queues; 2026-12-21); **F6 done** (F6a key-value coding, F6b key-value observing, F6c predicates, F6d undo; 2026-12-22); **F7a done** (regular expressions, 2026-12-22); **F7b done** (formatters, 2026-12-22); **F7 done** (F7a regular expressions, F7b formatters, F7c attributed strings, F7d tasks and pipes; 2026-12-22); F8 (validation) next. Records in §7. Plan of 2026-12-19. Foundation's basic classes
 are done (OBJC_RUNTIME.md §7.5, O5–O7; FRAMEWORKS.md §5a). This file plans
 the rest: what is missing, the decisions it needs, and milestones F1–F8
 with the tests that prove each one.
@@ -2018,3 +2018,98 @@ mutable proxies); `MATCHES` waits for F7's regular expressions;
   in 25 repeated runs during the F7b full test). The blocks are now
   queued through a serial queue, so only the main queue's own order is
   tested.
+
+**F7c, attributed strings (2026-12-22).**
+
+- `objc/fattr.nc`: NSAttributedString and NSMutableAttributedString from
+  Apple's class documentation, in Objective-C only (CFAttributedString is
+  planned). The characters are an NSString (an NSMutableString in the
+  mutable class, which `string` returns, so it follows edits); the
+  attributes are runs of a length and an immutable dictionary, never
+  empty and never two equal neighbours, so every effective range is the
+  longest one. Reading by index and by attribute, with and without a
+  limiting range; substrings; enumeration of runs or of one attribute's
+  values, forwards and in reverse, with stop; setting, adding, merging
+  and removing attributes over ranges that cross runs (the overlapping
+  ranges of the plan); replacing characters (the new ones take the
+  attributes of the first character replaced, or of the one before an
+  empty range, or after it at the start, as Apple documents), inserting,
+  appending, deleting, replacing with an attributed string (itself
+  included); equality by characters and runs; copies; description in
+  Apple's form (each run's characters, then its dictionary). Ranges
+  outside the string raise NSRangeException, nil arguments
+  NSInvalidArgumentException, and a refused change leaves the string as
+  it was.
+- Planned: `mutableString` (a live proxy), NSCoding, CFAttributedString,
+  the AppKit and UIKit attribute keys, HTML and RTF.
+- Exported classes NSAttributedString, NSMutableAttributedString. Header
+  `NSAttributedString.h` (with the two enumeration options).
+- Tests: `tests/foundation` `attr.m` (creation, eight mutations over
+  overlapping ranges, reading with limits, substrings, both enumerations
+  in both directions with stop, twelve edits including surrogate pairs
+  and replacing with itself, equality and copies, description, twelve
+  refusals); `test_frameworks` checks the class symbols.
+- Mutants: 26: 25 caught, one in code that could not run (`normalize`
+  removed empty runs, which no operation makes; the code was removed).
+  Four (the limit's end, extending an attribute's range forwards, the
+  first replaced character's attributes, equal runs with other values)
+  survived the first run and are caught by checks added for them.
+- Counts: Foundation 242 symbols (1,169 in all).
+
+**F7d, tasks and pipes (2026-12-22).**
+
+- `objc/ftask.nc`: NSTask and NSPipe as FD-10 recommends. The path runs
+  on the host as given, with `posix_spawn` (Debian's tools at macOS's
+  paths, with GNU options and output); a Mach-O file (thin or fat magic)
+  runs through Quasar (`/proc/self/exe run PATH ARGS`). Arguments,
+  environment (the task's alone, or this process's), working directory,
+  standard input, output and error (an NSPipe, whose child end Quasar
+  closes after launch as Apple's does, or an NSFileHandle; inherited when
+  not set), the process id, exit status and reason (exit, or the macOS
+  number of the signal that ended it), terminate, interrupt, suspend and
+  resume, the termination handler (on the waiting thread) and
+  NSTaskDidTerminateNotification (on the main queue), `waitUntilExit`
+  running the current run loop, the two class methods. Launch failures:
+  `-launch` raises NSInvalidArgumentException ("launch path not
+  accessible", "working directory doesn't exist."); the error returns
+  give NSCocoaErrorDomain 4 for a missing file and 257 for one that
+  cannot be run (a directory included), with NSFilePath. Launching twice,
+  the status of a running task, signals before launch and changing a
+  launched task raise NSInvalidArgumentException.
+- Pipes are made close-on-exec, so a child gets only the descriptors it
+  is given.
+- Planned: the quality of service (kept, not applied), process groups
+  and sessions, launching on behalf of sandboxed applications.
+- Exported classes NSTask and NSPipe, and NSTaskDidTerminateNotification.
+  Header `NSTask.h`.
+- Tests: `tests/foundation` `task.m` (`/bin/echo`, exit codes 3 and 255,
+  a set and an inherited environment, `cat` through two pipes, separate
+  and shared pipes for output and error, the null device, 300,000 bytes
+  through a pipe, the working directory, terminate, interrupt, a child
+  killing itself, suspend and resume, the termination handler and
+  notification, both class methods, a Mach-O program (the test itself)
+  run through Quasar with exit status 7, twelve refusals and launch
+  errors); 15 repeated runs gave the same output. `test_frameworks`
+  checks the symbols.
+- Mutants: 20, all caught: closing the child's pipe ends, passing output
+  and error, the inherited environment, exit codes, reasons, Mach-O
+  detection, the working directory and its check, the missing-file
+  error, launching twice, the status of a running task, the termination
+  handler and notification, the signal terminate sends, argument and
+  stream checks, NSFilePath, waiting. Two (closing the child's end of
+  the input pipe, the inherited environment, which `sh` hid by setting a
+  default PATH) survived the first run and are caught by checks added
+  for them.
+- Counts: Foundation 247 symbols (1,174 in all).
+
+**F7, closed (2026-12-22).** The plan's checks for F7 (§4): TR35
+patterns written and read for en_US_POSIX (`numfmt.m`, `datefmt.m`);
+regular expressions on the documented syntax and on pathological
+patterns within a time limit, `(a*)*b` among them (`regex.m`);
+attributed strings with overlapping ranges (`attr.m`); tasks with
+arguments, environment, pipes both ways, exit status, termination by
+signal and a missing executable (`task.m`). Differences from the plan:
+formatters write English for every locale (the plan's en_US_POSIX scope);
+NSRegularExpression has no look-behind, as planned, nor set operations
+in classes; the CF counterparts (CFNumberFormatter, CFDateFormatter,
+CFAttributedString) are planned.
