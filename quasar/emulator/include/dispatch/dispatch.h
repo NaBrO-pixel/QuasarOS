@@ -5,7 +5,8 @@
  * Apple header. Quasar's choices are noted where they differ from macOS:
  * dispatch_set_target_queue records the target but work runs on the
  * object's own queue; queue attributes for QoS, inactivity and autorelease
- * frequency are accepted and not kept; only timer sources are provided.
+ * frequency are accepted and not kept; timer, read and write sources are
+ * provided.
  *
  * In Objective-C, dispatch objects are Objective-C objects (as on macOS),
  * so ARC manages them and dispatch_retain and dispatch_release are not
@@ -81,11 +82,15 @@ QUASAR_BEGIN
 extern struct dispatch_queue_s _dispatch_main_q;
 extern struct dispatch_queue_attr_s _dispatch_queue_attr_concurrent;
 extern const struct dispatch_source_type_s _dispatch_source_type_timer;
+extern const struct dispatch_source_type_s _dispatch_source_type_read;
+extern const struct dispatch_source_type_s _dispatch_source_type_write;
 
 #define dispatch_get_main_queue() ((QUASAR_DISPATCH_BRIDGE dispatch_queue_main_t)(void *)&_dispatch_main_q)
 #define DISPATCH_QUEUE_SERIAL NULL
 #define DISPATCH_QUEUE_CONCURRENT ((QUASAR_DISPATCH_BRIDGE dispatch_queue_attr_t)(void *)&_dispatch_queue_attr_concurrent)
 #define DISPATCH_SOURCE_TYPE_TIMER (&_dispatch_source_type_timer)
+#define DISPATCH_SOURCE_TYPE_READ (&_dispatch_source_type_read)
+#define DISPATCH_SOURCE_TYPE_WRITE (&_dispatch_source_type_write)
 
 /* ---- time ---- */
 
@@ -200,7 +205,8 @@ long dispatch_semaphore_wait(dispatch_semaphore_t semaphore, dispatch_time_t tim
 /* Non-zero when a waiting thread was woken. */
 long dispatch_semaphore_signal(dispatch_semaphore_t semaphore);
 
-/* ---- sources (timers only; NULL for any other type) ---- */
+/* ---- sources: timers, and reading and writing file descriptors (the
+ * handle; the mask must be 0); NULL for any other type ---- */
 
 QUASAR_DISPATCH_RETURNS_RETAINED dispatch_source_t dispatch_source_create(dispatch_source_type_t type, unsigned long handle, unsigned long mask, dispatch_queue_t queue);
 /* start: a dispatch_time_t; interval in nanoseconds (DISPATCH_TIME_FOREVER

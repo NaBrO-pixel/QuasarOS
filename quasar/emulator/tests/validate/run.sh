@@ -142,7 +142,7 @@ repeat() {
 }
 # The Foundation programs of tests/foundation/run.sh (docs/FOUNDATION.md F8).
 FOUNDATION_PROGRAMS="foundation sets charsets misc text dates calendar locale url files plist json archive
-    dispatch runloop threads operations kvc kvo predicate undo regex numfmt datefmt attr task"
+    dispatch runloop threads operations kvc kvo predicate undo regex numfmt datefmt attr task descriptors"
 stable=0
 if want stability; then
 for f in cpu-O2-default libc-O2-default stdio-O2-default threads-O2-default cpu-O0-chained libc-O0-chained stdio-O0-chained threads-O0-chained; do

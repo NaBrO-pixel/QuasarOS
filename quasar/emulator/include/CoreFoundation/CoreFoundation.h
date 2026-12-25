@@ -23,5 +23,6 @@
 #include <CoreFoundation/CFPreferences.h>
 #include <CoreFoundation/CFUUID.h>
 #include <CoreFoundation/CFRunLoop.h>
+#include <CoreFoundation/CFFileDescriptor.h>
 
 #endif

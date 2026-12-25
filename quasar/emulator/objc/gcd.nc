@@ -36,9 +36,16 @@
 // active at once (dispatch_activate does nothing); dispatch_apply on a
 // serial queue runs every iteration on the calling thread, in order; QoS
 // classes and priorities choose among four global queues that all run on
-// the same pool. Planned: sources other than timers (DISPATCH_SOURCE_TYPE_
-// READ and the others give NULL), dispatch I/O and dispatch data, work
-// item objects (dispatch_block_create).
+// the same pool. Read and write sources on file descriptors
+// (DISPATCH_SOURCE_TYPE_READ, _WRITE; docs/APPKIT.md A1) are polled by one
+// I/O thread; a ready descriptor queues the event handler, and is not
+// polled again until the handler has run (so a handler that leaves data
+// unread is called again). The data is the bytes available to read
+// (FIONREAD; 0 at the end of the input), or for writing the free space of
+// a pipe and 1 for other descriptors. A cancel handler runs only once the
+// I/O thread no longer polls the descriptor, so it may close it. Planned:
+// the other source types (they give NULL), dispatch I/O and dispatch
+// data, work item objects (dispatch_block_create).
 @mode(controlled) module emulator.objc.gcd;
 import core.ffi;
 import emulator.core.log;
@@ -67,6 +74,12 @@ extern "C" {
     void free(c_void* p);
     c_int fflush(c_void* f);
     void abort();
+    c_int eventfd(c_uint initval, c_int flags);
+    c_int ppoll(u8* fds, c_ulong n, const i64* ts, const u8* sigmask);
+    c_long read(c_int fd, u8* buf, c_ulong n);
+    c_long write(c_int fd, const u8* buf, c_ulong n);
+    c_int fcntl(c_int fd, c_int cmd);
+    c_int ioctl(c_int fd, c_ulong request, u8* arg);
 }
 
 constexpr c_int CLOCK_REALTIME = 0;
@@ -154,7 +167,7 @@ constexpr u64 K_GROUP = 2;
 constexpr u64 K_SEMAPHORE = 3;
 constexpr u64 K_SOURCE = 4;
 constexpr u64 K_ATTR = 5;
-constexpr u32 OBJECT_SIZE = 192;
+constexpr u32 OBJECT_SIZE = 216;
 
 u64 rd(u64 o, u64 off) { return base.load64(o + off); }
 void wr(u64 o, u64 off, u64 v) { base.store64(o + off, v); }
@@ -176,10 +189,14 @@ bool fixed(u64 o) { unsafe { return classes.isa(o) == C_FIXED; } }
 static u64[32] MAIN_Q = {};
 static u64[4] ATTR_CONCURRENT = {};
 static u64[2] TYPE_TIMER = {};
+static u64[2] TYPE_READ = {};
+static u64[2] TYPE_WRITE = {};
 static u64[4] GLOBAL = {};
 public u64 main_queue() { unsafe { return u64(addr(&MAIN_Q[0])); } }
 u64 attr_concurrent() { unsafe { return u64(addr(&ATTR_CONCURRENT[0])); } }
 u64 type_timer() { unsafe { return u64(addr(&TYPE_TIMER[0])); } }
+u64 type_read() { unsafe { return u64(addr(&TYPE_READ[0])); } }
+u64 type_write() { unsafe { return u64(addr(&TYPE_WRITE[0])); } }
 
 extern "C" u64 quasar_gcd_fixed_retain(u64 o, u64 cmd) { return o; }
 extern "C" void quasar_gcd_fixed_release(u64 o, u64 cmd) {}
@@ -1187,13 +1204,34 @@ constexpr u64 S_CANCEL_FLAGS = 136;
 constexpr u64 S_ARMED = 144;
 constexpr u64 S_CANCEL_DONE = 152;
 constexpr u64 S_HELD = 160;         // the reference an active source holds on itself until cancelled
+constexpr u64 S_KIND = 168;         // 0 timer, 1 read, 2 write
+constexpr u64 S_HANDLE = 176;       // the descriptor
+constexpr u64 S_READY = 184;        // the descriptor was ready (the handler runs even with data 0)
+constexpr u64 S_POLLED = 192;       // the I/O thread is polling the descriptor now
+constexpr u64 S_IO = 200;           // in the I/O thread's list
 
 public extern "C" u64 quasar_dispatch_source_create(u64 type, u64 handle, u64 mask, u64 q) {
     setup();
-    if (type != type_timer()) return 0;
+    u64 kind = 0;
+    if (type == type_read()) {
+        kind = 1;
+    } else if (type == type_write()) {
+        kind = 2;
+    } else if (type != type_timer()) {
+        return 0;
+    }
+    // A descriptor must fit in an int and be open; nothing is masked.
+    if (kind != 0 && (handle > 0x7fffffff || mask != 0)) return 0;
+    if (kind != 0) {
+        c_int fl = 0;
+        unsafe { fl = fcntl(c_int(handle), 1); }   // F_GETFD
+        if (fl < 0) return 0;
+    }
     if (q == 0) q = quasar_dispatch_get_global_queue(0, 0);
     need_queue(q, "dispatch_source_create");
     u64 s = make(c_source(), K_SOURCE);
+    wr(s, S_KIND, kind);
+    wr(s, S_HANDLE, handle);
     u64 r = arc.quasar_objc_retain(q);
     wr(s, S_QUEUE, q);
     wr(s, S_SUSPEND, 1);    // sources start suspended
@@ -1262,6 +1300,7 @@ void source_activate_locked(u64 s) {
         wr(s, S_HELD, 1);
     }
     source_arm_locked(s);
+    if (rd(s, S_KIND) != 0) io_add_locked(s);
     if (rd(s, S_DATA) != 0) handler_queue_locked(s);
 }
 
@@ -1269,6 +1308,10 @@ void source_activate_locked(u64 s) {
 public extern "C" void quasar_dispatch_source_set_timer(u64 s, u64 start, u64 interval, u64 leeway) {
     setup();
     lock();
+    if (rd(s, S_KIND) != 0) {
+        unlock();
+        return;
+    }
     wr(s, S_START, deadline_of(start));
     wr(s, S_INTERVAL, interval == 0 ? 1 : interval);
     source_arm_locked(s);
@@ -1311,7 +1354,8 @@ extern "C" u64 quasar_gcd_source_event(u64 s) {
     u64 data = rd(s, S_DATA);
     wr(s, S_DATA, 0);
     wr(s, S_RUNNING_DATA, data);
-    bool go = rd(s, S_CANCELLED) == 0 && data != 0;
+    bool go = rd(s, S_CANCELLED) == 0 && (data != 0 || rd(s, S_READY) != 0);
+    wr(s, S_READY, 0);
     u64 f = rd(s, S_FN);
     u64 c = (rd(s, S_FLAGS) & F_BLOCK) != 0 ? rd(s, S_CTX) : rd(s, S_CONTEXT);
     if (go && f != 0 && (rd(s, S_FLAGS) & F_BLOCK) != 0) u64 kept = blocks.quasar_Block_copy(c);
@@ -1320,11 +1364,18 @@ extern "C" u64 quasar_gcd_source_event(u64 s) {
         u64 r = base.call1(f, c);
         if ((rd(s, S_FLAGS) & F_BLOCK) != 0) blocks.quasar_Block_release(c);
     }
+    // A descriptor source is polled again.
+    if (rd(s, S_KIND) != 0) {
+        lock();
+        io_wake();
+        unlock();
+    }
     arc.quasar_objc_release(s);
     return 0;
 }
 void cancel_locked(u64 s) {
     timer_remove_source(s);
+    if (rd(s, S_KIND) != 0) io_remove_locked(s);
     if (rd(s, S_CANCEL_DONE) != 0 || rd(s, S_SUSPEND) != 0) return;
     wr(s, S_CANCEL_DONE, 1);
     // The cancel item takes over the source's own reference (released
@@ -1337,6 +1388,10 @@ void cancel_locked(u64 s) {
     }
 }
 extern "C" u64 quasar_gcd_source_cancel(u64 s) {
+    // Not while the I/O thread may still be polling the descriptor.
+    lock();
+    while (rd(s, S_POLLED) != 0) bool more = wait_changed_until(TIME_FOREVER);
+    unlock();
     u64 f = rd(s, S_CANCEL_FN);
     u64 c = (rd(s, S_CANCEL_FLAGS) & F_BLOCK) != 0 ? rd(s, S_CANCEL_CTX) : rd(s, S_CONTEXT);
     if (f != 0) u64 r = base.call1(f, c);
@@ -1353,7 +1408,7 @@ public extern "C" void quasar_dispatch_source_cancel(u64 s) {
 public extern "C" u64 quasar_dispatch_source_testcancel(u64 s) { return s != 0 && rd(s, S_CANCELLED) != 0 ? 1 : 0; }
 // The timer's fire count delivered to the running handler.
 public extern "C" u64 quasar_dispatch_source_get_data(u64 s) { return s == 0 ? 0 : rd(s, S_RUNNING_DATA); }
-public extern "C" u64 quasar_dispatch_source_get_handle(u64 s) { return 0; }
+public extern "C" u64 quasar_dispatch_source_get_handle(u64 s) { return s == 0 ? 0 : rd(s, S_HANDLE); }
 public extern "C" u64 quasar_dispatch_source_get_mask(u64 s) { return 0; }
 
 void source_dispose(u64 s) {
@@ -1362,9 +1417,142 @@ void source_dispose(u64 s) {
     if (rd(s, S_QUEUE) != 0) arc.quasar_objc_release(rd(s, S_QUEUE));
 }
 
+// ---- descriptor sources: the I/O thread ------------------------------------------------------
+//
+// IO_LIST holds the active read and write sources (each holds itself until
+// cancelled, so the list needs no reference of its own); IO_WAKE is an
+// eventfd that wakes the thread when the list or a source's state changes.
+
+static u64 IO_LIST = 0;
+static u64 IO_N = 0;
+static u64 IO_CAP = 0;
+static i64 IO_WAKE = -1;
+
+// Wakes the I/O thread (the lock held).
+void io_wake() {
+    unsafe {
+        if (IO_WAKE < 0) return;
+        u64[1] one = {1};
+        c_long ignored = write(c_int(IO_WAKE), ptr_from_addr::<u8>(usize(addr(&one[0]))), 8);
+    }
+}
+void io_add_locked(u64 s) {
+    if (rd(s, S_IO) != 0) {
+        io_wake();
+        return;
+    }
+    unsafe {
+        if (IO_WAKE < 0) {
+            IO_WAKE = i64(eventfd(0, 0x80800));   // EFD_CLOEXEC | EFD_NONBLOCK
+            if (IO_WAKE < 0) fatal("the I/O thread's eventfd could not be made");
+            u64 th = 0;
+            c_int r = threads.quasar_pthread_create(&mut th, null, base.fn_addr(quasar_gcd_io_thread), 0);
+            if (r != 0) fatal("the I/O thread could not be started");
+            c_int d = threads.quasar_pthread_detach(th);
+        }
+        if (IO_N == IO_CAP) {
+            IO_CAP = IO_CAP == 0 ? 8 : IO_CAP * 2;
+            IO_LIST = IO_LIST == 0 ? base.mem_alloc(usize(IO_CAP * 8)) : base.mem_grow(IO_LIST, usize(IO_CAP * 8));
+        }
+        base.store64(IO_LIST + IO_N * 8, s);
+        IO_N++;
+    }
+    wr(s, S_IO, 1);
+    io_wake();
+}
+void io_remove_locked(u64 s) {
+    if (rd(s, S_IO) == 0) return;
+    wr(s, S_IO, 0);
+    unsafe {
+        for (u64 i = 0; i < IO_N; i++) {
+            if (base.load64(IO_LIST + i * 8) == s) {
+                base.store64(IO_LIST + i * 8, base.load64(IO_LIST + (IO_N - 1) * 8));
+                IO_N--;
+                break;
+            }
+        }
+    }
+    io_wake();
+}
+// What a ready descriptor reports (the lock not needed).
+u64 io_data(u64 kind, c_int fd) {
+    i32[1] n = {0};
+    if (kind == 1) {
+        unsafe {
+            if (ioctl(fd, 0x541b, ptr_from_addr::<u8>(usize(addr(&mut n[0])))) < 0) return 0;   // FIONREAD
+        }
+        return n[0] < 0 ? 0 : u64(n[0]);
+    }
+    c_int size = 0;
+    unsafe { size = fcntl(fd, 1032); }   // F_GETPIPE_SZ
+    if (size <= 0) return 1;
+    unsafe {
+        if (ioctl(fd, 0x541b, ptr_from_addr::<u8>(usize(addr(&mut n[0])))) < 0) return 1;
+    }
+    i64 room = i64(size) - i64(n[0]);
+    return room > 0 ? u64(room) : 1;
+}
+extern "C" u64 quasar_gcd_io_thread(u64 arg) {
+    u64 cap = 8;
+    u64 fds = base.mem_alloc(usize((cap + 1) * 8));
+    u64 srcs = base.mem_alloc(usize(cap * 8));
+    lock();
+    while (true) {
+        u64 n = 0;
+        u64 all = 0;
+        u64 count = 0;
+        unsafe {
+            all = IO_LIST;
+            count = IO_N;
+            base.store32(fds, u32(IO_WAKE));
+        }
+        base.store32(fds + 4, 1);   // POLLIN
+        for (u64 i = 0; i < count; i++) {
+            u64 s = base.load64(all + i * 8);
+            if (rd(s, S_SUSPEND) != 0 || rd(s, S_QUEUED) != 0 || rd(s, S_CANCELLED) != 0) continue;
+            if (n == cap) {
+                cap = cap * 2;
+                fds = base.mem_grow(fds, usize((cap + 1) * 8));
+                srcs = base.mem_grow(srcs, usize(cap * 8));
+            }
+            base.store64(srcs + n * 8, s);
+            wr(s, S_POLLED, 1);
+            base.store32(fds + (n + 1) * 8, u32(rd(s, S_HANDLE)));
+            base.store32(fds + (n + 1) * 8 + 4, rd(s, S_KIND) == 1 ? 1 : 4);   // POLLIN, POLLOUT
+            n++;
+        }
+        unlock();
+        c_int r = 0;
+        unsafe { r = ppoll(ptr_from_addr::<u8>(usize(fds)), c_ulong(n + 1), null, null); }
+        lock();
+        if (r > 0 && (base.load32(fds + 4) >> 16) != 0) {
+            u64[1] v = {0};
+            unsafe { c_long ignored = read(c_int(IO_WAKE), ptr_from_addr::<u8>(usize(addr(&mut v[0]))), 8); }
+        }
+        for (u64 k = 0; k < n; k++) {
+            u64 s = base.load64(srcs + k * 8);
+            wr(s, S_POLLED, 0);
+            u32 rev = base.load32(fds + (k + 1) * 8 + 4) >> 16;
+            if (r <= 0 || rev == 0 || rd(s, S_IO) == 0 || rd(s, S_CANCELLED) != 0) continue;
+            if ((rev & 0x20) != 0) {
+                // POLLNVAL: closed behind the source's back; it stops being polled.
+                log.warn("dispatch source: descriptor {} is not open; it is no longer watched", rd(s, S_HANDLE));
+                io_remove_locked(s);
+                continue;
+            }
+            wr(s, S_DATA, io_data(rd(s, S_KIND), c_int(rd(s, S_HANDLE))));
+            wr(s, S_READY, 1);
+            handler_queue_locked(s);
+        }
+        changed();
+    }
+    unlock();
+    return 0;
+}
+
 // ---- exports --------------------------------------------------------------------------------
 
-public constexpr u32 COUNT = 61;
+public constexpr u32 COUNT = 63;
 public str<'static> name(u32 i) {
     switch (i) {
         case 0: return "_dispatch_async";
@@ -1428,6 +1616,8 @@ public str<'static> name(u32 i) {
         case 58: return "__dispatch_main_q";
         case 59: return "__dispatch_queue_attr_concurrent";
         case 60: return "__dispatch_source_type_timer";
+        case 61: return "__dispatch_source_type_read";
+        case 62: return "__dispatch_source_type_write";
         default: return "";
     }
 }
@@ -1493,7 +1683,9 @@ public u64 address(u32 i) {
         case 57: return base.fn_addr(quasar_dispatch_source_get_mask);
         case 58: return main_queue();
         case 59: return attr_concurrent();
-        default: return type_timer();
+        case 60: return type_timer();
+        case 61: return type_read();
+        default: return type_write();
     }
 }
 // The address of the Darwin symbol n, if it is one of these. The data

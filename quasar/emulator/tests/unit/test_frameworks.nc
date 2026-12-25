@@ -42,7 +42,7 @@ import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 416, "CoreFoundation: 416 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 425, "CoreFoundation: 425 symbols");
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 247, "Foundation: 247 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
@@ -1747,6 +1747,70 @@ static u64 RL_SEEN = 0;
 extern "C" void quasar_test_rl_observe(u64 o, u64 activity, u64 info) { unsafe { RL_SEEN = RL_SEEN | activity; } }
 u64 rl_fired() { unsafe { return RL_FIRED; } }
 
+extern "C" {
+    c_int pipe(c_int* fds);
+    c_long write(c_int fd, const u8* buf, c_ulong n);
+    c_int close(c_int fd);
+    c_int fcntl(c_int fd, c_int cmd);
+}
+static u64 FD_CALLS = 0;
+static u64 FD_TYPES = 0;
+extern "C" void quasar_test_fd_callout(u64 f, u64 types, u64 info) {
+    unsafe {
+        FD_CALLS++;
+        FD_TYPES = types;
+    }
+}
+u64 fd_calls() { unsafe { return FD_CALLS; } }
+static u64 FD_WAITS = 0;
+extern "C" void quasar_test_fd_count_waits(u64 o, u64 activity, u64 info) { unsafe { FD_WAITS++; } }
+
+// CFFileDescriptor and the run loop's wait on descriptors (docs/APPKIT.md A1).
+void test_file_descriptors() {
+    u64 rl = runloop.quasar_CFRunLoopGetCurrent();
+    u64 m = string.from_str("test.fd");
+    c_int[2] p = {0, 0};
+    unsafe { c_int r = pipe(&mut p[0]); }
+    u64 f = runloop.quasar_CFFileDescriptorCreate(0, i32(p[0]), 1, base.fn_addr(quasar_test_fd_callout), 0);
+    check.that(runloop.is_file_descriptor(f) && runloop.quasar_CFFileDescriptorGetNativeDescriptor(f) == i32(p[0]), "fd: made, descriptor kept");
+    u64 src = runloop.quasar_CFFileDescriptorCreateRunLoopSource(0, f, 0);
+    runloop.quasar_CFRunLoopAddSource(rl, src, m);
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 0.02, 1) == runloop.TIMED_OUT && fd_calls() == 0, "fd: nothing ready, nothing called");
+    u8[1] b = {65};
+    unsafe { c_long w = write(p[1], &b[0], 1); }
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 0.02, 1) == runloop.TIMED_OUT && fd_calls() == 0, "fd: ready but not enabled");
+    runloop.quasar_CFFileDescriptorEnableCallBacks(f, 1);
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 1.0, 1) == runloop.HANDLED_SOURCE && fd_calls() == 1, "fd: enabled and ready: one callout");
+    unsafe { check.that(FD_TYPES == 1, "fd: the read type"); }
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 0.02, 1) == runloop.TIMED_OUT && fd_calls() == 1, "fd: disabled after its callout");
+    runloop.quasar_CFFileDescriptorEnableCallBacks(f, 1);
+    runloop.quasar_CFFileDescriptorDisableCallBacks(f, 1);
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 0.02, 1) == runloop.TIMED_OUT && fd_calls() == 1, "fd: disabled again");
+    // A stop wakes a wait at once (the eventfd), long before 5 seconds.
+    runloop.quasar_CFRunLoopStop(rl);
+    f64 t0 = object.quasar_CFAbsoluteTimeGetCurrent();
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 5.0, 0) == runloop.STOPPED && object.quasar_CFAbsoluteTimeGetCurrent() - t0 < 1.0, "fd: a stopped run loop returns at once");
+    // A wake-up is used once: the next wait is a real one, not a spin.
+    u64 o = runloop.quasar_CFRunLoopObserverCreate(0, runloop.BEFORE_WAITING, 1, 0, base.fn_addr(quasar_test_fd_count_waits), 0);
+    runloop.quasar_CFRunLoopAddObserver(rl, o, m);
+    runloop.quasar_CFRunLoopWakeUp(rl);
+    t0 = object.quasar_CFAbsoluteTimeGetCurrent();
+    check.that(runloop.quasar_CFRunLoopRunInMode(m, 0.05, 0) == runloop.TIMED_OUT && object.quasar_CFAbsoluteTimeGetCurrent() - t0 >= 0.04, "fd: an earlier wake-up does not end a later wait early");
+    unsafe { check.that(FD_WAITS >= 1 && FD_WAITS <= 5, "fd: a wake-up wakes one wait"); }
+    runloop.quasar_CFRunLoopRemoveObserver(rl, o, m);
+    object.release(o);
+    runloop.quasar_CFFileDescriptorInvalidate(f);
+    c_int fl = 0;
+    unsafe { fl = fcntl(p[0], 1); }
+    check.that(runloop.quasar_CFFileDescriptorIsValid(f) == 0 && runloop.quasar_CFRunLoopSourceIsValid(src) == 0 && fl == -1, "fd: invalidated, source too, descriptor closed");
+    check.that(runloop.quasar_CFRunLoopContainsSource(rl, src, m) == 0, "fd: its source left the run loop");
+    check.that(runloop.quasar_CFFileDescriptorCreateRunLoopSource(0, f, 0) == 0, "fd: no source for an invalid one");
+    check.that(runloop.quasar_CFFileDescriptorCreate(0, -3, 0, 0, 0) == 0, "fd: a negative descriptor is refused");
+    object.release(src);
+    object.release(f);
+    unsafe { c_int r = close(p[1]); }
+}
+
 void test_runloop() {
     u64 rl = runloop.quasar_CFRunLoopGetCurrent();
     check.that(runloop.is_runloop(rl) && runloop.quasar_CFRunLoopGetCurrent() == rl, "runloop: one per thread");
@@ -1893,5 +1957,6 @@ i32 main() {
     test_json_rfc();
     test_json_wide_surrogates();
     test_runloop();
+    test_file_descriptors();
     return check.finish("test_frameworks");
 }

@@ -1,7 +1,8 @@
 # AppKit: plan for windows, views, events and controls
 
-Status: **plan, nothing started** (2026-12-22). Milestones A1–A10 in §4;
-records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+Status: plan of 2026-12-22; **A1 done** (2026-12-25: the run loop waits
+on descriptors, CFFileDescriptor, dispatch read and write sources); A2
+(drawing) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -51,7 +52,7 @@ AppKit is where they are easiest to break):
 | CoreGraphics | 80 symbols (FRAMEWORKS.md §6): geometry, affine transforms, and RGB/gray 8-bit bitmap contexts that fill rectangles and ellipses by pixel centre, without antialiasing. No paths, strokes, clipping, images, gradients, text, `CGColor`, `CGColorSpace` beyond the two device spaces. Written in NovaC with no host library. |
 | CoreText, QuartzCore, ImageIO | Nothing (API_COMPATIBILITY_MATRIX.md: planned). |
 | Objective-C and Foundation | The runtime, ARC, blocks, exceptions, and Foundation's classes as COMPATIBILITY_REPORT.md §2b lists them: run loops and timers, notifications, KVC and KVO, `NSUndoManager`, `NSAttributedString`, keyed archives, `NSUserDefaults`, bundles. Foundation's classes are written so that guest subclasses' overrides are reached (native code sends messages for overridable methods); AppKit needs the same everywhere. |
-| Run loop | `libraries/cf/runloop.nc` waits on a condition variable with a time limit. It cannot wait for a file descriptor, so a window-system connection cannot wake it. `CFRunLoopObserver`, `CFFileDescriptor` and dispatch file-descriptor sources are not provided (FOUNDATION.md F5a, F5b: planned). |
+| Run loop | `libraries/cf/runloop.nc` waits on a condition variable with a time limit. It cannot wait for a file descriptor, so a window-system connection cannot wake it. `CFFileDescriptor` and dispatch file-descriptor sources are not provided (FOUNDATION.md F5a: planned). `CFRunLoopObserver` exists (F5b). *Corrected 2026-12-25: the first version of this plan said observers were missing; A1 found them.* (A1 since changed the wait: §7.) |
 | Main thread | The guest's main thread is the process's main thread (`objc/fthread.nc` `is_main`), which GTK also requires. |
 | Host (QuasarOS image) | GTK 4.18, GLib 2.84, cairo 1.18, Pango 1.56, HarfBuzz 10.2, FreeType 2.13, fontconfig 2.15, gdk-pixbuf, libpng, libjpeg, libwayland-client 1.23, xkbcommon 1.7, Xwayland. Fonts: DejaVu only. No xdg-desktop-portal, no input-method framework (IBus, Fcitx), AT-SPI libraries present. |
 | Desktop | labwc 0.8.3 (wlroots, Wayland), QuasarOS's panel, launcher, dock, settings and dark and light themes (DESKTOP.md D1–D7). Desktop tests already start labwc headless with the pixman renderer (`desktop/tests/windows.sh`, `dock.sh`), and the image test takes screen dumps in QEMU. |
@@ -65,7 +66,7 @@ planned.
 
 | Area | Classes and functions | Depends on | Milestone |
 |---|---|---|---|
-| Waiting for the window system | `CFRunLoop` waiting on file descriptors and a wake-up descriptor; `CFFileDescriptor`; `CFRunLoopObserver`; dispatch read and write sources | — | A1 |
+| Waiting for the window system | `CFRunLoop` waiting on file descriptors and a wake-up descriptor; `CFFileDescriptor`; dispatch read and write sources (`CFRunLoopObserver` already existed, F5b) | — | A1 |
 | Drawing | `CGPath`, `CGMutablePath`, stroking (width, caps, joins, dashes, miter limit), fill rules, antialiasing, clipping to paths and rectangles, `CGColor`, `CGColorSpace` (sRGB, generic gray, device), `CGGradient` (linear, radial), `CGImage` from data providers and bitmap contexts, `CGImageSource`/`CGImageDestination` for PNG and JPEG (ImageIO), blend modes, shadows, transparency layers, `CGLayer` (planned) | — | A2 |
 | Text | `CTFont` (by name and descriptor, metrics, glyphs), `CTFontDescriptor`, `CTLine` and `CTRun` (shaping, typographic bounds, drawing), `CTFramesetter` and `CTFrame` (wrapping in a rectangle), `CTParagraphStyle`; `NSFont`, `NSFontDescriptor`, `NSFontManager` (basic); the attribute keys `NSFontAttributeName`, `NSForegroundColorAttributeName`, `NSParagraphStyleAttributeName`, ...; `NSParagraphStyle`; `-[NSString drawAtPoint:withAttributes:]`, `sizeWithAttributes:`, `boundingRectWithSize:...` | A2 | A3 |
 | Application core | `NSApplication` (`NSApp`, `NSApplicationMain`, delegate, `run`, `stop:`, `terminate:`, `sendEvent:`, `nextEventMatchingMask:...`, activation), `NSResponder` and the responder chain, `NSEvent` (mouse, key, scroll, flags-changed, application-defined; modifier flags; key codes; `addLocalMonitorForEventsMatchingMask:`), `NSWindow` (frame and content, title, style mask, key and main window, `makeKeyAndOrderFront:`, close, miniaturize, zoom, delegate, first responder, field editor), `NSView` (hierarchy, frame and bounds, flipped coordinates, coordinate conversion, `drawRect:`, `setNeedsDisplay:`, `displayIfNeeded`, hit testing, `NSTrackingArea`, cursor rectangles), `NSGraphicsContext`, `NSColor` (RGB, gray, named and dynamic system colours), `NSBezierPath`, `NSImage` (from files, bundles, data and drawing; `imageNamed:`), `NSAffineTransform`, `NSScreen`, `NSCursor`, `NSAppearance` (aqua and darkAqua names, mapped to QuasarOS's light and dark) | A1–A3 | A4 |
@@ -283,7 +284,7 @@ the leak check FOUNDATION.md F1e introduced.
 
 | Milestone | Content | Tests that prove it |
 |---|---|---|
-| A1 Waiting on descriptors | The run loop waits with `poll` on its wake-up descriptor (an `eventfd`) and on registered descriptors, with the timer deadline as the time limit; `CFFileDescriptor` (callbacks, enabling and disabling, invalidation); `CFRunLoopObserver` (all activities, order, repeats, removal); dispatch read and write sources on file descriptors (`DISPATCH_SOURCE_TYPE_READ`, `WRITE`), cancel handlers. | `test_frameworks` and a `tests/foundation` program: a pipe written by another thread wakes the run loop within its timer's deadline; observers called in macOS's documented order around timers and sources; a closed descriptor and an invalid one (refused, not a hang); dispatch sources reading a pipe to its end; the existing run-loop, timer and dispatch tests unchanged; the stability runs over them. |
+| A1 Waiting on descriptors | The run loop waits with `poll` on its wake-up descriptor (an `eventfd`) and on registered descriptors, with the timer deadline as the time limit; `CFFileDescriptor` (callbacks, enabling and disabling, invalidation); observers seeing the wait and the wake (they existed, F5b); dispatch read and write sources on file descriptors (`DISPATCH_SOURCE_TYPE_READ`, `WRITE`), cancel handlers. | `test_frameworks` and a `tests/foundation` program: a pipe written by another thread wakes the run loop within its timer's deadline; observers called in macOS's documented order around timers and sources; a closed descriptor and an invalid one (refused, not a hang); dispatch sources reading a pipe to its end; the existing run-loop, timer and dispatch tests unchanged; the stability runs over them. |
 | A2 Drawing | AD-2 prototype and decision, then `CGPath` and the drawing state over cairo, loaded per AD-4: paths, strokes, fill rules, clipping, colours and colour spaces, gradients, images (`CGImage`, ImageIO's PNG and JPEG through cairo and libjpeg or gdk-pixbuf), blend modes, shadows, transparency layers; `CGBitmapContextCreateImage`. | Pixel tests: each operation drawn into a bitmap context and compared with an expected image (exact for axis-aligned shapes without antialiasing, within a tolerance otherwise); PNG written and read back equal; JPEG decoded within a tolerance; damaged PNG and JPEG files refused with `NULL`, not crashed on (and in VALIDATION.md's robustness runs); the existing CoreGraphics tests pass unchanged with antialiasing off; cairo missing gives the documented error. |
 | A3 Text | CoreText's subset over Pango, HarfBuzz and fontconfig, with AD-6's name mapping: fonts, descriptors, metrics, lines and runs, framesetters; `NSFont`, `NSFontDescriptor`, `NSParagraphStyle`, the attribute keys; `NSString` and `NSAttributedString` drawing and measuring. | Lines shaped and measured: widths add up, a line drawn covers its measured bounds; wrapping at word boundaries and at a width; combining marks and right-to-left text (Hebrew, Arabic) shaped in order; a font name that does not exist falls back as documented; the system font sizes; text drawn into a bitmap compared with expected images. |
 | A4 Application core (offscreen) | `NSApplication` and `NSApplicationMain` (principal class, delegate, launching notifications, `run`, `stop:`, `terminate:` with `applicationShouldTerminate:`), the responder chain, `NSEvent`, `NSWindow` and `NSView` as §2 lists them, `NSGraphicsContext`, `NSColor`, `NSBezierPath`, `NSImage`, `NSAffineTransform`, `NSScreen`, `NSCursor`, `NSAppearance`; the offscreen backend and its script (AD-10). | Programs subclassing `NSView`: drawing order of subviews, flipped and unflipped views, bounds rotation and scaling, coordinate conversion between views and windows, `setNeedsDisplayInRect:` redrawing only what is dirty, hit testing, mouse down/dragged/up and key events reaching the right responder, `acceptsFirstResponder`, tracking areas' entered and exited events, the run loop modes during event tracking, `terminate:` cancelled and allowed; a window snapshot compared with an expected image; negative: `nextEventMatchingMask:` off the main thread raises as documented, drawing outside `drawRect:` without a focused context logs and does nothing. |
@@ -346,5 +347,90 @@ the leak check FOUNDATION.md F1e introduced.
 
 ## 7. Progress
 
-Nothing started. Records go here, one per milestone, as in
-FOUNDATION.md §7.
+**A1, waiting on descriptors (2026-12-25).**
+- The run loop (`libraries/cf/runloop.nc`) no longer waits on a
+  condition variable. Each run loop has an eventfd (in the 64 bytes the
+  condition variable used); `CFRunLoopWakeUp`, `CFRunLoopStop`, the main
+  queue and the other wake-ups write it. A wait is `ppoll` on the eventfd
+  and on the descriptors of the `CFFileDescriptor` sources in the
+  running mode with callbacks enabled, until the next timer or the time
+  limit (nanoseconds, as before). The eventfd is emptied, with the lock
+  held, just before polling, after the pending checks, so no wake-up is
+  lost and none is counted twice. Each pass also polls the descriptors
+  without waiting, so a run loop that is kept busy and never waits still
+  sees them.
+- `CFFileDescriptor` (9 functions, `CFFileDescriptor.h`): as
+  FRAMEWORKS.md §3 describes. A ready descriptor's enabled callback types
+  are disabled and recorded, its source is signalled, and the source's
+  perform calls the callout with the types that fired since the last
+  callout. Read readiness includes the end of the input and errors
+  (POLLIN, POLLHUP, POLLERR); write readiness POLLOUT, POLLHUP, POLLERR.
+  Enabling callbacks wakes the run loops that have one of the object's
+  sources. Invalidation takes the object's sources out of every run loop
+  and closes the descriptor when asked; a source made for it and in no
+  run loop then is invalid too (`CFRunLoopSourceIsValid` checks the
+  descriptor), and cannot be added.
+- Dispatch read and write sources (`objc/gcd.nc`): `DISPATCH_SOURCE_TYPE_READ`
+  and `_WRITE` (two data symbols), polled by one I/O thread started with
+  the first such source, as `gcd.nc`'s header describes. The handle must
+  be an open descriptor that fits in an int, and the mask 0; otherwise
+  NULL, as for an unknown type. The handler runs with data 0 at the end of
+  the input. `dispatch_source_get_handle` gives the descriptor.
+- Quasar's choices: a new source per `CFFileDescriptorCreateRunLoopSource`;
+  the write data is a pipe's free space and 1 for other descriptors; a
+  descriptor closed while watched gives one warning and stops being
+  watched (CFFileDescriptor: its callbacks are disabled; dispatch: the
+  source leaves the I/O thread's list), instead of waking the run loop
+  again and again.
+- Limit: a thread's run loop is still not freed when the thread ends
+  (F5b), so each thread that ever asked for its run loop now also keeps
+  one descriptor (the eventfd) for the life of the process.
+- Not done: macOS's `kqueue` (not provided to guests), signal, process,
+  vnode, memory-pressure and data sources, dispatch I/O.
+- Tests: `test_frameworks` 14 more checks (482): a callout only when
+  enabled and ready, disabled after it, enabled-then-disabled, a stop
+  returning at once from a 5-second wait, a wake-up given before a run
+  waking exactly one wait (not a spin), invalidation closing the
+  descriptor and removing the source, the refusals. `tests/foundation`
+  `descriptors.m` in the five builds: context retained and released,
+  two sources per object, data waiting but not enabled, one callout
+  then silence until enabled again, a sleeping run loop woken by
+  another thread's write long before its 10-second limit with the
+  observers seeing the wait and the wake before the callout, callbacks
+  enabled by another thread while the run loop waits, a run loop kept
+  busy by a self-signalling source still seeing the descriptor, another
+  mode neither calling nor waking early nor delivering stale readiness
+  later, both types on `/dev/null` reported separately, a writable pipe,
+  the end of the input, a descriptor closed behind the object's back
+  (a warning, no spinning), a negative descriptor; dispatch sources
+  reading "hello world" written in two parts and then the end, data
+  left unread calling the handler again, the data as the bytes waiting,
+  a suspended source silent until resumed, a write source's room, and
+  the refusals (a closed descriptor, a mask, a handle past int, an
+  unknown type). The program gave the same output in 20 runs in a row.
+  It is in the stability runs (VALIDATION.md §5): 50 programs × 25 runs,
+  none failed.
+- Full `make test`: test_frameworks 482, cli 92, objc 246, foundation
+  447 (every existing run-loop, timer, dispatch and thread program
+  unchanged under the new wait), sdk 210; none failed.
+- Mutants: 29, all caught (wake-ups not written, the eventfd not
+  emptied, POLLIN or POLLOUT not asked for, types not disabled after
+  firing, descriptors polled in other modes, the per-pass poll missing,
+  a closed descriptor spinning, invalidation not closing or not removing
+  sources, invalid sources added, stale fired types, enabling not
+  waking, the end of input ignored, context retain and release, negative
+  descriptors, sources shared, read sources acting as write sources, the
+  open, mask and int checks, no event at the end of the input, no
+  re-polling after a handler, the data for reads and writes, write
+  sources polled for reading, the handle). The first run left two
+  survivors: readiness seen in another mode was delivered later (now
+  tested by reading the data before the right mode runs), and a source
+  made for a descriptor but not in a run loop stayed valid after the
+  descriptor was invalidated (fixed: `CFRunLoopSourceIsValid` checks the
+  descriptor, and such a source cannot be added).
+- Counts: CoreFoundation 425 symbols, libSystem 320, 1185 in all.
+- Docs: FRAMEWORKS.md §3, SDK.md, COMPATIBILITY_REPORT.md §2b
+  (libdispatch), API_COMPATIBILITY_MATRIX.md (the CoreFoundation row also
+  said "no CFRunLoop", stale since F5b), and §1 of this plan, which had
+  said `CFRunLoopObserver` was missing; it existed since F5b, so A1 did
+  not add it.

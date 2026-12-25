@@ -193,7 +193,7 @@ choice, FOUNDATION.md records it (OW-1).
 | `NSUserDefaults` | partial | `setURL:forKey:`, `URLForKey:`, `NSUserDefaultsDidChangeNotification` | defaults; the image test's Notes.app |
 | `NSCoder`, `NSKeyedArchiver`, `NSKeyedUnarchiver` | partial | unkeyed coding, `classForKeyedArchiver`, `awakeAfterUsingCoder:`, delegates, class-name mappings | archive, journal.m |
 | `.strings` files, `NSLocalizedString` | partial | `.stringsdict` plurals | localize |
-| libdispatch (FD-5) | partial | file-descriptor and signal sources, dispatch I/O, dispatch data, `dispatch_block_create` | dispatch, workshop.m |
+| libdispatch (FD-5) | partial | signal, process and the other source types (read and write sources on descriptors are done, APPKIT.md A1), dispatch I/O, dispatch data, `dispatch_block_create` | dispatch, descriptors, workshop.m |
 | `NSRunLoop`, `NSTimer` | partial | `NSPort`, `NSMachPort` | runloop, workshop.m; the image test's Notes.app |
 | `NSNotificationCenter`, `NSNotification` | partial | `NSNotificationQueue`, `NSDistributedNotificationCenter` | threads, workshop.m |
 | `NSThread`, `NSLock`, `NSRecursiveLock`, `NSCondition`, `NSConditionLock`, `performSelector:` after a delay and on threads | working | — | threads |

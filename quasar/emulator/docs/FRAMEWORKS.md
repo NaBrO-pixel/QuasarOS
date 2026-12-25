@@ -184,7 +184,16 @@ Behaviour and limits:
   timers (with handler blocks), version-0 sources, observers,
   `CFRunLoopPerformBlock`; the main run loop runs the main dispatch
   queue (FOUNDATION.md §7, F5b). Version-1 (Mach port) sources are not
-  supported.
+  supported. The run loop waits with `poll` on an eventfd and on the
+  descriptors of its `CFFileDescriptor` sources (APPKIT.md A1).
+- **CFFileDescriptor** (`CFFileDescriptor.h`, APPKIT.md A1): creating,
+  the native descriptor, the context (retained and released), enabling
+  and disabling the read and write callback types, invalidation (closing
+  the descriptor when asked), and run-loop sources. A callback type is
+  disabled after its callout, as Apple documents. Quasar's choices: each
+  `CFFileDescriptorCreateRunLoopSource` makes a new source; a negative
+  descriptor gives NULL with a warning; a descriptor closed while
+  enabled is reported once and its callbacks are disabled.
 - **Not available:** `CFMachPort`, `CFTree`, `CFAttributedString`,
   `CFNumberFormatter`, `CFStream`,
   `CFNotificationCenter` (toll-free bridging is in §5a).

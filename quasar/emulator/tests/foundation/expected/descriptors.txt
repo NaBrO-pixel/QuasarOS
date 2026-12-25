@@ -1,0 +1,36 @@
+type: own, retained 1
+descriptor kept, context info kept, valid 1
+sources: two
+disabled: timed out, calls 0
+enabled: handled source, calls 1, types 1, read "abc", info calls 1
+after the callout: timed out, calls 1
+enabled again: handled source, calls 2, read "abcdef"
+woken by the descriptor: handled source, within 5 s 1, order wait, wake, callout
+enabled from another thread: handled source, within 5 s 1, new calls 1
+a busy run loop: timed out, performed many times 1, new calls 1
+in another mode: timed out, new calls 0, waited once 1
+back in the default mode after the data was read: timed out, new calls 0
+new data in the default mode: handled source, new calls 1
+enabled then disabled: timed out, new calls 0
+invalidated: valid 0, source valid 0, in the run loop 0, descriptor closed 1 (EBADF)
+a source for it now: NULL
+adding its old source: in the run loop 0
+a source made before and never added: valid 0, added 0
+context released 1 time(s)
+both types: first 2, then 1
+both enabled: 3
+writable: handled source, calls 1, types 2
+not closed on invalidation: 1
+end of input: handled source, calls 1, read ""
+closed behind its back: timed out, calls 0, few waits 1
+a negative descriptor: NULL
+read source: made, handle kept
+read to the end: waited ok, "hello world", 11 bytes, events at least 2 1, the last with no data 1, cancelled 1
+data unread: waited ok, first data 10, called again until cancelled 3
+not resumed: calls 0
+resumed: waited ok, calls 1
+write source: waited ok, room in the pipe at least 4096, wrote 'x'
+closed descriptor: NULL
+with a mask: NULL
+a handle past int: NULL
+unknown type: NULL

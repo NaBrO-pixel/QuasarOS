@@ -23,7 +23,13 @@
 // invalidated after it fires. Invalidating releases the context's info
 // (with the context's release callback).
 //
-// Waiting is a condition variable per run loop; there are no Mach ports.
+// Waiting is poll(2) on an eventfd per run loop (CFRunLoopWakeUp and the
+// other wake-ups write it) and on the descriptors of the CFFileDescriptors
+// whose sources are in the running mode with callbacks enabled
+// (docs/APPKIT.md A1); there are no Mach ports. A ready descriptor
+// disables its callback types, as Apple documents, and signals its
+// source. Descriptors are also polled without waiting at the start of
+// each pass, so a busy run loop still sees them.
 // Quasar's choices: timer tolerance is kept but not used; version-1
 // (Mach port) sources are refused (NULL, with a warning); a thread's run
 // loop is not freed when the thread ends. All state is guarded by one
@@ -39,12 +45,11 @@ extern "C" {
     c_int pthread_mutex_init(u8* m, const u8* attr);
     c_int pthread_mutex_lock(u8* m);
     c_int pthread_mutex_unlock(u8* m);
-    c_int pthread_condattr_init(u8* a);
-    c_int pthread_condattr_setclock(u8* a, c_int clock);
-    c_int pthread_cond_init(u8* c, const u8* attr);
-    c_int pthread_cond_timedwait(u8* c, u8* m, const i64* ts);
-    c_int pthread_cond_broadcast(u8* c);
-    c_int clock_gettime(c_int clock, i64* ts);
+    c_int eventfd(c_uint initval, c_int flags);
+    c_int ppoll(u8* fds, c_ulong n, const i64* ts, const u8* sigmask);
+    c_long read(c_int fd, u8* buf, c_ulong n);
+    c_long write(c_int fd, const u8* buf, c_ulong n);
+    c_int close(c_int fd);
     c_long syscall(c_long n);
     c_int getpid();
 }
@@ -53,6 +58,7 @@ public constexpr u64 TYPE = 33;
 public constexpr u64 TYPE_TIMER = 34;
 public constexpr u64 TYPE_SOURCE = 35;
 public constexpr u64 TYPE_OBSERVER = 36;
+public constexpr u64 TYPE_FILE_DESCRIPTOR = 37;
 
 public constexpr i32 FINISHED = 1;
 public constexpr i32 STOPPED = 2;
@@ -174,7 +180,7 @@ void release_later(u64 o) { if (o != 0) later(A_RELEASE, o, 0, 0, 0); }
 
 // ---- run loops ------------------------------------------------------------------------------
 //
-// +16 a condition variable (64 bytes), +80 stopped, +88 waiting, +96
+// +16 the eventfd that wakes it (the rest of 64 bytes unused), +80 stopped, +88 waiting, +96
 // woken, +104 the current mode (retained) or 0, +112 entries, +120 their
 // count, +128 capacity, +136 the common modes (a CFMutableArray), +144
 // blocks to perform (head), +152 their tail, +160 the main run loop, +168
@@ -211,12 +217,10 @@ public bool is_runloop(u64 o) { return o != 0 && base.type_of(o) == TYPE; }
 u64 make_loop(bool main) {
     u64 rl = base.create(TYPE, usize(SIZE), 0);
     if (rl == 0) base.fatal("CFRunLoop: out of memory");
-    u8[64] ca = {};
-    unsafe {
-        u64 ignored = u64(pthread_condattr_init(&mut ca[0]));
-        ignored = u64(pthread_condattr_setclock(&mut ca[0], 1));
-        ignored = u64(pthread_cond_init(ptr_from_addr::<u8>(usize(rl + 16)), &ca[0]));
-    }
+    c_int efd = -1;
+    unsafe { efd = eventfd(0, 0x80800); }   // EFD_CLOEXEC | EFD_NONBLOCK
+    if (efd < 0) base.fatal("CFRunLoop: eventfd failed");
+    wr(rl, 16, u64(efd));
     u64 cm = array.make(object.array_callbacks(), true);
     array.append(cm, default_mode());
     wr(rl, 136, cm);
@@ -272,7 +276,13 @@ public void wake_main() {
 }
 void wake_locked(u64 rl) {
     wr(rl, 96, 1);
-    unsafe { u64 ignored = u64(pthread_cond_broadcast(ptr_from_addr::<u8>(usize(rl + 16)))); }
+    u64[1] one = {1};
+    unsafe { c_long ignored = write(c_int(rd(rl, 16)), ptr_from_addr::<u8>(usize(addr(&one[0]))), 8); }
+}
+// Empties rl's eventfd (the lock held).
+void drain_wake(u64 rl) {
+    u64[1] v = {0};
+    unsafe { c_long ignored = read(c_int(rd(rl, 16)), ptr_from_addr::<u8>(usize(addr(&mut v[0]))), 8); }
 }
 public u64 wrapper(u64 rl) { return rd(rl, 168); }
 public void set_wrapper(u64 rl, u64 w) { wr(rl, 168, w); }
@@ -611,9 +621,11 @@ public extern "C" f64 quasar_CFRunLoopGetNextTimerFireDate(u64 rl, u64 mode) {
 //
 // +16 order, +24 signalled, +32 valid, +40 the context's version, info,
 // retain, release, copyDescription, equal, hash, schedule, cancel,
-// perform (10 words, to +120).
+// perform (10 words, to +120), +120 the CFFileDescriptor it was made for
+// (CFFileDescriptorCreateRunLoopSource; retained through the context's
+// info) or 0.
 
-constexpr u64 SOURCE_SIZE = 120;
+constexpr u64 SOURCE_SIZE = 128;
 constexpr u64 S_ORDER = 16;
 constexpr u64 S_SIGNALLED = 24;
 constexpr u64 S_VALID = 32;
@@ -622,6 +634,7 @@ constexpr u64 S_RELEASE = 64;
 constexpr u64 S_SCHEDULE = 96;
 constexpr u64 S_CANCEL = 104;
 constexpr u64 S_PERFORM = 112;
+constexpr u64 S_FDESC = 120;
 
 public bool is_source(u64 o) { return o != 0 && base.type_of(o) == TYPE_SOURCE; }
 void need_source(u64 s, str what) { if (!is_source(s)) base.fatal_in(what, "not a CFRunLoopSource"); }
@@ -648,7 +661,13 @@ public extern "C" i64 quasar_CFRunLoopSourceGetOrder(u64 s) {
 }
 public extern "C" u8 quasar_CFRunLoopSourceIsValid(u64 s) {
     need_source(s, "CFRunLoopSourceIsValid");
-    return rd(s, S_VALID) != 0 ? 1 : 0;
+    lock();
+    // A descriptor's source is valid only while its descriptor is (one
+    // that was in no run loop when the descriptor was invalidated was not
+    // reached then).
+    bool v = rd(s, S_VALID) != 0 && (rd(s, S_FDESC) == 0 || rd(rd(s, S_FDESC), F_VALID) != 0);
+    unlock();
+    return v ? 1 : 0;
 }
 public extern "C" void quasar_CFRunLoopSourceGetContext(u64 s, u64 ctx) {
     need_source(s, "CFRunLoopSourceGetContext");
@@ -680,7 +699,7 @@ public extern "C" void quasar_CFRunLoopAddSource(u64 rl, u64 s, u64 mode) {
     need_source(s, "CFRunLoopAddSource");
     need_mode(mode, "CFRunLoopAddSource");
     lock();
-    bool added = rd(s, S_VALID) != 0 && add_entry(rl, K_SOURCE, s, mode);
+    bool added = rd(s, S_VALID) != 0 && (rd(s, S_FDESC) == 0 || rd(rd(s, S_FDESC), F_VALID) != 0) && add_entry(rl, K_SOURCE, s, mode);
     if (added) wake_locked(rl);
     unlock();
     if (added && rd(s, S_SCHEDULE) != 0) u64 r = base.call3(rd(s, S_SCHEDULE), rd(s, S_INFO), rl, mode);
@@ -818,6 +837,175 @@ public extern "C" u8 quasar_CFRunLoopContainsObserver(u64 rl, u64 o, u64 mode) {
     }
     unlock();
     return r ? 1 : 0;
+}
+
+// ---- file descriptors (docs/APPKIT.md A1) ---------------------------------------------------
+//
+// A CFFileDescriptor: +16 the descriptor, +24 close on invalidation, +32
+// valid, +40 the callout, +48 the context (version, info, retain,
+// release, copyDescription: 5 words, to +88), +88 the callback types
+// enabled (1 read, 2 write), +96 those fired and not yet called back.
+// Each CFFileDescriptorCreateRunLoopSource makes a new version-0 source
+// whose info is the object (retained by the source); the object does not
+// point to its sources, and finds them through the run loops' entries
+// when it is invalidated or its callbacks are enabled.
+
+constexpr u64 FD_SIZE = 104;
+constexpr u64 F_FD = 16;
+constexpr u64 F_CLOSE = 24;
+constexpr u64 F_VALID = 32;
+constexpr u64 F_CALLOUT = 40;
+constexpr u64 F_INFO = 56;
+constexpr u64 F_RELEASE = 72;
+constexpr u64 F_ENABLED = 88;
+constexpr u64 F_FIRED = 96;
+
+public bool is_file_descriptor(u64 o) { return o != 0 && base.type_of(o) == TYPE_FILE_DESCRIPTOR; }
+void need_fd(u64 f, str what) { if (!is_file_descriptor(f)) base.fatal_in(what, "not a CFFileDescriptor"); }
+
+public extern "C" u64 quasar_CFFileDescriptorGetTypeID() { return TYPE_FILE_DESCRIPTOR; }
+public extern "C" u64 quasar_CFFileDescriptorCreate(u64 alloc, i32 fd, u8 close_on_invalidate, u64 callout, u64 ctx) {
+    if (fd < 0) {
+        log.warn("CFFileDescriptorCreate: {} is not a descriptor; returning NULL", fd);
+        return 0;
+    }
+    u64 f = base.create(TYPE_FILE_DESCRIPTOR, usize(FD_SIZE), 0);
+    if (f == 0) base.fatal("CFFileDescriptor: out of memory");
+    wr(f, F_FD, u64(fd));
+    wr(f, F_CLOSE, close_on_invalidate != 0 ? 1 : 0);
+    wr(f, F_VALID, 1);
+    wr(f, F_CALLOUT, callout);
+    if (ctx != 0) {
+        base.copy(f + 48, ctx, 40);
+        u64 retain = rd(ctx, 16);
+        if (retain != 0 && rd(ctx, 8) != 0) wr(f, F_INFO, base.call1(retain, rd(ctx, 8)));
+    }
+    return f;
+}
+public extern "C" i32 quasar_CFFileDescriptorGetNativeDescriptor(u64 f) {
+    need_fd(f, "CFFileDescriptorGetNativeDescriptor");
+    return i32(bitcast::<i64>(rd(f, F_FD)));
+}
+public extern "C" void quasar_CFFileDescriptorGetContext(u64 f, u64 ctx) {
+    need_fd(f, "CFFileDescriptorGetContext");
+    if (ctx != 0) base.copy(ctx, f + 48, 40);
+}
+// Wakes every run loop that has a source of f (the lock held), so that a
+// waiting one polls f's new callback types.
+void wake_for_fd(u64 f) {
+    u64 all = 0;
+    u64 n = 0;
+    unsafe {
+        all = ALL;
+        n = ALL_N;
+    }
+    for (u64 j = 0; j < n; j++) {
+        u64 rl = base.load64(all + j * 8);
+        bool has = false;
+        for (u64 i = 0; i < entries(rl); i++) {
+            u64 e = entry(rl, i);
+            if (rd(e, 8) == K_SOURCE && rd(rd(e, 16), S_FDESC) == f) has = true;
+        }
+        if (has) wake_locked(rl);
+    }
+}
+public extern "C" void quasar_CFFileDescriptorEnableCallBacks(u64 f, u64 types) {
+    need_fd(f, "CFFileDescriptorEnableCallBacks");
+    lock();
+    if (rd(f, F_VALID) != 0 && (types & 3) != 0) {
+        wr(f, F_ENABLED, rd(f, F_ENABLED) | (types & 3));
+        wake_for_fd(f);
+    }
+    unlock();
+}
+public extern "C" void quasar_CFFileDescriptorDisableCallBacks(u64 f, u64 types) {
+    need_fd(f, "CFFileDescriptorDisableCallBacks");
+    lock();
+    wr(f, F_ENABLED, rd(f, F_ENABLED) & ~(types & 3));
+    unlock();
+}
+public extern "C" u8 quasar_CFFileDescriptorIsValid(u64 f) {
+    need_fd(f, "CFFileDescriptorIsValid");
+    lock();
+    bool v = rd(f, F_VALID) != 0;
+    unlock();
+    return v ? 1 : 0;
+}
+// Invalidates f (the lock held): its sources leave every run loop, and the
+// descriptor is closed if f was made to close it. Whether it was valid.
+bool invalidate_fd_locked(u64 f) {
+    if (rd(f, F_VALID) == 0) return false;
+    wr(f, F_VALID, 0);
+    wr(f, F_ENABLED, 0);
+    wr(f, F_FIRED, 0);
+    u64 all = 0;
+    u64 n = 0;
+    unsafe {
+        all = ALL;
+        n = ALL_N;
+    }
+    for (u64 j = 0; j < n; j++) {
+        u64 rl = base.load64(all + j * 8);
+        u64 i = 0;
+        while (i < entries(rl)) {
+            u64 e = entry(rl, i);
+            u64 src = rd(e, 16);
+            if (rd(e, 8) == K_SOURCE && rd(src, S_FDESC) == f) {
+                wr(src, S_VALID, 0);
+                wr(src, S_SIGNALLED, 0);
+                remove_entry(rl, i);
+            } else {
+                i++;
+            }
+        }
+    }
+    if (rd(f, F_CLOSE) != 0) {
+        unsafe { c_int ignored = close(c_int(rd(f, F_FD))); }
+    }
+    return true;
+}
+public extern "C" void quasar_CFFileDescriptorInvalidate(u64 f) {
+    need_fd(f, "CFFileDescriptorInvalidate");
+    lock();
+    bool ignored = invalidate_fd_locked(f);
+    unlock();
+}
+extern "C" void quasar_cf_fd_finalize_op(u64 f) {
+    lock();
+    bool ignored = invalidate_fd_locked(f);
+    unlock();
+    if (rd(f, F_RELEASE) != 0 && rd(f, F_INFO) != 0) u64 r = base.call1(rd(f, F_RELEASE), rd(f, F_INFO));
+}
+extern "C" u64 quasar_cf_fd_retain_op(u64 f) {
+    object.retain(f);
+    return f;
+}
+extern "C" void quasar_cf_fd_release_op(u64 f) { object.release(f); }
+// A source's perform: f's callout with the types that fired.
+extern "C" void quasar_cf_fd_perform_op(u64 f) {
+    lock();
+    u64 fired = rd(f, F_FIRED);
+    wr(f, F_FIRED, 0);
+    bool go = rd(f, F_VALID) != 0 && fired != 0;
+    u64 callout = rd(f, F_CALLOUT);
+    u64 info = rd(f, F_INFO);
+    unlock();
+    if (go && callout != 0) u64 r = base.call3(callout, f, fired, info);
+}
+public extern "C" u64 quasar_CFFileDescriptorCreateRunLoopSource(u64 alloc, u64 f, i64 order) {
+    need_fd(f, "CFFileDescriptorCreateRunLoopSource");
+    lock();
+    bool valid = rd(f, F_VALID) != 0;
+    unlock();
+    if (!valid) return 0;
+    u64[10] ctx = {};
+    ctx[1] = f;
+    ctx[2] = base.fn_addr(quasar_cf_fd_retain_op);
+    ctx[3] = base.fn_addr(quasar_cf_fd_release_op);
+    ctx[9] = base.fn_addr(quasar_cf_fd_perform_op);
+    u64 s = quasar_CFRunLoopSourceCreate(alloc, order, u64(addr(&ctx[0])));
+    wr(s, S_FDESC, f);
+    return s;
 }
 
 // ---- blocks ----------------------------------------------------------------------------------
@@ -1080,20 +1268,89 @@ bool pending_locked(u64 rl, u64 mode) {
     return false;
 }
 
-// Sleeps on rl's condition for at most secs (the lock held).
-void sleep_locked(u64 rl, f64 secs) {
-    if (secs <= 0.0) return;
-    if (secs > 1.0e9) secs = 1.0e9;
-    i64[2] now = {};
-    unsafe { u64 ignored = u64(clock_gettime(1, &mut now[0])); }
-    i64 whole = i64(secs);
-    i64 nanos = i64((secs - f64(whole)) * 1.0e9);
-    i64[2] ts = {now[0] + whole, now[1] + nanos};
-    if (ts[1] >= 1000000000) {
-        ts[0] = ts[0] + 1;
-        ts[1] = ts[1] - 1000000000;
+// Polls the descriptors of mode's file-descriptor sources, and rl's
+// eventfd when wait is set, for at most secs (0: without waiting); the
+// lock is held on entry and on return, and released while polling. A
+// ready descriptor's callback types that were enabled are disabled and
+// recorded as fired, and its source is signalled.
+void poll_locked(u64 rl, u64 mode, f64 secs, bool wait) {
+    // The sources, retained, and a pollfd (8 bytes) for each; the
+    // eventfd's pollfd first when waiting.
+    u64 cap = 8;
+    u64 n = 0;
+    u64 srcs = base.mem_alloc(usize(cap * 8));
+    u64 fds = base.mem_alloc(usize((cap + 1) * 8));
+    u64 first = 0;
+    if (wait) {
+        base.store32(fds, u32(rd(rl, 16)));
+        base.store32(fds + 4, 1);   // POLLIN
+        first = 1;
     }
-    unsafe { c_int r = pthread_cond_timedwait(ptr_from_addr::<u8>(usize(rl + 16)), &mut LOCK[0], &ts[0]); }
+    for (u64 i = 0; i < entries(rl); i++) {
+        u64 e = entry(rl, i);
+        if (rd(e, 8) != K_SOURCE || !covers(rl, rd(e, 0), mode)) continue;
+        u64 src = rd(e, 16);
+        u64 f = rd(src, S_FDESC);
+        if (f == 0 || rd(src, S_VALID) == 0 || rd(f, F_VALID) == 0 || rd(f, F_ENABLED) == 0) continue;
+        bool dup = false;
+        for (u64 k = 0; k < n; k++) dup = dup || base.load64(srcs + k * 8) == src;
+        if (dup) continue;
+        if (n == cap) {
+            cap = cap * 2;
+            srcs = base.mem_grow(srcs, usize(cap * 8));
+            fds = base.mem_grow(fds, usize((cap + 1) * 8));
+        }
+        object.retain(src);
+        base.store64(srcs + n * 8, src);
+        u64 en = rd(f, F_ENABLED);
+        u64 p = fds + (first + n) * 8;
+        base.store32(p, u32(rd(f, F_FD)));
+        base.store32(p + 4, u32(((en & 1) != 0 ? 1 : 0) | ((en & 2) != 0 ? 4 : 0)));   // POLLIN, POLLOUT
+        n++;
+    }
+    u64 total = first + n;
+    if (total == 0 || (n == 0 && !wait)) {
+        base.mem_free(srcs);
+        base.mem_free(fds);
+        return;
+    }
+    if (wait) drain_wake(rl);
+    if (secs < 0.0) secs = 0.0;
+    if (secs > 1.0e9) secs = 1.0e9;
+    i64 whole = i64(secs);
+    i64[2] ts = {whole, i64((secs - f64(whole)) * 1.0e9)};
+    c_int r = 0;
+    unsafe {
+        u64 ignored = u64(pthread_mutex_unlock(&mut LOCK[0]));
+        r = ppoll(ptr_from_addr::<u8>(usize(fds)), c_ulong(total), &ts[0], null);
+        ignored = u64(pthread_mutex_lock(&mut LOCK[0]));
+    }
+    for (u64 k = 0; k < n; k++) {
+        u64 src = base.load64(srcs + k * 8);
+        u64 rev = u64(base.load32(fds + (first + k) * 8 + 4)) >> 16;
+        u64 f = rd(src, S_FDESC);
+        if (r > 0 && rev != 0 && rd(src, S_VALID) != 0 && rd(f, F_VALID) != 0) {
+            u64 ready = 0;
+            if ((rev & 0x20) != 0) {
+                // POLLNVAL: the descriptor was closed behind the object's
+                // back; its callbacks are disabled so the run loop does not spin.
+                log.warn("CFFileDescriptor: descriptor {} is not open; its callbacks are disabled", rd(f, F_FD));
+                wr(f, F_ENABLED, 0);
+            } else {
+                if ((rev & u64(25)) != 0) ready = ready | 1;   // POLLIN, POLLERR, POLLHUP
+                if ((rev & u64(28)) != 0) ready = ready | 2;   // POLLOUT, POLLERR, POLLHUP
+            }
+            ready = ready & rd(f, F_ENABLED);
+            if (ready != 0) {
+                wr(f, F_FIRED, rd(f, F_FIRED) | ready);
+                wr(f, F_ENABLED, rd(f, F_ENABLED) & ~ready);
+                wr(src, S_SIGNALLED, 1);
+            }
+        }
+        release_later(src);
+    }
+    base.mem_free(srcs);
+    base.mem_free(fds);
 }
 
 i32 run(u64 rl, u64 mode, f64 seconds, bool stop_after) {
@@ -1120,6 +1377,9 @@ i32 run(u64 rl, u64 mode, f64 seconds, bool stop_after) {
     while (result == 0) {
         notify(rl, mode, BEFORE_TIMERS);
         notify(rl, mode, BEFORE_SOURCES);
+        lock();
+        poll_locked(rl, mode, 0.0, false);
+        unlock();
         bool handled = do_blocks(rl, mode);
         if (do_sources(rl, mode)) handled = true;
         bool main_q = false;
@@ -1157,7 +1417,7 @@ i32 run(u64 rl, u64 mode, f64 seconds, bool stop_after) {
             f64 until = next_timer_locked(rl, mode);
             if (!forever && deadline < until) until = deadline;
             wr(rl, 88, 1);
-            sleep_locked(rl, until - object.quasar_CFAbsoluteTimeGetCurrent());
+            poll_locked(rl, mode, until - object.quasar_CFAbsoluteTimeGetCurrent(), true);
             wr(rl, 88, 0);
         }
         wr(rl, 96, 0);
@@ -1213,6 +1473,7 @@ public void init() {
     base.register(TYPE_TIMER, "CFRunLoopTimer", base.fn_addr(quasar_cf_timer_finalize_op), 0, 0, 0);
     base.register(TYPE_SOURCE, "CFRunLoopSource", base.fn_addr(quasar_cf_source_finalize_op), 0, 0, 0);
     base.register(TYPE_OBSERVER, "CFRunLoopObserver", base.fn_addr(quasar_cf_observer_finalize_op), 0, 0, 0);
+    base.register(TYPE_FILE_DESCRIPTOR, "CFFileDescriptor", base.fn_addr(quasar_cf_fd_finalize_op), 0, 0, 0);
     unsafe {
         if (DEFAULT_MODE == 0) {
             DEFAULT_MODE = immortal(string.from_str("kCFRunLoopDefaultMode"));
@@ -1223,8 +1484,8 @@ public void init() {
 
 // ---- exports ---------------------------------------------------------------------------------
 
-public constexpr u32 NFUNCTIONS = 51;
-public constexpr u32 COUNT = 53;
+public constexpr u32 NFUNCTIONS = 60;
+public constexpr u32 COUNT = 62;
 static u64[2] CELLS = {};
 u64 cell(u32 i) {
     unsafe {
@@ -1286,8 +1547,17 @@ public str<'static> name(u32 i) {
         case 48: return "_CFRunLoopTimerGetContext";
         case 49: return "_CFRunLoopTimerGetTolerance";
         case 50: return "_CFRunLoopTimerSetTolerance";
-        case 51: return "_kCFRunLoopDefaultMode";
-        case 52: return "_kCFRunLoopCommonModes";
+        case 51: return "_CFFileDescriptorGetTypeID";
+        case 52: return "_CFFileDescriptorCreate";
+        case 53: return "_CFFileDescriptorGetNativeDescriptor";
+        case 54: return "_CFFileDescriptorGetContext";
+        case 55: return "_CFFileDescriptorEnableCallBacks";
+        case 56: return "_CFFileDescriptorDisableCallBacks";
+        case 57: return "_CFFileDescriptorInvalidate";
+        case 58: return "_CFFileDescriptorIsValid";
+        case 59: return "_CFFileDescriptorCreateRunLoopSource";
+        case 60: return "_kCFRunLoopDefaultMode";
+        case 61: return "_kCFRunLoopCommonModes";
         default: return "";
     }
 }
@@ -1344,6 +1614,15 @@ public u64 address(u32 i) {
         case 48: return base.fn_addr(quasar_CFRunLoopTimerGetContext);
         case 49: return base.fn_addr(quasar_CFRunLoopTimerGetTolerance);
         case 50: return base.fn_addr(quasar_CFRunLoopTimerSetTolerance);
+        case 51: return base.fn_addr(quasar_CFFileDescriptorGetTypeID);
+        case 52: return base.fn_addr(quasar_CFFileDescriptorCreate);
+        case 53: return base.fn_addr(quasar_CFFileDescriptorGetNativeDescriptor);
+        case 54: return base.fn_addr(quasar_CFFileDescriptorGetContext);
+        case 55: return base.fn_addr(quasar_CFFileDescriptorEnableCallBacks);
+        case 56: return base.fn_addr(quasar_CFFileDescriptorDisableCallBacks);
+        case 57: return base.fn_addr(quasar_CFFileDescriptorInvalidate);
+        case 58: return base.fn_addr(quasar_CFFileDescriptorIsValid);
+        case 59: return base.fn_addr(quasar_CFFileDescriptorCreateRunLoopSource);
         default: return cell(i - NFUNCTIONS);
     }
 }

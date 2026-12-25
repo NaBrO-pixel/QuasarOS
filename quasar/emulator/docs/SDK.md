@@ -60,14 +60,14 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 
 | Library | Install name |
 |---|---|
-| libSystem (318 symbols) | `/usr/lib/libSystem.B.dylib` |
+| libSystem (320 symbols) | `/usr/lib/libSystem.B.dylib` |
 | CoreFoundation | `/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation` |
 | Foundation (re-exports CoreFoundation) | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` |
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` |
 | libobjc (112 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
 
-In all, 1174 symbols (libSystem 318, CoreFoundation 416; Foundation's 247 include its classes, error constants, NSLocale keys, file attribute keys, the defaults domain names, the archiving exception names, the run loop modes, NSThread's two notification names the key-value observing change keys, NSUndoManager's notification names and NSTaskDidTerminateNotification). `quasar sdk info` prints the count for each library.
+In all, 1185 symbols (libSystem 320, CoreFoundation 425; Foundation's 247 include its classes, error constants, NSLocale keys, file attribute keys, the defaults domain names, the archiving exception names, the run loop modes, NSThread's two notification names the key-value observing change keys, NSUndoManager's notification names and NSTaskDidTerminateNotification). `quasar sdk info` prints the count for each library.
 
 - **Text stubs.** The stubs are TAPI v4 `.tbd` files that ld64.lld reads.
   They are generated from the tables `quasar run` resolves symbols with:
@@ -100,7 +100,7 @@ In all, 1174 symbols (libSystem 318, CoreFoundation 416; Foundation's 247 includ
 **C headers.**
 
 - The framework headers declare exactly the functions in FRAMEWORKS.md.
-- The libSystem headers declare 193 of the subset's 318 names: the
+- The libSystem headers declare 195 of the subset's 320 names: the
   commonly used parts of stdio, stdlib, string, math, errno, fcntl
   and unistd, the block runtime (`Block.h`) and Grand Central Dispatch
   (`dispatch/dispatch.h`, included by `Foundation/Foundation.h`).
