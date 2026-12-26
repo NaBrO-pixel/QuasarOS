@@ -45,10 +45,10 @@ import emulator.tests.support.check;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 442, "CoreFoundation: 442 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 247, "Foundation: 247 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 273, "Foundation: 273 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 36, "AppKit: 36 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 103, "AppKit: 103 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     u32 unresolved = 0;
     u32 misnamed = 0;
@@ -75,7 +75,17 @@ void test_tables() {
     check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "CFRelease").is_none(), "no match without the underscore");
     check.that(frameworks.any("_CGRectUnion").is_some(), "flat lookup finds _CGRectUnion");
     check.that(frameworks.any("_CGRectMake").is_none(), "_CGRectMake is a header inline, not a symbol");
-    check.that(frameworks.any("_NSApplicationMain").is_none(), "flat lookup: _NSApplicationMain is not there");
+    check.that(frameworks.any("_NSApplicationMain").is_some(), "flat lookup finds _NSApplicationMain (A4)");
+    check.that(frameworks.any("_NSRunAlertPanel").is_none(), "flat lookup: _NSRunAlertPanel is not there");
+    // AppKit's A4 data: NSApp is a variable, NSApplicationMain a function.
+    check.that(frameworks.is_data("_NSApp"), "data: NSApp");
+    check.that(frameworks.is_data("_NSWindowDidResizeNotification"), "data: a window notification name");
+    check.that(frameworks.is_data("_NSEventTrackingRunLoopMode"), "data: the tracking run loop mode");
+    check.that(!frameworks.is_data("_NSApplicationMain"), "NSApplicationMain is code");
+    check.that(frameworks.is_data("_NSZeroRect"), "data: NSZeroRect (Foundation)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSView").is_some(), "AppKit exports NSView's class");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSAffineTransform").is_some(), "Foundation exports NSAffineTransform's class");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSMenu").is_none(), "unimplemented: NSMenu (A5)");
 
     // Foundation's classes (milestone O5): the class objects, the bridged
     // ones being CoreFoundation's type slots, and the exception names.

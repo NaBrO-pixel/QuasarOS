@@ -160,55 +160,55 @@ f64 max4(f64 a, f64 b, f64 c, f64 d) {
 
 // ---- the C interface ------------------------------------------------------------------
 
-extern "C" f64 quasar_CGRectGetMinX(Rect r) { return min_x(r); }
-extern "C" f64 quasar_CGRectGetMinY(Rect r) { return min_y(r); }
-extern "C" f64 quasar_CGRectGetMaxX(Rect r) { return max_x(r); }
-extern "C" f64 quasar_CGRectGetMaxY(Rect r) { return max_y(r); }
-extern "C" f64 quasar_CGRectGetMidX(Rect r) { Rect s = standardize(r); return s.origin.x + s.size.width / 2.0; }
-extern "C" f64 quasar_CGRectGetMidY(Rect r) { Rect s = standardize(r); return s.origin.y + s.size.height / 2.0; }
-extern "C" f64 quasar_CGRectGetWidth(Rect r) { Rect s = standardize(r); return s.size.width; }
-extern "C" f64 quasar_CGRectGetHeight(Rect r) { Rect s = standardize(r); return s.size.height; }
-extern "C" bool quasar_CGRectIsNull(Rect r) { return is_null(r); }
+public extern "C" f64 quasar_CGRectGetMinX(Rect r) { return min_x(r); }
+public extern "C" f64 quasar_CGRectGetMinY(Rect r) { return min_y(r); }
+public extern "C" f64 quasar_CGRectGetMaxX(Rect r) { return max_x(r); }
+public extern "C" f64 quasar_CGRectGetMaxY(Rect r) { return max_y(r); }
+public extern "C" f64 quasar_CGRectGetMidX(Rect r) { Rect s = standardize(r); return s.origin.x + s.size.width / 2.0; }
+public extern "C" f64 quasar_CGRectGetMidY(Rect r) { Rect s = standardize(r); return s.origin.y + s.size.height / 2.0; }
+public extern "C" f64 quasar_CGRectGetWidth(Rect r) { Rect s = standardize(r); return s.size.width; }
+public extern "C" f64 quasar_CGRectGetHeight(Rect r) { Rect s = standardize(r); return s.size.height; }
+public extern "C" bool quasar_CGRectIsNull(Rect r) { return is_null(r); }
 
-extern "C" bool quasar_CGRectIsEmpty(Rect r) {
+public extern "C" bool quasar_CGRectIsEmpty(Rect r) {
     return is_null(r) || r.size.width == 0.0 || r.size.height == 0.0;
 }
 
-extern "C" bool quasar_CGRectIsInfinite(Rect r) {
+public extern "C" bool quasar_CGRectIsInfinite(Rect r) {
     Rect i = infinite_rect();
     return r.origin.x == i.origin.x && r.origin.y == i.origin.y && r.size.width == i.size.width && r.size.height == i.size.height;
 }
 
-extern "C" Rect quasar_CGRectStandardize(Rect r) { return standardize(r); }
+public extern "C" Rect quasar_CGRectStandardize(Rect r) { return standardize(r); }
 
-extern "C" bool quasar_CGRectEqualToRect(Rect a, Rect b) {
+public extern "C" bool quasar_CGRectEqualToRect(Rect a, Rect b) {
     if (is_null(a) || is_null(b)) return is_null(a) && is_null(b);
     Rect x = standardize(a);
     Rect y = standardize(b);
     return x.origin.x == y.origin.x && x.origin.y == y.origin.y && x.size.width == y.size.width && x.size.height == y.size.height;
 }
 
-extern "C" bool quasar_CGRectContainsPoint(Rect r, Point p) {
+public extern "C" bool quasar_CGRectContainsPoint(Rect r, Point p) {
     if (is_null(r)) return false;
     return p.x >= min_x(r) && p.x < max_x(r) && p.y >= min_y(r) && p.y < max_y(r);
 }
 
-extern "C" bool quasar_CGRectContainsRect(Rect a, Rect b) {
+public extern "C" bool quasar_CGRectContainsRect(Rect a, Rect b) {
     if (is_null(a) || is_null(b)) return false;
     return min_x(b) >= min_x(a) && max_x(b) <= max_x(a) && min_y(b) >= min_y(a) && max_y(b) <= max_y(a);
 }
 
-extern "C" bool quasar_CGRectIntersectsRect(Rect a, Rect b) { return !is_null(intersection(a, b)); }
-extern "C" Rect quasar_CGRectIntersection(Rect a, Rect b) { return intersection(a, b); }
-extern "C" Rect quasar_CGRectUnion(Rect a, Rect b) { return union_rect(a, b); }
+public extern "C" bool quasar_CGRectIntersectsRect(Rect a, Rect b) { return !is_null(intersection(a, b)); }
+public extern "C" Rect quasar_CGRectIntersection(Rect a, Rect b) { return intersection(a, b); }
+public extern "C" Rect quasar_CGRectUnion(Rect a, Rect b) { return union_rect(a, b); }
 
-extern "C" Rect quasar_CGRectOffset(Rect r, f64 dx, f64 dy) {
+public extern "C" Rect quasar_CGRectOffset(Rect r, f64 dx, f64 dy) {
     if (is_null(r)) return r;
     Rect s = standardize(r);
     return Rect{Point{s.origin.x + dx, s.origin.y + dy}, s.size};
 }
 
-extern "C" Rect quasar_CGRectInset(Rect r, f64 dx, f64 dy) {
+public extern "C" Rect quasar_CGRectInset(Rect r, f64 dx, f64 dy) {
     if (is_null(r)) return r;
     Rect s = standardize(r);
     f64 w = s.size.width - 2.0 * dx;
@@ -217,7 +217,7 @@ extern "C" Rect quasar_CGRectInset(Rect r, f64 dx, f64 dy) {
     return Rect{Point{s.origin.x + dx, s.origin.y + dy}, Size{w, h}};
 }
 
-extern "C" Rect quasar_CGRectIntegral(Rect r) {
+public extern "C" Rect quasar_CGRectIntegral(Rect r) {
     if (is_null(r)) return r;
     f64 x1 = 0.0;
     f64 y1 = 0.0;
@@ -233,7 +233,7 @@ extern "C" Rect quasar_CGRectIntegral(Rect r) {
 }
 
 // edge: CGRectMinXEdge 0, MinYEdge 1, MaxXEdge 2, MaxYEdge 3.
-extern "C" void quasar_CGRectDivide(Rect r, Rect* slice_out, Rect* rest_out, f64 amount, u32 edge) {
+public extern "C" void quasar_CGRectDivide(Rect r, Rect* slice_out, Rect* rest_out, f64 amount, u32 edge) {
     Rect s = standardize(r);
     Rect a = s;
     Rect b = s;
@@ -260,45 +260,45 @@ extern "C" void quasar_CGRectDivide(Rect r, Rect* slice_out, Rect* rest_out, f64
     }
 }
 
-extern "C" bool quasar_CGPointEqualToPoint(Point a, Point b) { return a.x == b.x && a.y == b.y; }
-extern "C" bool quasar_CGSizeEqualToSize(Size a, Size b) { return a.width == b.width && a.height == b.height; }
+public extern "C" bool quasar_CGPointEqualToPoint(Point a, Point b) { return a.x == b.x && a.y == b.y; }
+public extern "C" bool quasar_CGSizeEqualToSize(Size a, Size b) { return a.width == b.width && a.height == b.height; }
 
-extern "C" Affine quasar_CGAffineTransformMake(f64 a, f64 b, f64 c, f64 d, f64 tx, f64 ty) { return Affine{a, b, c, d, tx, ty}; }
-extern "C" Affine quasar_CGAffineTransformMakeTranslation(f64 tx, f64 ty) { return Affine{1.0, 0.0, 0.0, 1.0, tx, ty}; }
-extern "C" Affine quasar_CGAffineTransformMakeScale(f64 sx, f64 sy) { return Affine{sx, 0.0, 0.0, sy, 0.0, 0.0}; }
-extern "C" Affine quasar_CGAffineTransformMakeRotation(f64 angle) { return rotation(angle); }
+public extern "C" Affine quasar_CGAffineTransformMake(f64 a, f64 b, f64 c, f64 d, f64 tx, f64 ty) { return Affine{a, b, c, d, tx, ty}; }
+public extern "C" Affine quasar_CGAffineTransformMakeTranslation(f64 tx, f64 ty) { return Affine{1.0, 0.0, 0.0, 1.0, tx, ty}; }
+public extern "C" Affine quasar_CGAffineTransformMakeScale(f64 sx, f64 sy) { return Affine{sx, 0.0, 0.0, sy, 0.0, 0.0}; }
+public extern "C" Affine quasar_CGAffineTransformMakeRotation(f64 angle) { return rotation(angle); }
 
-extern "C" bool quasar_CGAffineTransformIsIdentity(Affine t) {
+public extern "C" bool quasar_CGAffineTransformIsIdentity(Affine t) {
     return t.a == 1.0 && t.b == 0.0 && t.c == 0.0 && t.d == 1.0 && t.tx == 0.0 && t.ty == 0.0;
 }
 
-extern "C" bool quasar_CGAffineTransformEqualToTransform(Affine x, Affine y) {
+public extern "C" bool quasar_CGAffineTransformEqualToTransform(Affine x, Affine y) {
     return x.a == y.a && x.b == y.b && x.c == y.c && x.d == y.d && x.tx == y.tx && x.ty == y.ty;
 }
 
-extern "C" Affine quasar_CGAffineTransformTranslate(Affine t, f64 tx, f64 ty) {
+public extern "C" Affine quasar_CGAffineTransformTranslate(Affine t, f64 tx, f64 ty) {
     return concat(Affine{1.0, 0.0, 0.0, 1.0, tx, ty}, t);
 }
 
-extern "C" Affine quasar_CGAffineTransformScale(Affine t, f64 sx, f64 sy) {
+public extern "C" Affine quasar_CGAffineTransformScale(Affine t, f64 sx, f64 sy) {
     return concat(Affine{sx, 0.0, 0.0, sy, 0.0, 0.0}, t);
 }
 
-extern "C" Affine quasar_CGAffineTransformRotate(Affine t, f64 angle) { return concat(rotation(angle), t); }
-extern "C" Affine quasar_CGAffineTransformConcat(Affine t1, Affine t2) { return concat(t1, t2); }
+public extern "C" Affine quasar_CGAffineTransformRotate(Affine t, f64 angle) { return concat(rotation(angle), t); }
+public extern "C" Affine quasar_CGAffineTransformConcat(Affine t1, Affine t2) { return concat(t1, t2); }
 
-extern "C" Affine quasar_CGAffineTransformInvert(Affine t) {
+public extern "C" Affine quasar_CGAffineTransformInvert(Affine t) {
     if (invert(t) is some(i)) return i;
     return t;
 }
 
-extern "C" Point quasar_CGPointApplyAffineTransform(Point p, Affine t) { return apply(p, t); }
+public extern "C" Point quasar_CGPointApplyAffineTransform(Point p, Affine t) { return apply(p, t); }
 
-extern "C" Size quasar_CGSizeApplyAffineTransform(Size s, Affine t) {
+public extern "C" Size quasar_CGSizeApplyAffineTransform(Size s, Affine t) {
     return Size{t.a * s.width + t.c * s.height, t.b * s.width + t.d * s.height};
 }
 
-extern "C" Rect quasar_CGRectApplyAffineTransform(Rect r, Affine t) { return apply_rect(r, t); }
+public extern "C" Rect quasar_CGRectApplyAffineTransform(Rect r, Affine t) { return apply_rect(r, t); }
 
 // ---- constants ----------------------------------------------------------------------------
 

@@ -69,7 +69,7 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 | CoreText | `/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText` |
 | libobjc (112 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
 
-In all, 1513 symbols (libSystem 320, CoreFoundation 442, CoreGraphics 242, ImageIO 21, CoreText 93, AppKit 36 (`NSBeep`, the text classes and their metaclasses, the attribute keys, the font descriptor keys and the font weights); Foundation's 247 include its classes, error constants, NSLocale keys, file attribute keys, the defaults domain names, the archiving exception names, the run loop modes, NSThread's two notification names the key-value observing change keys, NSUndoManager's notification names and NSTaskDidTerminateNotification). `quasar sdk info` prints the count for each library.
+In all, 1606 symbols (libSystem 320, CoreFoundation 442, CoreGraphics 242, ImageIO 21, CoreText 93, AppKit 103 (`NSBeep`, `NSApp`, `NSApplicationMain`, the classes and metaclasses, the rectangle functions, the attribute keys, the font descriptor keys and the font weights, the run loop modes, and the window and application notification names); Foundation's 273 include its geometry functions and `NSZeroRect`, `NSZeroPoint`, `NSZeroSize`, `NSAffineTransform`, and its classes, error constants, NSLocale keys, file attribute keys, the defaults domain names, the archiving exception names, the run loop modes, NSThread's two notification names the key-value observing change keys, NSUndoManager's notification names and NSTaskDidTerminateNotification). `quasar sdk info` prints the count for each library.
 
 - **Text stubs.** The stubs are TAPI v4 `.tbd` files that ld64.lld reads.
   They are generated from the tables `quasar run` resolves symbols with:
@@ -140,6 +140,9 @@ In all, 1513 symbols (libSystem 320, CoreFoundation 442, CoreGraphics 242, Image
   `quasar.imageio` imports `quasar.coregraphics` for `CGImageRef`;
   `quasar.coretext` imports both, for the CF types and the geometry.
   AppKit's classes are Objective-C; `quasar.appkit` has `NSBeep` only.
+  The AppKit headers (`NSApplication.h`, `NSWindow.h`, `NSView.h`,
+  `NSEvent.h`, `NSColor.h`, `NSBezierPath.h`, `NSImage.h`, ...) declare
+  what FRAMEWORKS.md §7b and §7c list and nothing else.
 - `quasar.libsystem` declares the output, memory and exit functions a
   NovaC program needs. NovaC's `std` is not available: it is built for
   Linux, and a program under Quasar has Darwin's libSystem instead.

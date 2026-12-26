@@ -81,9 +81,9 @@ public u64 provider_copy(u64 src, u64 n) {
     return make_provider(b, n, true);
 }
 
-extern "C" u64 quasar_CGDataProviderGetTypeID() { return TYPE_PROVIDER; }
+public extern "C" u64 quasar_CGDataProviderGetTypeID() { return TYPE_PROVIDER; }
 
-extern "C" u64 quasar_CGDataProviderCreateWithData(u64 info, u64 bytes, u64 size, u64 release) {
+public extern "C" u64 quasar_CGDataProviderCreateWithData(u64 info, u64 bytes, u64 size, u64 release) {
     if (bytes == 0 && size != 0) return 0;
     u64 p = make_provider(bytes, size, false);
     base.store64(p + 40, release);
@@ -91,7 +91,7 @@ extern "C" u64 quasar_CGDataProviderCreateWithData(u64 info, u64 bytes, u64 size
     return p;
 }
 
-extern "C" u64 quasar_CGDataProviderCreateWithCFData(u64 d) {
+public extern "C" u64 quasar_CGDataProviderCreateWithCFData(u64 d) {
     if (d == 0 || base.type_of(d) != base.TYPE_DATA) return 0;
     base.retain(d);
     u64 p = make_provider(cfdata.bytes(d), u64(cfdata.length(d)), false);
@@ -148,7 +148,7 @@ u64 provider_from_path(u64 path) {
     return make_provider(bytes, size[0], true);
 }
 
-extern "C" u64 quasar_CGDataProviderCreateWithURL(u64 u) {
+public extern "C" u64 quasar_CGDataProviderCreateWithURL(u64 u) {
     buf.Buf b = buf.make();
     u64 p = 0;
     if (url_path(u, &mut b)) p = provider_from_path(b.p);
@@ -156,26 +156,26 @@ extern "C" u64 quasar_CGDataProviderCreateWithURL(u64 u) {
     return p;
 }
 
-extern "C" u64 quasar_CGDataProviderCreateWithFilename(u64 path) {
+public extern "C" u64 quasar_CGDataProviderCreateWithFilename(u64 path) {
     if (path == 0) return 0;
     return provider_from_path(path);
 }
 
-extern "C" u64 quasar_CGDataProviderCopyData(u64 p) {
+public extern "C" u64 quasar_CGDataProviderCopyData(u64 p) {
     if (!is_provider(p)) return 0;
     return cfdata.quasar_CFDataCreate(0, provider_bytes(p), i64(provider_size(p)));
 }
 
-extern "C" u64 quasar_CGDataProviderRetain(u64 p) {
+public extern "C" u64 quasar_CGDataProviderRetain(u64 p) {
     if (p != 0) base.retain(p);
     return p;
 }
 
-extern "C" void quasar_CGDataProviderRelease(u64 p) {
+public extern "C" void quasar_CGDataProviderRelease(u64 p) {
     if (p != 0) object.release(p);
 }
 
-extern "C" void quasar_cg_provider_finalize(u64 p) {
+public extern "C" void quasar_cg_provider_finalize(u64 p) {
     u64 release = base.load64(p + 40);
     if (release != 0) u64 r = base.call3(release, base.load64(p + 48), provider_bytes(p), provider_size(p));
     if (base.load64(p + 32) != 0) base.mem_free(provider_bytes(p));
@@ -254,7 +254,7 @@ void refuse(str why) {
 
 u32 premul(u32 v, u32 a) { return (v * a + 127) / 255; }
 
-extern "C" u64 quasar_CGImageCreate(u64 w, u64 h, u64 bpc, u64 bpp, u64 row, u64 space, u32 info, u64 provider, u64 decode,
+public extern "C" u64 quasar_CGImageCreate(u64 w, u64 h, u64 bpc, u64 bpp, u64 row, u64 space, u32 info, u64 provider, u64 decode,
                                     u64 interpolate, i32 intent) {
     if (w == 0 || h == 0 || w > 32767 || h > 32767) {
         refuse("width or height is 0 or more than 32767");
@@ -358,13 +358,13 @@ extern "C" u64 quasar_CGImageCreate(u64 w, u64 h, u64 bpc, u64 bpp, u64 row, u64
     return img;
 }
 
-extern "C" u64 quasar_CGImageCreateCopy(u64 i) {
+public extern "C" u64 quasar_CGImageCreateCopy(u64 i) {
     if (!is_image(i)) return 0;
     base.retain(i);   // images are immutable
     return i;
 }
 
-extern "C" u64 quasar_CGImageCreateWithImageInRect(u64 i, geometry.Rect rect) {
+public extern "C" u64 quasar_CGImageCreateWithImageInRect(u64 i, geometry.Rect rect) {
     if (!is_image(i) || geometry.is_null(rect)) return 0;
     geometry.Rect r = geometry.standardize(rect);
     f64 x0 = 0.0;
@@ -400,30 +400,30 @@ extern "C" u64 quasar_CGImageCreateWithImageInRect(u64 i, geometry.Rect rect) {
     return from_surface(n);
 }
 
-extern "C" u64 quasar_CGImageGetTypeID() { return TYPE_IMAGE; }
-extern "C" u64 quasar_CGImageGetWidth(u64 i) { return is_image(i) ? width(i) : 0; }
-extern "C" u64 quasar_CGImageGetHeight(u64 i) { return is_image(i) ? height(i) : 0; }
-extern "C" u64 quasar_CGImageGetBitsPerComponent(u64 i) { return is_image(i) ? base.load64(i + 32) : 0; }
-extern "C" u64 quasar_CGImageGetBitsPerPixel(u64 i) { return is_image(i) ? base.load64(i + 40) : 0; }
-extern "C" u64 quasar_CGImageGetBytesPerRow(u64 i) { return is_image(i) ? base.load64(i + 48) : 0; }
-extern "C" u64 quasar_CGImageGetColorSpace(u64 i) { return is_image(i) ? base.load64(i + 56) : 0; }
-extern "C" u32 quasar_CGImageGetBitmapInfo(u64 i) { return is_image(i) ? u32(base.load64(i + 64)) : 0; }
-extern "C" u32 quasar_CGImageGetAlphaInfo(u64 i) { return is_image(i) ? u32(base.load64(i + 64)) & ALPHA_MASK : 0; }
-extern "C" u64 quasar_CGImageGetDataProvider(u64 i) { return is_image(i) ? base.load64(i + 72) : 0; }
-extern "C" u64 quasar_CGImageGetShouldInterpolate(u64 i) { return is_image(i) && interpolates(i) ? 1 : 0; }
-extern "C" i32 quasar_CGImageGetRenderingIntent(u64 i) { return is_image(i) ? base.int32(base.load64(i + 96)) : 0; }
-extern "C" u64 quasar_CGImageIsMask(u64 i) { return 0; }
+public extern "C" u64 quasar_CGImageGetTypeID() { return TYPE_IMAGE; }
+public extern "C" u64 quasar_CGImageGetWidth(u64 i) { return is_image(i) ? width(i) : 0; }
+public extern "C" u64 quasar_CGImageGetHeight(u64 i) { return is_image(i) ? height(i) : 0; }
+public extern "C" u64 quasar_CGImageGetBitsPerComponent(u64 i) { return is_image(i) ? base.load64(i + 32) : 0; }
+public extern "C" u64 quasar_CGImageGetBitsPerPixel(u64 i) { return is_image(i) ? base.load64(i + 40) : 0; }
+public extern "C" u64 quasar_CGImageGetBytesPerRow(u64 i) { return is_image(i) ? base.load64(i + 48) : 0; }
+public extern "C" u64 quasar_CGImageGetColorSpace(u64 i) { return is_image(i) ? base.load64(i + 56) : 0; }
+public extern "C" u32 quasar_CGImageGetBitmapInfo(u64 i) { return is_image(i) ? u32(base.load64(i + 64)) : 0; }
+public extern "C" u32 quasar_CGImageGetAlphaInfo(u64 i) { return is_image(i) ? u32(base.load64(i + 64)) & ALPHA_MASK : 0; }
+public extern "C" u64 quasar_CGImageGetDataProvider(u64 i) { return is_image(i) ? base.load64(i + 72) : 0; }
+public extern "C" u64 quasar_CGImageGetShouldInterpolate(u64 i) { return is_image(i) && interpolates(i) ? 1 : 0; }
+public extern "C" i32 quasar_CGImageGetRenderingIntent(u64 i) { return is_image(i) ? base.int32(base.load64(i + 96)) : 0; }
+public extern "C" u64 quasar_CGImageIsMask(u64 i) { return 0; }
 
-extern "C" u64 quasar_CGImageRetain(u64 i) {
+public extern "C" u64 quasar_CGImageRetain(u64 i) {
     if (i != 0) base.retain(i);
     return i;
 }
 
-extern "C" void quasar_CGImageRelease(u64 i) {
+public extern "C" void quasar_CGImageRelease(u64 i) {
     if (i != 0) object.release(i);
 }
 
-extern "C" void quasar_cg_image_finalize(u64 i) {
+public extern "C" void quasar_cg_image_finalize(u64 i) {
     object.release(base.load64(i + 56));
     object.release(base.load64(i + 72));
     if (surface(i) != 0) cairo.surface_destroy(surface(i));

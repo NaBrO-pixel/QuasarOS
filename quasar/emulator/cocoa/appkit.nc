@@ -4,7 +4,14 @@
 // of A3 (cocoa/textkit.nc). Windows, views, events and NSApplication come
 // with A4 and later (docs/APPKIT.md §4).
 @mode(controlled) module emulator.cocoa.appkit;
+import emulator.cocoa.bezier;
+import emulator.cocoa.nscolor;
+import emulator.cocoa.nsimage;
 import emulator.cocoa.textkit;
+import emulator.cocoa.view;
+import emulator.cocoa.window;
+import emulator.cocoa.event;
+import emulator.cocoa.application;
 import emulator.libraries.cf.base;
 
 extern "C" {
@@ -22,21 +29,92 @@ extern "C" void quasar_NSBeep() {
 
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
-public constexpr u32 COUNT = 1 + textkit.COUNT;
+// The parts of AppKit, each a module with its own exported symbols.
+constexpr u32 PARTS = 8;
+u32 part_count(u32 j) {
+    switch (j) {
+        case 0: return textkit.COUNT;
+        case 1: return nscolor.COUNT;
+        case 2: return bezier.COUNT;
+        case 3: return nsimage.COUNT;
+        case 4: return view.COUNT;
+        case 5: return window.COUNT;
+        case 6: return event.COUNT;
+        case 7: return application.COUNT;
+        default: return 0;
+    }
+}
+str<'static> part_name(u32 j, u32 k) {
+    switch (j) {
+        case 0: return textkit.name(k);
+        case 1: return nscolor.name(k);
+        case 2: return bezier.name(k);
+        case 3: return nsimage.name(k);
+        case 4: return view.name(k);
+        case 5: return window.name(k);
+        case 6: return event.name(k);
+        case 7: return application.name(k);
+        default: return "";
+    }
+}
+u64 part_address(u32 j, u32 k) {
+    switch (j) {
+        case 0: return textkit.address(k);
+        case 1: return nscolor.address(k);
+        case 2: return bezier.address(k);
+        case 3: return nsimage.address(k);
+        case 4: return view.address(k);
+        case 5: return window.address(k);
+        case 6: return event.address(k);
+        case 7: return application.address(k);
+        default: return 0;
+    }
+}
+
+public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT;
 
 public str<'static> name(u32 i) {
     if (i == 0) return "_NSBeep";
-    return textkit.name(i - 1);
+    u32 k = i - 1;
+    for (u32 j = 0; j < PARTS; j++) {
+        if (k < part_count(j)) return part_name(j, k);
+        k = k - part_count(j);
+    }
+    return "";
 }
 
 public u64 address(u32 i) {
     if (i == 0) return base.fn_addr(quasar_NSBeep);
-    return textkit.address(i - 1);
+    u32 k = i - 1;
+    for (u32 j = 0; j < PARTS; j++) {
+        if (k < part_count(j)) return part_address(j, k);
+        k = k - part_count(j);
+    }
+    return 0;
 }
 
 public optional<u64> lookup(str n) {
     if (base.same(n, "_NSBeep")) return some(base.fn_addr(quasar_NSBeep));
-    return textkit.lookup(n);
+    if (textkit.lookup(n) is some(a)) return some(a);
+    if (nscolor.lookup(n) is some(a)) return some(a);
+    if (bezier.lookup(n) is some(a)) return some(a);
+    if (nsimage.lookup(n) is some(a)) return some(a);
+    if (view.lookup(n) is some(a)) return some(a);
+    if (window.lookup(n) is some(a)) return some(a);
+    if (event.lookup(n) is some(a)) return some(a);
+    if (application.lookup(n) is some(a)) return some(a);
+    return none;
 }
 
-public bool is_data(str n) { return textkit.is_data(n); }
+public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n); }
+
+public void install() {
+    textkit.install();
+    nscolor.install();
+    bezier.install();
+    nsimage.install();
+    view.install();
+    window.install();
+    event.install();
+    application.install();
+}

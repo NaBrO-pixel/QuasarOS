@@ -4,9 +4,11 @@
 // NSFont, NSFontDescriptor and NSMutableParagraphStyle are the classes of
 // CoreText's CTFont, CTFontDescriptor and CTParagraphStyle objects (toll-
 // free bridged; every paragraph style is an NSMutableParagraphStyle,
-// whose setters raise on an immutable one). NSGraphicsContext is the
-// minimum string drawing needs: a CGContext and whether it is flipped,
-// and a current context (one per process until A4).
+// whose setters raise on an immutable one). NSGraphicsContext wraps a
+// bitmap context (the only kind Quasar has): flipped or not, its
+// compositing operation, antialiasing and image interpolation, whether it
+// draws to a screen (a window's, A4); there is one current context per
+// process (the class methods save and restore it), not one per thread.
 //
 // String drawing (NSString and NSAttributedString) sets the text as a
 // CoreText frame does (graphics/frame.nc) and draws it into the current
@@ -42,6 +44,7 @@ constexpr u32 C_PARAGRAPH = 2;
 constexpr u32 C_MUTABLE_PARAGRAPH = 3;
 constexpr u32 C_CONTEXT = 4;
 u64 cls(u32 i) { unsafe { return CLS[usize(i)]; } }
+public u64 context_class() { return cls(C_CONTEXT); }
 
 u64 ar(u64 o) { return o == 0 ? 0 : fbase.ar(o); }
 f64 getf(u64 o, u64 off) { return bitcast::<f64>(base.load64(o + off)); }
@@ -295,6 +298,56 @@ public extern "C" void quasar_NSGraphicsContext_setCurrentContext(u64 c, u64 cmd
     }
 }
 public extern "C" u64 quasar_NSGraphicsContext_CGContext(u64 o, u64 cmd) { return base.load64(o + 8); }
+// NSCompositingOperation to CGBlendMode (Highlight is SourceOver, as
+// AppKit documents; PlusDarker is refused by CoreGraphics, FRAMEWORKS.md §6).
+public i32 blend_mode(u64 op) {
+    switch (op) {
+        case 0: return 16;
+        case 1: return 17;
+        case 2: return 0;
+        case 3: return 18;
+        case 4: return 19;
+        case 5: return 20;
+        case 6: return 21;
+        case 7: return 22;
+        case 8: return 23;
+        case 9: return 24;
+        case 10: return 25;
+        case 11: return 26;
+        case 12: return 0;
+        case 13: return 27;
+        default: return op >= 14 && op <= 28 ? i32(op - 13) : 0;
+    }
+}
+// +24 the compositing operation, +32 1 when antialiasing is off, +40 the
+// image interpolation, +48 1 when drawing to a screen (a window's).
+public extern "C" u64 quasar_NSGraphicsContext_compositingOperation(u64 o, u64 cmd) {
+    u64 v = base.load64(o + 24);
+    return v == 0 ? 2 : v - 1;
+}
+public extern "C" void quasar_NSGraphicsContext_setCompositingOperation(u64 o, u64 cmd, u64 op) {
+    base.store64(o + 24, op + 1);
+    bitmap.quasar_CGContextSetBlendMode(base.load64(o + 8), blend_mode(op));
+}
+public extern "C" u8 quasar_NSGraphicsContext_shouldAntialias(u64 o, u64 cmd) { return base.load64(o + 32) == 0 ? 1 : 0; }
+public extern "C" void quasar_NSGraphicsContext_setShouldAntialias(u64 o, u64 cmd, u8 v) {
+    base.store64(o + 32, v != 0 ? 0 : 1);
+    bitmap.quasar_CGContextSetShouldAntialias(base.load64(o + 8), v != 0 ? 1 : 0);
+}
+// NSImageInterpolation: Default 0, None 1, Low 2, Medium 4, High 3 (the
+// CGInterpolationQuality values).
+public extern "C" u64 quasar_NSGraphicsContext_imageInterpolation(u64 o, u64 cmd) { return base.load64(o + 40); }
+public extern "C" void quasar_NSGraphicsContext_setImageInterpolation(u64 o, u64 cmd, u64 v) {
+    base.store64(o + 40, v);
+    bitmap.quasar_CGContextSetInterpolationQuality(base.load64(o + 8), i32(v));
+}
+public extern "C" void quasar_NSGraphicsContext_flushGraphics(u64 o, u64 cmd) {}
+public extern "C" u8 quasar_NSGraphicsContext_isDrawingToScreen(u64 o, u64 cmd) { return u8(base.load64(o + 48)); }
+public void set_drawing_to_screen(u64 o, bool v) { base.store64(o + 48, v ? 1 : 0); }
+public extern "C" u8 quasar_NSGraphicsContext_currentDrawingToScreen(u64 c, u64 cmd) {
+    u64 o = current();
+    return o == 0 ? 0 : u8(base.load64(o + 48));
+}
 public extern "C" u8 quasar_NSGraphicsContext_isFlipped(u64 o, u64 cmd) { return base.load64(o + 16) != 0 ? 1 : 0; }
 public extern "C" void quasar_NSGraphicsContext_saveInstance(u64 o, u64 cmd) { bitmap.quasar_CGContextSaveGState(base.load64(o + 8)); }
 public extern "C" void quasar_NSGraphicsContext_restoreInstance(u64 o, u64 cmd) { bitmap.quasar_CGContextRestoreGState(base.load64(o + 8)); }
@@ -458,7 +511,7 @@ public void install() {
     u64 ps = fbase.define("NSParagraphStyle", root, 0, 8);
     u64 mps = fbase.define("NSMutableParagraphStyle", ps, base.class_word(paragraph.TYPE), 8);
     fbase.bridged(mps);
-    u64 gc = fbase.define("NSGraphicsContext", root, 0, 24);
+    u64 gc = fbase.define("NSGraphicsContext", root, 0, 56);
     unsafe {
         CLS[0] = f;
         CLS[1] = d;
@@ -536,6 +589,15 @@ public void install() {
     fbase.im(gc, "CGContext", "^{CGContext=}16@0:8", base.fn_addr(quasar_NSGraphicsContext_CGContext));
     fbase.im(gc, "graphicsPort", "^v16@0:8", base.fn_addr(quasar_NSGraphicsContext_CGContext));
     fbase.im(gc, "isFlipped", "c16@0:8", base.fn_addr(quasar_NSGraphicsContext_isFlipped));
+    fbase.im(gc, "compositingOperation", "Q16@0:8", base.fn_addr(quasar_NSGraphicsContext_compositingOperation));
+    fbase.im(gc, "setCompositingOperation:", "v24@0:8Q16", base.fn_addr(quasar_NSGraphicsContext_setCompositingOperation));
+    fbase.im(gc, "shouldAntialias", "c16@0:8", base.fn_addr(quasar_NSGraphicsContext_shouldAntialias));
+    fbase.im(gc, "setShouldAntialias:", "v20@0:8c16", base.fn_addr(quasar_NSGraphicsContext_setShouldAntialias));
+    fbase.im(gc, "imageInterpolation", "Q16@0:8", base.fn_addr(quasar_NSGraphicsContext_imageInterpolation));
+    fbase.im(gc, "setImageInterpolation:", "v24@0:8Q16", base.fn_addr(quasar_NSGraphicsContext_setImageInterpolation));
+    fbase.im(gc, "flushGraphics", "v16@0:8", base.fn_addr(quasar_NSGraphicsContext_flushGraphics));
+    fbase.im(gc, "isDrawingToScreen", "c16@0:8", base.fn_addr(quasar_NSGraphicsContext_isDrawingToScreen));
+    fbase.cm(gc, "currentContextDrawingToScreen", "c16@0:8", base.fn_addr(quasar_NSGraphicsContext_currentDrawingToScreen));
     fbase.im(gc, "saveGraphicsState", "v16@0:8", base.fn_addr(quasar_NSGraphicsContext_saveInstance));
     fbase.im(gc, "restoreGraphicsState", "v16@0:8", base.fn_addr(quasar_NSGraphicsContext_restoreInstance));
 

@@ -66,6 +66,7 @@
 #include <Foundation/NSUndoManager.h>
 #include <Foundation/NSTextCheckingResult.h>
 #include <Foundation/NSRegularExpression.h>
+#include <Foundation/NSAffineTransform.h>
 typedef NSString *QuasarNSStringRef;
 typedef NSArray *QuasarNSArrayRef;
 #else

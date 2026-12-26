@@ -133,7 +133,8 @@ unmasked by the guest.
   - the threaded, signal, file and system-call programs from
     `tests/run`;
   - the framework programs (with `text`, since APPKIT.md A3) and the
-    macOS 11 build of `tests/appkit`'s `text`;
+    macOS 11 builds of `tests/appkit`'s `text`, `drawing`, `views` and
+    `events` (since A4; `events` driven by its script);
   - the Foundation programs of `tests/foundation` (since FOUNDATION.md
     F8; the macOS 11 build of each);
   - the SDK samples in C, NovaC and (at -O2) Objective-C.

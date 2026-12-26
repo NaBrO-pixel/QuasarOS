@@ -122,8 +122,8 @@ objc-runtime-test: $(OUT)/quasar
 foundation-test: sdk
 	sh $(HERE)/tests/foundation/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/foundation)
 
-appkit-test: sdk
-	sh $(HERE)/tests/appkit/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/appkit)
+appkit-test: sdk $(OUT)/snapcmp
+	sh $(HERE)/tests/appkit/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/appkit) $(abspath $(OUT)/snapcmp)
 
 # Message costs (not a test; docs/OBJC_RUNTIME.md §7.5). BASE=another
 # quasar to compare with.
@@ -209,6 +209,10 @@ $(OUT)/plistcheck: $(HERE)/tests/validate/plistcheck.nc $(SOURCES) $(GENERATED) 
 	$(NC) $< -o $@ $(LIBS)
 
 $(OUT)/jsoncheck: $(HERE)/tests/validate/jsoncheck.nc $(SOURCES) $(GENERATED) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@ $(LIBS)
+
+$(OUT)/snapcmp: $(HERE)/tests/appkit/snapcmp.nc $(SOURCES) $(GENERATED) | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $< -o $@ $(LIBS)
 

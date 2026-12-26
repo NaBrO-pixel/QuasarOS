@@ -1,0 +1,51 @@
+NSApp is the shared application 1, running 0
+delegate: will finish launching, running 1
+delegate: did finish launching
+window: key 1, first responder is the window 1, windows 1
+thread: NSInternalInconsistencyException
+first responder is the window 1, target for customAction: none
+sendAction to nil: 0
+delegate: delegateAction reached the application delegate
+sendAction delegateAction: 1
+posted event back: same 1 subtype 7 data1 42 data2 -1, current 1
+nothing queued: nil
+characters of a non-key event: NSInternalInconsistencyException
+delegate: did become active 1
+timer: stop, running 1
+run returned, running 0
+canvas: down at (30, 30) clicks 1 mods 0x0
+canvas: up at (30, 30)
+canvas: down at (30, 30) clicks 1 mods 0x2
+canvas: up at (30, 30)
+canvas: down at (35, 35) clicks 1 mods 0x0
+canvas: up at (35, 35)
+canvas: down at (35, 35) clicks 2 mods 0x0
+canvas: up at (35, 35)
+canvas: down at (20, 20) clicks 1 mods 0x0
+common-modes timer fired in NSEventTrackingRunLoopMode
+canvas: tracking drag at (50, 40)
+canvas: tracking drag at (80, 60)
+canvas: tracking up at (80, 60)
+default-mode timer fired in kCFRunLoopDefaultMode
+tracker: entered, user info tracker
+tracker: moved to (15, 32)
+tracker: exited
+keys: become first responder
+keys: down at (20, 20) flipped
+keys: key down U+0061 ignoring U+0061 code 0 mods 0x0 repeat 0
+keys: key down U+0042 ignoring U+0042 code 11 mods 0x2 repeat 0
+keys: performKeyEquivalent cmd+k handled
+monitor: swallowed x
+keys: key down U+0048 ignoring U+0048 code 4 mods 0x2 repeat 0
+keys: key down U+00E9 ignoring U+00E9 code 65535 mods 0x0 repeat 0
+keys: key down U+0021 ignoring U+0021 code 18 mods 0x2 repeat 0
+keys: key down U+F702 ignoring U+F702 code 123 mods 0xa0 repeat 0
+keys: key down U+0003 ignoring U+0063 code 8 mods 0x4 repeat 0
+keys: key down U+F708 ignoring U+F708 code 96 mods 0x80 repeat 0
+canvas: scroll 0 -3
+canvas: right mouse down, button 1
+window: will resize to 500x228, clamped to width 300
+window: did resize, content {300, 200}, keys view at {{200, 150}, {100, 50}}
+delegate: should terminate (1)? cancel
+delegate: should terminate (2)? now
+delegate: will terminate; key downs the monitor saw 10; cursor is IBeam 1

@@ -9,6 +9,7 @@
 # fonts, drawing without a context) are caught or checked in the programs.
 #
 # text.m (A3) needs Pango; without it the program is not run (SKIP).
+# drawing.m (A4): colours, transforms, paths, images, geometry.
 # Needs clang and ld64.lld (LLVM 18 names first) on an x86_64 host.
 # Without them the script prints SKIP and exits 0.
 set -u
@@ -33,6 +34,7 @@ if [ "$(uname -m)" != x86_64 ]; then
     exit 0
 fi
 case $Q in /*) ;; *) Q=$(pwd)/$Q ;; esac
+SNAPCMP=${4:-}
 CC=$SDK/bin/quasar-cc
 rm -rf "$W"
 mkdir -p "$W"
@@ -76,7 +78,7 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text; do
+for prog in text drawing views events; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -88,6 +90,19 @@ for prog in text; do
     fi
     for v in 10.13 11 14 O0 chained; do
         [ -x "$prog-$v" ] || continue
+        if [ "$prog" = events ]; then
+            # Driven by the AD-10 script; the window's snapshot is compared
+            # with the expected image (exactly: no text, no curves).
+            rm -f events-window.png
+            expect "$prog-$v" 0 "$E/$prog.txt" -- env QUASAR_APPKIT_SCRIPT="$P/events.script" QUASAR_SNAPSHOT_DIR="$W" "$Q" run "./$prog-$v"
+            if [ -z "$SNAPCMP" ]; then
+                :
+            elif "$SNAPCMP" "$E/events-window.png" events-window.png 2>snap.txt; then ok; else
+                bad "$prog-$v: snapshot differs"
+                sed 's/^/  | /' snap.txt
+            fi
+            continue
+        fi
         expect "$prog-$v" 0 "$E/$prog.txt" -- "$Q" run "./$prog-$v"
     done
 done
@@ -95,6 +110,44 @@ done
 if [ -x text-11 ] && [ $text = yes ]; then
     "$Q" run ./text-11 >/dev/null 2>err.txt
     if grep -q 'drawAtPoint:withAttributes:\]: there is no current graphics context' err.txt; then ok; else bad "no-context warning missing"; fi
+fi
+
+if [ -x drawing-11 ]; then
+    "$Q" run ./drawing-11 >/dev/null 2>err.txt
+    if grep -q 'NSImage drawInRect:\]: there is no current graphics context' err.txt; then ok; else bad "drawing: no-context warning missing"; fi
+fi
+
+# Script errors: an unknown command stops the application with status 2
+# and the line; nextEventMatchingMask: is the only reader of the script.
+if [ -x events-11 ]; then
+    printf 'move 1 1\nfly 2 3\n' >bad.script
+    QUASAR_APPKIT_SCRIPT="$W/bad.script" "$Q" run ./events-11 >/dev/null 2>err.txt
+    st=$?
+    if [ $st -eq 2 ] && grep -q 'QUASAR_APPKIT_SCRIPT line 2: unknown command' err.txt; then ok; else bad "script error: status $st"; sed 's/^/  | /' err.txt | head -3; fi
+    printf 'click 1\n' >bad.script
+    QUASAR_APPKIT_SCRIPT="$W/bad.script" "$Q" run ./events-11 >/dev/null 2>err.txt
+    if grep -q 'line 1: expected X Y' err.txt; then ok; else bad "script error: missing coordinates"; fi
+    QUASAR_APPKIT_SCRIPT="$W/no-such.script" "$Q" run ./events-11 >/dev/null 2>err.txt
+    st=$?
+    if [ $st -eq 2 ] && grep -q 'cannot open' err.txt; then ok; else bad "missing script: status $st"; fi
+    # The end of a script terminates the application.
+    printf 'move 1 1\n' >short.script
+    QUASAR_APPKIT_SCRIPT="$W/short.script" "$Q" run ./events-11 >out.txt 2>err.txt
+    st=$?
+    if [ $st -eq 0 ] && grep -q 'should terminate (1)? cancel' out.txt && grep -q 'did not terminate' err.txt; then ok; else bad "end of script: status $st"; fi
+fi
+if [ -n "$SNAPCMP" ] && [ -f "$E/events-window.png" ]; then
+    # The checker itself: a different image is found, a missing one refused.
+    "$SNAPCMP" "$E/events-window.png" "$E/events-window.png" && ok || bad "snapcmp: an image differs from itself"
+    # A snapshot before any input (no drag path, the original size) differs.
+    if [ -x events-11 ]; then
+        printf 'snapshot early\nquit\nquit\n' >early.script
+        QUASAR_APPKIT_SCRIPT="$W/early.script" QUASAR_SNAPSHOT_DIR="$W" "$Q" run ./events-11 >/dev/null 2>&1
+        "$SNAPCMP" "$E/events-window.png" early.png 2>/dev/null
+        [ $? -eq 1 ] && ok || bad "snapcmp: a different snapshot is not status 1"
+    fi
+    "$SNAPCMP" "$E/events-window.png" "$W/no-such.png" 2>/dev/null
+    [ $? -eq 2 ] && ok || bad "snapcmp: a missing file is not status 2"
 fi
 
 echo "appkit tests: $pass passed, $fail failed"

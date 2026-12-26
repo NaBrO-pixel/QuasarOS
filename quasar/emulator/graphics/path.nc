@@ -685,27 +685,27 @@ u64 frozen(u64 p) {
     return p;
 }
 
-extern "C" u64 quasar_CGPathCreateMutable() { return make(); }
-extern "C" u64 quasar_CGPathGetTypeID() { return TYPE; }
+public extern "C" u64 quasar_CGPathCreateMutable() { return make(); }
+public extern "C" u64 quasar_CGPathGetTypeID() { return TYPE; }
 
-extern "C" u64 quasar_CGPathCreateCopy(u64 p) { return is_path(p) ? frozen(copy(p, geometry.identity())) : 0; }
-extern "C" u64 quasar_CGPathCreateMutableCopy(u64 p) { return is_path(p) ? copy(p, geometry.identity()) : 0; }
-extern "C" u64 quasar_CGPathCreateCopyByTransformingPath(u64 p, u64 m) { return is_path(p) ? frozen(copy(p, tf(m))) : 0; }
-extern "C" u64 quasar_CGPathCreateMutableCopyByTransformingPath(u64 p, u64 m) { return is_path(p) ? copy(p, tf(m)) : 0; }
+public extern "C" u64 quasar_CGPathCreateCopy(u64 p) { return is_path(p) ? frozen(copy(p, geometry.identity())) : 0; }
+public extern "C" u64 quasar_CGPathCreateMutableCopy(u64 p) { return is_path(p) ? copy(p, geometry.identity()) : 0; }
+public extern "C" u64 quasar_CGPathCreateCopyByTransformingPath(u64 p, u64 m) { return is_path(p) ? frozen(copy(p, tf(m))) : 0; }
+public extern "C" u64 quasar_CGPathCreateMutableCopyByTransformingPath(u64 p, u64 m) { return is_path(p) ? copy(p, tf(m)) : 0; }
 
-extern "C" u64 quasar_CGPathCreateWithRect(geometry.Rect r, u64 m) {
+public extern "C" u64 quasar_CGPathCreateWithRect(geometry.Rect r, u64 m) {
     u64 p = make();
     add_rect(p, tf(m), r);
     return frozen(p);
 }
 
-extern "C" u64 quasar_CGPathCreateWithEllipseInRect(geometry.Rect r, u64 m) {
+public extern "C" u64 quasar_CGPathCreateWithEllipseInRect(geometry.Rect r, u64 m) {
     u64 p = make();
     add_ellipse(p, tf(m), r);
     return frozen(p);
 }
 
-extern "C" u64 quasar_CGPathCreateWithRoundedRect(geometry.Rect r, f64 cw, f64 ch, u64 m) {
+public extern "C" u64 quasar_CGPathCreateWithRoundedRect(geometry.Rect r, f64 cw, f64 ch, u64 m) {
     u64 p = make();
     if (!add_rounded_rect(p, tf(m), r, cw, ch)) {
         log.warn("CGPathCreateWithRoundedRect: the corners do not fit in the rectangle");
@@ -715,42 +715,42 @@ extern "C" u64 quasar_CGPathCreateWithRoundedRect(geometry.Rect r, f64 cw, f64 c
     return frozen(p);
 }
 
-extern "C" u64 quasar_CGPathRetain(u64 p) {
+public extern "C" u64 quasar_CGPathRetain(u64 p) {
     if (p != 0) base.retain(p);
     return p;
 }
 
-extern "C" void quasar_CGPathRelease(u64 p) {
+public extern "C" void quasar_CGPathRelease(u64 p) {
     if (p != 0) object.release(p);
 }
 
-extern "C" u64 quasar_CGPathEqualToPath(u64 a, u64 b) {
+public extern "C" u64 quasar_CGPathEqualToPath(u64 a, u64 b) {
     if (a == b) return 1;
     if (!is_path(a) || !is_path(b)) return 0;
     return equal(a, b) ? 1 : 0;
 }
 
-extern "C" void quasar_CGPathMoveToPoint(u64 p, u64 m, f64 x, f64 y) {
+public extern "C" void quasar_CGPathMoveToPoint(u64 p, u64 m, f64 x, f64 y) {
     if (mutable_path(p, "CGPathMoveToPoint")) move_to(p, tf(m), x, y);
 }
 
-extern "C" void quasar_CGPathAddLineToPoint(u64 p, u64 m, f64 x, f64 y) {
+public extern "C" void quasar_CGPathAddLineToPoint(u64 p, u64 m, f64 x, f64 y) {
     if (mutable_path(p, "CGPathAddLineToPoint")) line_to(p, tf(m), x, y, "CGPathAddLineToPoint");
 }
 
-extern "C" void quasar_CGPathAddQuadCurveToPoint(u64 p, u64 m, f64 cx, f64 cy, f64 x, f64 y) {
+public extern "C" void quasar_CGPathAddQuadCurveToPoint(u64 p, u64 m, f64 cx, f64 cy, f64 x, f64 y) {
     if (mutable_path(p, "CGPathAddQuadCurveToPoint")) quad_to(p, tf(m), cx, cy, x, y, "CGPathAddQuadCurveToPoint");
 }
 
-extern "C" void quasar_CGPathAddCurveToPoint(u64 p, u64 m, f64 c1x, f64 c1y, f64 c2x, f64 c2y, f64 x, f64 y) {
+public extern "C" void quasar_CGPathAddCurveToPoint(u64 p, u64 m, f64 c1x, f64 c1y, f64 c2x, f64 c2y, f64 x, f64 y) {
     if (mutable_path(p, "CGPathAddCurveToPoint")) curve_to(p, tf(m), c1x, c1y, c2x, c2y, x, y, "CGPathAddCurveToPoint");
 }
 
-extern "C" void quasar_CGPathCloseSubpath(u64 p) {
+public extern "C" void quasar_CGPathCloseSubpath(u64 p) {
     if (mutable_path(p, "CGPathCloseSubpath")) close(p);
 }
 
-extern "C" void quasar_CGPathAddRect(u64 p, u64 m, geometry.Rect r) {
+public extern "C" void quasar_CGPathAddRect(u64 p, u64 m, geometry.Rect r) {
     if (mutable_path(p, "CGPathAddRect")) add_rect(p, tf(m), r);
 }
 
@@ -759,12 +759,12 @@ public geometry.Rect rect_at(u64 rects, u64 i) {
     return geometry.Rect{geometry.Point{getf(q, 0), getf(q, 8)}, geometry.Size{getf(q, 16), getf(q, 24)}};
 }
 
-extern "C" void quasar_CGPathAddRects(u64 p, u64 m, u64 rects, u64 n) {
+public extern "C" void quasar_CGPathAddRects(u64 p, u64 m, u64 rects, u64 n) {
     if (!mutable_path(p, "CGPathAddRects")) return;
     for (u64 i = 0; i < n; i++) add_rect(p, tf(m), rect_at(rects, i));
 }
 
-extern "C" void quasar_CGPathAddLines(u64 p, u64 m, u64 pts, u64 n) {
+public extern "C" void quasar_CGPathAddLines(u64 p, u64 m, u64 pts, u64 n) {
     if (!mutable_path(p, "CGPathAddLines")) return;
     for (u64 i = 0; i < n; i++) {
         f64 x = getf(pts + i * 16, 0);
@@ -777,37 +777,37 @@ extern "C" void quasar_CGPathAddLines(u64 p, u64 m, u64 pts, u64 n) {
     }
 }
 
-extern "C" void quasar_CGPathAddEllipseInRect(u64 p, u64 m, geometry.Rect r) {
+public extern "C" void quasar_CGPathAddEllipseInRect(u64 p, u64 m, geometry.Rect r) {
     if (mutable_path(p, "CGPathAddEllipseInRect")) add_ellipse(p, tf(m), r);
 }
 
-extern "C" void quasar_CGPathAddArc(u64 p, u64 m, f64 x, f64 y, f64 r, f64 start, f64 end, u64 clockwise) {
+public extern "C" void quasar_CGPathAddArc(u64 p, u64 m, f64 x, f64 y, f64 r, f64 start, f64 end, u64 clockwise) {
     if (!mutable_path(p, "CGPathAddArc")) return;
     add_sweep(p, tf(m), x, y, r, start, arc_sweep(start, end, base.boolean(clockwise)));
 }
 
-extern "C" void quasar_CGPathAddRelativeArc(u64 p, u64 m, f64 x, f64 y, f64 r, f64 start, f64 delta) {
+public extern "C" void quasar_CGPathAddRelativeArc(u64 p, u64 m, f64 x, f64 y, f64 r, f64 start, f64 delta) {
     if (!mutable_path(p, "CGPathAddRelativeArc")) return;
     add_sweep(p, tf(m), x, y, r, start, delta);
 }
 
-extern "C" void quasar_CGPathAddArcToPoint(u64 p, u64 m, f64 x1, f64 y1, f64 x2, f64 y2, f64 r) {
+public extern "C" void quasar_CGPathAddArcToPoint(u64 p, u64 m, f64 x1, f64 y1, f64 x2, f64 y2, f64 r) {
     if (mutable_path(p, "CGPathAddArcToPoint")) add_arc_to_point(p, tf(m), x1, y1, x2, y2, r, "CGPathAddArcToPoint");
 }
 
-extern "C" void quasar_CGPathAddRoundedRect(u64 p, u64 m, geometry.Rect r, f64 cw, f64 ch) {
+public extern "C" void quasar_CGPathAddRoundedRect(u64 p, u64 m, geometry.Rect r, f64 cw, f64 ch) {
     if (!mutable_path(p, "CGPathAddRoundedRect")) return;
     if (!add_rounded_rect(p, tf(m), r, cw, ch)) log.warn("CGPathAddRoundedRect: the corners do not fit in the rectangle");
 }
 
-extern "C" void quasar_CGPathAddPath(u64 p, u64 m, u64 other) {
+public extern "C" void quasar_CGPathAddPath(u64 p, u64 m, u64 other) {
     if (!mutable_path(p, "CGPathAddPath") || !is_path(other)) return;
     add_path(p, tf(m), other);
 }
 
-extern "C" u64 quasar_CGPathIsEmpty(u64 p) { return !is_path(p) || is_empty(p) ? 1 : 0; }
+public extern "C" u64 quasar_CGPathIsEmpty(u64 p) { return !is_path(p) || is_empty(p) ? 1 : 0; }
 
-extern "C" u64 quasar_CGPathIsRect(u64 p, u64 out) {
+public extern "C" u64 quasar_CGPathIsRect(u64 p, u64 out) {
     if (!is_path(p)) return 0;
     geometry.Rect r = geometry.null_rect();
     if (!as_rect(p, &mut r)) return 0;
@@ -820,7 +820,7 @@ extern "C" u64 quasar_CGPathIsRect(u64 p, u64 out) {
     return 1;
 }
 
-extern "C" geometry.Point quasar_CGPathGetCurrentPoint(u64 p) {
+public extern "C" geometry.Point quasar_CGPathGetCurrentPoint(u64 p) {
     if (!is_path(p) || !has_current(p)) return zero();
     return current(p);
 }
@@ -830,19 +830,19 @@ public extern "C" geometry.Rect quasar_CGPathGetBoundingBox(u64 p) {
     return bounds_with_controls(p);
 }
 
-extern "C" geometry.Rect quasar_CGPathGetPathBoundingBox(u64 p) {
+public extern "C" geometry.Rect quasar_CGPathGetPathBoundingBox(u64 p) {
     if (!is_path(p)) return geometry.null_rect();
     return tight_bounds(p);
 }
 
-extern "C" u64 quasar_CGPathContainsPoint(u64 p, u64 m, geometry.Point q, u64 eo) {
+public extern "C" u64 quasar_CGPathContainsPoint(u64 p, u64 m, geometry.Point q, u64 eo) {
     if (!is_path(p)) return 0;
     return contains(p, tf(m), q, base.boolean(eo)) ? 1 : 0;
 }
 
 // CGPathApply: function(info, &element) for each element; element is
 // {int32 type; CGPoint *points}.
-extern "C" void quasar_CGPathApply(u64 p, u64 info, u64 function) {
+public extern "C" void quasar_CGPathApply(u64 p, u64 info, u64 function) {
     if (!is_path(p) || function == 0) return;
     u64[2] elem = {0, 0};
     f64[6] pts = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
@@ -862,7 +862,7 @@ extern "C" void quasar_CGPathApply(u64 p, u64 info, u64 function) {
     }
 }
 
-extern "C" void quasar_cg_path_finalize(u64 p) {
+public extern "C" void quasar_cg_path_finalize(u64 p) {
     base.mem_free(base.load64(p + ELEMS));
 }
 

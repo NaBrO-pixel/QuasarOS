@@ -1,6 +1,6 @@
 /* Quasar SDK: AppKit, the subset Quasar implements (docs/FRAMEWORKS.md §7,
- * docs/APPKIT.md): so far NSBeep, and (in Objective-C) the text classes
- * and string drawing of A3. */
+ * docs/APPKIT.md): NSBeep, and (in Objective-C) the text classes and
+ * string drawing of A3 and the classes of A4. */
 #ifndef QUASAR_APPKIT_H
 #define QUASAR_APPKIT_H
 
@@ -14,11 +14,26 @@ void NSBeep(void);
 CF_EXTERN_C_END
 
 #ifdef __OBJC__
+#include <AppKit/NSGraphics.h>
+#include <AppKit/NSColorSpace.h>
+#include <AppKit/NSColor.h>
+#include <AppKit/NSAppearance.h>
+#include <AppKit/NSBezierPath.h>
+#include <AppKit/NSImageRep.h>
+#include <AppKit/NSImage.h>
 #include <AppKit/NSFontDescriptor.h>
 #include <AppKit/NSFont.h>
 #include <AppKit/NSParagraphStyle.h>
 #include <AppKit/NSGraphicsContext.h>
 #include <AppKit/NSStringDrawing.h>
+#include <AppKit/NSResponder.h>
+#include <AppKit/NSEvent.h>
+#include <AppKit/NSTrackingArea.h>
+#include <AppKit/NSView.h>
+#include <AppKit/NSScreen.h>
+#include <AppKit/NSCursor.h>
+#include <AppKit/NSWindow.h>
+#include <AppKit/NSApplication.h>
 #endif
 
 #endif

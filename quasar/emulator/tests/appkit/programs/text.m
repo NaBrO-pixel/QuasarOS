@@ -208,6 +208,20 @@ static void drawing(void) {
             if (q[3] == 255 && q[0] == 255 && !q[1]) redright += x > 15;
         }
     printf("attributed drawing: black A %d, red B %d\n", blackleft > 10, redright > 10);
+    /* An NSColor as the text colour (A4), including a system colour
+     * resolved for the current appearance. */
+    memset(CGBitmapContextGetData(c), 0, W * H * 4);
+    [@"B" drawAtPoint:NSMakePoint(0, 0) withAttributes:@{NSFontAttributeName : f, NSForegroundColorAttributeName : [NSColor blueColor]}];
+    [@"B" drawAtPoint:NSMakePoint(40, 0)
+        withAttributes:@{NSFontAttributeName : f, NSForegroundColorAttributeName : [NSColor windowBackgroundColor]}];
+    int blue = 0, bg = 0;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            const unsigned char *q = px + (y * W + x) * 4;
+            if (q[3] == 255 && !q[0] && !q[1] && q[2] == 255) blue += x < 30;
+            if (q[3] == 255 && q[0] == 233 && q[1] == 237 && q[2] == 245) bg += x >= 40;
+        }
+    printf("NSColor text: blue %d, windowBackgroundColor %d\n", blue > 10, bg > 10);
     [NSGraphicsContext restoreGraphicsState];
     printf("restored: %s\n", [NSGraphicsContext currentContext] ? "a context" : "none");
     printf("non-bitmap refused: %d\n", [NSGraphicsContext graphicsContextWithCGContext:(CGContextRef)rc flipped:NO] == nil);

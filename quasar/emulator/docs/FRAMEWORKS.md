@@ -612,11 +612,14 @@ box (a non-rectangular path sets text in its box), from the top:
 
 ## 7. AppKit
 
-`NSBeep`, which writes BEL to standard error when that is a terminal, and
-the text classes and string drawing of APPKIT.md A3 (§7a). Windows,
-views, events, menus and `NSApplication` are planned in APPKIT.md
-(milestones A4–A10). Programs that import any other AppKit symbol are
-refused with the list of missing symbols.
+`NSBeep`, which writes BEL to standard error when that is a terminal;
+the text classes and string drawing of APPKIT.md A3 (§7a); the drawing
+classes of A4 (§7b); and A4's application core, offscreen (§7c):
+`NSApplication`, `NSResponder`, `NSView`, `NSWindow`, `NSEvent`,
+`NSTrackingArea`, `NSScreen`, `NSCursor`. Windows are not shown on the
+desktop until A5; controls, menus, text views, nibs and the rest are
+planned in APPKIT.md (A5–A10). Programs that import any other AppKit
+symbol are refused with the list of missing symbols.
 
 ## 7a. AppKit's text
 
@@ -672,7 +675,179 @@ refused with the list of missing symbols.
   `NSBackgroundColorAttributeName`, `NSBaselineOffsetAttributeName`,
   `NSLigatureAttributeName` (kept, not drawn) are exported; they are the
   same strings as CoreText's keys where CoreText has one. Until `NSColor`
-  (A4) the foreground colour is a `CGColor`.
+  (A4) the foreground colour is a `CGColor`; since A4 it may also be an
+  `NSColor`.
+
+## 7b. AppKit's drawing classes
+
+- **`NSColor`** (`cocoa/nscolor.nc`): RGB (sRGB, calibrated and device
+  RGB are not told apart: there is no colour management, §6) and gray
+  colours with alpha, made from components or HSB; the component accessors (`redComponent`, ...) raise
+  `NSInvalidArgumentException` for a colour of another kind, as AppKit
+  documents, and `colorUsingColorSpace:` converts; `blendedColorWithFraction:ofColor:`,
+  `colorWithAlphaComponent:`, `set`, `setFill`, `setStroke`, `CGColor`.
+  The system colours (`labelColor`, `windowBackgroundColor`,
+  `controlAccentColor`, ...) are resolved when used, against the current
+  drawing appearance. **Quasar's choice:** their values are QuasarOS's
+  palette (DESKTOP.md DD-6), not macOS's. `colorNamed:` finds nothing
+  (no asset catalogs).
+- **`NSAppearance`**: `NSAppearanceNameAqua` and
+  `NSAppearanceNameDarkAqua` (light and dark); `appearanceNamed:`,
+  `currentDrawingAppearance`, `bestMatchFromAppearancesWithNames:`. The
+  application's appearance is light unless `QUASAR_APPEARANCE=dark`
+  (A5 will follow the session's theme).
+- **`NSColorSpace`**: the sRGB, generic RGB, device RGB and gray spaces
+  and their `CGColorSpace`.
+- **`NSBezierPath`** (`cocoa/bezier.nc`) over a `CGMutablePath`, with its
+  own line width, cap, join, miter limit, flatness, dash and winding rule;
+  rectangles, ovals, rounded rectangles, arcs, lines, curves, `stroke`,
+  `fill`, `addClip`, `setClip`, `containsPoint:`, bounds, elements (move
+  0, line 1, cubic curve 2, close 3, quadratic 4), `transformUsingAffineTransform:`.
+  A line or curve with no current point raises `NSGenericException`.
+  `NSRectFill`, `NSFrameRect`, `NSRectClip` and their variants draw with
+  the current fill colour and `NSCompositingOperationCopy`; without a
+  current context they warn and do nothing.
+- **`NSImage`**, **`NSImageRep`**, **`NSBitmapImageRep`**
+  (`cocoa/nsimage.nc`): a bitmap representation is an RGBA bitmap
+  context, from a `CGImage`, PNG or JPEG data, or empty; pixels by
+  `colorAtX:y:`/`setColor:atX:y:` and `bitmapData`; PNG and JPEG out
+  with `representationUsingType:properties:`. Images: from files, data,
+  bundles (`imageNamed:` looks for the name, `.png`, `.jpg`, `.jpeg` in
+  the main bundle), `lockFocus`/`unlockFocus`,
+  `imageWithSize:flipped:drawingHandler:`, drawing at a point or in a
+  rectangle with an operation and fraction, `CGImageForProposedRect:context:hints:`.
+  Not done: TIFF, PDF and EPS representations, several representations
+  per image, template tinting, cap insets.
+- **`NSGraphicsContext`** (completed from §7a): per thread; from a
+  window (`-[NSWindow graphicsContext]`) or a bitmap image rep; `currentContextDrawingToScreen` (NO
+  offscreen), the compositing operation, image interpolation,
+  `flushGraphics`.
+- **`NSAffineTransform`** (Foundation, `objc/faffine.nc`): the matrix is
+  CGAffineTransform's; translate, rotate and scale apply before the
+  transform, `appendTransform:` after, `prependTransform:` before;
+  `invert` leaves a singular matrix unchanged (CGAffineTransformInvert's
+  rule); `set`, `concat` and `transformBezierPath:` are AppKit's.
+- **Foundation's geometry functions** (`objc/fgeometry.nc`): a rectangle
+  with a width or height of 0 or less is empty; the intersection of
+  rectangles that do not meet is `NSZeroRect`; the union ignores empty
+  rectangles; `NSPointInRect` takes the minimum edges in and the maximum
+  out; `NSMouseInRect` unflipped takes the maximum y in and the minimum y
+  out; `NSStringFromRect`/`NSRectFromString` and the others.
+
+## 7c. AppKit's application core (offscreen)
+
+Windows are offscreen (APPKIT.md AD-10) until A5 shows them: each
+window draws into a bitmap context the size of its content area, one
+pixel a point.
+
+- **`NSResponder`** (`cocoa/view.nc`): the next responder and the
+  24 event messages, each passed on to the next responder; at the end of
+  the chain a key down beeps (`noResponderFor:`), the rest are dropped.
+  `tryToPerform:with:`, `acceptsFirstResponder` (NO),
+  `becomeFirstResponder`/`resignFirstResponder` (YES).
+- **`NSView`**: frame and bounds (origin, size, rotation), flipped views,
+  the hierarchy (`addSubview:`, `addSubview:positioned:relativeTo:`,
+  `removeFromSuperview`, `replaceSubview:with:`, the will/did hooks;
+  adding an ancestor raises `NSInvalidArgumentException`), conversion
+  of points, sizes and rectangles between views and the window (a
+  rectangle converts to the bounding box of its corners), autoresizing
+  (the change along an axis shared evenly by the flexible parts),
+  `setNeedsDisplay:`/`setNeedsDisplayInRect:` (a dirty region kept by
+  the window, in its coordinates), `displayIfNeeded`, `display`,
+  `drawRect:` called back to front for the views meeting the dirty
+  region, clipped to the view and its ancestors, with a current context
+  whose `isFlipped` is the view's; `alphaValue` below 1 draws the view in
+  a transparency layer; `lockFocus`; `cacheDisplayInRect:toBitmapImageRep:`;
+  `hitTest:` (frontmost first; hidden views are not hit), tags,
+  `viewWithTag:`, `isDescendantOf:`, `ancestorSharedWithView:`,
+  `visibleRect`, `wantsLayer` (kept). **Quasar's choices:** bounds
+  rotation keeps the bounds rectangle as set (macOS reports the rotated
+  bounding box); views always clip to their bounds.
+- **`NSWindow`** (`cocoa/window.nc`): `initWithContentRect:styleMask:backing:defer:`
+  (and with a screen), frame and content rectangles (a 28-point title bar
+  unless borderless or full-size content; the bar is not drawn), the
+  content view (made and sized), title, style mask, level, ordering
+  (`orderFront:`, `orderOut:`, `orderBack:`, `makeKeyAndOrderFront:`;
+  the list is kept front to back by level), key and main windows (with
+  their notifications, to the delegate and then the default center), a
+  window that is ordered out handing them to the next, `close`,
+  `performClose:` (`windowShouldClose:`), `miniaturize:` (ordered out),
+  `zoom:` (toggles with the visible frame), `center`, minimum and maximum
+  sizes, `setFrame:display:` (resizes the backing and the content view,
+  posts DidResize and DidMove), the first responder, the background
+  colour, `display`, `displayIfNeeded`, `graphicsContext`,
+  `windowNumber`, `windowNumbersWithOptions:`,
+  `windowNumberAtPoint:belowWindowWithWindowNumber:`, `convertRectToScreen:`
+  and back. The delegate is a zeroing weak reference. **Quasar's
+  choice:** `close` does not release the window (the window list's
+  reference is the one dropped), whatever `releasedWhenClosed` says, so
+  an ARC program's references stay right.
+- **`NSScreen`**: one screen, `QUASAR_SCREEN=WxH` points (1440x900 when
+  unset or invalid), scale 1; the visible frame is the frame less a
+  24-point menu bar.
+- **`NSCursor`**: the system cursors (arrow, I-beam, crosshair, pointing
+  hand, resize, ...), `set`, `push`/`pop`, `hide`/`unhide`, the current
+  cursor. Offscreen, nothing is drawn: the current cursor is state that
+  tests read.
+- **`NSEvent`** (`cocoa/event.nc`): mouse, key, scroll, flags-changed and
+  application-defined events from their constructors (a wrong type
+  raises `NSInvalidArgumentException`), their accessors (`characters`,
+  `keyCode` and the other key accessors raise
+  `NSInternalInconsistencyException` for other events), the modifier
+  flags, `locationInWindow`, `clickCount`, `buttonNumber`, the scrolling
+  deltas, `description`; `addLocalMonitorForEventsMatchingMask:handler:`
+  (the handler may replace or swallow the event) and
+  `removeMonitor:`; global monitors return nil (no other applications
+  offscreen).
+- **`NSTrackingArea`**: owners get `mouseEntered:`, `mouseExited:`,
+  `mouseMoved:` and `cursorUpdate:` by the area's options (active
+  always, in the key window, in the active application, or when first
+  responder; in the visible rect; enabled during drags). An area without
+  an Active option raises. Views' cursor rectangles
+  (`addCursorRect:cursor:`, `resetCursorRects`) set the cursor.
+- **`-[NSWindow sendEvent:]`**: a mouse down goes to the view `hitTest:`
+  finds, a left down first making the window key and then reaching the
+  view only if it `acceptsFirstMouse:`; the view becomes first responder
+  if it accepts; drags and the up go to the view that got the down; keys
+  go to the first responder, a key down with Command first to
+  `performKeyEquivalent:` down the view hierarchy; scroll wheel to the
+  view under the mouse; mouse moved to the first responder when the
+  window accepts mouse-moved events.
+- **`NSApplication`** (`cocoa/application.nc`): `sharedApplication`,
+  `NSApp`, the delegate (zeroing weak), `finishLaunching` (Will/Did
+  FinishLaunching, Will/DidBecomeActive: Quasar's order), `run`,
+  `stop:` (checked after an event, as on macOS), `isRunning`,
+  `terminate:` (`applicationShouldTerminate:` Now, Cancel, or Later until
+  `replyToApplicationShouldTerminate:`; then WillTerminate and exit status
+  0), `applicationShouldTerminateAfterLastWindowClosed:`, the event queue
+  (`postEvent:atStart:` from any thread, `nextEventMatchingMask:untilDate:inMode:dequeue:`
+  on the main thread only, else `NSInternalInconsistencyException`,
+  `discardEventsMatchingMask:beforeEvent:`, `currentEvent`),
+  `sendEvent:`, `sendAction:to:from:` and `targetForAction:` along the
+  responder chain, windows, key and main windows, `activateIgnoringOtherApps:`,
+  `hide:`/`unhide:`, the appearance. `NSEventTrackingRunLoopMode` and
+  `NSModalPanelRunLoopMode` are common modes. `NSWindow`'s
+  `nextEventMatchingMask:` runs in the tracking mode.
+- **`NSApplicationMain`**: `NSPrincipalClass` from the main bundle's
+  `Info.plist` (`NSApplication` when missing; an unknown class gives
+  status 5), then `run`. A program with `NSMainNibFile` is refused with
+  status 5 until nibs load (A9).
+- **The offscreen script** (AD-10): with `QUASAR_APPKIT_SCRIPT=FILE`, the
+  application is driven by a file of commands, one a line, taken only
+  when the program waits for an event and none is queued, so runs are
+  deterministic: `click`, `doubleclick`, `rightclick`, `down`, `drag`,
+  `up`, `move`, `scroll`, `key SPEC` (modifiers `cmd`, `shift`, `ctrl`,
+  `alt`, `fn` with `+`; named keys such as `return`, `tab`, `left`,
+  `f5`; US-keyboard key codes, Shift for capitals and shifted symbols),
+  `type TEXT` (UTF-8), `resize W H` (as a user does), `snapshot NAME`
+  (the window as PNG in `QUASAR_SNAPSHOT_DIR`), `wait SECONDS`, `quit`;
+  `#` comments. Points are in the key window's content coordinates. An
+  invalid line stops the program with status 2 and the line's number; at
+  the end of the script the application is sent `terminate:`, and if it
+  does not terminate Quasar warns and exits with status 0.
+  `snapcmp` (`tests/appkit/snapcmp.nc`) compares a snapshot with an
+  expected PNG, with a per-channel tolerance and a number of pixels
+  allowed to differ.
 
 ## 8. Headers
 

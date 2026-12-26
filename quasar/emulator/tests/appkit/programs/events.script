@@ -1,0 +1,32 @@
+# The AD-10 script for events.m: window coordinates of the key window's
+# content (200x100, origin at the bottom left).
+move 5 5
+click 30 30
+click 30 30 shift
+doubleclick 35 35
+# A drag on the canvas, tracked in the view's own loop.
+down 20 20
+drag 50 40
+drag 80 60
+up 80 60
+# The tracking area (the tracker view, 140..200 x 0..50).
+move 150 30
+move 155 32
+move 60 30
+# The keys view (100..200 x 50..100) takes the keyboard.
+click 120 80
+key a
+key shift+b
+key cmd+k
+key x
+type Hé!
+key left
+key ctrl+c
+key f5
+move 125 85
+scroll 0 -3 50 50
+rightclick 30 30
+resize 500 200
+snapshot events-window
+quit
+quit

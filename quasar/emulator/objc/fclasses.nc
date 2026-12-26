@@ -58,7 +58,9 @@ import emulator.objc.fattr;
 import emulator.objc.ftask;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
+import emulator.cocoa.appkit;
 import emulator.cocoa.textkit;
+import emulator.objc.faffine;
 import emulator.objc.fvarargs;
 import emulator.objc.nsobject;
 import emulator.objc.unwind;
@@ -131,7 +133,8 @@ public void init() {
     fdatefmt.install();
     fattr.install();
     ftask.install();
-    textkit.install();
+    faffine.install();
+    appkit.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;

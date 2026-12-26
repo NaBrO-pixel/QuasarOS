@@ -69,12 +69,12 @@ u64 name_model(u32 i) { return i < 6 ? MODEL_RGB : (i < 9 ? MODEL_GRAY : MODEL_C
 
 u64 named(u32 i) { unsafe { return NAMES[usize(i)]; } }
 
-extern "C" u64 quasar_CGColorSpaceCreateDeviceRGB() { return make_space(MODEL_RGB, 0); }
-extern "C" u64 quasar_CGColorSpaceCreateDeviceGray() { return make_space(MODEL_GRAY, 0); }
-extern "C" u64 quasar_CGColorSpaceCreateDeviceCMYK() { return make_space(MODEL_CMYK, 0); }
-extern "C" u64 quasar_CGColorSpaceGetTypeID() { return base.TYPE_COLORSPACE; }
+public extern "C" u64 quasar_CGColorSpaceCreateDeviceRGB() { return make_space(MODEL_RGB, 0); }
+public extern "C" u64 quasar_CGColorSpaceCreateDeviceGray() { return make_space(MODEL_GRAY, 0); }
+public extern "C" u64 quasar_CGColorSpaceCreateDeviceCMYK() { return make_space(MODEL_CMYK, 0); }
+public extern "C" u64 quasar_CGColorSpaceGetTypeID() { return base.TYPE_COLORSPACE; }
 
-extern "C" u64 quasar_CGColorSpaceCreateWithName(u64 name) {
+public extern "C" u64 quasar_CGColorSpaceCreateWithName(u64 name) {
     if (name == 0 || !string.is_string(name)) return 0;
     for (u32 i = 0; i < NNAMES; i++) {
         if (string.equal(name, named(i))) return make_space(name_model(i), named(i));
@@ -82,34 +82,34 @@ extern "C" u64 quasar_CGColorSpaceCreateWithName(u64 name) {
     return 0;
 }
 
-extern "C" u64 quasar_CGColorSpaceGetName(u64 s) { return is_space(s) ? base.load64(s + 24) : 0; }
+public extern "C" u64 quasar_CGColorSpaceGetName(u64 s) { return is_space(s) ? base.load64(s + 24) : 0; }
 
-extern "C" u64 quasar_CGColorSpaceCopyName(u64 s) {
+public extern "C" u64 quasar_CGColorSpaceCopyName(u64 s) {
     if (!is_space(s) || base.load64(s + 24) == 0) return 0;
     base.retain(base.load64(s + 24));
     return base.load64(s + 24);
 }
 
-extern "C" u64 quasar_CGColorSpaceRetain(u64 s) {
+public extern "C" u64 quasar_CGColorSpaceRetain(u64 s) {
     if (s != 0) base.retain(s);
     return s;
 }
 
-extern "C" void quasar_CGColorSpaceRelease(u64 s) {
+public extern "C" void quasar_CGColorSpaceRelease(u64 s) {
     if (s != 0) object.release(s);
 }
 
-extern "C" i64 quasar_CGColorSpaceGetModel(u64 s) {
+public extern "C" i64 quasar_CGColorSpaceGetModel(u64 s) {
     if (!is_space(s)) return -1;   // kCGColorSpaceModelUnknown
     return i64(space_model(s));
 }
 
-extern "C" u64 quasar_CGColorSpaceGetNumberOfComponents(u64 s) {
+public extern "C" u64 quasar_CGColorSpaceGetNumberOfComponents(u64 s) {
     if (!is_space(s)) return 0;
     return components_of_model(space_model(s));
 }
 
-extern "C" void quasar_cg_space_finalize(u64 s) {
+public extern "C" void quasar_cg_space_finalize(u64 s) {
     if (base.load64(s + 24) != 0) object.release(base.load64(s + 24));
 }
 
@@ -167,37 +167,37 @@ u64 generic(u64 model, f64 a, f64 b, f64 c, f64 d, f64 e, u32 name) {
     return col;
 }
 
-extern "C" u64 quasar_CGColorCreate(u64 space, u64 comps) {
+public extern "C" u64 quasar_CGColorCreate(u64 space, u64 comps) {
     if (!is_space(space) || comps == 0) return 0;
     return make_color(space, comps);
 }
 
-extern "C" u64 quasar_CGColorCreateGenericRGB(f64 r, f64 g, f64 b, f64 a) { return generic(MODEL_RGB, r, g, b, a, 0.0, 1); }
-extern "C" u64 quasar_CGColorCreateSRGB(f64 r, f64 g, f64 b, f64 a) { return generic(MODEL_RGB, r, g, b, a, 0.0, 0); }
-extern "C" u64 quasar_CGColorCreateGenericGray(f64 g, f64 a) { return generic(MODEL_GRAY, g, a, 0.0, 0.0, 0.0, 6); }
-extern "C" u64 quasar_CGColorCreateGenericGrayGamma2_2(f64 g, f64 a) { return generic(MODEL_GRAY, g, a, 0.0, 0.0, 0.0, 7); }
-extern "C" u64 quasar_CGColorCreateGenericCMYK(f64 c, f64 m, f64 y, f64 k, f64 a) { return generic(MODEL_CMYK, c, m, y, k, a, 9); }
+public extern "C" u64 quasar_CGColorCreateGenericRGB(f64 r, f64 g, f64 b, f64 a) { return generic(MODEL_RGB, r, g, b, a, 0.0, 1); }
+public extern "C" u64 quasar_CGColorCreateSRGB(f64 r, f64 g, f64 b, f64 a) { return generic(MODEL_RGB, r, g, b, a, 0.0, 0); }
+public extern "C" u64 quasar_CGColorCreateGenericGray(f64 g, f64 a) { return generic(MODEL_GRAY, g, a, 0.0, 0.0, 0.0, 6); }
+public extern "C" u64 quasar_CGColorCreateGenericGrayGamma2_2(f64 g, f64 a) { return generic(MODEL_GRAY, g, a, 0.0, 0.0, 0.0, 7); }
+public extern "C" u64 quasar_CGColorCreateGenericCMYK(f64 c, f64 m, f64 y, f64 k, f64 a) { return generic(MODEL_CMYK, c, m, y, k, a, 9); }
 
-extern "C" u64 quasar_CGColorCreateCopy(u64 c) {
+public extern "C" u64 quasar_CGColorCreateCopy(u64 c) {
     if (!is_color(c)) return 0;
     return make_color(color_space(c), c + 32);
 }
 
-extern "C" u64 quasar_CGColorCreateCopyWithAlpha(u64 c, f64 a) {
+public extern "C" u64 quasar_CGColorCreateCopyWithAlpha(u64 c, f64 a) {
     if (!is_color(c)) return 0;
     u64 n = make_color(color_space(c), c + 32);
     setf(n, 32 + (ncomponents(n) - 1) * 8, a);
     return n;
 }
 
-extern "C" u64 quasar_CGColorGetTypeID() { return TYPE_COLOR; }
+public extern "C" u64 quasar_CGColorGetTypeID() { return TYPE_COLOR; }
 
-extern "C" u64 quasar_CGColorRetain(u64 c) {
+public extern "C" u64 quasar_CGColorRetain(u64 c) {
     if (c != 0) base.retain(c);
     return c;
 }
 
-extern "C" void quasar_CGColorRelease(u64 c) {
+public extern "C" void quasar_CGColorRelease(u64 c) {
     if (c != 0) object.release(c);
 }
 
@@ -211,18 +211,18 @@ public bool colors_equal(u64 a, u64 b) {
     return true;
 }
 
-extern "C" u64 quasar_CGColorEqualToColor(u64 a, u64 b) { return colors_equal(a, b) ? 1 : 0; }
-extern "C" u64 quasar_CGColorGetNumberOfComponents(u64 c) { return is_color(c) ? ncomponents(c) : 0; }
-extern "C" u64 quasar_CGColorGetComponents(u64 c) { return is_color(c) ? c + 32 : 0; }
-extern "C" f64 quasar_CGColorGetAlpha(u64 c) { return is_color(c) ? component(c, ncomponents(c) - 1) : 0.0; }
-extern "C" u64 quasar_CGColorGetColorSpace(u64 c) { return is_color(c) ? color_space(c) : 0; }
+public extern "C" u64 quasar_CGColorEqualToColor(u64 a, u64 b) { return colors_equal(a, b) ? 1 : 0; }
+public extern "C" u64 quasar_CGColorGetNumberOfComponents(u64 c) { return is_color(c) ? ncomponents(c) : 0; }
+public extern "C" u64 quasar_CGColorGetComponents(u64 c) { return is_color(c) ? c + 32 : 0; }
+public extern "C" f64 quasar_CGColorGetAlpha(u64 c) { return is_color(c) ? component(c, ncomponents(c) - 1) : 0.0; }
+public extern "C" u64 quasar_CGColorGetColorSpace(u64 c) { return is_color(c) ? color_space(c) : 0; }
 
 // kCGColorWhite, kCGColorBlack and kCGColorClear: gray colours that live
 // as long as the process.
 static u64[3] CONSTANT_NAMES = {};
 static u64[3] CONSTANTS = {};
 
-extern "C" u64 quasar_CGColorGetConstantColor(u64 name) {
+public extern "C" u64 quasar_CGColorGetConstantColor(u64 name) {
     if (name == 0 || !string.is_string(name)) return 0;
     unsafe {
         for (usize i = 0; i < 3; i++) {
@@ -232,9 +232,9 @@ extern "C" u64 quasar_CGColorGetConstantColor(u64 name) {
     return 0;
 }
 
-extern "C" u64 quasar_cg_color_equal_op(u64 a, u64 b) { return colors_equal(a, b) ? 1 : 0; }
+public extern "C" u64 quasar_cg_color_equal_op(u64 a, u64 b) { return colors_equal(a, b) ? 1 : 0; }
 
-extern "C" void quasar_cg_color_finalize(u64 c) {
+public extern "C" void quasar_cg_color_finalize(u64 c) {
     object.release(color_space(c));
 }
 
@@ -264,7 +264,7 @@ void set_stop(u64 g, u64 i, f64 loc, f64[4]& rgba) {
 
 f64 default_location(u64 i, u64 n) { return n < 2 ? 0.0 : f64(i) / f64(n - 1); }
 
-extern "C" u64 quasar_CGGradientCreateWithColorComponents(u64 space, u64 comps, u64 locations, u64 n) {
+public extern "C" u64 quasar_CGGradientCreateWithColorComponents(u64 space, u64 comps, u64 locations, u64 n) {
     if (!is_space(space) || comps == 0 || n == 0) return 0;
     u64 per = components_of_model(space_model(space)) + 1;
     u64 g = make_gradient(space, n);
@@ -276,7 +276,7 @@ extern "C" u64 quasar_CGGradientCreateWithColorComponents(u64 space, u64 comps, 
     return g;
 }
 
-extern "C" u64 quasar_CGGradientCreateWithColors(u64 space, u64 colors, u64 locations) {
+public extern "C" u64 quasar_CGGradientCreateWithColors(u64 space, u64 colors, u64 locations) {
     if (colors == 0 || !array.is_array(colors)) return 0;
     u64 n = u64(array.count(colors));
     if (n == 0) return 0;
@@ -303,18 +303,18 @@ extern "C" u64 quasar_CGGradientCreateWithColors(u64 space, u64 colors, u64 loca
     return g;
 }
 
-extern "C" u64 quasar_CGGradientGetTypeID() { return TYPE_GRADIENT; }
+public extern "C" u64 quasar_CGGradientGetTypeID() { return TYPE_GRADIENT; }
 
-extern "C" u64 quasar_CGGradientRetain(u64 g) {
+public extern "C" u64 quasar_CGGradientRetain(u64 g) {
     if (g != 0) base.retain(g);
     return g;
 }
 
-extern "C" void quasar_CGGradientRelease(u64 g) {
+public extern "C" void quasar_CGGradientRelease(u64 g) {
     if (g != 0) object.release(g);
 }
 
-extern "C" void quasar_cg_gradient_finalize(u64 g) {
+public extern "C" void quasar_cg_gradient_finalize(u64 g) {
     object.release(base.load64(g + 16));
     base.mem_free(base.load64(g + 32));
 }

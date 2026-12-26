@@ -36,5 +36,6 @@ unflipped: ink 1, red 1, rows 30..45 within 27..50 1, columns from 11 to 59 with
 flipped: rows 13..28 from 10 1, upright T (top row wider) 1
 in a rectangle: inside 1 (rows 13..54, columns 33..87)
 attributed drawing: black A 1, red B 1
+NSColor text: blue 1, windowBackgroundColor 1
 restored: none
 non-bitmap refused: 1

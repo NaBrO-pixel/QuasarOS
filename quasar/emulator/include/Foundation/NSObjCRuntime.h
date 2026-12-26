@@ -14,6 +14,26 @@ typedef NSInteger NSComparisonResult;
 enum { NSOrderedAscending = -1L, NSOrderedSame = 0, NSOrderedDescending = 1 };
 #define NSNotFound ((NSInteger)0x7fffffffffffffffL)
 
+/* MIN, MAX and ABS, each argument evaluated once (GNU statement
+ * expressions, which clang supports). */
+#if !defined(MIN)
+#define MIN(A, B) ({ __typeof__(A) __a = (A); __typeof__(B) __b = (B); __a < __b ? __a : __b; })
+#endif
+#if !defined(MAX)
+#define MAX(A, B) ({ __typeof__(A) __a = (A); __typeof__(B) __b = (B); __a < __b ? __b : __a; })
+#endif
+#if !defined(ABS)
+#define ABS(A) ({ __typeof__(A) __a = (A); __a < 0 ? -__a : __a; })
+#endif
+
+/* Enumerations with a fixed underlying type, as the SDK's macros declare
+ * them (clang supports the fixed type in C and Objective-C). */
+#ifndef NS_ENUM
+#define NS_ENUM(_type, _name) enum _name : _type _name; enum _name : _type
+#define NS_OPTIONS(_type, _name) enum _name : _type _name; enum _name : _type
+#define NS_CLOSED_ENUM(_type, _name) NS_ENUM(_type, _name)
+#endif
+
 typedef struct _NSRange {
     NSUInteger location;
     NSUInteger length;
