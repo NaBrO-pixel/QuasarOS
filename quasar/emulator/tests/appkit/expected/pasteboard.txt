@@ -1,0 +1,32 @@
+type names: public.utf8-plain-text public.png public.file-url public.html
+pasteboard names: Apple CFPasteboard general Apple CFPasteboard find Apple CFPasteboard drag
+general is shared: 1, named Apple CFPasteboard general
+general by name is the same: 1
+unique pasteboards differ: 1, names differ: 1
+named again is the same: 1
+clearContents counts: 1 2 (from 0)
+empty: 0 types, string nil
+setString: 1
+string: héllo, wörld
+as data: 14 bytes (UTF-8)
+setData: 1
+adding data does not count: 1
+types in order: public.utf8-plain-text public.png
+PNG back: 8 bytes, equal 1
+available of TIFF, PNG: public.png
+available of TIFF, HTML: nil
+a missing type: nil
+a private type: 1, back private
+setData of nil removes: 1, then nil
+declareTypes counts: 1; string now nil
+addTypes does not count: 1
+declared then added: public.html public.utf8-plain-text
+writeObjects: 1
+written: public.utf8-plain-text public.file-url
+strings: 1, first
+URLs: 1, file:///tmp/a%20b.txt
+can read a URL: 1; a number: 0
+numbers: none
+writeObjects of a number: 0
+general: general; test still: first
+nil type: 0

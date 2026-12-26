@@ -125,6 +125,9 @@ u64 gsw(u64 c, u64 off) { return base.load64(c + GS + off); }
 void set_gsw(u64 c, u64 off, u64 v) { base.store64(c + GS + off, v); }
 
 public bool is_context(u64 c) { return base.type_of(c) == base.TYPE_CONTEXT; }
+// The cairo surface a bitmap context draws on (its pixels as cairo's
+// ARGB32), for the window system to paint (cocoa/gtkwin.nc), or 0.
+public u64 surface(u64 c) { return is_context(c) ? base.load64(c + SURF) : 0; }
 
 void refuse(str why) {
     log.warn("CGBitmapContextCreate: unsupported parameter combination: {} (docs/FRAMEWORKS.md §6)", why);

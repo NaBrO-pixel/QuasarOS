@@ -34,6 +34,7 @@ CF_EXTERN_C_END
 #include <AppKit/NSCursor.h>
 #include <AppKit/NSWindow.h>
 #include <AppKit/NSApplication.h>
+#include <AppKit/NSPasteboard.h>
 #endif
 
 #endif

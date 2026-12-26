@@ -616,9 +616,11 @@ box (a non-rectangular path sets text in its box), from the top:
 the text classes and string drawing of APPKIT.md A3 (§7a); the drawing
 classes of A4 (§7b); and A4's application core, offscreen (§7c):
 `NSApplication`, `NSResponder`, `NSView`, `NSWindow`, `NSEvent`,
-`NSTrackingArea`, `NSScreen`, `NSCursor`. Windows are not shown on the
-desktop until A5; controls, menus, text views, nibs and the rest are
-planned in APPKIT.md (A5–A10). Programs that import any other AppKit
+`NSTrackingArea`, `NSScreen`, `NSCursor`; and A5's window system
+(§7d): windows on the desktop through GTK 4, input, cursors, full
+screen, `NSPasteboard` over the desktop's clipboard, the appearance from
+the session. Controls, menus, text views, nibs and the rest are planned
+in APPKIT.md (A6–A10). Programs that import any other AppKit
 symbol are refused with the list of missing symbols.
 
 ## 7a. AppKit's text
@@ -849,6 +851,81 @@ pixel a point.
   expected PNG, with a per-channel tolerance and a number of pixels
   allowed to differ.
 
+## 7d. AppKit on the desktop (the window system)
+
+APPKIT.md A5; `cocoa/gtkwin.nc` and `cocoa/pasteboard.nc`.
+
+- **The backend.** When `NSApplication` starts, GTK 4 (4.8 or later) is
+  opened with `dlopen` (`libgtk-4.so.1`; `QUASAR_GTK_LIBRARY` names
+  another file) and connected to the display (AD-3, AD-4). The offscreen
+  backend (§7c) is used instead when `QUASAR_APPKIT_SCRIPT` is set or
+  `QUASAR_APPKIT_BACKEND=offscreen`; another value of
+  `QUASAR_APPKIT_BACKEND` warns and uses GTK. Without GTK, or without a
+  display, the program stops with status 5 and an error naming
+  `QUASAR_APPKIT_BACKEND=offscreen`. The application ID is the bundle
+  identifier, else the program's name.
+- **The event loop** (AD-5): GLib's main context is polled by the main
+  run loop with its own descriptors, in every mode, so timers, sources,
+  dispatch's main queue and GTK's events share one wait. GTK's callbacks
+  only queue; the work (resizes, close requests, activation) is done by a
+  run loop source, and events go to `NSApp`'s queue as `NSEvent`s.
+- **Windows** (AD-7): each `NSWindow` ordered in becomes a `GtkWindow`
+  holding a drawing area that paints the window's backing store; the
+  compositor draws the title bar (server-side decorations under labwc,
+  GTK's own otherwise). Title, content size, minimum and maximum sizes,
+  ordering out (hidden), `miniaturize:` (minimized; the window still
+  counts as open for `applicationShouldTerminateAfterLastWindowClosed:`),
+  `toggleFullScreen:` (the screen's frame, with the four
+  `NSWindow...FullScreen` notifications and `windowWill/DidEnter/ExitFullScreen:`;
+  leaving restores the frame), and closing. A resize by the compositor
+  keeps the frame's top left and posts `NSWindowDidResizeNotification`;
+  the close button sends `performClose:` (`windowShouldClose:` can
+  refuse). The window frame's origin is AppKit's, not the compositor's:
+  Wayland does not tell clients where their windows are.
+- **The screen**: the first monitor's size in points (scale 1).
+  `backingScaleFactor` is 1 and drawing is not scaled for high-density
+  monitors (planned).
+- **Input**: pointer moves, drags and leaving the window (a move far
+  outside, for tracking areas); buttons (GTK's 1 is the left, 3 the
+  right with `buttonNumber` 1, 2 the middle with 2), click counts from
+  GTK; scrolling (wheel steps as lines, touchpad deltas as points with
+  `hasPreciseScrollingDeltas`; up and left positive). Keys: `keyCode` is
+  the macOS virtual key code of the key's position (evdev codes mapped to
+  `kVK_` values; 0xFFFF for keys without one); characters from the input
+  method (dead keys, compose, IMEs: a dead key is a key down with empty
+  `characters`) or from the key's symbol (arrows, function keys and the
+  editing keys as AppKit's function-key characters, with the Function
+  flag, and NumericPad for arrows); `isARepeat` for a held key; modifier
+  keys post `NSEventTypeFlagsChanged`. Modifiers (AD-9, owner decision
+  AO-1 pending; Quasar follows the recommendation): Ctrl reports Command
+  and Alt Option by default, so Control cannot be typed;
+  `QUASAR_COMMAND_KEY=super` makes Super Command and Ctrl Control.
+- **Cursors**: `NSCursor`'s cursors by their CSS names (`default`,
+  `text`, `crosshair`, `pointer`, the resize names), set on every window;
+  `hide` uses `none`.
+- **`NSPasteboard`**: pasteboards by name (`generalPasteboard`,
+  `pasteboardWithName:`, `pasteboardWithUniqueName`), `changeCount`,
+  `clearContents`, `declareTypes:owner:`, `addTypes:owner:`,
+  `setData:`/`setString:forType:`, `dataForType:`, `stringForType:`,
+  `types`, `availableTypeFromArray:`, `writeObjects:` and
+  `readObjectsForClasses:options:`/`canReadObjectForClasses:options:`
+  (strings and URLs), the type and name constants. The general
+  pasteboard is the desktop's clipboard when GTK is connected: strings
+  are offered as `text/plain;charset=utf-8`, `text/plain` and
+  `UTF8_STRING`, PNG, TIFF, RTF and HTML by their MIME types, URLs as
+  `text/uri-list`; reading another program's clipboard waits for its
+  answer (at most two seconds). Other pasteboards, and the general one
+  offscreen, live in the process. Not done: `NSPasteboardItem`, property
+  lists, promised data, the find and drag pasteboards' sharing.
+- **The appearance** (DESKTOP.md DD-6): when `QUASAR_APPEARANCE` is
+  unset, the session's choice is read from the link
+  `$XDG_STATE_HOME/quasaros/xdg` (default `~/.local/state`): a target
+  named `dark` gives `NSAppearanceNameDarkAqua`, `light` Aqua; without
+  the link (not a QuasarOS session) it stays light.
+- Not done: scale factors above 1, more than one screen, window
+  positions, window levels and ordering between windows on the desktop
+  (the compositor decides), drag and drop (A8), `NSMenu` (A6).
+
 ## 8. Headers
 
 `quasar/emulator/include/` holds C headers for exactly the functions
@@ -930,6 +1007,28 @@ through a hidden pointer.
   text), in a rectangle (wrapped, centred, clipped), attributed strings
   with two colours, saving and restoring the current context, a
   non-bitmap context refused.
+- `tests/appkit`'s `pasteboard.m` (A5): pasteboards by name and
+  unique, change counts, types in order, strings as UTF-8, data, private
+  types, removal, declaring and adding types, strings and URLs as
+  objects, what is refused (numbers, a nil type), each pasteboard its
+  own; without a window system.
+- `tests/window/run.sh` (`make window-test`, A5) runs programs under a
+  headless labwc (wlroots' headless backend, pixman, GTK's cairo
+  renderer) and drives them through the compositor with `wtype` and
+  `wlrctl`: the window listed with its title and app ID, a screen dump
+  (`grim`) containing the offscreen snapshot of the same program
+  (`find.py`), before and after a redraw without a resize; renaming,
+  resizing from both sides (the top edge kept), maximizing, full screen
+  and back (the frame restored), minimizing and restoring (the
+  compositor's states checked with `wlrctl`), closing refused and then
+  allowed, the last window ending the program; characters, function
+  keys, modifiers, a dead key, a compose sequence, Command keys kept
+  from the input method, a held key repeating, clicks, double clicks,
+  buttons, scrolling, the cursor; Super as Command; copying between two
+  Quasar programs, to `wl-paste` (with the MIME types offered) and from
+  `wl-copy`; the appearance from the session's link. Negative: no display, no GTK, an
+  unknown backend (status 5 and the message). Without labwc and the
+  tools, the desktop checks are skipped and the skip is printed.
 - `tests/frameworks/run.sh` (`make framework-test`, 17 checks) builds C
   programs with clang and ld64.lld against Quasar's headers and stand-in
   framework libraries. The stand-ins carry the real install names but are

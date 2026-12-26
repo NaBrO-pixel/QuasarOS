@@ -109,7 +109,31 @@ public constexpr u64 W_MOUSE = 368;         // 2 doubles: the last mouse locatio
 public constexpr u64 W_MOUSE_VIEW = 384;    // the view a mouse down went to (gets the drags and the up)
 public constexpr u64 W_NO_AUTODISPLAY = 392;
 public constexpr u64 W_REPRESENTED = 400;
-public constexpr u32 WINDOW_SIZE = 408;
+public constexpr u64 W_HOST = 408;          // the window system's record of the window (cocoa/gtkwin.nc), or 0
+public constexpr u64 W_SAVED_FRAME = 416;   // 4 doubles: the frame before full screen
+public constexpr u32 WINDOW_SIZE = 448;
+
+// The window system (APPKIT.md A5): cocoa/gtkwin.nc installs host(op,
+// window, arg) when NSApplication connects to a display; without it
+// windows are offscreen (AD-10). The window code tells it:
+public constexpr u64 H_SHOW = 1;          // ordered in (arg: 1 to activate it)
+public constexpr u64 H_HIDE = 2;          // ordered out, closed or miniaturized
+public constexpr u64 H_TITLE = 3;         // the title changed
+public constexpr u64 H_SIZE = 4;          // the frame's size changed
+public constexpr u64 H_DRAWN = 5;         // the backing store was drawn on
+public constexpr u64 H_GONE = 6;          // the window is being deallocated
+public constexpr u64 H_FULL_SCREEN = 7;   // arg 1: entered, 0: left
+public constexpr u64 H_LIMITS = 8;        // the minimum or maximum size changed
+public constexpr u64 H_CURSOR = 9;        // arg: the NSCursor to show (application-wide)
+static u64 HOST = 0;
+public void set_host(u64 f) { unsafe { HOST = f; } }
+public bool hosted() { unsafe { return HOST != 0; } }
+public u64 host(u64 op, u64 w, u64 arg) {
+    u64 f = 0;
+    unsafe { f = HOST; }
+    if (f == 0) return 0;
+    return base.call3(f, op, w, arg);
+}
 
 public u64 window_backing(u64 w) { return w == 0 ? 0 : base.load64(w + W_BACKING); }
 public geometry.Size content_size(u64 w) {
@@ -687,6 +711,7 @@ public void redraw(u64 w, geometry.Rect region) {
     bitmap.quasar_CGContextRestoreGState(cg);
     u64 cv = base.load64(w + W_CONTENT);
     if (cv != 0) draw_tree(cv, cg, r, all, 0);
+    u64 x = host(H_DRAWN, w, 0);
 }
 // Redraws what is dirty in w, and clears its dirty region.
 public void display_if_needed(u64 w) {
@@ -740,6 +765,7 @@ public extern "C" void quasar_NSView_unlockFocus(u64 v, u64 cmd) {
         if (keep != 0) fbase.release(keep);
     }
     bitmap.quasar_CGContextRestoreGState(cg);
+    u64 x = host(H_DRAWN, window_of(v), 0);
 }
 // A rep for caching r (the view's coordinates) at one pixel a point.
 public extern "C" u64 quasar_NSView_bitmapImageRepForCaching(u64 v, u64 cmd, geometry.Rect r) {

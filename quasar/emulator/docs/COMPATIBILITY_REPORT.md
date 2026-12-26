@@ -12,9 +12,10 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
   their own classes, NSObject, blocks, exceptions and the Foundation
   classes §2b lists as working or partial (§2a, §2b, OBJC_RUNTIME.md
   §7.5, FOUNDATION.md); AppKit's text, drawing and application-core
-  classes run offscreen (APPKIT.md A3, A4): windows are drawn into
-  bitmaps and driven by a test script; there is no window system yet
-  (A5), and no controls, menus or nibs.
+  classes run (APPKIT.md A3, A4), offscreen under a test script or on
+  the desktop through GTK 4 (A5: windows, keys, pointer, the clipboard,
+  tested under a headless compositor); there are no controls, menus or
+  nibs yet.
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
   or NovaC, built with clang and ld64.lld, either:
   - against Quasar's SDK;
@@ -100,7 +101,7 @@ Each row names the tests that show it.
 | CoreGraphics | geometry, affine transforms, colour spaces, colours, gradients, paths, images and data providers; bitmap contexts drawn with cairo (fills, strokes, clipping, gradients, images, blend modes, shadows, transparency layers) | `tests/frameworks` (`graphics`, `drawing`, `images`, `effects`, `no-cairo`), SDK `draw.c`, `shapes.nc` |
 | ImageIO | PNG (cairo) and JPEG (gdk-pixbuf) image sources and destinations, one image each; damaged files refused | `tests/frameworks` (`images`, `images-nopixbuf`), validation `imagecheck` |
 | CoreText | fonts by Apple's names mapped to the host's (AD-6), metrics and glyphs, lines and runs shaped by HarfBuzz (right to left, joining, marks), paragraph styles, framesetters and frames, drawing into bitmap contexts; without Pango, refused with a warning | `tests/frameworks` (`text`, `text-nopango`) |
-| AppKit | `NSBeep`; the text classes and string drawing (A3); `NSColor`, `NSBezierPath`, `NSImage`, `NSGraphicsContext`, `NSAffineTransform`; `NSApplication`, `NSResponder`, `NSView`, `NSWindow`, `NSEvent`, `NSTrackingArea`, `NSScreen`, `NSCursor`, offscreen only, driven by the AD-10 script (A4); no window system, controls, menus or nibs | `tests/frameworks`, `tests/appkit` (`text.m`, `drawing.m`, `views.m`, `events.m` with a snapshot) |
+| AppKit | `NSBeep`; the text classes and string drawing (A3); `NSColor`, `NSBezierPath`, `NSImage`, `NSGraphicsContext`, `NSAffineTransform`; `NSApplication`, `NSResponder`, `NSView`, `NSWindow`, `NSEvent`, `NSTrackingArea`, `NSScreen`, `NSCursor`, offscreen driven by the AD-10 script (A4) or on the desktop through GTK 4 with input, cursors, full screen and the appearance (A5); `NSPasteboard` (strings, data, URLs; the general one shared with the desktop's clipboard); no controls, menus or nibs | `tests/frameworks`, `tests/appkit` (`text.m`, `drawing.m`, `views.m`, `events.m` with a snapshot, `pasteboard.m`), `tests/window` (under headless labwc) |
 
 ### SDK and command
 
@@ -148,9 +149,10 @@ weak-refused).
 | superclass that is not an Objective-C class Quasar knows | 5 | `runtime.sh` (fake-base) |
 | damaged class list | 7 | `runtime.sh` (bad-classlist) |
 
-**Does not run, not tested:** AppKit on a screen (windows are
-offscreen until APPKIT.md A5), AppKit's controls, menus, text views and
-nibs (FRAMEWORKS.md §7), Objective-C++ and C++
+**Does not run, not tested:** AppKit's controls, menus, text views and
+nibs; AppKit at scale factors above 1 and on more than one screen; AppKit
+on a GPU-rendered or X11 desktop (tested only under labwc with pixman
+and GTK's cairo renderer) (FRAMEWORKS.md §7), Objective-C++ and C++
 (no libc++), arm64 code, programs built by Apple's toolchain against
 Apple's SDK (not tried: Quasar may not use Apple's SDK). No application
 distributed for macOS has been run.
@@ -248,7 +250,7 @@ XPC, AppleScript, Spotlight, iCloud, `NSXMLDocument`,
   Foundation class or function Quasar does not have (§2b's missing row
   and FOUNDATION.md §6: networking, `NSXMLDocument` and the rest) are
   refused at load (status 5, naming the missing symbols).
-- AppKit beyond FRAMEWORKS.md §7–§7c: windows on a screen, controls,
+- AppKit beyond FRAMEWORKS.md §7–§7d: controls,
   menus, text views, nibs; Metal, OpenGL, Core Animation, audio and video frameworks.
   CoreText beyond FRAMEWORKS.md §6b's subset.
 - Swift: no runtime. Programs are refused.
@@ -387,4 +389,5 @@ test as working.
   4. libc++;
   5. arm64 code, which needs binary translation on x86_64 hosts or an
      arm64 host;
-  6. AppKit and a window system bridge (APPKIT.md A5).
+  6. AppKit's controls, menus and the rest above the window system
+     (APPKIT.md A6–A10; the window system bridge is A5, done).

@@ -53,6 +53,7 @@
 @mode(controlled) module emulator.cocoa.application;
 import std.sync.{raw_mutex};
 import emulator.cocoa.event;
+import emulator.cocoa.gtkwin;
 import emulator.cocoa.msg;
 import emulator.cocoa.view;
 import emulator.cocoa.window;
@@ -422,7 +423,16 @@ public extern "C" u64 quasar_NSApplication_init(u64 a, u64 cmd) {
         if (NSAPP == 0) NSAPP = a;
     }
     setup_queue();
+    gtkwin.connect(base.fn_addr(quasar_app_post), base.fn_addr(quasar_app_after_change));
     return a;
+}
+// For the window system's input (cocoa/gtkwin.nc).
+public extern "C" void quasar_app_post(u64 e, u64 front) { post(e, front != 0); }
+// After the window system closed a window (as after an event).
+public extern "C" void quasar_app_after_change() {
+    u64 a = 0;
+    unsafe { a = NSAPP; }
+    if (a != 0 && base.load64(a + A_RUNNING) != 0) check_last_window(a);
 }
 public extern "C" u64 quasar_NSApplication_delegate(u64 a, u64 cmd) { return base.load64(a + A_DELEGATE); }
 // The delegate is a zeroing weak reference (the SDK's weak property).
@@ -454,7 +464,7 @@ public extern "C" u8 quasar_NSApplication_isRunning(u64 a, u64 cmd) { return u8(
 static u64 LAST_WINDOWS = 0;
 // After an event: the last window closed asks the delegate.
 void check_last_window(u64 a) {
-    u64 n = window.window_count();
+    u64 n = window.window_count() + window.miniaturized_count();
     unsafe {
         u64 before = LAST_WINDOWS;
         LAST_WINDOWS = n;

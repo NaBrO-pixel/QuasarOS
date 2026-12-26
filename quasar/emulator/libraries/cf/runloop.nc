@@ -85,6 +85,15 @@ void wrf(u64 o, u64 off, f64 v) { base.store64(o + off, bitcast::<u64>(v)); }
 static u64 BLOCK_COPY = 0;
 static u64 BLOCK_RELEASE = 0;
 static u64 DRAIN_MAIN = 0;      // u64 drain(u64 limit): main-queue blocks run
+// The window system's main loop (APPKIT.md AD-5, cocoa/gtkwin.nc): the
+// main run loop's polls also poll its descriptors. host(0, fds, cap)
+// writes at most cap pollfds at fds and returns their number, with the
+// timeout it wants in milliseconds plus one in the high 32 bits (0: none);
+// host(1, fds, n), after the poll, dispatches what is ready. Both are
+// called with the run loop lock released.
+static u64 HOST_POLL = 0;
+public constexpr u64 HOST_FDS = 64;
+public void set_host_poll(u64 f) { unsafe { HOST_POLL = f; } }
 public void set_hooks(u64 copy, u64 release, u64 drain) {
     unsafe {
         BLOCK_COPY = copy;
@@ -1309,7 +1318,9 @@ void poll_locked(u64 rl, u64 mode, f64 secs, bool wait) {
         n++;
     }
     u64 total = first + n;
-    if (total == 0 || (n == 0 && !wait)) {
+    u64 host = 0;
+    unsafe { if (HOST_POLL != 0 && rl == MAIN) host = HOST_POLL; }
+    if (host == 0 && (total == 0 || (n == 0 && !wait))) {
         base.mem_free(srcs);
         base.mem_free(fds);
         return;
@@ -1317,12 +1328,25 @@ void poll_locked(u64 rl, u64 mode, f64 secs, bool wait) {
     if (wait) drain_wake(rl);
     if (secs < 0.0) secs = 0.0;
     if (secs > 1.0e9) secs = 1.0e9;
-    i64 whole = i64(secs);
-    i64[2] ts = {whole, i64((secs - f64(whole)) * 1.0e9)};
+    if (host != 0) fds = base.mem_grow(fds, usize((total + HOST_FDS + 1) * 8));
     c_int r = 0;
     unsafe {
         u64 ignored = u64(pthread_mutex_unlock(&mut LOCK[0]));
-        r = ppoll(ptr_from_addr::<u8>(usize(fds)), c_ulong(total), &ts[0], null);
+        u64 hn = 0;
+        if (host != 0) {
+            u64 q = base.call3(host, 0, fds + total * 8, HOST_FDS);
+            hn = q & 0xffffffff;
+            if (hn > HOST_FDS) hn = HOST_FDS;
+            u64 want = q >> 32;
+            if (want != 0) {
+                f64 hs = f64(want - 1) / 1000.0;
+                if (hs < secs) secs = hs;
+            }
+        }
+        i64 whole = i64(secs);
+        i64[2] ts = {whole, i64((secs - f64(whole)) * 1.0e9)};
+        r = ppoll(ptr_from_addr::<u8>(usize(fds)), c_ulong(total + hn), &ts[0], null);
+        if (host != 0) hn = base.call3(host, 1, fds + total * 8, hn);
         ignored = u64(pthread_mutex_lock(&mut LOCK[0]));
     }
     for (u64 k = 0; k < n; k++) {

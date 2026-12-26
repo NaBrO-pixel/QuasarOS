@@ -72,6 +72,10 @@ extern NSNotificationName const NSWindowDidResizeNotification;
 extern NSNotificationName const NSWindowDidMoveNotification;
 extern NSNotificationName const NSWindowDidMiniaturizeNotification;
 extern NSNotificationName const NSWindowDidDeminiaturizeNotification;
+extern NSNotificationName const NSWindowWillEnterFullScreenNotification;
+extern NSNotificationName const NSWindowDidEnterFullScreenNotification;
+extern NSNotificationName const NSWindowWillExitFullScreenNotification;
+extern NSNotificationName const NSWindowDidExitFullScreenNotification;
 
 @class NSWindow;
 @protocol NSWindowDelegate <NSObject>
@@ -87,6 +91,10 @@ extern NSNotificationName const NSWindowDidDeminiaturizeNotification;
 - (void)windowDidMove:(NSNotification *)notification;
 - (void)windowDidMiniaturize:(NSNotification *)notification;
 - (void)windowDidDeminiaturize:(NSNotification *)notification;
+- (void)windowWillEnterFullScreen:(NSNotification *)notification;
+- (void)windowDidEnterFullScreen:(NSNotification *)notification;
+- (void)windowWillExitFullScreen:(NSNotification *)notification;
+- (void)windowDidExitFullScreen:(NSNotification *)notification;
 @end
 
 @interface NSWindow : NSResponder
@@ -146,6 +154,7 @@ extern NSNotificationName const NSWindowDidDeminiaturizeNotification;
 - (void)miniaturize:(id)sender;
 - (void)performMiniaturize:(id)sender;
 - (void)deminiaturize:(id)sender;
+- (void)toggleFullScreen:(id)sender;
 @property (readonly, getter=isMiniaturized) BOOL miniaturized;
 - (void)zoom:(id)sender;
 - (void)performZoom:(id)sender;

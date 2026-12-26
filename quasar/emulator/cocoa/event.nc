@@ -87,7 +87,8 @@ public constexpr u64 FUNCTION = 8388608;
 // code, +88 repeat, +96 click count, +104 button, +112 deltas (3
 // doubles), +136 subtype, +144 data1, +152 data2, +160 tracking area
 // (retained), +168 user data, +176 event number, +184 pressure.
-public constexpr u32 EVENT_SIZE = 192;
+public constexpr u64 E_PRECISE = 192;   // 1: scrolling deltas in points (a touchpad), not lines
+public constexpr u32 EVENT_SIZE = 200;
 public constexpr u64 E_TYPE = 8;
 public constexpr u64 E_FLAGS = 16;
 public constexpr u64 E_TIME = 24;
@@ -222,6 +223,7 @@ public extern "C" u8 quasar_NSEvent_isARepeat(u64 e, u64 cmd) {
 public extern "C" i64 quasar_NSEvent_clickCount(u64 e, u64 cmd) { return bitcast::<i64>(base.load64(e + E_CLICKS)); }
 public extern "C" i64 quasar_NSEvent_buttonNumber(u64 e, u64 cmd) { return i64(base.load64(e + E_BUTTON)); }
 public extern "C" f64 quasar_NSEvent_deltaX(u64 e, u64 cmd) { return getf(e, E_DELTA); }
+public extern "C" u8 quasar_NSEvent_precise(u64 e, u64 cmd) { return base.load64(e + E_PRECISE) != 0 ? 1 : 0; }
 public extern "C" f64 quasar_NSEvent_deltaY(u64 e, u64 cmd) { return getf(e, E_DELTA + 8); }
 public extern "C" f64 quasar_NSEvent_deltaZ(u64 e, u64 cmd) { return getf(e, E_DELTA + 16); }
 public extern "C" u8 quasar_NSEvent_no(u64 e, u64 cmd) { return 0; }
@@ -692,7 +694,7 @@ public void install() {
     fbase.im(e, "deltaZ", "d16@0:8", base.fn_addr(quasar_NSEvent_deltaZ));
     fbase.im(e, "scrollingDeltaX", "d16@0:8", base.fn_addr(quasar_NSEvent_deltaX));
     fbase.im(e, "scrollingDeltaY", "d16@0:8", base.fn_addr(quasar_NSEvent_deltaY));
-    fbase.im(e, "hasPreciseScrollingDeltas", "c16@0:8", base.fn_addr(quasar_NSEvent_no));
+    fbase.im(e, "hasPreciseScrollingDeltas", "c16@0:8", base.fn_addr(quasar_NSEvent_precise));
     fbase.im(e, "isDirectionInvertedFromDevice", "c16@0:8", base.fn_addr(quasar_NSEvent_no));
     fbase.im(e, "subtype", "s16@0:8", base.fn_addr(quasar_NSEvent_subtype));
     fbase.im(e, "data1", "q16@0:8", base.fn_addr(quasar_NSEvent_data1));

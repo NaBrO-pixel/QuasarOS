@@ -55,8 +55,8 @@ public u64 window_class() { unsafe { return CLS[0]; } }
 public u64 screen_class() { unsafe { return CLS[1]; } }
 public u64 cursor_class() { unsafe { return CLS[2]; } }
 
-f64 getf(u64 o, u64 off) { return bitcast::<f64>(base.load64(o + off)); }
-void setf(u64 o, u64 off, f64 v) { base.store64(o + off, bitcast::<u64>(v)); }
+public f64 getf(u64 o, u64 off) { return bitcast::<f64>(base.load64(o + off)); }
+public void setf(u64 o, u64 off, f64 v) { base.store64(o + off, bitcast::<u64>(v)); }
 geometry.Rect rect(f64 x, f64 y, f64 w, f64 h) { return geometry.Rect{geometry.Point{x, y}, geometry.Size{w, h}}; }
 void out_rect(u64 out, geometry.Rect r) { unsafe { base.copy(out, u64(addr(&r)), 32); } }
 
@@ -96,6 +96,14 @@ void screen_size() {
                 log.warn("QUASAR_SCREEN is not WxH (1..16384 each); using 1440x900");
             }
         }
+    }
+}
+// The window system's screen size (cocoa/gtkwin.nc, AD-7).
+public void set_screen_size(f64 w, f64 h) {
+    screen_size();
+    unsafe {
+        SCREEN_W = w;
+        SCREEN_H = h;
     }
 }
 public constexpr f64 MENU_BAR = 24.0;
@@ -145,6 +153,20 @@ static u64 NEXT_NUMBER = 1;
 public u64 key_window() { unsafe { return KEY; } }
 public u64 main_window() { unsafe { return MAIN; } }
 public u64 window_count() { unsafe { return NLIST; } }
+// Miniaturized windows are ordered out but still the application's
+// windows (applicationShouldTerminateAfterLastWindowClosed: is not asked
+// when the last visible one is miniaturized).
+static u64 NMINI = 0;
+public u64 miniaturized_count() { unsafe { return NMINI; } }
+void set_miniaturized(u64 w, bool m) {
+    bool was = base.load64(w + view.W_MINIATURIZED) != 0;
+    if (was == m) return;
+    base.store64(w + view.W_MINIATURIZED, m ? 1 : 0);
+    unsafe {
+        if (m) NMINI++;
+        else if (NMINI > 0) NMINI--;
+    }
+}
 public u64 window_at(u64 i) { unsafe { return i < NLIST ? LIST[usize(i)] : 0; } }
 
 i64 index_of(u64 w) {
@@ -194,6 +216,7 @@ void put_in(u64 w, i64 place, u64 other) {
         NLIST++;
     }
     base.store64(w + view.W_VISIBLE, 1);
+    u64 x = view.host(view.H_SHOW, w, 0);
 }
 
 // ---- notifications --------------------------------------------------------------------------
@@ -207,7 +230,11 @@ public constexpr u32 N_RESIZE = 5;
 public constexpr u32 N_MOVE = 6;
 public constexpr u32 N_MINIATURIZE = 7;
 public constexpr u32 N_DEMINIATURIZE = 8;
-public constexpr u32 NNOTES = 9;
+public constexpr u32 N_WILL_ENTER_FULL = 9;
+public constexpr u32 N_DID_ENTER_FULL = 10;
+public constexpr u32 N_WILL_EXIT_FULL = 11;
+public constexpr u32 N_DID_EXIT_FULL = 12;
+public constexpr u32 NNOTES = 13;
 str<'static> note_name(u32 i) {
     switch (i) {
         case 0: return "NSWindowDidBecomeKeyNotification";
@@ -219,6 +246,10 @@ str<'static> note_name(u32 i) {
         case 6: return "NSWindowDidMoveNotification";
         case 7: return "NSWindowDidMiniaturizeNotification";
         case 8: return "NSWindowDidDeminiaturizeNotification";
+        case 9: return "NSWindowWillEnterFullScreenNotification";
+        case 10: return "NSWindowDidEnterFullScreenNotification";
+        case 11: return "NSWindowWillExitFullScreenNotification";
+        case 12: return "NSWindowDidExitFullScreenNotification";
         default: return "";
     }
 }
@@ -233,11 +264,15 @@ str<'static> delegate_method(u32 i) {
         case 6: return "windowDidMove:";
         case 7: return "windowDidMiniaturize:";
         case 8: return "windowDidDeminiaturize:";
+        case 9: return "windowWillEnterFullScreen:";
+        case 10: return "windowDidEnterFullScreen:";
+        case 11: return "windowWillExitFullScreen:";
+        case 12: return "windowDidExitFullScreen:";
         default: return "";
     }
 }
-static u64[9] NOTE_NAMES = {};
-static u64[9] NOTE_CELLS = {};
+static u64[13] NOTE_NAMES = {};
+static u64[13] NOTE_CELLS = {};
 void init_strings() {
     unsafe {
         if (NOTE_NAMES[0] != 0) return;
@@ -306,6 +341,7 @@ public void set_frame(u64 w, geometry.Rect r, bool display) {
         new_backing(w);
         u64 cv = base.load64(w + view.W_CONTENT);
         if (cv != 0) msg.send_size(cv, msg.get(msg.SET_FRAME_SIZE), content_rect(w).size);
+        u64 x = view.host(view.H_SIZE, w, 0);
         notify(w, N_RESIZE);
     }
     if (moved) notify(w, N_MOVE);
@@ -339,6 +375,8 @@ public extern "C" u64 quasar_NSWindow_init(u64 w, u64 cmd) {
 // +[NSWindow windowWithContentViewController:] is not provided (no view
 // controllers yet).
 public extern "C" void quasar_NSWindow_dealloc(u64 w, u64 cmd) {
+    u64 gone = view.host(view.H_GONE, w, 0);
+    set_miniaturized(w, false);
     u64 cv = base.load64(w + view.W_CONTENT);
     if (cv != 0) {
         view.set_window(cv, 0);
@@ -508,7 +546,7 @@ public extern "C" void quasar_NSWindow_makeMainWindow(u64 w, u64 cmd) {
 }
 public extern "C" void quasar_NSWindow_orderFront(u64 w, u64 cmd, u64 sender) {
     put_in(w, 1, 0);
-    base.store64(w + view.W_MINIATURIZED, 0);
+    set_miniaturized(w, false);
 }
 public extern "C" void quasar_NSWindow_orderBack(u64 w, u64 cmd, u64 sender) { put_in(w, -1, 0); }
 // NSWindowAbove 1, NSWindowBelow -1, NSWindowOut 0; other a window number.
@@ -530,6 +568,7 @@ public extern "C" void quasar_NSWindow_orderFrontRegardless(u64 w, u64 cmd) { qu
 public extern "C" void quasar_NSWindow_orderOut(u64 w, u64 cmd, u64 sender) {
     bool listed = index_of(w) >= 0;
     base.store64(w + view.W_VISIBLE, 0);
+    u64 x = view.host(view.H_HIDE, w, 0);
     fbase.retain(w);
     if (listed) {
         take_out(w);
@@ -558,6 +597,7 @@ public extern "C" void quasar_NSWindow_close(u64 w, u64 cmd) {
     fbase.retain(w);
     notify(w, N_WILL_CLOSE);
     base.store64(w + view.W_CLOSED, 1);
+    set_miniaturized(w, false);
     quasar_NSWindow_orderOut(w, cmd, 0);
     fbase.release(w);
 }
@@ -578,8 +618,8 @@ public extern "C" u8 quasar_NSWindow_isReleasedWhenClosed(u64 w, u64 cmd) { retu
 public extern "C" void quasar_NSWindow_setReleasedWhenClosed(u64 w, u64 cmd, u8 b) { base.store64(w + view.W_KEEP_WHEN_CLOSED, b != 0 ? 0 : 1); }
 public extern "C" void quasar_NSWindow_miniaturize(u64 w, u64 cmd, u64 sender) {
     if (base.load64(w + view.W_MINIATURIZED) != 0) return;
+    set_miniaturized(w, true);   // first: the window system minimizes rather than hides
     quasar_NSWindow_orderOut(w, cmd, 0);
-    base.store64(w + view.W_MINIATURIZED, 1);
     notify(w, N_MINIATURIZE);
 }
 public extern "C" void quasar_NSWindow_deminiaturize(u64 w, u64 cmd, u64 sender) {
@@ -633,6 +673,28 @@ void put_dirty_all(u64 w) {
 }
 public extern "C" void quasar_NSWindow_displayIfNeeded(u64 w, u64 cmd) { view.display_if_needed(w); }
 public extern "C" u8 quasar_NSWindow_viewsNeedDisplay(u64 w, u64 cmd) { return u8(base.load64(w + view.W_NEEDS)); }
+// Full screen: the frame becomes the screen's (the content fills it,
+// NSWindowStyleMaskFullScreen is set), and is restored on leaving. A
+// window without NSWindowCollectionBehaviorFullScreenPrimary still enters
+// (AppKit's rule for resizable windows; Quasar does not check).
+public constexpr u64 FULL_SCREEN = 16384;
+public extern "C" void quasar_NSWindow_toggleFullScreen(u64 w, u64 cmd, u64 sender) {
+    u64 st = style(w);
+    if ((st & FULL_SCREEN) == 0) {
+        notify(w, N_WILL_ENTER_FULL);
+        view.put_rect(w, view.W_SAVED_FRAME, frame(w));
+        base.store64(w + view.W_STYLE, st | FULL_SCREEN);
+        set_frame(w, screen_frame(), true);
+        u64 x = view.host(view.H_FULL_SCREEN, w, 1);
+        notify(w, N_DID_ENTER_FULL);
+    } else {
+        notify(w, N_WILL_EXIT_FULL);
+        base.store64(w + view.W_STYLE, st & ~FULL_SCREEN);
+        set_frame(w, view.get_rect(w, view.W_SAVED_FRAME), true);
+        u64 x = view.host(view.H_FULL_SCREEN, w, 0);
+        notify(w, N_DID_EXIT_FULL);
+    }
+}
 public extern "C" void quasar_NSWindow_setViewsNeedDisplay(u64 w, u64 cmd, u8 b) {
     if (b != 0) put_dirty_all(w);
     else base.store64(w + view.W_NEEDS, 0);
@@ -661,6 +723,7 @@ public extern "C" u64 quasar_NSWindow_title(u64 w, u64 cmd) { return base.load64
 public extern "C" void quasar_NSWindow_setTitle(u64 w, u64 cmd, u64 t) {
     if (t == 0) fbase.raise(fbase.INVALID_ARGUMENT, "-[NSWindow setTitle:]: nil title");
     u64 x = swap(w, view.W_TITLE, t, true);
+    x = view.host(view.H_TITLE, w, 0);
 }
 public extern "C" u64 quasar_NSWindow_delegate(u64 w, u64 cmd) { return base.load64(w + view.W_DELEGATE); }
 // The delegate is a zeroing weak reference (the SDK's weak property).
@@ -689,6 +752,7 @@ public extern "C" geometry.Size quasar_NSWindow_minSize(u64 w, u64 cmd) { return
 public extern "C" void quasar_NSWindow_setMinSize(u64 w, u64 cmd, geometry.Size s) {
     setf(w, view.W_MIN, s.width);
     setf(w, view.W_MIN + 8, s.height);
+    u64 x = view.host(view.H_LIMITS, w, 0);
 }
 // No maximum: (FLT_MAX, FLT_MAX), as AppKit reports.
 public extern "C" geometry.Size quasar_NSWindow_maxSize(u64 w, u64 cmd) {
@@ -699,6 +763,7 @@ public extern "C" geometry.Size quasar_NSWindow_maxSize(u64 w, u64 cmd) {
 public extern "C" void quasar_NSWindow_setMaxSize(u64 w, u64 cmd, geometry.Size s) {
     setf(w, view.W_MAX, s.width);
     setf(w, view.W_MAX + 8, s.height);
+    u64 x = view.host(view.H_LIMITS, w, 0);
 }
 public extern "C" geometry.Size quasar_NSWindow_contentMinSize(u64 w, u64 cmd) {
     geometry.Size m = quasar_NSWindow_minSize(w, cmd);
@@ -856,7 +921,11 @@ public extern "C" void quasar_NSCursor_set(u64 o, u64 cmd) {
         CURRENT_CURSOR = o;
         if (old != 0) fbase.release(old);
     }
+    u64 x = view.host(view.H_CURSOR, 0, 0);
 }
+// The kind of a cursor: its index in cursor_name, or 100 for one made
+// from an image.
+public u64 cursor_kind(u64 c) { return c == 0 ? 0 : base.load64(c + 8); }
 public extern "C" void quasar_NSCursor_push(u64 o, u64 cmd) {
     unsafe {
         if (NSTACK == 64) return;
@@ -877,8 +946,14 @@ public extern "C" void quasar_NSCursor_pop(u64 o, u64 cmd) {
     }
 }
 public extern "C" void quasar_NSCursor_classPop(u64 c, u64 cmd) { quasar_NSCursor_pop(0, cmd); }
-public extern "C" void quasar_NSCursor_hide(u64 c, u64 cmd) { unsafe { HIDDEN++; } }
-public extern "C" void quasar_NSCursor_unhide(u64 c, u64 cmd) { unsafe { HIDDEN--; } }
+public extern "C" void quasar_NSCursor_hide(u64 c, u64 cmd) {
+    unsafe { HIDDEN++; }
+    u64 x = view.host(view.H_CURSOR, 0, 0);
+}
+public extern "C" void quasar_NSCursor_unhide(u64 c, u64 cmd) {
+    unsafe { HIDDEN--; }
+    u64 x = view.host(view.H_CURSOR, 0, 0);
+}
 public bool cursor_hidden() { unsafe { return HIDDEN > 0; } }
 public extern "C" void quasar_NSCursor_setHiddenUntilMouseMoves(u64 c, u64 cmd, u8 b) {}
 
@@ -903,6 +978,10 @@ public str<'static> name(u32 i) {
         case 12: return "_NSWindowDidMoveNotification";
         case 13: return "_NSWindowDidMiniaturizeNotification";
         case 14: return "_NSWindowDidDeminiaturizeNotification";
+        case 15: return "_NSWindowWillEnterFullScreenNotification";
+        case 16: return "_NSWindowDidEnterFullScreenNotification";
+        case 17: return "_NSWindowWillExitFullScreenNotification";
+        case 18: return "_NSWindowDidExitFullScreenNotification";
         default: return "";
     }
 }
@@ -1037,6 +1116,7 @@ public void install() {
     fbase.im(w, "hasShadow", "c16@0:8", base.fn_addr(quasar_NSWindow_hasShadow));
     fbase.im(w, "setHasShadow:", "v20@0:8c16", base.fn_addr(quasar_NSWindow_setHasShadow));
     fbase.im(w, "minSize", "{CGSize=dd}16@0:8", base.fn_addr(quasar_NSWindow_minSize));
+    fbase.im(w, "toggleFullScreen:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_toggleFullScreen));
     fbase.im(w, "setMinSize:", "v32@0:8{CGSize=dd}16", base.fn_addr(quasar_NSWindow_setMinSize));
     fbase.im(w, "maxSize", "{CGSize=dd}16@0:8", base.fn_addr(quasar_NSWindow_maxSize));
     fbase.im(w, "setMaxSize:", "v32@0:8{CGSize=dd}16", base.fn_addr(quasar_NSWindow_setMaxSize));

@@ -41,6 +41,9 @@ import emulator.graphics.path;
 import emulator.support.plist;
 import emulator.support.json;
 import emulator.tests.support.check;
+import emulator.cocoa.gtkwin;
+import emulator.cocoa.pasteboard;
+import emulator.cocoa.event;
 
 void test_tables() {
     frameworks.init();
@@ -48,7 +51,7 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 273, "Foundation: 273 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 103, "AppKit: 103 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 119, "AppKit: 119 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     u32 unresolved = 0;
     u32 misnamed = 0;
@@ -85,7 +88,15 @@ void test_tables() {
     check.that(frameworks.is_data("_NSZeroRect"), "data: NSZeroRect (Foundation)");
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSView").is_some(), "AppKit exports NSView's class");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSAffineTransform").is_some(), "Foundation exports NSAffineTransform's class");
-    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSMenu").is_none(), "unimplemented: NSMenu (A5)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSMenu").is_none(), "unimplemented: NSMenu (A6)");
+    // A5: the pasteboard and the full-screen notifications.
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSPasteboard").is_some() &&
+               frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSPasteboard").is_some(), "AppKit exports NSPasteboard");
+    check.that(frameworks.is_data("_NSPasteboardTypeString") && frameworks.is_data("_NSPasteboardNameGeneral") &&
+               frameworks.is_data("_NSPasteboardTypeFileURL"), "data: the pasteboard types and names");
+    check.that(frameworks.is_data("_NSWindowDidEnterFullScreenNotification") &&
+               frameworks.is_data("_NSWindowWillExitFullScreenNotification"), "data: the full-screen notifications");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_NSPasteboardTypeColor").is_none(), "unimplemented: NSPasteboardTypeColor");
 
     // Foundation's classes (milestone O5): the class objects, the bridged
     // ones being CoreFoundation's type slots, and the exception names.
@@ -2009,6 +2020,44 @@ void test_runloop() {
     object.release(m2);
 }
 
+// A5: what the GTK backend makes of keys and modifiers (wtype's keyboard
+// has its own key codes, so tests/window cannot check these), and the
+// pasteboard's MIME types.
+void test_desktop_input() {
+    check.that(gtkwin.mac_code(30) == 0x00 && gtkwin.mac_code(31) == 0x01 && gtkwin.mac_code(44) == 0x06,
+               "key codes: A S Z are kVK_ANSI_A S Z (0 1 6)");
+    check.that(gtkwin.mac_code(16) == 0x0C && gtkwin.mac_code(21) == 0x10 && gtkwin.mac_code(35) == 0x04,
+               "key codes: Q Y H (0x0C 0x10 0x04, by position, not letter order)");
+    check.that(gtkwin.mac_code(2) == 0x12 && gtkwin.mac_code(6) == 0x17 && gtkwin.mac_code(7) == 0x16 && gtkwin.mac_code(11) == 0x1D,
+               "key codes: digits 1 5 6 0 (0x12 0x17 0x16 0x1D)");
+    check.that(gtkwin.mac_code(28) == 0x24 && gtkwin.mac_code(14) == 0x33 && gtkwin.mac_code(111) == 0x75 && gtkwin.mac_code(1) == 0x35,
+               "key codes: Return, Backspace (Delete), forward delete, Escape");
+    check.that(gtkwin.mac_code(105) == 0x7B && gtkwin.mac_code(106) == 0x7C && gtkwin.mac_code(103) == 0x7E && gtkwin.mac_code(108) == 0x7D,
+               "key codes: the arrows");
+    check.that(gtkwin.mac_code(59) == 0x7A && gtkwin.mac_code(63) == 0x60 && gtkwin.mac_code(88) == 0x6F, "key codes: F1 F5 F12");
+    check.that(gtkwin.mac_code(29) == 0x3B && gtkwin.mac_code(42) == 0x38 && gtkwin.mac_code(125) == 0x37 && gtkwin.mac_code(100) == 0x3D,
+               "key codes: Ctrl Shift Super right-Alt");
+    check.that(gtkwin.mac_code(86) == 0x0A && gtkwin.mac_code(96) == 0x4C, "key codes: the ISO key, keypad Enter");
+    check.that(gtkwin.mac_code(0) == 0xffff && gtkwin.mac_code(240) == 0xffff, "key codes: none for unknown keys");
+    check.that(gtkwin.key_char(0xff51) == 0xF702 && gtkwin.key_char(0xff52) == 0xF700 && gtkwin.key_char(0xffbe) == 0xF704 &&
+               gtkwin.key_char(0xffc9) == 0xF70F, "key characters: arrows and F1..F12 are AppKit's function characters");
+    check.that(gtkwin.key_char(0xff08) == 0x7F && gtkwin.key_char(0xffff) == 0xF728 && gtkwin.key_char(0xfe20) == 0x19,
+               "key characters: Backspace is DEL, Delete is forward delete, Shift+Tab is backtab");
+    check.that(gtkwin.key_char(0x61) == 0, "key characters: none without GTK for others");
+    // GDK's state bits: Shift 1, Lock 2, Control 4, Alt 8, Super 1<<26.
+    check.that(gtkwin.flags_of(1) == event.SHIFT && gtkwin.flags_of(8) == event.OPTION, "modifiers: Shift, Alt is Option");
+    check.that(gtkwin.flags_of(4) == event.COMMAND && gtkwin.flags_of(67108864) == 0, "modifiers: Ctrl is Command, Super nothing (AD-9 default)");
+    check.that(gtkwin.flags_of(2) == 65536, "modifiers: Caps Lock");
+    check.that(gtkwin.flags_of(0) == 0, "modifiers: none");
+    check.that(pasteboard.mime(0) == "text/plain;charset=utf-8" && pasteboard.mime(1) == "image/png" &&
+               pasteboard.mime(3) == "text/uri-list" && pasteboard.mime(6) == "text/html", "pasteboard: MIME types");
+    check.that(pasteboard.mime(7) == "", "pasteboard: no MIME type for a pasteboard name");
+    check.that(pasteboard.type_index(pasteboard.type_string(0)) == 0 && pasteboard.type_index(pasteboard.type_string(5)) == 5,
+               "pasteboard: type strings back to their index");
+    check.that(pasteboard.type_index(string.from_str("com.example.private")) == pasteboard.NTYPES, "pasteboard: other types are not known");
+    check.that(pasteboard.type_index(0) == pasteboard.NTYPES, "pasteboard: no type");
+}
+
 i32 main() {
     test_tables();
     test_numbers();
@@ -2033,5 +2082,6 @@ i32 main() {
     test_runloop();
     test_file_descriptors();
     test_paths();
+    test_desktop_input();
     return check.finish("test_frameworks");
 }

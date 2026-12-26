@@ -8,7 +8,10 @@ transparency layers); **A3 done** (2026-12-26: CoreText over Pango,
 HarfBuzz and fontconfig; `NSFont`, `NSFontDescriptor`,
 `NSParagraphStyle`, string drawing); **A4 done** (2026-12-26:
 the application core, offscreen: views, windows, events, the
-application, drawing classes); A5 (the window system) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+application, drawing classes); **A5 done** (2026-12-26: windows on the
+desktop through GTK 4, input, cursors, full screen, the pasteboard over
+the clipboard, the appearance from the session); A6 (controls and
+menus) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -668,3 +671,81 @@ A4 tests commit after it).**
 - Counts: Foundation 273, AppKit 103, 1606 symbols in all.
 - Docs: FRAMEWORKS.md §7, §7b and §7c (new); SDK.md; VALIDATION.md §5;
   the matrix; ARCHITECTURE.md; COMPATIBILITY_REPORT.md.
+
+**A5, the window system (2026-12-26; the A5 commit).**
+- GTK 4 (4.8 or later) is opened with `dlopen` when `NSApplication`
+  starts (`cocoa/gtkwin.nc`, 77 functions; `QUASAR_GTK_LIBRARY` names
+  another file), AD-3 and AD-4. The offscreen backend (A4) is kept for
+  `QUASAR_APPKIT_SCRIPT` and `QUASAR_APPKIT_BACKEND=offscreen`. Without
+  GTK or without a display the program stops with status 5 and a
+  message naming the offscreen backend. The application ID is the
+  bundle identifier, else the program's name.
+- AD-5: the main run loop polls GLib's main context with its own
+  descriptors (`libraries/cf/runloop.nc`'s host poll), in every mode;
+  GTK's callbacks only queue, and a run loop source does the work.
+- Windows (AD-7): a `GtkWindow` with a drawing area painting the
+  window's backing store, repainted when AppKit draws; title, sizes and
+  limits, hiding, `miniaturize:` (minimized, and still counted as open
+  for `applicationShouldTerminateAfterLastWindowClosed:`),
+  `toggleFullScreen:` (new, with its four notifications and delegate
+  methods), the close button through `performClose:`, the compositor's
+  resizes keeping the top left. `NSScreen` from the first monitor.
+- Input: pointer, drags, leaving, buttons, click counts, wheel and
+  precise scrolling; keys with macOS virtual key codes by position,
+  characters from GTK's input method (dead keys, compose) or the key's
+  symbol, AppKit's function-key characters, repeats, flags-changed
+  events; AD-9's mapping (Ctrl as Command by default,
+  `QUASAR_COMMAND_KEY=super`); cursors by CSS name.
+- `NSPasteboard` (`cocoa/pasteboard.nc`, 12 symbols): pasteboards by
+  name, types, strings, data, URLs; the general pasteboard is the
+  desktop's clipboard (strings as `text/plain;charset=utf-8`,
+  `text/plain` and `UTF8_STRING`; PNG, TIFF, RTF, HTML, `text/uri-list`).
+- The appearance from the session's link (DESKTOP.md DD-6) when
+  `QUASAR_APPEARANCE` is unset.
+- Quasar's choices: AO-1 is not decided; Quasar implements the
+  recommendation (AD-9 (c)). Reading another program's clipboard waits
+  at most two seconds. A window's frame origin is AppKit's own: Wayland
+  does not tell clients where windows are. A minimized window stays
+  open for the last-window check (macOS behaves so; not compared).
+- Not done: scale factors above 1 (`backingScaleFactor` is 1), more than
+  one screen, window levels and ordering on the desktop,
+  `NSPasteboardItem`, property lists and promised data on pasteboards,
+  drag and drop (A8), `NSMenu` (A6).
+- Tests: `tests/window` (new, `make window-test`): programs under a
+  headless labwc (wlroots' headless backend with pixman; GTK's cairo
+  renderer, `GSK_RENDERER=cairo`, since its GL renderers draw nothing
+  there), driven with `wtype` and `wlrctl`, checked with `grim` screen
+  dumps searched for the offscreen backend's snapshots (`find.py`),
+  `wl-paste` and `wl-copy`; no display, no GTK and an unknown backend
+  as negative cases. The test tools are the package's test
+  Build-Depends; without them the desktop checks are skipped. `tests/appkit`
+  gains `pasteboard.m` (five builds, offscreen). `test_frameworks` checks
+  the key-code table, key characters, modifier flags and the
+  pasteboard's MIME types, which `wtype` cannot reach (its virtual
+  keyboard has its own key codes).
+- Not as §4 describes: text is pasted by `wl-paste` and copied by
+  `wl-copy` (wl-clipboard, a Wayland client) rather than by a GTK
+  program; key codes are checked by unit tests, not through the
+  compositor; the screen dump is compared by containment of the exact
+  snapshot pixels, not by `snapcmp`; labwc draws server-side
+  decorations, so the title bar is the compositor's, not Quasar's. The
+  leak check was not run (no valgrind).
+- Full `make test`: test_frameworks 536, cli 94, appkit 64, window 88,
+  sdk 280; none failed. VALIDATION.md's stability runs (56
+  programs × 25 runs, now with `pasteboard-11`) and robustness runs
+  passed.
+- Mutants: 28 in the A5 code (gtkwin 20, pasteboard 3, window 3, view 1,
+  the run loop's host poll 1). 27 caught, 7 of them only after the tests
+  were extended: the top edge kept on the compositor's resize, a compose
+  sequence, minimized rather than hidden (the compositor's state), the
+  MIME types offered, the frame restored when leaving full screen, a
+  redraw without a resize, and the suite's waits bounded (a program that
+  never ended made the suite wait for its timeout). 1 equivalent here:
+  giving Command keys to the input method changes nothing with GTK's
+  simple input method, which passes them on (it would with IBus or
+  Fcitx, AO-5).
+- Counts: AppKit 119 (+12 for the pasteboard, +4 full-screen
+  notification names), 1622 symbols in all.
+- Docs: FRAMEWORKS.md §7, §7d (new), §10; SDK.md; VALIDATION.md §5;
+  the matrix; ARCHITECTURE.md; COMPATIBILITY_REPORT.md; `debian/control`
+  (labwc, wtype, wlrctl, grim, wl-clipboard as test Build-Depends).

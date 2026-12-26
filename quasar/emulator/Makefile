@@ -39,7 +39,7 @@ SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(
 UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk unicode dispatch
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: install install-emulator install-sdk install-test all test unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test appkit-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
+.PHONY: install install-emulator install-sdk install-test all test unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test appkit-test window-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
 	validate validate-suite coverage
 
 all: $(OUT)/quasar
@@ -125,6 +125,12 @@ foundation-test: sdk
 appkit-test: sdk $(OUT)/snapcmp
 	sh $(HERE)/tests/appkit/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/appkit) $(abspath $(OUT)/snapcmp)
 
+# AppKit on the desktop (docs/APPKIT.md A5): GTK windows under a headless
+# labwc; the desktop checks are skipped without labwc, wtype, wlrctl,
+# grim and wl-clipboard.
+window-test: sdk
+	sh $(HERE)/tests/window/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/window)
+
 # Message costs (not a test; docs/OBJC_RUNTIME.md §7.5). BASE=another
 # quasar to compare with.
 objc-bench: $(OUT)/quasar
@@ -184,7 +190,7 @@ sdk-test: sdk
 framework-test: $(OUT)/quasar
 	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
 
-test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test foundation-test appkit-test run-test apps-test framework-test sdk-test install-test
+test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test foundation-test appkit-test window-test run-test apps-test framework-test sdk-test install-test
 
 # A scratch install under $(OUT)/install-test (tests/install/run.sh).
 install-test: $(OUT)/quasar sdk

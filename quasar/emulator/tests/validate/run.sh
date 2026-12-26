@@ -151,7 +151,7 @@ for f in cpu-O2-default libc-O2-default stdio-O2-default threads-O2-default cpu-
 done
 # Programs from make test, run from their own directories as there.
 for f in run/threads run/threads-chained run/signals run/files run/syscalls run/errors \
-    frameworks/cf-collections frameworks/cf-strings frameworks/foundation frameworks/graphics frameworks/text appkit/text-11 appkit/drawing-11 appkit/views-11 \
+    frameworks/cf-collections frameworks/cf-strings frameworks/foundation frameworks/graphics frameworks/text appkit/text-11 appkit/drawing-11 appkit/views-11 appkit/pasteboard-11 \
     sdk-test/hello-O2 sdk-test/wordfreq-O2 sdk-test/draw-O2 sdk-test/hello-nc sdk-test/shapes-nc \
     sdk-test/zoo-O2 sdk-test/shelter-O2 sdk-test/library-O2 sdk-test/tasks-O2 sdk-test/glossary-O2 \
     sdk-test/journal-O2 sdk-test/workshop-O2 sdk-test/toolbox-O2 \
