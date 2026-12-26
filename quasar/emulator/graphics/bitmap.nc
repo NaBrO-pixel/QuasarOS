@@ -1,87 +1,55 @@
-// emulator.graphics.bitmap: CoreGraphics colour spaces and bitmap
-// contexts, drawn in software (docs/FRAMEWORKS.md §6).
+// emulator.graphics.bitmap: CoreGraphics bitmap contexts and drawing
+// (docs/FRAMEWORKS.md §6, docs/APPKIT.md A2).
 //
 // Supported bitmaps (others make CGBitmapContextCreate return NULL with a
 // message, as CoreGraphics does for an unsupported combination):
-// - DeviceRGB, 8 bits per component, 32 bits per pixel, with
+// - RGB, 8 bits per component, 32 bits per pixel, with
 //   kCGImageAlphaPremultipliedLast/First or NoneSkipLast/First, in
 //   big-endian (default) or 32-bit little-endian byte order;
-// - DeviceGray, 8 bits per component, no alpha.
+// - gray, 8 bits per component, no alpha.
 // NULL data makes the context allocate (zeroed) memory, freed with it;
 // bytesPerRow 0 is computed.
 //
-// Drawing: CGContextFillRect, FillRects, FillEllipseInRect and ClearRect,
-// with a fill colour (RGB or gray with alpha), a global alpha, the
-// current transformation (translate, scale, rotate, concat), antialiasing
-// (on by default, as in CoreGraphics) and a saved graphics state stack.
+// Rasterizing is cairo's (graphics/cairo.nc, AD-2), loaded when the first
+// context is made; without cairo CGBitmapContextCreate returns NULL and
+// says why. A bitmap in cairo's own layout (premultiplied or skipped alpha
+// first, 32-bit little-endian: what macOS calls kCGBitmapByteOrder32Host
+// on x86-64) is drawn in place; any other through a cairo image of the
+// context's own, copied in and out around each drawing call, so a program
+// may change the bitmap's bytes between calls in either case.
+//
+// The graphics state (saved and restored as a whole): the CTM, fill and
+// stroke colours and their colour spaces' models, the global alpha,
+// antialiasing (on by default), line width, cap, join, miter limit, dash,
+// flatness, and the clip: a chain of paths shared between saved states,
+// each intersected with those before it. The current path is not part of
+// the state; it is kept in the base space (the CTM applied as points are
+// added, as in CoreGraphics) and drawing or clipping with it empties it.
+//
 // The origin is the bottom-left corner, as in every CoreGraphics context:
 // memory row 0 is the top of the image.
 //
-// Rasterizing is cairo's (graphics/cairo.nc, docs/APPKIT.md AD-2), loaded
-// when the first context is made; without cairo CGBitmapContextCreate
-// returns NULL and says why. A bitmap in cairo's own layout (premultiplied
-// or skipped alpha first, 32-bit little-endian: what macOS calls
-// kCGBitmapByteOrder32Host on x86-64) is drawn in place. Any other is
-// drawn through a cairo image of the context's own: each drawing call
-// copies the bitmap into it and the result back, so a program may change
-// the bitmap's bytes between calls in either case.
-//
 // Differences: with antialiasing off a pixel is covered when its centre
-// is inside the shape (edges on pixel boundaries match CoreGraphics,
-// others may differ by a pixel); antialiased edges are cairo's coverage,
-// not CoreGraphics's; colours are not colour-managed (an RGB colour in a
-// gray context uses the 0.299/0.587/0.114 luma weights); partly
-// transparent colours are reduced to 8 bits before blending (pixman), so
-// results may differ from CoreGraphics by one step.
+// is inside the shape; antialiased edges are cairo's coverage, not
+// CoreGraphics's; colours are not colour-managed (an RGB colour in a gray
+// context uses the 0.299/0.587/0.114 luma weights); partly transparent
+// colours are reduced to 8 bits before blending (pixman), so results may
+// differ from CoreGraphics by one step; a line width of 0 draws lines one
+// device pixel wide; a radial gradient extended on one side only is
+// clipped to the end circle (before) or outside the start circle (after),
+// exact when one circle contains the other.
 @mode(controlled) module emulator.graphics.bitmap;
 import emulator.core.log;
 import emulator.graphics.cairo;
+import emulator.graphics.color;
 import emulator.graphics.geometry;
+import emulator.graphics.path;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.object;
 
 extern "C" {
-    f64 floor(f64 x);
-    f64 ceil(f64 x);
-}
-
-// ---- colour spaces ---------------------------------------------------------------------
-
-constexpr usize SPACE_SIZE = 24;
-public constexpr u64 MODEL_GRAY = 0;
-public constexpr u64 MODEL_RGB = 1;
-
-u64 space_model(u64 s) { return base.load64(s + 16); }
-
-u64 make_space(u64 model) {
-    u64 s = base.create(base.TYPE_COLORSPACE, SPACE_SIZE, 0);
-    base.store64(s + 16, model);
-    return s;
-}
-
-bool is_space(u64 s) { return base.type_of(s) == base.TYPE_COLORSPACE; }
-
-extern "C" u64 quasar_CGColorSpaceCreateDeviceRGB() { return make_space(MODEL_RGB); }
-extern "C" u64 quasar_CGColorSpaceCreateDeviceGray() { return make_space(MODEL_GRAY); }
-extern "C" u64 quasar_CGColorSpaceGetTypeID() { return base.TYPE_COLORSPACE; }
-
-extern "C" u64 quasar_CGColorSpaceRetain(u64 s) {
-    if (s != 0) base.retain(s);
-    return s;
-}
-
-extern "C" void quasar_CGColorSpaceRelease(u64 s) {
-    if (s != 0) object.release(s);
-}
-
-extern "C" i64 quasar_CGColorSpaceGetModel(u64 s) {
-    if (!is_space(s)) return -1;   // kCGColorSpaceModelUnknown
-    return i64(space_model(s));
-}
-
-extern "C" u64 quasar_CGColorSpaceGetNumberOfComponents(u64 s) {
-    if (!is_space(s)) return 0;
-    return space_model(s) == MODEL_RGB ? 3 : 1;
+    f64 sqrt(f64 x);
+    f64 fabs(f64 x);
 }
 
 // ---- contexts ------------------------------------------------------------------------------
@@ -101,16 +69,33 @@ constexpr u64 B_AT = 96;
 constexpr u64 A_AT = 104;    // 0xff: no alpha channel
 constexpr u64 PIXEL = 112;   // bytes per pixel
 constexpr u64 GRAY = 120;
-constexpr u64 FILL = 128;    // r, g, b, a (doubles)
-constexpr u64 CTM = 160;     // a, b, c, d, tx, ty
-constexpr u64 ALPHA = 208;
-constexpr u64 STACK = 216;
-constexpr u64 DEPTH = 224;
-constexpr u64 SURF = 232;    // the cairo image surface drawn on
-constexpr u64 SHADOWED = 240;   // 1: the surface is the context's own copy
-constexpr u64 AA = 248;      // 1: antialias (saved with the state)
-constexpr usize CONTEXT_SIZE = 256;
-constexpr u64 STATE = 96;    // CTM, fill, alpha and antialiasing: 12 words
+constexpr u64 SURF = 128;    // the cairo image surface drawn on
+constexpr u64 SHADOWED = 136;   // 1: the surface is the context's own copy
+constexpr u64 PATH = 144;    // the current path (a CGPath, base space)
+constexpr u64 STACK = 152;   // saved states
+constexpr u64 DEPTH = 160;
+constexpr u64 GS = 168;      // the graphics state
+
+// Offsets in the graphics state.
+constexpr u64 G_CTM = 0;     // a, b, c, d, tx, ty
+constexpr u64 G_FILL = 48;   // r, g, b, a
+constexpr u64 G_STROKE = 80;
+constexpr u64 G_ALPHA = 112;
+constexpr u64 G_AA = 120;
+constexpr u64 G_WIDTH = 128;
+constexpr u64 G_CAP = 136;
+constexpr u64 G_JOIN = 144;
+constexpr u64 G_MITER = 152;
+constexpr u64 G_FLAT = 160;  // 0: cairo's default tolerance
+constexpr u64 G_DASH = 168;  // 0, or memory: count, phase, lengths (owned)
+constexpr u64 G_CLIP = 176;  // 0, or a clip node (counted)
+constexpr u64 G_FILL_MODEL = 184;
+constexpr u64 G_STROKE_MODEL = 192;
+constexpr u64 G_BLEND = 200;
+constexpr u64 G_SHADOW = 208;   // dx, dy, blur, r, g, b, a, on (A2d)
+constexpr u64 G_INTERP = 272;
+constexpr u64 GS_SIZE = 280;
+constexpr usize CONTEXT_SIZE = 448;
 
 constexpr u32 ALPHA_NONE = 0;
 constexpr u32 ALPHA_PREMULTIPLIED_LAST = 1;
@@ -125,11 +110,29 @@ constexpr u32 ORDER_32_BIG = 0x4000;
 f64 getf(u64 o, u64 off) { return bitcast::<f64>(base.load64(o + off)); }
 void setf(u64 o, u64 off, f64 v) { base.store64(o + off, bitcast::<u64>(v)); }
 u64 get(u64 c, u64 off) { return base.load64(c + off); }
+f64 gsf(u64 c, u64 off) { return getf(c, GS + off); }
+void set_gsf(u64 c, u64 off, f64 v) { setf(c, GS + off, v); }
+u64 gsw(u64 c, u64 off) { return base.load64(c + GS + off); }
+void set_gsw(u64 c, u64 off, u64 v) { base.store64(c + GS + off, v); }
 
-bool is_context(u64 c) { return base.type_of(c) == base.TYPE_CONTEXT; }
+public bool is_context(u64 c) { return base.type_of(c) == base.TYPE_CONTEXT; }
 
 void refuse(str why) {
     log.warn("CGBitmapContextCreate: unsupported parameter combination: {} (docs/FRAMEWORKS.md §6)", why);
+}
+
+void initial_state(u64 c, u64 model) {
+    set_gsf(c, G_CTM, 1.0);
+    set_gsf(c, G_CTM + 24, 1.0);
+    set_gsf(c, G_FILL + 24, 1.0);     // opaque black
+    set_gsf(c, G_STROKE + 24, 1.0);
+    set_gsf(c, G_ALPHA, 1.0);
+    set_gsw(c, G_AA, 1);
+    set_gsf(c, G_WIDTH, 1.0);
+    set_gsf(c, G_MITER, 10.0);
+    set_gsw(c, G_FILL_MODEL, model);
+    set_gsw(c, G_STROKE_MODEL, model);
+    set_gsw(c, G_INTERP, 0);           // kCGInterpolationDefault
 }
 
 extern "C" u64 quasar_CGBitmapContextCreate(u64 data, u64 width, u64 height, u64 bpc, u64 row, u64 space, u32 info) {
@@ -137,7 +140,7 @@ extern "C" u64 quasar_CGBitmapContextCreate(u64 data, u64 width, u64 height, u64
         refuse("width or height is 0 or too large");
         return 0;
     }
-    if (!is_space(space)) {
+    if (!color.is_space(space) || color.space_model(space) == color.MODEL_CMYK) {
         refuse("no supported colour space");
         return 0;
     }
@@ -147,7 +150,7 @@ extern "C" u64 quasar_CGBitmapContextCreate(u64 data, u64 width, u64 height, u64
     }
     u32 alpha = info & ALPHA_MASK;
     u32 order = info & ORDER_MASK;
-    bool gray = space_model(space) == MODEL_GRAY;
+    bool gray = color.space_model(space) == color.MODEL_GRAY;
     u64 r = 0;
     u64 g = 0;
     u64 b = 0;
@@ -210,7 +213,6 @@ extern "C" u64 quasar_CGBitmapContextCreate(u64 data, u64 width, u64 height, u64
         return 0;
     }
     base.store64(c + SURF, surf);
-    base.store64(c + AA, 1);
     base.store64(c + DATA, data);
     base.store64(c + WIDTH, width);
     base.store64(c + HEIGHT, height);
@@ -225,12 +227,11 @@ extern "C" u64 quasar_CGBitmapContextCreate(u64 data, u64 width, u64 height, u64
     base.store64(c + A_AT, a);
     base.store64(c + PIXEL, bpp);
     base.store64(c + GRAY, gray ? 1 : 0);
-    setf(c, FILL + 24, 1.0);   // opaque black
-    setf(c, CTM, 1.0);
-    setf(c, CTM + 24, 1.0);
-    setf(c, ALPHA, 1.0);
+    base.store64(c + PATH, path.make());
+    initial_state(c, gray ? color.MODEL_GRAY : color.MODEL_RGB);
     return c;
 }
+
 
 u64 ctx(u64 c, str what) {
     if (!is_context(c)) base.fatal_in(what, "the argument is not a bitmap context");
@@ -257,51 +258,211 @@ extern "C" void quasar_CGContextRelease(u64 c) {
     if (c != 0) object.release(c);
 }
 
-f64 clamp01(f64 v) { return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : (v != v ? 0.0 : v)); }
+// ---- colours --------------------------------------------------------------------------------
 
-extern "C" void quasar_CGContextSetRGBFillColor(u64 c, f64 r, f64 g, f64 b, f64 a) {
-    ctx(c, "CGContextSetRGBFillColor");
-    setf(c, FILL, clamp01(r));
-    setf(c, FILL + 8, clamp01(g));
-    setf(c, FILL + 16, clamp01(b));
-    setf(c, FILL + 24, clamp01(a));
+// Sets the colour at off (G_FILL or G_STROKE) from components in a model.
+void set_color(u64 c, u64 off, u64 model, u64 comps) {
+    f64[4] rgba = {0.0, 0.0, 0.0, 0.0};
+    color.to_rgba(model, comps, &mut rgba);
+    for (u64 i = 0; i < 4; i++) set_gsf(c, off + i * 8, rgba[usize(i)]);
+    set_gsw(c, off == G_FILL ? G_FILL_MODEL : G_STROKE_MODEL, model);
 }
 
+void set5(u64 c, u64 off, u64 model, f64 a, f64 b, f64 d, f64 e, f64 f) {
+    f64[5] comps = {a, b, d, e, f};
+    unsafe { set_color(c, off, model, u64(addr(&comps[0]))); }
+}
+
+extern "C" void quasar_CGContextSetRGBFillColor(u64 c, f64 r, f64 g, f64 b, f64 a) {
+    set5(ctx(c, "CGContextSetRGBFillColor"), G_FILL, color.MODEL_RGB, r, g, b, a, 0.0);
+}
 extern "C" void quasar_CGContextSetGrayFillColor(u64 c, f64 gray, f64 a) {
-    ctx(c, "CGContextSetGrayFillColor");
-    f64 v = clamp01(gray);
-    setf(c, FILL, v);
-    setf(c, FILL + 8, v);
-    setf(c, FILL + 16, v);
-    setf(c, FILL + 24, clamp01(a));
+    set5(ctx(c, "CGContextSetGrayFillColor"), G_FILL, color.MODEL_GRAY, gray, a, 0.0, 0.0, 0.0);
+}
+extern "C" void quasar_CGContextSetRGBStrokeColor(u64 c, f64 r, f64 g, f64 b, f64 a) {
+    set5(ctx(c, "CGContextSetRGBStrokeColor"), G_STROKE, color.MODEL_RGB, r, g, b, a, 0.0);
+}
+extern "C" void quasar_CGContextSetGrayStrokeColor(u64 c, f64 gray, f64 a) {
+    set5(ctx(c, "CGContextSetGrayStrokeColor"), G_STROKE, color.MODEL_GRAY, gray, a, 0.0, 0.0, 0.0);
+}
+extern "C" void quasar_CGContextSetCMYKFillColor(u64 c, f64 cy, f64 m, f64 y, f64 k, f64 a) {
+    set5(ctx(c, "CGContextSetCMYKFillColor"), G_FILL, color.MODEL_CMYK, cy, m, y, k, a);
+}
+extern "C" void quasar_CGContextSetCMYKStrokeColor(u64 c, f64 cy, f64 m, f64 y, f64 k, f64 a) {
+    set5(ctx(c, "CGContextSetCMYKStrokeColor"), G_STROKE, color.MODEL_CMYK, cy, m, y, k, a);
+}
+
+void with_color(u64 c, u64 off, u64 col) {
+    if (!color.is_color(col)) return;   // NULL is ignored, as in CoreGraphics
+    set_color(c, off, color.space_model(color.color_space(col)), col + 32);
+}
+extern "C" void quasar_CGContextSetFillColorWithColor(u64 c, u64 col) { with_color(ctx(c, "CGContextSetFillColorWithColor"), G_FILL, col); }
+extern "C" void quasar_CGContextSetStrokeColorWithColor(u64 c, u64 col) { with_color(ctx(c, "CGContextSetStrokeColorWithColor"), G_STROKE, col); }
+
+// A colour space makes the colour black (opaque) in that space.
+void with_space(u64 c, u64 off, u64 space) {
+    if (!color.is_space(space)) return;
+    u64 m = color.space_model(space);
+    if (m == color.MODEL_CMYK) {
+        set5(c, off, m, 0.0, 0.0, 0.0, 1.0, 1.0);
+    } else if (m == color.MODEL_RGB) {
+        set5(c, off, m, 0.0, 0.0, 0.0, 1.0, 0.0);
+    } else {
+        set5(c, off, m, 0.0, 1.0, 0.0, 0.0, 0.0);
+    }
+}
+extern "C" void quasar_CGContextSetFillColorSpace(u64 c, u64 s) { with_space(ctx(c, "CGContextSetFillColorSpace"), G_FILL, s); }
+extern "C" void quasar_CGContextSetStrokeColorSpace(u64 c, u64 s) { with_space(ctx(c, "CGContextSetStrokeColorSpace"), G_STROKE, s); }
+
+// Components in the current fill (stroke) colour space, alpha last.
+extern "C" void quasar_CGContextSetFillColor(u64 c, u64 comps) {
+    ctx(c, "CGContextSetFillColor");
+    if (comps != 0) set_color(c, G_FILL, gsw(c, G_FILL_MODEL), comps);
+}
+extern "C" void quasar_CGContextSetStrokeColor(u64 c, u64 comps) {
+    ctx(c, "CGContextSetStrokeColor");
+    if (comps != 0) set_color(c, G_STROKE, gsw(c, G_STROKE_MODEL), comps);
 }
 
 extern "C" void quasar_CGContextSetAlpha(u64 c, f64 a) {
     ctx(c, "CGContextSetAlpha");
-    setf(c, ALPHA, clamp01(a));
+    set_gsf(c, G_ALPHA, color.clamp01(a));
 }
 
 // Antialiasing is part of the graphics state. Allowing it is not recorded
 // (it is always allowed).
 extern "C" void quasar_CGContextSetShouldAntialias(u64 c, u64 on) {
     ctx(c, "CGContextSetShouldAntialias");
-    base.store64(c + AA, base.boolean(on) ? 1 : 0);
+    set_gsw(c, G_AA, base.boolean(on) ? 1 : 0);
 }
 extern "C" void quasar_CGContextSetAllowsAntialiasing(u64 c, u64 on) { ctx(c, "CGContextSetAllowsAntialiasing"); }
+
+// ---- lines ----------------------------------------------------------------------------------
+
+extern "C" void quasar_CGContextSetLineWidth(u64 c, f64 w) {
+    ctx(c, "CGContextSetLineWidth");
+    if (w >= 0.0) set_gsf(c, G_WIDTH, w);
+}
+
+// kCGLineCapButt, Round, Square and kCGLineJoinMiter, Round, Bevel have
+// cairo's numbers.
+extern "C" void quasar_CGContextSetLineCap(u64 c, i32 cap) {
+    ctx(c, "CGContextSetLineCap");
+    if (cap >= 0 && cap <= 2) set_gsw(c, G_CAP, u64(cap));
+}
+
+extern "C" void quasar_CGContextSetLineJoin(u64 c, i32 join) {
+    ctx(c, "CGContextSetLineJoin");
+    if (join >= 0 && join <= 2) set_gsw(c, G_JOIN, u64(join));
+}
+
+extern "C" void quasar_CGContextSetMiterLimit(u64 c, f64 m) {
+    ctx(c, "CGContextSetMiterLimit");
+    set_gsf(c, G_MITER, m);
+}
+
+extern "C" void quasar_CGContextSetFlatness(u64 c, f64 f) {
+    ctx(c, "CGContextSetFlatness");
+    if (f > 0.0) set_gsf(c, G_FLAT, f);
+}
+
+// Lengths: count doubles; none (or NULL) for solid lines. Negative
+// lengths, or all zero, are refused with a warning.
+extern "C" void quasar_CGContextSetLineDash(u64 c, f64 phase, u64 lengths, u64 n) {
+    ctx(c, "CGContextSetLineDash");
+    u64 old = gsw(c, G_DASH);
+    if (lengths == 0 || n == 0) {
+        base.mem_free(old);
+        set_gsw(c, G_DASH, 0);
+        return;
+    }
+    f64 total = 0.0;
+    for (u64 i = 0; i < n; i++) {
+        f64 v = getf(lengths, i * 8);
+        if (v < 0.0 || v != v) {
+            log.warn("CGContextSetLineDash: a negative length");
+            return;
+        }
+        total = total + v;
+    }
+    if (total == 0.0) {
+        log.warn("CGContextSetLineDash: all lengths are zero");
+        return;
+    }
+    u64 d = base.mem_alloc(usize(16 + n * 8));
+    base.store64(d, n);
+    setf(d, 8, phase);
+    base.copy(d + 16, lengths, usize(n * 8));
+    base.mem_free(old);
+    set_gsw(c, G_DASH, d);
+}
+
+u64 dup_dash(u64 d) {
+    if (d == 0) return 0;
+    usize size = usize(16 + base.load64(d) * 8);
+    u64 n = base.mem_alloc(size);
+    base.copy(n, d, size);
+    return n;
+}
+
+// ---- clipping -----------------------------------------------------------------------------------
+
+// A clip node: +0 references, +8 the node before it (counted), +16 a
+// path in base space (retained), +24 1 for the even-odd rule.
+u64 clip_node(u64 parent, u64 p, bool eo) {
+    u64 n = base.mem_alloc(32);
+    base.store64(n, 1);
+    if (parent != 0) base.store64(parent, base.load64(parent) + 1);
+    base.store64(n + 8, parent);
+    base.store64(n + 16, p);
+    base.store64(n + 24, eo ? 1 : 0);
+    return n;
+}
+
+void clip_retain(u64 n) {
+    if (n != 0) base.store64(n, base.load64(n) + 1);
+}
+
+void clip_release(u64 node) {
+    u64 n = node;
+    while (n != 0) {
+        u64 refs = base.load64(n) - 1;
+        base.store64(n, refs);
+        if (refs != 0) return;
+        u64 parent = base.load64(n + 8);
+        object.release(base.load64(n + 16));
+        base.mem_free(n);
+        n = parent;
+    }
+}
+
+void clip_apply(u64 n, u64 cr) {
+    if (n == 0) return;
+    clip_apply(base.load64(n + 8), cr);
+    cairo.new_path(cr);
+    path.emit(base.load64(n + 16), cr);
+    cairo.set_fill_rule(cr, base.load64(n + 24) != 0 ? cairo.FILL_RULE_EVEN_ODD : cairo.FILL_RULE_WINDING);
+    cairo.clip(cr);
+}
+
+// Intersects the clip with p (base space; the context keeps it).
+void clip_with(u64 c, u64 p, bool eo) {
+    set_gsw(c, G_CLIP, clip_node(gsw(c, G_CLIP), p, eo));
+}
 
 // ---- transformation and state -------------------------------------------------------------
 
 public geometry.Affine ctm(u64 c) {
-    return geometry.Affine{getf(c, CTM), getf(c, CTM + 8), getf(c, CTM + 16), getf(c, CTM + 24), getf(c, CTM + 32), getf(c, CTM + 40)};
+    return geometry.Affine{gsf(c, G_CTM), gsf(c, G_CTM + 8), gsf(c, G_CTM + 16), gsf(c, G_CTM + 24), gsf(c, G_CTM + 32), gsf(c, G_CTM + 40)};
 }
 
 void set_ctm(u64 c, geometry.Affine t) {
-    setf(c, CTM, t.a);
-    setf(c, CTM + 8, t.b);
-    setf(c, CTM + 16, t.c);
-    setf(c, CTM + 24, t.d);
-    setf(c, CTM + 32, t.tx);
-    setf(c, CTM + 40, t.ty);
+    set_gsf(c, G_CTM, t.a);
+    set_gsf(c, G_CTM + 8, t.b);
+    set_gsf(c, G_CTM + 16, t.c);
+    set_gsf(c, G_CTM + 24, t.d);
+    set_gsf(c, G_CTM + 32, t.tx);
+    set_gsf(c, G_CTM + 40, t.ty);
 }
 
 extern "C" geometry.Affine quasar_CGContextGetCTM(u64 c) {
@@ -332,12 +493,12 @@ extern "C" void quasar_CGContextRotateCTM(u64 c, f64 angle) {
 extern "C" void quasar_CGContextSaveGState(u64 c) {
     ctx(c, "CGContextSaveGState");
     u64 depth = get(c, DEPTH);
-    base.store64(c + STACK, base.mem_grow(get(c, STACK), usize((depth + 1) * STATE)));
-    u64 at = get(c, STACK) + depth * STATE;
-    for (u64 i = 0; i < 6; i++) base.store64(at + i * 8, base.load64(c + CTM + i * 8));
-    for (u64 i = 0; i < 4; i++) base.store64(at + 48 + i * 8, base.load64(c + FILL + i * 8));
-    base.store64(at + 80, base.load64(c + ALPHA));
-    base.store64(at + 88, base.load64(c + AA));
+    base.store64(c + STACK, base.mem_grow(get(c, STACK), usize((depth + 1) * GS_SIZE)));
+    u64 at = get(c, STACK) + depth * GS_SIZE;
+    base.copy(at, c + GS, usize(GS_SIZE));
+    // The saved state owns a copy of the dash and a reference to the clip.
+    base.store64(at + G_DASH, dup_dash(gsw(c, G_DASH)));
+    clip_retain(gsw(c, G_CLIP));
     base.store64(c + DEPTH, depth + 1);
 }
 
@@ -345,11 +506,10 @@ extern "C" void quasar_CGContextRestoreGState(u64 c) {
     ctx(c, "CGContextRestoreGState");
     u64 depth = get(c, DEPTH);
     if (depth == 0) return;   // CoreGraphics ignores an unbalanced restore too
-    u64 at = get(c, STACK) + (depth - 1) * STATE;
-    for (u64 i = 0; i < 6; i++) base.store64(c + CTM + i * 8, base.load64(at + i * 8));
-    for (u64 i = 0; i < 4; i++) base.store64(c + FILL + i * 8, base.load64(at + 48 + i * 8));
-    base.store64(c + ALPHA, base.load64(at + 80));
-    base.store64(c + AA, base.load64(at + 88));
+    u64 at = get(c, STACK) + (depth - 1) * GS_SIZE;
+    base.mem_free(gsw(c, G_DASH));
+    clip_release(gsw(c, G_CLIP));
+    base.copy(c + GS, at, usize(GS_SIZE));
     base.store64(c + DEPTH, depth - 1);
 }
 
@@ -433,82 +593,419 @@ void store_copy(u64 c) {
     }
 }
 
-// A cairo context drawing on c's bitmap in c's user space (the CTM, then
-// the flip to cairo's top-left origin), with c's antialiasing; 0 when
-// nothing can be drawn (the CTM is not invertible). end() finishes it.
-u64 begin(u64 c) {
-    geometry.Affine t = ctm(c);
-    if (geometry.invert(t) is none) return 0;
-    geometry.Affine m = geometry.concat(t, geometry.Affine{1.0, 0.0, 0.0, -1.0, 0.0, f64(get(c, HEIGHT))});
+geometry.Affine flip(u64 c) { return geometry.Affine{1.0, 0.0, 0.0, -1.0, 0.0, f64(get(c, HEIGHT))}; }
+
+void set_affine(u64 cr, geometry.Affine m) {
+    unsafe { cairo.set_matrix(cr, u64(addr(&m))); }
+}
+
+// A cairo context on c's bitmap in c's base space (the flip to cairo's
+// top-left origin), with c's antialiasing, flatness and clip. finish()
+// ends it. With copy false the bitmap is not copied in (nothing will be
+// drawn: hit tests and the clip's bounds).
+u64 open(u64 c, bool copy) {
     u64 s = get(c, SURF);
-    if (get(c, SHADOWED) != 0) {
-        load_copy(c);
-    } else {
-        cairo.mark_dirty(s);
+    if (copy) {
+        if (get(c, SHADOWED) != 0) {
+            load_copy(c);
+        } else {
+            cairo.mark_dirty(s);
+        }
     }
     u64 cr = cairo.create(s);
-    unsafe { cairo.set_matrix(cr, u64(addr(&m))); }
-    cairo.set_antialias(cr, get(c, AA) != 0 ? cairo.ANTIALIAS_DEFAULT : cairo.ANTIALIAS_NONE);
+    set_affine(cr, flip(c));
+    cairo.set_antialias(cr, gsw(c, G_AA) != 0 ? cairo.ANTIALIAS_DEFAULT : cairo.ANTIALIAS_NONE);
+    if (gsf(c, G_FLAT) > 0.0) cairo.set_tolerance(cr, gsf(c, G_FLAT));
+    clip_apply(gsw(c, G_CLIP), cr);
+    cairo.new_path(cr);
     return cr;
 }
 
-void end(u64 c, u64 cr) {
+u64 prepare(u64 c) { return open(c, true); }
+
+// Switches cr to c's user space (the CTM, then the flip); false when the
+// CTM is not invertible.
+bool user_space(u64 c, u64 cr) {
+    geometry.Affine t = ctm(c);
+    if (geometry.invert(t) is none) return false;
+    set_affine(cr, geometry.concat(t, flip(c)));
+    return true;
+}
+
+void finish(u64 c, u64 cr, bool drew) {
     u64 st = cairo.status(cr);
     cairo.destroy(cr);
-    u64 s = get(c, SURF);
-    cairo.flush(s);
-    if (get(c, SHADOWED) != 0) store_copy(c);
+    if (drew) {
+        u64 s = get(c, SURF);
+        cairo.flush(s);
+        if (get(c, SHADOWED) != 0) store_copy(c);
+    }
     if (st != 0) log.warn("CGContext: cairo reported error {} while drawing", st);
 }
 
-void set_fill(u64 c, u64 cr) {
-    cairo.set_source_rgba(cr, getf(c, FILL), getf(c, FILL + 8), getf(c, FILL + 16), getf(c, FILL + 24) * getf(c, ALPHA));
+void source(u64 c, u64 cr, u64 off) {
+    cairo.set_source_rgba(cr, gsf(c, off), gsf(c, off + 8), gsf(c, off + 16), gsf(c, off + 24) * gsf(c, G_ALPHA));
 }
 
-// Fills rect r (ellipse: the ellipse inscribed in it), or clears it.
-void fill(u64 c, geometry.Rect rect, bool ellipse, bool clear) {
-    if (geometry.is_null(rect)) return;
-    geometry.Rect r = geometry.standardize(rect);
-    if (r.size.width == 0.0 || r.size.height == 0.0) return;
-    u64 cr = begin(c);
-    if (cr == 0) return;
-    if (ellipse) {
-        cairo.save(cr);
-        cairo.translate(cr, r.origin.x + r.size.width / 2.0, r.origin.y + r.size.height / 2.0);
-        cairo.scale(cr, r.size.width / 2.0, r.size.height / 2.0);
-        cairo.arc(cr, 0.0, 0.0, 1.0, 0.0, 6.283185307179586);
-        cairo.restore(cr);
+// The stroke's settings on cr, whose path is already made in base space:
+// false when nothing can be stroked (the CTM is not invertible).
+bool stroke_setup(u64 c, u64 cr) {
+    f64 w = gsf(c, G_WIDTH);
+    if (w == 0.0) {
+        cairo.set_line_width(cr, 1.0);   // one device pixel
     } else {
-        cairo.rectangle(cr, r.origin.x, r.origin.y, r.size.width, r.size.height);
+        if (!user_space(c, cr)) return false;
+        cairo.set_line_width(cr, w);
     }
-    if (clear) {
-        cairo.set_operator(cr, cairo.OPERATOR_CLEAR);
-    } else {
-        set_fill(c, cr);
-    }
+    cairo.set_line_cap(cr, gsw(c, G_CAP));
+    cairo.set_line_join(cr, gsw(c, G_JOIN));
+    cairo.set_miter_limit(cr, gsf(c, G_MITER));
+    u64 d = gsw(c, G_DASH);
+    if (d != 0) cairo.set_dash(cr, d + 16, base.load64(d), getf(d, 8));
+    return true;
+}
+
+void fill_path(u64 c, u64 p, bool eo) {
+    if (path.is_empty(p)) return;
+    u64 cr = prepare(c);
+    path.emit(p, cr);
+    cairo.set_fill_rule(cr, eo ? cairo.FILL_RULE_EVEN_ODD : cairo.FILL_RULE_WINDING);
+    source(c, cr, G_FILL);
     cairo.fill(cr);
-    end(c, cr);
+    finish(c, cr, true);
 }
 
-extern "C" void quasar_CGContextFillRect(u64 c, geometry.Rect r) { fill(ctx(c, "CGContextFillRect"), r, false, false); }
-extern "C" void quasar_CGContextClearRect(u64 c, geometry.Rect r) { fill(ctx(c, "CGContextClearRect"), r, false, true); }
-extern "C" void quasar_CGContextFillEllipseInRect(u64 c, geometry.Rect r) { fill(ctx(c, "CGContextFillEllipseInRect"), r, true, false); }
+void stroke_path(u64 c, u64 p) {
+    if (path.is_empty(p)) return;
+    u64 cr = prepare(c);
+    path.emit(p, cr);
+    if (stroke_setup(c, cr)) {
+        source(c, cr, G_STROKE);
+        cairo.stroke(cr);
+    }
+    finish(c, cr, true);
+}
+
+void clear_path(u64 c, u64 p) {
+    if (path.is_empty(p)) return;
+    u64 cr = prepare(c);
+    path.emit(p, cr);
+    cairo.set_operator(cr, cairo.OPERATOR_CLEAR);
+    cairo.fill(cr);
+    finish(c, cr, true);
+}
+
+// A new path holding r (ellipse: the ellipse in it) through the CTM.
+u64 shape(u64 c, geometry.Rect r, bool ellipse) {
+    u64 p = path.make();
+    if (ellipse) {
+        path.add_ellipse(p, ctm(c), r);
+    } else {
+        path.add_rect(p, ctm(c), r);
+    }
+    return p;
+}
+
+extern "C" void quasar_CGContextFillRect(u64 c, geometry.Rect r) {
+    u64 p = shape(ctx(c, "CGContextFillRect"), r, false);
+    fill_path(c, p, false);
+    object.release(p);
+}
+
+extern "C" void quasar_CGContextClearRect(u64 c, geometry.Rect r) {
+    u64 p = shape(ctx(c, "CGContextClearRect"), r, false);
+    clear_path(c, p);
+    object.release(p);
+}
+
+extern "C" void quasar_CGContextFillEllipseInRect(u64 c, geometry.Rect r) {
+    u64 p = shape(ctx(c, "CGContextFillEllipseInRect"), r, true);
+    fill_path(c, p, false);
+    object.release(p);
+}
 
 extern "C" void quasar_CGContextFillRects(u64 c, u64 rects, u64 n) {
     ctx(c, "CGContextFillRects");
-    for (u64 i = 0; i < n; i++) {
-        u64 p = rects + i * 32;
-        geometry.Rect r = geometry.Rect{
-            geometry.Point{bitcast::<f64>(base.load64(p)), bitcast::<f64>(base.load64(p + 8))},
-            geometry.Size{bitcast::<f64>(base.load64(p + 16)), bitcast::<f64>(base.load64(p + 24))}
-        };
-        fill(c, r, false, false);
+    u64 p = path.make();
+    for (u64 i = 0; i < n; i++) path.add_rect(p, ctm(c), path.rect_at(rects, i));
+    fill_path(c, p, false);
+    object.release(p);
+}
+
+extern "C" void quasar_CGContextStrokeRect(u64 c, geometry.Rect r) {
+    u64 p = shape(ctx(c, "CGContextStrokeRect"), r, false);
+    stroke_path(c, p);
+    object.release(p);
+}
+
+extern "C" void quasar_CGContextStrokeRectWithWidth(u64 c, geometry.Rect r, f64 w) {
+    u64 p = shape(ctx(c, "CGContextStrokeRectWithWidth"), r, false);
+    f64 old = gsf(c, G_WIDTH);
+    if (w >= 0.0) set_gsf(c, G_WIDTH, w);
+    stroke_path(c, p);
+    set_gsf(c, G_WIDTH, old);
+    object.release(p);
+}
+
+extern "C" void quasar_CGContextStrokeEllipseInRect(u64 c, geometry.Rect r) {
+    u64 p = shape(ctx(c, "CGContextStrokeEllipseInRect"), r, true);
+    stroke_path(c, p);
+    object.release(p);
+}
+
+// Points in pairs: a line for each pair.
+extern "C" void quasar_CGContextStrokeLineSegments(u64 c, u64 pts, u64 n) {
+    ctx(c, "CGContextStrokeLineSegments");
+    u64 p = path.make();
+    for (u64 i = 0; i + 1 < n; i = i + 2) {
+        path.move_to(p, ctm(c), getf(pts, i * 16), getf(pts, i * 16 + 8));
+        path.line_to(p, ctm(c), getf(pts, i * 16 + 16), getf(pts, i * 16 + 24), "");
     }
+    stroke_path(c, p);
+    object.release(p);
+}
+
+// ---- the current path -----------------------------------------------------------------------
+
+u64 cur(u64 c) { return get(c, PATH); }
+
+extern "C" void quasar_CGContextBeginPath(u64 c) { path.clear(cur(ctx(c, "CGContextBeginPath"))); }
+extern "C" void quasar_CGContextMoveToPoint(u64 c, f64 x, f64 y) { path.move_to(cur(ctx(c, "CGContextMoveToPoint")), ctm(c), x, y); }
+extern "C" void quasar_CGContextAddLineToPoint(u64 c, f64 x, f64 y) {
+    path.line_to(cur(ctx(c, "CGContextAddLineToPoint")), ctm(c), x, y, "CGContextAddLineToPoint");
+}
+extern "C" void quasar_CGContextAddCurveToPoint(u64 c, f64 c1x, f64 c1y, f64 c2x, f64 c2y, f64 x, f64 y) {
+    path.curve_to(cur(ctx(c, "CGContextAddCurveToPoint")), ctm(c), c1x, c1y, c2x, c2y, x, y, "CGContextAddCurveToPoint");
+}
+extern "C" void quasar_CGContextAddQuadCurveToPoint(u64 c, f64 cx, f64 cy, f64 x, f64 y) {
+    path.quad_to(cur(ctx(c, "CGContextAddQuadCurveToPoint")), ctm(c), cx, cy, x, y, "CGContextAddQuadCurveToPoint");
+}
+extern "C" void quasar_CGContextClosePath(u64 c) { path.close(cur(ctx(c, "CGContextClosePath"))); }
+extern "C" void quasar_CGContextAddRect(u64 c, geometry.Rect r) { path.add_rect(cur(ctx(c, "CGContextAddRect")), ctm(c), r); }
+extern "C" void quasar_CGContextAddRects(u64 c, u64 rects, u64 n) {
+    ctx(c, "CGContextAddRects");
+    for (u64 i = 0; i < n; i++) path.add_rect(cur(c), ctm(c), path.rect_at(rects, i));
+}
+extern "C" void quasar_CGContextAddLines(u64 c, u64 pts, u64 n) {
+    ctx(c, "CGContextAddLines");
+    for (u64 i = 0; i < n; i++) {
+        if (i == 0) {
+            path.move_to(cur(c), ctm(c), getf(pts, 0), getf(pts, 8));
+        } else {
+            path.line_to(cur(c), ctm(c), getf(pts, i * 16), getf(pts, i * 16 + 8), "");
+        }
+    }
+}
+extern "C" void quasar_CGContextAddEllipseInRect(u64 c, geometry.Rect r) { path.add_ellipse(cur(ctx(c, "CGContextAddEllipseInRect")), ctm(c), r); }
+extern "C" void quasar_CGContextAddArc(u64 c, f64 x, f64 y, f64 r, f64 start, f64 end, i32 clockwise) {
+    ctx(c, "CGContextAddArc");
+    path.add_sweep(cur(c), ctm(c), x, y, r, start, path.arc_sweep(start, end, clockwise != 0));
+}
+extern "C" void quasar_CGContextAddArcToPoint(u64 c, f64 x1, f64 y1, f64 x2, f64 y2, f64 r) {
+    path.add_arc_to_point(cur(ctx(c, "CGContextAddArcToPoint")), ctm(c), x1, y1, x2, y2, r, "CGContextAddArcToPoint");
+}
+extern "C" void quasar_CGContextAddPath(u64 c, u64 p) {
+    ctx(c, "CGContextAddPath");
+    if (path.is_path(p)) path.add_path(cur(c), ctm(c), p);
+}
+
+// The current path in user space (+1, immutable), or NULL when it is empty.
+extern "C" u64 quasar_CGContextCopyPath(u64 c) {
+    ctx(c, "CGContextCopyPath");
+    if (path.is_empty(cur(c))) return 0;
+    geometry.Affine inv = geometry.identity();
+    if (geometry.invert(ctm(c)) is some(i)) inv = i;
+    u64 p = path.copy(cur(c), inv);
+    base.set_flags(p, base.flags(p) & ~base.MUTABLE);
+    return p;
+}
+
+extern "C" u64 quasar_CGContextIsPathEmpty(u64 c) { return path.is_empty(cur(ctx(c, "CGContextIsPathEmpty"))) ? 1 : 0; }
+
+extern "C" geometry.Point quasar_CGContextGetPathCurrentPoint(u64 c) {
+    ctx(c, "CGContextGetPathCurrentPoint");
+    if (!path.has_current(cur(c))) return geometry.Point{0.0, 0.0};
+    geometry.Point q = path.current(cur(c));
+    if (geometry.invert(ctm(c)) is some(inv)) return geometry.apply(q, inv);
+    return q;
+}
+
+extern "C" geometry.Rect quasar_CGContextGetPathBoundingBox(u64 c) {
+    ctx(c, "CGContextGetPathBoundingBox");
+    if (path.is_empty(cur(c))) return geometry.null_rect();
+    geometry.Affine inv = geometry.identity();
+    if (geometry.invert(ctm(c)) is some(i)) inv = i;
+    u64 p = path.copy(cur(c), inv);
+    geometry.Rect r = path.tight_bounds(p);
+    object.release(p);
+    return r;
+}
+
+// kCGPathFill, EOFill, Stroke, FillStroke, EOFillStroke.
+extern "C" u64 quasar_CGContextPathContainsPoint(u64 c, geometry.Point q, i32 mode) {
+    ctx(c, "CGContextPathContainsPoint");
+    u64 p = cur(c);
+    if (path.is_empty(p) || mode < 0 || mode > 4) return 0;
+    geometry.Point b = geometry.apply(q, ctm(c));
+    if (mode != 2 && path.contains(p, geometry.identity(), b, mode == 1 || mode == 4)) return 1;
+    if (mode < 2) return 0;
+    u64 cr = open(c, false);
+    path.emit(p, cr);
+    bool hit = false;
+    if (stroke_setup(c, cr)) {
+        if (gsf(c, G_WIDTH) == 0.0) {
+            hit = cairo.in_stroke(cr, b.x, b.y);
+        } else {
+            hit = cairo.in_stroke(cr, q.x, q.y);
+        }
+    }
+    finish(c, cr, false);
+    return hit ? 1 : 0;
+}
+
+void draw_current(u64 c, i32 mode) {
+    u64 p = cur(c);
+    if (mode == 0 || mode == 3) fill_path(c, p, false);
+    if (mode == 1 || mode == 4) fill_path(c, p, true);
+    if (mode >= 2 && mode <= 4) stroke_path(c, p);
+    path.clear(p);
+}
+
+extern "C" void quasar_CGContextDrawPath(u64 c, i32 mode) { draw_current(ctx(c, "CGContextDrawPath"), mode); }
+extern "C" void quasar_CGContextFillPath(u64 c) { draw_current(ctx(c, "CGContextFillPath"), 0); }
+extern "C" void quasar_CGContextEOFillPath(u64 c) { draw_current(ctx(c, "CGContextEOFillPath"), 1); }
+extern "C" void quasar_CGContextStrokePath(u64 c) { draw_current(ctx(c, "CGContextStrokePath"), 2); }
+
+// ---- clipping functions ---------------------------------------------------------------------------
+
+// The current path becomes part of the clip and the context starts a new one.
+void clip_current(u64 c, bool eo) {
+    u64 p = cur(c);
+    base.store64(c + PATH, path.make());
+    clip_with(c, p, eo);
+}
+
+extern "C" void quasar_CGContextClip(u64 c) { clip_current(ctx(c, "CGContextClip"), false); }
+extern "C" void quasar_CGContextEOClip(u64 c) { clip_current(ctx(c, "CGContextEOClip"), true); }
+
+extern "C" void quasar_CGContextClipToRect(u64 c, geometry.Rect r) {
+    ctx(c, "CGContextClipToRect");
+    clip_with(c, shape(c, r, false), false);
+}
+
+extern "C" void quasar_CGContextClipToRects(u64 c, u64 rects, u64 n) {
+    ctx(c, "CGContextClipToRects");
+    u64 p = path.make();
+    for (u64 i = 0; i < n; i++) path.add_rect(p, ctm(c), path.rect_at(rects, i));
+    clip_with(c, p, false);
+}
+
+extern "C" geometry.Rect quasar_CGContextGetClipBoundingBox(u64 c) {
+    ctx(c, "CGContextGetClipBoundingBox");
+    u64 cr = open(c, false);
+    geometry.Rect r = geometry.null_rect();
+    if (user_space(c, cr)) {
+        f64[4] e = {0.0, 0.0, 0.0, 0.0};
+        unsafe { cairo.clip_extents(cr, u64(addr(&e[0]))); }
+        // cairo's user space is upside down relative to the bitmap's rows,
+        // so take the extents' corners in either order.
+        geometry.Rect raw = geometry.Rect{geometry.Point{e[0], e[1]}, geometry.Size{e[2] - e[0], e[3] - e[1]}};
+        r = geometry.standardize(raw);
+        if (r.size.width == 0.0 || r.size.height == 0.0) r = geometry.null_rect();
+    }
+    finish(c, cr, false);
+    return r;
+}
+
+// ---- gradients ------------------------------------------------------------------------------------
+
+constexpr u32 BEFORE_START = 1;   // kCGGradientDrawsBeforeStartLocation
+constexpr u32 AFTER_END = 2;      // kCGGradientDrawsAfterEndLocation
+
+// A length in user space beyond everything visible.
+f64 reach(u64 c, geometry.Point p0, geometry.Point p1) {
+    geometry.Rect dev = geometry.Rect{geometry.Point{0.0, 0.0}, geometry.Size{f64(get(c, WIDTH)), f64(get(c, HEIGHT))}};
+    geometry.Rect u = dev;
+    if (geometry.invert(ctm(c)) is some(inv)) u = geometry.apply_rect(dev, inv);
+    f64 l = 0.0;
+    unsafe { l = fabs(u.origin.x) + fabs(u.origin.y) + u.size.width + u.size.height + fabs(p0.x) + fabs(p0.y) + fabs(p1.x) + fabs(p1.y); }
+    return 2.0 * l + 1.0;
+}
+
+void draw_gradient(u64 c, u64 g, bool radial, geometry.Point p0, f64 r0, geometry.Point p1, f64 r1, u32 options) {
+    if (!color.is_gradient(g)) return;
+    if (!radial && p0.x == p1.x && p0.y == p1.y) return;
+    if (radial && (r0 < 0.0 || r1 < 0.0)) return;
+    u64 cr = prepare(c);
+    if (!user_space(c, cr)) {
+        finish(c, cr, false);
+        return;
+    }
+    u64 pat = radial ? cairo.radial(p0.x, p0.y, r0, p1.x, p1.y, r1) : cairo.linear(p0.x, p0.y, p1.x, p1.y);
+    for (u64 i = 0; i < color.stops(g); i++) {
+        cairo.add_stop(pat, color.stop_location(g, i), color.stop_channel(g, i, 0), color.stop_channel(g, i, 1),
+                       color.stop_channel(g, i, 2), color.stop_channel(g, i, 3));
+    }
+    bool before = (options & BEFORE_START) != 0;
+    bool after = (options & AFTER_END) != 0;
+    cairo.set_extend(pat, before || after ? cairo.EXTEND_PAD : cairo.EXTEND_NONE);
+    if (before != after) {
+        // Extended on one side only: clip the other side off.
+        f64 l = reach(c, p0, p1);
+        cairo.new_path(cr);
+        if (!radial) {
+            f64 dx = p1.x - p0.x;
+            f64 dy = p1.y - p0.y;
+            f64 len = 0.0;
+            unsafe { len = sqrt(dx * dx + dy * dy); }
+            f64 ux = dx / len;
+            f64 uy = dy / len;
+            geometry.Point o = before ? p1 : p0;
+            f64 s = before ? -1.0 : 1.0;   // toward the side that is drawn
+            cairo.move_to(cr, o.x - uy * l, o.y + ux * l);
+            cairo.line_to(cr, o.x + uy * l, o.y - ux * l);
+            cairo.line_to(cr, o.x + uy * l + s * ux * l, o.y - ux * l + s * uy * l);
+            cairo.line_to(cr, o.x - uy * l + s * ux * l, o.y + ux * l + s * uy * l);
+            cairo.close_path(cr);
+            cairo.clip(cr);
+        } else if (before) {
+            cairo.arc(cr, p1.x, p1.y, r1, 0.0, 6.283185307179586);
+            cairo.clip(cr);
+        } else {
+            cairo.rectangle(cr, p0.x - l, p0.y - l, 2.0 * l, 2.0 * l);
+            cairo.new_sub_path(cr);
+            cairo.arc(cr, p0.x, p0.y, r0, 0.0, 6.283185307179586);
+            cairo.set_fill_rule(cr, cairo.FILL_RULE_EVEN_ODD);
+            cairo.clip(cr);
+        }
+    }
+    cairo.set_source(cr, pat);
+    cairo.paint_with_alpha(cr, gsf(c, G_ALPHA));
+    cairo.pattern_destroy(pat);
+    finish(c, cr, true);
+}
+
+extern "C" void quasar_CGContextDrawLinearGradient(u64 c, u64 g, geometry.Point start, geometry.Point end, u32 options) {
+    draw_gradient(ctx(c, "CGContextDrawLinearGradient"), g, false, start, 0.0, end, 0.0, options);
+}
+
+extern "C" void quasar_CGContextDrawRadialGradient(u64 c, u64 g, geometry.Point start, f64 r0, geometry.Point end, f64 r1, u32 options) {
+    draw_gradient(ctx(c, "CGContextDrawRadialGradient"), g, true, start, r0, end, r1, options);
 }
 
 // ---- registered operations ------------------------------------------------------------------
 
 extern "C" void quasar_cg_context_finalize(u64 c) {
+    // Saved states not restored still own their dash and clip.
+    u64 depth = get(c, DEPTH);
+    for (u64 i = 0; i < depth; i++) {
+        u64 at = get(c, STACK) + i * GS_SIZE;
+        base.mem_free(base.load64(at + G_DASH));
+        clip_release(base.load64(at + G_CLIP));
+    }
+    base.mem_free(gsw(c, G_DASH));
+    clip_release(gsw(c, G_CLIP));
+    object.release(get(c, PATH));
     if (get(c, SURF) != 0) cairo.surface_destroy(get(c, SURF));
     if (get(c, OWNS) != 0) base.mem_free(get(c, DATA));
     base.mem_free(get(c, STACK));
@@ -516,94 +1013,177 @@ extern "C" void quasar_cg_context_finalize(u64 c) {
 }
 
 public void init() {
-    base.register(base.TYPE_COLORSPACE, "CGColorSpace", 0, 0, 0, 0);
     base.register(base.TYPE_CONTEXT, "CGContext", base.fn_addr(quasar_cg_context_finalize), 0, 0, 0);
 }
 
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
-public constexpr u32 COUNT = 36;
+public constexpr u32 COUNT = 78;
 
 public str<'static> name(u32 i) {
     switch (i) {
-        case 0: return "_CGColorSpaceCreateDeviceRGB";
-        case 1: return "_CGColorSpaceCreateDeviceGray";
-        case 2: return "_CGColorSpaceGetTypeID";
-        case 3: return "_CGColorSpaceRetain";
-        case 4: return "_CGColorSpaceRelease";
-        case 5: return "_CGColorSpaceGetModel";
-        case 6: return "_CGColorSpaceGetNumberOfComponents";
-        case 7: return "_CGBitmapContextCreate";
-        case 8: return "_CGBitmapContextGetData";
-        case 9: return "_CGBitmapContextGetWidth";
-        case 10: return "_CGBitmapContextGetHeight";
-        case 11: return "_CGBitmapContextGetBytesPerRow";
-        case 12: return "_CGBitmapContextGetBitsPerComponent";
-        case 13: return "_CGBitmapContextGetBitsPerPixel";
-        case 14: return "_CGBitmapContextGetBitmapInfo";
-        case 15: return "_CGBitmapContextGetAlphaInfo";
-        case 16: return "_CGBitmapContextGetColorSpace";
-        case 17: return "_CGContextGetTypeID";
-        case 18: return "_CGContextRetain";
-        case 19: return "_CGContextRelease";
-        case 20: return "_CGContextSetRGBFillColor";
-        case 21: return "_CGContextSetGrayFillColor";
-        case 22: return "_CGContextSetAlpha";
-        case 23: return "_CGContextSetShouldAntialias";
-        case 24: return "_CGContextSetAllowsAntialiasing";
-        case 25: return "_CGContextGetCTM";
-        case 26: return "_CGContextConcatCTM";
-        case 27: return "_CGContextTranslateCTM";
-        case 28: return "_CGContextScaleCTM";
-        case 29: return "_CGContextRotateCTM";
-        case 30: return "_CGContextSaveGState";
-        case 31: return "_CGContextRestoreGState";
-        case 32: return "_CGContextFillRect";
-        case 33: return "_CGContextFillRects";
-        case 34: return "_CGContextClearRect";
-        case 35: return "_CGContextFillEllipseInRect";
+        case 0: return "_CGBitmapContextCreate";
+        case 1: return "_CGBitmapContextGetData";
+        case 2: return "_CGBitmapContextGetWidth";
+        case 3: return "_CGBitmapContextGetHeight";
+        case 4: return "_CGBitmapContextGetBytesPerRow";
+        case 5: return "_CGBitmapContextGetBitsPerComponent";
+        case 6: return "_CGBitmapContextGetBitsPerPixel";
+        case 7: return "_CGBitmapContextGetBitmapInfo";
+        case 8: return "_CGBitmapContextGetAlphaInfo";
+        case 9: return "_CGBitmapContextGetColorSpace";
+        case 10: return "_CGContextGetTypeID";
+        case 11: return "_CGContextRetain";
+        case 12: return "_CGContextRelease";
+        case 13: return "_CGContextSetRGBFillColor";
+        case 14: return "_CGContextSetGrayFillColor";
+        case 15: return "_CGContextSetAlpha";
+        case 16: return "_CGContextSetShouldAntialias";
+        case 17: return "_CGContextSetAllowsAntialiasing";
+        case 18: return "_CGContextGetCTM";
+        case 19: return "_CGContextConcatCTM";
+        case 20: return "_CGContextTranslateCTM";
+        case 21: return "_CGContextScaleCTM";
+        case 22: return "_CGContextRotateCTM";
+        case 23: return "_CGContextSaveGState";
+        case 24: return "_CGContextRestoreGState";
+        case 25: return "_CGContextFillRect";
+        case 26: return "_CGContextFillRects";
+        case 27: return "_CGContextClearRect";
+        case 28: return "_CGContextFillEllipseInRect";
+        case 29: return "_CGContextSetRGBStrokeColor";
+        case 30: return "_CGContextSetGrayStrokeColor";
+        case 31: return "_CGContextSetCMYKFillColor";
+        case 32: return "_CGContextSetCMYKStrokeColor";
+        case 33: return "_CGContextSetFillColorWithColor";
+        case 34: return "_CGContextSetStrokeColorWithColor";
+        case 35: return "_CGContextSetFillColorSpace";
+        case 36: return "_CGContextSetStrokeColorSpace";
+        case 37: return "_CGContextSetFillColor";
+        case 38: return "_CGContextSetStrokeColor";
+        case 39: return "_CGContextSetLineWidth";
+        case 40: return "_CGContextSetLineCap";
+        case 41: return "_CGContextSetLineJoin";
+        case 42: return "_CGContextSetMiterLimit";
+        case 43: return "_CGContextSetLineDash";
+        case 44: return "_CGContextSetFlatness";
+        case 45: return "_CGContextBeginPath";
+        case 46: return "_CGContextMoveToPoint";
+        case 47: return "_CGContextAddLineToPoint";
+        case 48: return "_CGContextAddCurveToPoint";
+        case 49: return "_CGContextAddQuadCurveToPoint";
+        case 50: return "_CGContextClosePath";
+        case 51: return "_CGContextAddRect";
+        case 52: return "_CGContextAddRects";
+        case 53: return "_CGContextAddLines";
+        case 54: return "_CGContextAddEllipseInRect";
+        case 55: return "_CGContextAddArc";
+        case 56: return "_CGContextAddArcToPoint";
+        case 57: return "_CGContextAddPath";
+        case 58: return "_CGContextCopyPath";
+        case 59: return "_CGContextIsPathEmpty";
+        case 60: return "_CGContextGetPathCurrentPoint";
+        case 61: return "_CGContextGetPathBoundingBox";
+        case 62: return "_CGContextPathContainsPoint";
+        case 63: return "_CGContextDrawPath";
+        case 64: return "_CGContextFillPath";
+        case 65: return "_CGContextEOFillPath";
+        case 66: return "_CGContextStrokePath";
+        case 67: return "_CGContextStrokeRect";
+        case 68: return "_CGContextStrokeRectWithWidth";
+        case 69: return "_CGContextStrokeEllipseInRect";
+        case 70: return "_CGContextStrokeLineSegments";
+        case 71: return "_CGContextClip";
+        case 72: return "_CGContextEOClip";
+        case 73: return "_CGContextClipToRect";
+        case 74: return "_CGContextClipToRects";
+        case 75: return "_CGContextGetClipBoundingBox";
+        case 76: return "_CGContextDrawLinearGradient";
+        case 77: return "_CGContextDrawRadialGradient";
         default: return "";
     }
 }
 
 public u64 address(u32 i) {
     switch (i) {
-        case 0: return base.fn_addr(quasar_CGColorSpaceCreateDeviceRGB);
-        case 1: return base.fn_addr(quasar_CGColorSpaceCreateDeviceGray);
-        case 2: return base.fn_addr(quasar_CGColorSpaceGetTypeID);
-        case 3: return base.fn_addr(quasar_CGColorSpaceRetain);
-        case 4: return base.fn_addr(quasar_CGColorSpaceRelease);
-        case 5: return base.fn_addr(quasar_CGColorSpaceGetModel);
-        case 6: return base.fn_addr(quasar_CGColorSpaceGetNumberOfComponents);
-        case 7: return base.fn_addr(quasar_CGBitmapContextCreate);
-        case 8: return base.fn_addr(quasar_CGBitmapContextGetData);
-        case 9: return base.fn_addr(quasar_CGBitmapContextGetWidth);
-        case 10: return base.fn_addr(quasar_CGBitmapContextGetHeight);
-        case 11: return base.fn_addr(quasar_CGBitmapContextGetBytesPerRow);
-        case 12: return base.fn_addr(quasar_CGBitmapContextGetBitsPerComponent);
-        case 13: return base.fn_addr(quasar_CGBitmapContextGetBitsPerPixel);
-        case 14: return base.fn_addr(quasar_CGBitmapContextGetBitmapInfo);
-        case 15: return base.fn_addr(quasar_CGBitmapContextGetAlphaInfo);
-        case 16: return base.fn_addr(quasar_CGBitmapContextGetColorSpace);
-        case 17: return base.fn_addr(quasar_CGContextGetTypeID);
-        case 18: return base.fn_addr(quasar_CGContextRetain);
-        case 19: return base.fn_addr(quasar_CGContextRelease);
-        case 20: return base.fn_addr(quasar_CGContextSetRGBFillColor);
-        case 21: return base.fn_addr(quasar_CGContextSetGrayFillColor);
-        case 22: return base.fn_addr(quasar_CGContextSetAlpha);
-        case 23: return base.fn_addr(quasar_CGContextSetShouldAntialias);
-        case 24: return base.fn_addr(quasar_CGContextSetAllowsAntialiasing);
-        case 25: return base.fn_addr(quasar_CGContextGetCTM);
-        case 26: return base.fn_addr(quasar_CGContextConcatCTM);
-        case 27: return base.fn_addr(quasar_CGContextTranslateCTM);
-        case 28: return base.fn_addr(quasar_CGContextScaleCTM);
-        case 29: return base.fn_addr(quasar_CGContextRotateCTM);
-        case 30: return base.fn_addr(quasar_CGContextSaveGState);
-        case 31: return base.fn_addr(quasar_CGContextRestoreGState);
-        case 32: return base.fn_addr(quasar_CGContextFillRect);
-        case 33: return base.fn_addr(quasar_CGContextFillRects);
-        case 34: return base.fn_addr(quasar_CGContextClearRect);
-        case 35: return base.fn_addr(quasar_CGContextFillEllipseInRect);
+        case 0: return base.fn_addr(quasar_CGBitmapContextCreate);
+        case 1: return base.fn_addr(quasar_CGBitmapContextGetData);
+        case 2: return base.fn_addr(quasar_CGBitmapContextGetWidth);
+        case 3: return base.fn_addr(quasar_CGBitmapContextGetHeight);
+        case 4: return base.fn_addr(quasar_CGBitmapContextGetBytesPerRow);
+        case 5: return base.fn_addr(quasar_CGBitmapContextGetBitsPerComponent);
+        case 6: return base.fn_addr(quasar_CGBitmapContextGetBitsPerPixel);
+        case 7: return base.fn_addr(quasar_CGBitmapContextGetBitmapInfo);
+        case 8: return base.fn_addr(quasar_CGBitmapContextGetAlphaInfo);
+        case 9: return base.fn_addr(quasar_CGBitmapContextGetColorSpace);
+        case 10: return base.fn_addr(quasar_CGContextGetTypeID);
+        case 11: return base.fn_addr(quasar_CGContextRetain);
+        case 12: return base.fn_addr(quasar_CGContextRelease);
+        case 13: return base.fn_addr(quasar_CGContextSetRGBFillColor);
+        case 14: return base.fn_addr(quasar_CGContextSetGrayFillColor);
+        case 15: return base.fn_addr(quasar_CGContextSetAlpha);
+        case 16: return base.fn_addr(quasar_CGContextSetShouldAntialias);
+        case 17: return base.fn_addr(quasar_CGContextSetAllowsAntialiasing);
+        case 18: return base.fn_addr(quasar_CGContextGetCTM);
+        case 19: return base.fn_addr(quasar_CGContextConcatCTM);
+        case 20: return base.fn_addr(quasar_CGContextTranslateCTM);
+        case 21: return base.fn_addr(quasar_CGContextScaleCTM);
+        case 22: return base.fn_addr(quasar_CGContextRotateCTM);
+        case 23: return base.fn_addr(quasar_CGContextSaveGState);
+        case 24: return base.fn_addr(quasar_CGContextRestoreGState);
+        case 25: return base.fn_addr(quasar_CGContextFillRect);
+        case 26: return base.fn_addr(quasar_CGContextFillRects);
+        case 27: return base.fn_addr(quasar_CGContextClearRect);
+        case 28: return base.fn_addr(quasar_CGContextFillEllipseInRect);
+        case 29: return base.fn_addr(quasar_CGContextSetRGBStrokeColor);
+        case 30: return base.fn_addr(quasar_CGContextSetGrayStrokeColor);
+        case 31: return base.fn_addr(quasar_CGContextSetCMYKFillColor);
+        case 32: return base.fn_addr(quasar_CGContextSetCMYKStrokeColor);
+        case 33: return base.fn_addr(quasar_CGContextSetFillColorWithColor);
+        case 34: return base.fn_addr(quasar_CGContextSetStrokeColorWithColor);
+        case 35: return base.fn_addr(quasar_CGContextSetFillColorSpace);
+        case 36: return base.fn_addr(quasar_CGContextSetStrokeColorSpace);
+        case 37: return base.fn_addr(quasar_CGContextSetFillColor);
+        case 38: return base.fn_addr(quasar_CGContextSetStrokeColor);
+        case 39: return base.fn_addr(quasar_CGContextSetLineWidth);
+        case 40: return base.fn_addr(quasar_CGContextSetLineCap);
+        case 41: return base.fn_addr(quasar_CGContextSetLineJoin);
+        case 42: return base.fn_addr(quasar_CGContextSetMiterLimit);
+        case 43: return base.fn_addr(quasar_CGContextSetLineDash);
+        case 44: return base.fn_addr(quasar_CGContextSetFlatness);
+        case 45: return base.fn_addr(quasar_CGContextBeginPath);
+        case 46: return base.fn_addr(quasar_CGContextMoveToPoint);
+        case 47: return base.fn_addr(quasar_CGContextAddLineToPoint);
+        case 48: return base.fn_addr(quasar_CGContextAddCurveToPoint);
+        case 49: return base.fn_addr(quasar_CGContextAddQuadCurveToPoint);
+        case 50: return base.fn_addr(quasar_CGContextClosePath);
+        case 51: return base.fn_addr(quasar_CGContextAddRect);
+        case 52: return base.fn_addr(quasar_CGContextAddRects);
+        case 53: return base.fn_addr(quasar_CGContextAddLines);
+        case 54: return base.fn_addr(quasar_CGContextAddEllipseInRect);
+        case 55: return base.fn_addr(quasar_CGContextAddArc);
+        case 56: return base.fn_addr(quasar_CGContextAddArcToPoint);
+        case 57: return base.fn_addr(quasar_CGContextAddPath);
+        case 58: return base.fn_addr(quasar_CGContextCopyPath);
+        case 59: return base.fn_addr(quasar_CGContextIsPathEmpty);
+        case 60: return base.fn_addr(quasar_CGContextGetPathCurrentPoint);
+        case 61: return base.fn_addr(quasar_CGContextGetPathBoundingBox);
+        case 62: return base.fn_addr(quasar_CGContextPathContainsPoint);
+        case 63: return base.fn_addr(quasar_CGContextDrawPath);
+        case 64: return base.fn_addr(quasar_CGContextFillPath);
+        case 65: return base.fn_addr(quasar_CGContextEOFillPath);
+        case 66: return base.fn_addr(quasar_CGContextStrokePath);
+        case 67: return base.fn_addr(quasar_CGContextStrokeRect);
+        case 68: return base.fn_addr(quasar_CGContextStrokeRectWithWidth);
+        case 69: return base.fn_addr(quasar_CGContextStrokeEllipseInRect);
+        case 70: return base.fn_addr(quasar_CGContextStrokeLineSegments);
+        case 71: return base.fn_addr(quasar_CGContextClip);
+        case 72: return base.fn_addr(quasar_CGContextEOClip);
+        case 73: return base.fn_addr(quasar_CGContextClipToRect);
+        case 74: return base.fn_addr(quasar_CGContextClipToRects);
+        case 75: return base.fn_addr(quasar_CGContextGetClipBoundingBox);
+        case 76: return base.fn_addr(quasar_CGContextDrawLinearGradient);
+        case 77: return base.fn_addr(quasar_CGContextDrawRadialGradient);
         default: return 0;
     }
 }

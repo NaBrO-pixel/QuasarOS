@@ -1,0 +1,169 @@
+-- paths
+new: empty 1, type 1
+rect: M(0,0) L(4,0) L(4,3) L(0,3) Z
+is rect 1: {0.000, 0.000, 4.000, 3.000}
+with a move after it, is rect 0
+ellipse, translated: M(14,21) C(14,21.5523)(13.1046,22)(12,22) C(10.8954,22)(10,21.5523)(10,21) C(10,20.4477)(10.8954,20)(12,20) C(13.1046,20)(14,20.4477)(14,21) Z
+ellipse bounding box (control points): {10.000, 20.000, 4.000, 2.000}
+ellipse path bounding box: {10.000, 20.000, 4.000, 2.000}
+contains centre 1, corner 0
+contains with a transform: 1
+curve with control points: {0.000, 0.000, 4.000, 4.000}
+curve itself: {0.000, 0.000, 4.000, 3.000}
+with a quadratic curve: {0.000, -2.000, 8.000, 5.000}
+current point (8, 0)
+after closing (0, 0)
+quarter arc: 2 elements, ends at (0.000, 10.000)
+the other way: 4 elements, ends at (-0.000, 10.000)
+its bounding box: {-10.000, -10.000, 20.000, 20.000}
+full circle: 5 elements
+more than a turn: 5 elements
+relative arc after a move: 3 elements, ends at (0.000, 2.000)
+arc to point: 3 elements, ends at (10.000, 2.000)
+collinear: a line to (10.000, 20.000)
+rounded rect: 10 elements, box: {0.000, 0.000, 10.000, 6.000}
+corner point inside 0, just inside the rounding 1
+quasar: warn: CGPathCreateWithRoundedRect: the corners do not fit in the rectangle
+corners too large: NULL 1
+nested squares: winding 1, even-odd 0, outside 0
+copy equal 1, same object 0
+quasar: warn: CGPathMoveToPoint: the path is not mutable
+an immutable copy is not changed: 10 elements
+moved copy: {10.000, 20.000, 10.000, 10.000}
+moved copy equal 0
+with itself added, moved: 20 elements, box: {0.000, 0.000, 20.000, 30.000}
+quasar: warn: CGPathAddLineToPoint: no current point.
+line with no current point: 0 elements
+lines and rects: M(0,0) L(2,0) L(2,2) M(0,0) L(1,0) L(1,1) L(0,1) Z M(5,5) L(6,5) L(6,6) L(5,6) Z
+-- the context's path
+empty at first 1
+current point in the new user space: (3, 0)
+copied in user space: M(-1,0) L(3,0) L(3,3) Z
+bounding box: {-1.000, 0.000, 4.000, 3.000}
+contains (2, 1) 1, (0, 3) 0
+on its stroke (-1, -1) 1, (1, 1) 1
+filled triangle, path empty after 1:
+  00000000
+  00000000
+  00000000
+  00000f00
+  0000ff00
+  000fff00
+  00000000
+  00000000
+copy of an empty path is NULL: 1
+empty path's box is null: {inf, inf, 0.000, 0.000}
+-- strokes
+rectangle outline, width 1 on pixel centres:
+  000000000000
+  0ffffffffff0
+  0f00000000f0
+  0f00000000f0
+  0ffffffffff0
+  000000000000
+butt caps, width 2:
+  000000000000
+  00ffffffff00
+  00ffffffff00
+  000000000000
+square caps reach one more pixel each way:
+  000000000000
+  0ffffffffff0
+  0ffffffffff0
+  000000000000
+dashed 2 on, 1 off:
+  000000000000
+  ff0ff0ff0ff0
+  ff0ff0ff0ff0
+  000000000000
+phase 1:
+  000000000000
+  f0ff0ff0ff0f
+  f0ff0ff0ff0f
+  000000000000
+quasar: warn: CGContextSetLineDash: a negative length
+quasar: warn: CGContextSetLineDash: all lengths are zero
+solid again, a vertical line 1 wide scaled 2 across:
+  00000ff00000
+  00000ff00000
+  00000ff00000
+  00000ff00000
+width 0: one device pixel
+  00000000
+  00000000
+  ffffffff
+  00000000
+a negative width is ignored (still 0); two segments:
+  80000008
+  80000008
+  8ffffff8
+  80000008
+corner tip covered: mitred 1, over the miter limit 0
+round join tip covered 0
+stroked circle: centre 0, edge 255
+rect with width 2: border 255 255, then width is 1 again: rows 0 1 0
+-- fill rules
+winding: hole filled 1
+even-odd:
+  0000000000
+  0ffffffff0
+  0ffffffff0
+  0ff0000ff0
+  0ff0000ff0
+  0ff0000ff0
+  0ff0000ff0
+  0ffffffff0
+  0ffffffff0
+  0000000000
+fill then stroke: inside 255, stroke over the fill 128, stroke outside 128, beyond 0, empty after 1
+-- clipping
+no clip: the whole bitmap: {0.000, 0.000, 10.000, 6.000}
+clipped: {2.000, 1.000, 4.000, 3.000}
+in a moved user space: {1.000, 0.000, 4.000, 3.000}
+intersected: {2.000, 0.000, 3.000, 3.000}
+filled through the clip:
+  0000000000
+  0000000000
+  000fff0000
+  000fff0000
+  000fff0000
+  0000000000
+restored: {0.000, 0.000, 10.000, 6.000}
+clipping empties the path: 1
+even-odd clip, an ellipse with a hole:
+  0088888800
+  0888888880
+  8880000888
+  8880000888
+  0888888880
+  0088888800
+two rectangles: left 255, middle 0, right 255
+nothing left: {inf, inf, 0.000, 0.000}
+-- colours
+colour: 4 components 0.25 0.5 1.5 0.75, alpha 0.75, rgb space 1
+copy equal 1, with other alpha equal 0 (alpha 0.5), CFEqual 1
+generic gray: 2 components, model 0
+constant white 1/1, clear alpha 0, same object twice 1, unknown name NULL 1
+cmyk: 5 components, model 2
+sRGB by name: model 1, name kept 1, gray by name 0, unknown NULL 1
+device RGB has no name: 1; CMYK has 4 components
+quasar: warn: CGBitmapContextCreate: unsupported parameter combination: no supported colour space (docs/FRAMEWORKS.md §6)
+a CMYK bitmap context is refused: 1
+pixels: colour (clamped) 48 96 191 191, cmyk red 255 0 0, a new space's black 0 0 0 255, gray components 128 128 128
+-- gradients
+type 1
+linear, not extended: 0 0 21 64 106 149 191 234 0 0
+extended both ways: 0 0 21 64 106 149 191 234 255 255
+after the end only (gray 128 underneath): 128 128 21 64 106 149 191 234 255 255
+before the start only: 0 0 21 64 106 149 191 234 128 128
+radial: centre 0, half way 128, three quarters 191, outside 0, symmetric 1
+extended after the end: corner 255
+clipped, half alpha: 7 19 32 45 58 0 0 0 0 0
+from CGColors, BGRA: 0 0 255 255 | 128 0 128 255 | 255 0 0 255
+quasar: warn: CGGradientCreateWithColors: element 0 is not a CGColor
+a non-colour in the array gives NULL: 1
+no stops gives NULL: 1
+-- antialiasing and alpha
+width 1 between two rows: 128 128 0
+on a row's centre at half alpha: 0 128 0
+stroke in an RGBA bitmap: 0 255 0 255, the program's pixel kept: 10 20 30 255

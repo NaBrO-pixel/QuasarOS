@@ -60,8 +60,8 @@ public constexpr u64 TYPE_BOOLEAN = 21;
 public constexpr u64 TYPE_NUMBER = 22;
 public constexpr u64 TYPE_COLORSPACE = 40;
 public constexpr u64 TYPE_CONTEXT = 41;
-public constexpr u64 MAX_TYPES = 48;
-constexpr usize NTYPES = 48;
+public constexpr u64 MAX_TYPES = 64;
+constexpr usize NTYPES = 64;
 
 // One class slot per type: an object's isa is the address of its type's
 // slot. A slot is the size of an Objective-C class (5 words), so the

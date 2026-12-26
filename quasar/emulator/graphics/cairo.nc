@@ -28,7 +28,7 @@ extern "C" {
 }
 
 // The functions used, by index.
-constexpr u32 NFN = 47;
+constexpr u32 NFN = 56;
 
 str<'static> fn_name(u32 i) {
     switch (i) {
@@ -79,6 +79,15 @@ str<'static> fn_name(u32 i) {
         case 44: return "cairo_mask";
         case 45: return "cairo_pattern_destroy";
         case 46: return "cairo_set_source_surface";
+        case 47: return "cairo_pattern_create_linear";
+        case 48: return "cairo_pattern_create_radial";
+        case 49: return "cairo_pattern_add_color_stop_rgba";
+        case 50: return "cairo_pattern_set_extend";
+        case 51: return "cairo_in_fill";
+        case 52: return "cairo_in_stroke";
+        case 53: return "cairo_clip_extents";
+        case 54: return "cairo_pattern_status";
+        case 55: return "cairo_get_matrix";
         default: return "";
     }
 }
@@ -255,3 +264,22 @@ public void pattern_destroy(u64 p) { u64 r = c0(45, p); }
 public void set_source_surface(u64 cr, u64 s, f64 x, f64 y) {
     u64 r = call(fnat(46), cr, s, 0, 0, 0, 0, x, y, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 }
+
+public constexpr u64 EXTEND_NONE = 0;
+public constexpr u64 EXTEND_PAD = 3;
+
+public u64 linear(f64 x0, f64 y0, f64 x1, f64 y1) {
+    return call(fnat(47), 0, 0, 0, 0, 0, 0, x0, y0, x1, y1, 0.0, 0.0, 0.0, 0.0);
+}
+public u64 radial(f64 x0, f64 y0, f64 r0, f64 x1, f64 y1, f64 r1) {
+    return call(fnat(48), 0, 0, 0, 0, 0, 0, x0, y0, r0, x1, y1, r1, 0.0, 0.0);
+}
+public void add_stop(u64 pat, f64 offset, f64 r, f64 g, f64 b, f64 a) {
+    u64 x = call(fnat(49), pat, 0, 0, 0, 0, 0, offset, r, g, b, a, 0.0, 0.0, 0.0);
+}
+public void set_extend(u64 pat, u64 e) { u64 r = c1(50, pat, e); }
+public bool in_fill(u64 cr, f64 x, f64 y) { return (call(fnat(51), cr, 0, 0, 0, 0, 0, x, y, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0) & 0xffffffff) != 0; }
+public bool in_stroke(u64 cr, f64 x, f64 y) { return (call(fnat(52), cr, 0, 0, 0, 0, 0, x, y, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0) & 0xffffffff) != 0; }
+// out: four doubles, x1 y1 x2 y2 in user space.
+public void clip_extents(u64 cr, u64 out) { u64 r = call(fnat(53), cr, out, out + 8, out + 16, out + 24, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0); }
+public u64 pattern_status(u64 p) { return c0(54, p) & 0xffffffff; }

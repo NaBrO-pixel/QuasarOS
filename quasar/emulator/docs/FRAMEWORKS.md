@@ -310,32 +310,80 @@ and `CGPointEqualToPoint`'s relatives that are header inlines on macOS
 are inlines in Quasar's headers too. Touching rectangles do not intersect:
 their intersection is `CGRectNull`.
 
-**Bitmap contexts** (36 symbols): software rendering into
-caller-provided or Quasar-allocated memory.
+**Drawing** is cairo's (docs/APPKIT.md AD-2): `quasar` opens
+libcairo.so.2 with `dlopen` when the first bitmap context is made
+(`QUASAR_CAIRO_LIBRARY` names another file). Without it
+`CGBitmapContextCreate` returns NULL with a warning naming the package,
+and `quasar doctor` warns; the rest of CoreGraphics works.
 
-- Colour spaces: device RGB and device gray.
+**Colour spaces and colours** (46 symbols): device RGB, gray and CMYK
+spaces, and spaces by name (`kCGColorSpaceSRGB`, `GenericRGB`,
+`GenericRGBLinear`, `LinearSRGB`, `ExtendedSRGB`, `DisplayP3`,
+`GenericGray`, `GenericGrayGamma2_2`, `LinearGray`, `GenericCMYK`; other
+names give NULL). There is no colour management: every RGB space is
+drawn as device RGB, every gray space as device gray, and CMYK is
+converted as r = (1 − c)(1 − k). `CGColor`: created from a space and
+components or the generic constructors, copied (with another alpha),
+compared (`CGColorEqualToColor`, `CFEqual`), and the constant colours
+`kCGColorWhite`, `kCGColorBlack` and `kCGColorClear`. Components are kept
+as given and clamped when drawn. `CGGradient` from components or a
+`CFArray` of `CGColor`s, with locations or evenly spread.
+
+**Paths** (33 symbols): `CGPath` and `CGMutablePath`: moves, lines,
+quadratic and cubic curves, closing, rectangles, ellipses, arcs
+(`AddArc`, `AddRelativeArc`, `AddArcToPoint`), rounded rectangles, other
+paths, each through an optional transform; copies (transformed,
+mutable), equality, `IsEmpty`, `IsRect`, the current point, both bounding
+boxes (with control points, and the curves' own extent),
+`ContainsPoint` (winding or even-odd) and `CGPathApply`. Shapes are
+stored as the elements `CGPathApply` reports: a rectangle as a move,
+three lines and a close; ellipses and arcs as cubic curves of at most a
+quarter turn. A line or curve without a current point is refused with a
+warning ("no current point"), as on macOS; changing an immutable path is
+refused with a warning; rounded-rectangle corners that do not fit give
+NULL (macOS stops the program). `CGPathCreateCopyByStrokingPath` and
+`CGPathCreateCopyByDashingPath` are not provided.
+
+**Bitmap contexts** (78 symbols): drawing into caller-provided or
+Quasar-allocated memory.
+
 - Pixel formats: 8 bits per component only.
   - RGB: 32 bits per pixel; alpha premultiplied first or last, or skip
     first or last; default or 32-bit big- or little-endian byte order.
   - Gray: 8 bits per pixel, no alpha.
 
-  Other combinations print a warning and `CGBitmapContextCreate` returns
-  NULL, which is documented behaviour for unsupported parameters.
-- Drawing: `CGContextFillRect`, `CGContextFillRects`,
-  `CGContextClearRect` and `CGContextFillEllipseInRect`. Fill colour is
-  set with `CGContextSetRGBFillColor` or `CGContextSetGrayFillColor`;
-  global alpha with `CGContextSetAlpha`. Blending is source-over on
-  premultiplied pixels.
-- The current transformation matrix (translate, scale, rotate, concat,
-  get) applies to all drawing. The graphics state stack is supported
-  (`CGContextSaveGState` and `CGContextRestoreGState`).
-- Coverage is by pixel centre: a pixel is painted when its centre is
-  inside the transformed shape. There is no antialiasing. The antialias
-  setters are accepted and have no effect.
-- Not available: paths, strokes, lines, gradients, images
-  (`CGImage`), text, clipping, patterns, shadows, blend modes other
-  than normal, PDF contexts, displays and windows (`CGDisplay`,
-  `CGWindow`, `CGEvent`).
+  Other combinations (CMYK among them) print a warning and
+  `CGBitmapContextCreate` returns NULL, which is documented behaviour
+  for unsupported parameters. Premultiplied or skipped alpha first in
+  32-bit little-endian order is cairo's own layout and is drawn in
+  place; the others are drawn through a copy around each call.
+- The graphics state, saved and restored whole: the CTM, fill and stroke
+  colours (RGB, gray, CMYK, `CGColor`, or components in the current
+  colour space), the global alpha, antialiasing (on by default), line
+  width, cap, join, miter limit, dash, flatness and the clip.
+- The current path (`CGContextMoveToPoint` ... `CGContextAddPath`): points
+  go through the CTM as they are added; `CopyPath`, the current point
+  and the bounding box are given in the user space of the moment;
+  `PathContainsPoint` for every drawing mode. Filling, stroking,
+  `DrawPath` and clipping empty it.
+- Filling (winding and even-odd), stroking (`StrokePath`, `StrokeRect`,
+  `StrokeRectWithWidth`, `StrokeEllipseInRect`, `StrokeLineSegments`),
+  `FillRect(s)`, `FillEllipseInRect`, `ClearRect`. A line width of 0
+  draws one device pixel; negative widths are ignored; negative or
+  all-zero dash lengths are refused with a warning.
+- Clipping to the current path (winding or even-odd), to rectangles;
+  `GetClipBoundingBox`.
+- Linear and radial gradients, within the clip, with the global alpha,
+  extended before the start and after the end as asked. A radial
+  gradient extended on one side only is exact when one circle contains
+  the other.
+- Differences from macOS: antialiased edges are cairo's coverage; with
+  antialiasing off a pixel is covered when its centre is inside;
+  partly transparent colours may differ by one 8-bit step (pixman
+  reduces the colour to 8 bits first).
+- Not available yet: images (`CGImage`, A2c), blend modes, shadows and
+  transparency layers (A2d), text (A3), patterns, PDF contexts,
+  `CGLayer`, displays and windows (`CGDisplay`, `CGWindow`, `CGEvent`).
 
 ## 7. AppKit
 

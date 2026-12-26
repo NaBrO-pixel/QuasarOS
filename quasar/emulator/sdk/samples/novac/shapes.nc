@@ -35,6 +35,11 @@ extern "C" i32 main() {
         coregraphics.CGRect r = coregraphics.CGRectIntersection(coregraphics.CGRectMake(0.0, 0.0, 10.0, 10.0),
                                                                 coregraphics.CGRectMake(5.0, 5.0, 10.0, 10.0));
         libsystem.printf(c"intersection %.0f %.0f %.0f %.0f\n", r.origin.x, r.origin.y, r.size.width, r.size.height);
+        coregraphics.CGPathRef e = coregraphics.CGPathCreateWithEllipseInRect(coregraphics.CGRectMake(0.0, 0.0, 4.0, 2.0), null);
+        libsystem.printf(c"ellipse path contains its centre %d, a corner %d\n",
+                         i32(coregraphics.CGPathContainsPoint(e, null, coregraphics.CGPointMake(2.0, 1.0), 0)),
+                         i32(coregraphics.CGPathContainsPoint(e, null, coregraphics.CGPointMake(0.1, 0.1), 0)));
+        coregraphics.CGPathRelease(e);
         coregraphics.CGContextRelease(c);
         coregraphics.CGColorSpaceRelease(gray);
     }

@@ -132,7 +132,7 @@ sed 's/^_//' sym-*.txt | sort -u >provided.txt
 HEADERS="CoreFoundation/CoreFoundation.h CoreFoundation/CFBase.h CoreFoundation/CFString.h CoreFoundation/CFArray.h
 CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h CoreFoundation/CFDate.h
 Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
-CoreGraphics/CGContext.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
+CoreGraphics/CGContext.h CoreGraphics/CGColorSpace.h CoreGraphics/CGColor.h CoreGraphics/CGPath.h CoreGraphics/CGGradient.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
 objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/objc-exception.h objc/NSObject.h Block.h dispatch/dispatch.h"
 n=0
 for h in $HEADERS; do

@@ -1,8 +1,9 @@
 // quasar.coregraphics: NovaC bindings for Quasar's CoreGraphics subset
-// (docs/FRAMEWORKS.md §6): geometry, affine transforms and bitmap
-// contexts. The structs have C layout and pass by value as in C. It does
-// not import quasar.corefoundation, so a program can link CoreGraphics
-// alone.
+// (docs/FRAMEWORKS.md §6): geometry, affine transforms, colour spaces,
+// colours, gradients, paths and bitmap contexts. The structs have C layout
+// and pass by value as in C. It does not import quasar.corefoundation, so
+// a program can link CoreGraphics alone: CFStringRef and CFArrayRef
+// arguments are c_void* here (corefoundation.ref, or ptr_cast, converts).
 @mode(controlled) module quasar.coregraphics;
 
 public typedef u8 Boolean;      // CoreFoundation's Boolean
@@ -32,9 +33,41 @@ public constexpr CGRectEdge CGRectMaxYEdge = 3;
 
 public struct CGColorSpace;
 public struct CGContext;
+public struct CGColor;
+public struct CGGradient;
+public struct CGPath;
 public typedef CGColorSpace* CGColorSpaceRef;
 public typedef CGContext* CGContextRef;
+public typedef CGColor* CGColorRef;
+public typedef CGGradient* CGGradientRef;
+public typedef CGPath* CGMutablePathRef;
+public typedef CGPath* CGPathRef;
 public typedef i32 CGColorSpaceModel;
+public constexpr CGColorSpaceModel kCGColorSpaceModelCMYK = 2;
+public typedef i32 CGLineCap;
+public constexpr CGLineCap kCGLineCapButt = 0;
+public constexpr CGLineCap kCGLineCapRound = 1;
+public constexpr CGLineCap kCGLineCapSquare = 2;
+public typedef i32 CGLineJoin;
+public constexpr CGLineJoin kCGLineJoinMiter = 0;
+public constexpr CGLineJoin kCGLineJoinRound = 1;
+public constexpr CGLineJoin kCGLineJoinBevel = 2;
+public typedef i32 CGPathDrawingMode;
+public constexpr CGPathDrawingMode kCGPathFill = 0;
+public constexpr CGPathDrawingMode kCGPathEOFill = 1;
+public constexpr CGPathDrawingMode kCGPathStroke = 2;
+public constexpr CGPathDrawingMode kCGPathFillStroke = 3;
+public constexpr CGPathDrawingMode kCGPathEOFillStroke = 4;
+public typedef u32 CGGradientDrawingOptions;
+public constexpr CGGradientDrawingOptions kCGGradientDrawsBeforeStartLocation = 1;
+public constexpr CGGradientDrawingOptions kCGGradientDrawsAfterEndLocation = 2;
+public typedef i32 CGPathElementType;
+public constexpr CGPathElementType kCGPathElementMoveToPoint = 0;
+public constexpr CGPathElementType kCGPathElementAddLineToPoint = 1;
+public constexpr CGPathElementType kCGPathElementAddQuadCurveToPoint = 2;
+public constexpr CGPathElementType kCGPathElementAddCurveToPoint = 3;
+public constexpr CGPathElementType kCGPathElementCloseSubpath = 4;
+@repr(C) public struct CGPathElement { public CGPathElementType type; public CGPoint* points; }
 public typedef u32 CGBitmapInfo;
 public typedef u32 CGImageAlphaInfo;
 public constexpr CGColorSpaceModel kCGColorSpaceModelMonochrome = 0;
@@ -134,4 +167,137 @@ extern "C" {
     public void CGContextFillRects(CGContextRef c, const CGRect* rects, usize count);
     public void CGContextClearRect(CGContextRef c, CGRect r);
     public void CGContextFillEllipseInRect(CGContextRef c, CGRect r);
+
+    public static c_void* kCGColorSpaceSRGB;
+    public static c_void* kCGColorSpaceGenericRGB;
+    public static c_void* kCGColorSpaceGenericRGBLinear;
+    public static c_void* kCGColorSpaceLinearSRGB;
+    public static c_void* kCGColorSpaceExtendedSRGB;
+    public static c_void* kCGColorSpaceDisplayP3;
+    public static c_void* kCGColorSpaceGenericGray;
+    public static c_void* kCGColorSpaceGenericGrayGamma2_2;
+    public static c_void* kCGColorSpaceLinearGray;
+    public static c_void* kCGColorSpaceGenericCMYK;
+    public static c_void* kCGColorWhite;
+    public static c_void* kCGColorBlack;
+    public static c_void* kCGColorClear;
+    public CGColorSpaceRef CGColorSpaceCreateDeviceCMYK();
+    public CGColorSpaceRef CGColorSpaceCreateWithName(c_void* name);
+    public c_void* CGColorSpaceGetName(CGColorSpaceRef space);
+    public c_void* CGColorSpaceCopyName(CGColorSpaceRef space);
+
+    public CFTypeID CGColorGetTypeID();
+    public CGColorRef CGColorCreate(CGColorSpaceRef space, const CGFloat* components);
+    public CGColorRef CGColorCreateGenericRGB(CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+    public CGColorRef CGColorCreateSRGB(CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+    public CGColorRef CGColorCreateGenericGray(CGFloat gray, CGFloat a);
+    public CGColorRef CGColorCreateGenericGrayGamma2_2(CGFloat gray, CGFloat a);
+    public CGColorRef CGColorCreateGenericCMYK(CGFloat c, CGFloat m, CGFloat y, CGFloat k, CGFloat a);
+    public CGColorRef CGColorCreateCopy(CGColorRef color);
+    public CGColorRef CGColorCreateCopyWithAlpha(CGColorRef color, CGFloat a);
+    public CGColorRef CGColorRetain(CGColorRef color);
+    public void CGColorRelease(CGColorRef color);
+    public Boolean CGColorEqualToColor(CGColorRef a, CGColorRef b);
+    public usize CGColorGetNumberOfComponents(CGColorRef color);
+    public const CGFloat* CGColorGetComponents(CGColorRef color);
+    public CGFloat CGColorGetAlpha(CGColorRef color);
+    public CGColorSpaceRef CGColorGetColorSpace(CGColorRef color);
+    public CGColorRef CGColorGetConstantColor(c_void* name);
+
+    public CFTypeID CGGradientGetTypeID();
+    public CGGradientRef CGGradientCreateWithColorComponents(CGColorSpaceRef space, const CGFloat* components,
+                                                             const CGFloat* locations, usize count);
+    public CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef space, c_void* colors, const CGFloat* locations);
+    public CGGradientRef CGGradientRetain(CGGradientRef g);
+    public void CGGradientRelease(CGGradientRef g);
+
+    public CFTypeID CGPathGetTypeID();
+    public CGMutablePathRef CGPathCreateMutable();
+    public CGPathRef CGPathCreateCopy(CGPathRef p);
+    public CGMutablePathRef CGPathCreateMutableCopy(CGPathRef p);
+    public CGPathRef CGPathCreateCopyByTransformingPath(CGPathRef p, const CGAffineTransform* t);
+    public CGMutablePathRef CGPathCreateMutableCopyByTransformingPath(CGPathRef p, const CGAffineTransform* t);
+    public CGPathRef CGPathCreateWithRect(CGRect r, const CGAffineTransform* t);
+    public CGPathRef CGPathCreateWithEllipseInRect(CGRect r, const CGAffineTransform* t);
+    public CGPathRef CGPathCreateWithRoundedRect(CGRect r, CGFloat cw, CGFloat ch, const CGAffineTransform* t);
+    public CGPathRef CGPathRetain(CGPathRef p);
+    public void CGPathRelease(CGPathRef p);
+    public Boolean CGPathEqualToPath(CGPathRef a, CGPathRef b);
+    public void CGPathMoveToPoint(CGMutablePathRef p, const CGAffineTransform* m, CGFloat x, CGFloat y);
+    public void CGPathAddLineToPoint(CGMutablePathRef p, const CGAffineTransform* m, CGFloat x, CGFloat y);
+    public void CGPathAddQuadCurveToPoint(CGMutablePathRef p, const CGAffineTransform* m, CGFloat cpx, CGFloat cpy, CGFloat x, CGFloat y);
+    public void CGPathAddCurveToPoint(CGMutablePathRef p, const CGAffineTransform* m, CGFloat c1x, CGFloat c1y, CGFloat c2x,
+                                      CGFloat c2y, CGFloat x, CGFloat y);
+    public void CGPathCloseSubpath(CGMutablePathRef p);
+    public void CGPathAddRect(CGMutablePathRef p, const CGAffineTransform* m, CGRect r);
+    public void CGPathAddRects(CGMutablePathRef p, const CGAffineTransform* m, const CGRect* rects, usize count);
+    public void CGPathAddLines(CGMutablePathRef p, const CGAffineTransform* m, const CGPoint* points, usize count);
+    public void CGPathAddEllipseInRect(CGMutablePathRef p, const CGAffineTransform* m, CGRect r);
+    public void CGPathAddArc(CGMutablePathRef p, const CGAffineTransform* m, CGFloat x, CGFloat y, CGFloat radius,
+                             CGFloat start, CGFloat end, Boolean clockwise);
+    public void CGPathAddRelativeArc(CGMutablePathRef p, const CGAffineTransform* m, CGFloat x, CGFloat y, CGFloat radius,
+                                     CGFloat start, CGFloat delta);
+    public void CGPathAddArcToPoint(CGMutablePathRef p, const CGAffineTransform* m, CGFloat x1, CGFloat y1, CGFloat x2,
+                                    CGFloat y2, CGFloat radius);
+    public void CGPathAddRoundedRect(CGMutablePathRef p, const CGAffineTransform* m, CGRect r, CGFloat cw, CGFloat ch);
+    public void CGPathAddPath(CGMutablePathRef p, const CGAffineTransform* m, CGPathRef other);
+    public Boolean CGPathIsEmpty(CGPathRef p);
+    public Boolean CGPathIsRect(CGPathRef p, CGRect* rect);
+    public CGPoint CGPathGetCurrentPoint(CGPathRef p);
+    public CGRect CGPathGetBoundingBox(CGPathRef p);
+    public CGRect CGPathGetPathBoundingBox(CGPathRef p);
+    public Boolean CGPathContainsPoint(CGPathRef p, const CGAffineTransform* m, CGPoint point, Boolean eo);
+    // function: a C function (c_void* info, const CGPathElement* element).
+    public void CGPathApply(CGPathRef p, c_void* info, c_void* function);
+
+    public void CGContextSetCMYKFillColor(CGContextRef c, CGFloat cy, CGFloat m, CGFloat y, CGFloat k, CGFloat a);
+    public void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef color);
+    public void CGContextSetFillColorSpace(CGContextRef c, CGColorSpaceRef space);
+    public void CGContextSetFillColor(CGContextRef c, const CGFloat* components);
+    public void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+    public void CGContextSetGrayStrokeColor(CGContextRef c, CGFloat gray, CGFloat a);
+    public void CGContextSetCMYKStrokeColor(CGContextRef c, CGFloat cy, CGFloat m, CGFloat y, CGFloat k, CGFloat a);
+    public void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef color);
+    public void CGContextSetStrokeColorSpace(CGContextRef c, CGColorSpaceRef space);
+    public void CGContextSetStrokeColor(CGContextRef c, const CGFloat* components);
+    public void CGContextSetLineWidth(CGContextRef c, CGFloat width);
+    public void CGContextSetLineCap(CGContextRef c, CGLineCap cap);
+    public void CGContextSetLineJoin(CGContextRef c, CGLineJoin join);
+    public void CGContextSetMiterLimit(CGContextRef c, CGFloat limit);
+    public void CGContextSetLineDash(CGContextRef c, CGFloat phase, const CGFloat* lengths, usize count);
+    public void CGContextSetFlatness(CGContextRef c, CGFloat flatness);
+    public void CGContextStrokeRect(CGContextRef c, CGRect r);
+    public void CGContextStrokeRectWithWidth(CGContextRef c, CGRect r, CGFloat width);
+    public void CGContextStrokeEllipseInRect(CGContextRef c, CGRect r);
+    public void CGContextStrokeLineSegments(CGContextRef c, const CGPoint* points, usize count);
+    public void CGContextBeginPath(CGContextRef c);
+    public void CGContextMoveToPoint(CGContextRef c, CGFloat x, CGFloat y);
+    public void CGContextAddLineToPoint(CGContextRef c, CGFloat x, CGFloat y);
+    public void CGContextAddCurveToPoint(CGContextRef c, CGFloat c1x, CGFloat c1y, CGFloat c2x, CGFloat c2y, CGFloat x, CGFloat y);
+    public void CGContextAddQuadCurveToPoint(CGContextRef c, CGFloat cpx, CGFloat cpy, CGFloat x, CGFloat y);
+    public void CGContextClosePath(CGContextRef c);
+    public void CGContextAddRect(CGContextRef c, CGRect r);
+    public void CGContextAddRects(CGContextRef c, const CGRect* rects, usize count);
+    public void CGContextAddLines(CGContextRef c, const CGPoint* points, usize count);
+    public void CGContextAddEllipseInRect(CGContextRef c, CGRect r);
+    public void CGContextAddArc(CGContextRef c, CGFloat x, CGFloat y, CGFloat radius, CGFloat start, CGFloat end, i32 clockwise);
+    public void CGContextAddArcToPoint(CGContextRef c, CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2, CGFloat radius);
+    public void CGContextAddPath(CGContextRef c, CGPathRef p);
+    public CGPathRef CGContextCopyPath(CGContextRef c);
+    public Boolean CGContextIsPathEmpty(CGContextRef c);
+    public CGPoint CGContextGetPathCurrentPoint(CGContextRef c);
+    public CGRect CGContextGetPathBoundingBox(CGContextRef c);
+    public Boolean CGContextPathContainsPoint(CGContextRef c, CGPoint point, CGPathDrawingMode mode);
+    public void CGContextDrawPath(CGContextRef c, CGPathDrawingMode mode);
+    public void CGContextFillPath(CGContextRef c);
+    public void CGContextEOFillPath(CGContextRef c);
+    public void CGContextStrokePath(CGContextRef c);
+    public void CGContextClip(CGContextRef c);
+    public void CGContextEOClip(CGContextRef c);
+    public void CGContextClipToRect(CGContextRef c, CGRect r);
+    public void CGContextClipToRects(CGContextRef c, const CGRect* rects, usize count);
+    public CGRect CGContextGetClipBoundingBox(CGContextRef c);
+    public void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef g, CGPoint start, CGPoint end, CGGradientDrawingOptions options);
+    public void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef g, CGPoint start, CGFloat start_radius, CGPoint end,
+                                            CGFloat end_radius, CGGradientDrawingOptions options);
 }

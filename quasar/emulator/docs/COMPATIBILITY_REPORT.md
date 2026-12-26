@@ -95,7 +95,7 @@ Each row names the tests that show it.
 |---|---|---|
 | CoreFoundation | object model; CFString with format strings; CFNumber, CFBoolean, CFNull, CFData, CFArray, CFDictionary | `test_frameworks` (77), `tests/frameworks` (17), SDK samples |
 | Foundation | `NSLog` and the other C functions in FRAMEWORKS.md §5 | `tests/frameworks`, SDK `foundation.nc` |
-| CoreGraphics | geometry, affine transforms, software bitmap contexts | `tests/frameworks` (`graphics`), SDK `draw.c`, `shapes.nc` |
+| CoreGraphics | geometry, affine transforms, colour spaces, colours, gradients, paths; bitmap contexts drawn with cairo (fills, strokes, clipping, gradients) | `tests/frameworks` (`graphics`, `drawing`, `no-cairo`), SDK `draw.c`, `shapes.nc` |
 | AppKit | `NSBeep` only | `tests/frameworks` |
 
 ### SDK and command

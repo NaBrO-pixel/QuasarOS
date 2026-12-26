@@ -1,4 +1,4 @@
-/* Quasar SDK: colour spaces and bitmap contexts (docs/FRAMEWORKS.md §6).
+/* Quasar SDK: bitmap contexts and drawing (docs/FRAMEWORKS.md §6).
  * Supported bitmaps: DeviceRGB 8 bits per component with premultiplied or
  * skipped alpha (first or last, 32-bit big- or little-endian), and
  * DeviceGray 8 bits per component without alpha. Drawn with cairo
@@ -8,18 +8,21 @@
 
 #include <stddef.h>
 #include <CoreGraphics/CGAffineTransform.h>
+#include <CoreGraphics/CGColorSpace.h>
+#include <CoreGraphics/CGColor.h>
+#include <CoreGraphics/CGPath.h>
+#include <CoreGraphics/CGGradient.h>
 
 CF_EXTERN_C_BEGIN
 
-typedef struct CGColorSpace *CGColorSpaceRef;
 typedef struct CGContext *CGContextRef;
 
-typedef SInt32 CGColorSpaceModel;
-enum {
-    kCGColorSpaceModelUnknown = -1,
-    kCGColorSpaceModelMonochrome = 0,
-    kCGColorSpaceModelRGB = 1
-};
+typedef SInt32 CGLineCap;
+enum { kCGLineCapButt = 0, kCGLineCapRound = 1, kCGLineCapSquare = 2 };
+typedef SInt32 CGLineJoin;
+enum { kCGLineJoinMiter = 0, kCGLineJoinRound = 1, kCGLineJoinBevel = 2 };
+typedef SInt32 CGPathDrawingMode;
+enum { kCGPathFill = 0, kCGPathEOFill = 1, kCGPathStroke = 2, kCGPathFillStroke = 3, kCGPathEOFillStroke = 4 };
 
 typedef UInt32 CGImageAlphaInfo;
 enum {
@@ -38,14 +41,6 @@ enum {
     kCGBitmapByteOrder32Big = 4 << 12
 };
 
-CFTypeID CGColorSpaceGetTypeID(void);
-CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
-CGColorSpaceRef CGColorSpaceCreateDeviceGray(void);
-CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef space);
-void CGColorSpaceRelease(CGColorSpaceRef space);
-CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef space);
-size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef space);
-
 CFTypeID CGContextGetTypeID(void);
 CGContextRef CGBitmapContextCreate(void *data, size_t width, size_t height, size_t bitsPerComponent,
                                    size_t bytesPerRow, CGColorSpaceRef space, UInt32 bitmapInfo);
@@ -61,8 +56,20 @@ CGColorSpaceRef CGBitmapContextGetColorSpace(CGContextRef context);
 CGContextRef CGContextRetain(CGContextRef c);
 void CGContextRelease(CGContextRef c);
 
+/* Colours. A colour space sets the colour to opaque black in it;
+ * CGContextSetFillColor takes components in the current fill space. */
 void CGContextSetRGBFillColor(CGContextRef c, CGFloat red, CGFloat green, CGFloat blue, CGFloat alpha);
 void CGContextSetGrayFillColor(CGContextRef c, CGFloat gray, CGFloat alpha);
+void CGContextSetCMYKFillColor(CGContextRef c, CGFloat cyan, CGFloat magenta, CGFloat yellow, CGFloat black, CGFloat alpha);
+void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef color);
+void CGContextSetFillColorSpace(CGContextRef c, CGColorSpaceRef space);
+void CGContextSetFillColor(CGContextRef c, const CGFloat *components);
+void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat red, CGFloat green, CGFloat blue, CGFloat alpha);
+void CGContextSetGrayStrokeColor(CGContextRef c, CGFloat gray, CGFloat alpha);
+void CGContextSetCMYKStrokeColor(CGContextRef c, CGFloat cyan, CGFloat magenta, CGFloat yellow, CGFloat black, CGFloat alpha);
+void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef color);
+void CGContextSetStrokeColorSpace(CGContextRef c, CGColorSpaceRef space);
+void CGContextSetStrokeColor(CGContextRef c, const CGFloat *components);
 void CGContextSetAlpha(CGContextRef c, CGFloat alpha);
 /* Antialiasing is on by default and saved with the graphics state;
  * allowing it is not recorded (it is always allowed). */
@@ -81,6 +88,59 @@ void CGContextFillRect(CGContextRef c, CGRect rect);
 void CGContextFillRects(CGContextRef c, const CGRect *rects, size_t count);
 void CGContextClearRect(CGContextRef c, CGRect rect);
 void CGContextFillEllipseInRect(CGContextRef c, CGRect rect);
+
+/* Lines. Width 0 draws lines one device pixel wide; negative widths are
+ * ignored; negative or all-zero dash lengths are refused with a warning. */
+void CGContextSetLineWidth(CGContextRef c, CGFloat width);
+void CGContextSetLineCap(CGContextRef c, CGLineCap cap);
+void CGContextSetLineJoin(CGContextRef c, CGLineJoin join);
+void CGContextSetMiterLimit(CGContextRef c, CGFloat limit);
+void CGContextSetLineDash(CGContextRef c, CGFloat phase, const CGFloat *lengths, size_t count);
+void CGContextSetFlatness(CGContextRef c, CGFloat flatness);
+void CGContextStrokeRect(CGContextRef c, CGRect rect);
+void CGContextStrokeRectWithWidth(CGContextRef c, CGRect rect, CGFloat width);
+void CGContextStrokeEllipseInRect(CGContextRef c, CGRect rect);
+void CGContextStrokeLineSegments(CGContextRef c, const CGPoint *points, size_t count);
+
+/* The current path: points go through the CTM as they are added; drawing
+ * or clipping with it empties it. */
+void CGContextBeginPath(CGContextRef c);
+void CGContextMoveToPoint(CGContextRef c, CGFloat x, CGFloat y);
+void CGContextAddLineToPoint(CGContextRef c, CGFloat x, CGFloat y);
+void CGContextAddCurveToPoint(CGContextRef c, CGFloat cp1x, CGFloat cp1y, CGFloat cp2x, CGFloat cp2y, CGFloat x, CGFloat y);
+void CGContextAddQuadCurveToPoint(CGContextRef c, CGFloat cpx, CGFloat cpy, CGFloat x, CGFloat y);
+void CGContextClosePath(CGContextRef c);
+void CGContextAddRect(CGContextRef c, CGRect rect);
+void CGContextAddRects(CGContextRef c, const CGRect *rects, size_t count);
+void CGContextAddLines(CGContextRef c, const CGPoint *points, size_t count);
+void CGContextAddEllipseInRect(CGContextRef c, CGRect rect);
+void CGContextAddArc(CGContextRef c, CGFloat x, CGFloat y, CGFloat radius, CGFloat startAngle, CGFloat endAngle, int clockwise);
+void CGContextAddArcToPoint(CGContextRef c, CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2, CGFloat radius);
+void CGContextAddPath(CGContextRef c, CGPathRef path);
+/* In user space; NULL when the path is empty. */
+CGPathRef CGContextCopyPath(CGContextRef c);
+bool CGContextIsPathEmpty(CGContextRef c);
+CGPoint CGContextGetPathCurrentPoint(CGContextRef c);
+CGRect CGContextGetPathBoundingBox(CGContextRef c);
+bool CGContextPathContainsPoint(CGContextRef c, CGPoint point, CGPathDrawingMode mode);
+void CGContextDrawPath(CGContextRef c, CGPathDrawingMode mode);
+void CGContextFillPath(CGContextRef c);
+void CGContextEOFillPath(CGContextRef c);
+void CGContextStrokePath(CGContextRef c);
+
+/* Clipping: part of the graphics state. */
+void CGContextClip(CGContextRef c);
+void CGContextEOClip(CGContextRef c);
+void CGContextClipToRect(CGContextRef c, CGRect rect);
+void CGContextClipToRects(CGContextRef c, const CGRect *rects, size_t count);
+CGRect CGContextGetClipBoundingBox(CGContextRef c);
+
+/* Gradients, within the clip. A radial gradient extended on one side only
+ * is exact when one circle contains the other. */
+void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef gradient, CGPoint startPoint, CGPoint endPoint,
+                                 CGGradientDrawingOptions options);
+void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef gradient, CGPoint startCenter, CGFloat startRadius,
+                                 CGPoint endCenter, CGFloat endRadius, CGGradientDrawingOptions options);
 
 CF_EXTERN_C_END
 

@@ -5,6 +5,10 @@
 #include <stddef.h>
 #include <CoreGraphics/CGGeometry.h>
 #include <CoreGraphics/CGAffineTransform.h>
+#include <CoreGraphics/CGColorSpace.h>
+#include <CoreGraphics/CGColor.h>
+#include <CoreGraphics/CGPath.h>
+#include <CoreGraphics/CGGradient.h>
 #include <CoreGraphics/CGContext.h>
 
 #endif

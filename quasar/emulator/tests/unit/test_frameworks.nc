@@ -36,6 +36,8 @@ import emulator.libraries.cf.plist as cfplist;
 import emulator.libraries.cf.prefs;
 import emulator.libraries.cf.array;
 import emulator.libraries.cf.runloop;
+import emulator.graphics.geometry;
+import emulator.graphics.path;
 import emulator.support.plist;
 import emulator.support.json;
 import emulator.tests.support.check;
@@ -44,7 +46,7 @@ void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 425, "CoreFoundation: 425 symbols");
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 247, "Foundation: 247 symbols");
-    check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 80, "CoreGraphics: 80 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 201, "CoreGraphics: 201 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;
     u32 misnamed = 0;
@@ -1766,6 +1768,66 @@ static u64 FD_WAITS = 0;
 extern "C" void quasar_test_fd_count_waits(u64 o, u64 activity, u64 info) { unsafe { FD_WAITS++; } }
 
 // CFFileDescriptor and the run loop's wait on descriptors (docs/APPKIT.md A1).
+// CGPath's internals (docs/APPKIT.md A2): arc sweeps, rectangles, hit
+// tests and bounds.
+void test_paths() {
+    f64 pi = 3.141592653589793;
+    geometry.Affine id = geometry.identity();
+    check.that(path.arc_sweep(0.0, pi / 2.0, false) == pi / 2.0, "arc: a quarter turn counterclockwise");
+    check.that(path.arc_sweep(0.0, pi / 2.0, true) == -(2.0 * pi - pi / 2.0), "arc: the long way clockwise");
+    check.that(path.arc_sweep(pi / 2.0, 0.0, false) == 2.0 * pi - pi / 2.0, "arc: an end before the start counterclockwise");
+    check.that(path.arc_sweep(0.0, 9.0 * pi, false) == 2.0 * pi, "arc: at most one turn");
+    check.that(path.arc_sweep(0.0, -2.0 * pi, false) == 0.0, "arc: whole turns the wrong way are empty");
+    check.that(path.arc_sweep(0.0, 2.0 * pi, true) == 0.0, "arc: whole turns clockwise the wrong way are empty");
+
+    u64 p = path.make();
+    path.add_rect(p, id, geometry.Rect{geometry.Point{1.0, 2.0}, geometry.Size{3.0, 4.0}});
+    geometry.Rect r = geometry.null_rect();
+    check.that(path.as_rect(p, &mut r) && r.origin.x == 1.0 && r.size.height == 4.0, "is rect: an added rectangle");
+    check.that(path.contains(p, id, geometry.Point{2.0, 3.0}, false) && !path.contains(p, id, geometry.Point{0.0, 3.0}, false), "contains: inside and outside");
+    path.clear(p);
+    // A diamond: four lines, closed, but not axis-aligned.
+    path.move_to(p, id, 0.0, 1.0);
+    path.line_to(p, id, 1.0, 0.0, "");
+    path.line_to(p, id, 2.0, 1.0, "");
+    path.line_to(p, id, 1.0, 2.0, "");
+    path.close(p);
+    check.that(!path.as_rect(p, &mut r), "is rect: a diamond is not");
+    path.clear(p);
+    path.move_to(p, id, 0.0, 0.0);
+    path.line_to(p, id, 2.0, 0.0, "");
+    path.line_to(p, id, 2.0, 2.0, "");
+    path.close(p);
+    check.that(!path.as_rect(p, &mut r), "is rect: a triangle is not");
+    check.that(path.count(p) == 4, "close: once");
+    path.close(p);
+    check.that(path.count(p) == 4, "close: a second close adds nothing");
+    path.clear(p);
+    path.move_to(p, id, 0.0, 0.0);
+    path.move_to(p, id, 5.0, 5.0);
+    check.that(path.count(p) == 1 && path.point(p, 0, 0).x == 5.0, "move: a move after a move replaces it");
+    path.line_to(p, id, 6.0, 5.0, "");
+    path.quad_to(p, id, 8.0, 9.0, 10.0, 5.0, "");
+    geometry.Rect t = path.tight_bounds(p);
+    geometry.Rect w = path.bounds_with_controls(p);
+    // The quadratic's peak is half way to its control point: y 7.
+    check.that(t.origin.y == 5.0 && t.size.height == 2.0 && w.size.height == 4.0, "bounds: a quadratic's extreme, not its control point");
+    u64 q = path.copy(p, geometry.Affine{1.0, 0.0, 0.0, 1.0, 1.0, 0.0});
+    check.that(!path.equal(p, q) && path.count(q) == path.count(p), "copy: moved, same elements");
+    object.release(q);
+    q = path.copy(p, id);
+    check.that(path.equal(p, q), "copy: equal");
+    object.release(q);
+    path.clear(p);
+    // An open subpath counts as closed for hit tests.
+    path.move_to(p, id, 0.0, 0.0);
+    path.line_to(p, id, 4.0, 0.0, "");
+    path.line_to(p, id, 4.0, 4.0, "");
+    check.that(path.contains(p, id, geometry.Point{3.0, 1.0}, false), "contains: an open subpath is closed");
+    check.that(path.contains(p, geometry.Affine{1.0, 0.0, 0.0, 1.0, 10.0, 0.0}, geometry.Point{13.0, 1.0}, true), "contains: through a transform");
+    object.release(p);
+}
+
 void test_file_descriptors() {
     u64 rl = runloop.quasar_CFRunLoopGetCurrent();
     u64 m = string.from_str("test.fd");
@@ -1958,5 +2020,6 @@ i32 main() {
     test_json_wide_surrogates();
     test_runloop();
     test_file_descriptors();
+    test_paths();
     return check.finish("test_frameworks");
 }
