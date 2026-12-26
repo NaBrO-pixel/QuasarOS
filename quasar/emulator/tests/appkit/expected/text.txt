@@ -1,0 +1,40 @@
+-- fonts
+sizes: system 13, small 11, label 10
+system 13 DejaVuSans, bold 15 DejaVuSans-Bold, semibold bold 1, regular bold 0
+Helvetica 14: DejaVuSans / DejaVu Sans / DejaVu Sans, 14
+  ascender 12.995, descender -3.302, leading 0.000, cap 9.097, x 6.498, underline -0.273 / 0.615, italic angle 0
+  same as CoreText: 1 1
+  is an NSFont 1, copy is itself 1, fixed pitch 0
+fixed pitch 10 1 DejaVuSansMono, monospaced bold 11 1 DejaVuSansMono-Bold
+Times-Italic: DejaVuSerif, angle -12
+missing font: (nil), host family by name: DejaVuSerif, generic: DejaVuSansMono
+CTFont as NSFont: 9 DejaVuSansMono 1
+descriptor Helvetica 20, traits 0
+bold italic: traits 3, font DejaVuSans-Bold 20
+family Times: DejaVuSerif
+adding a size: 30, attributes 2, object Helvetica
+font's descriptor size 14
+-- paragraph styles
+default: alignment 4, break 0, spacing 0, multiple 0, direction -1, tabs 0
+set: alignment 2, spacing 3, after 6, indents 10 4, break 1, min 20
+kinds: 1 1
+as a CTParagraphStyle: alignment 2, spacing 3
+immutable set: NSInvalidArgumentException
+default set: NSInvalidArgumentException
+NSParagraphStyle alloc init set: NSInvalidArgumentException
+copies: frozen 2, thawed 1, original 2
+-- measuring
+size 50.69 x 23.28; CoreText 50.69 x 23.28
+no attributes is Helvetica 12: 1
+one line: 0.00 -4.72 227.64 23.28; wrapped at 60: width <= 60 1, lines 4
+attributed: size equal 1, rect 50.69 x 23.28
+two lines: height twice 1
+-- drawing
+no context: none
+current: 1, flipped 0, CGContext 1
+unflipped: ink 1, red 1, rows 30..45 within 27..50 1, columns from 11 to 59 within 61 1
+flipped: rows 13..28 from 10 1, upright T (top row wider) 1
+in a rectangle: inside 1 (rows 13..54, columns 33..87)
+attributed drawing: black A 1, red B 1
+restored: none
+non-bitmap refused: 1

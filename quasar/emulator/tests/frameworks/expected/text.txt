@@ -1,0 +1,227 @@
+-- attributed strings
+length 11, attributes 2
+  effective 0+11
+added without clearing: 2
+replaced (clearing): 1, effective 0+5
+removed two from world: 1, one still 1
+replaced string: goodbye world, length 13
+substring: world, one 1
+replaced with attributed: world world
+longest effective at 0: 0+5
+copy equal length 1
+-- fonts
+Helvetica is DejaVu Sans
+  PostScript DejaVuSans
+  full DejaVu Sans
+  size 20, ascent 18.564, descent 4.717, leading 0.000, units per em 2048
+  cap height 12.995, x height 9.282, underline -0.391 / 0.879, traits 0x80000000
+Helvetica-Bold -> DejaVuSans-Bold, size 12, traits 0x80000002
+Times-Italic -> DejaVuSerif, size 12, traits 0x20000001
+Menlo-Regular -> DejaVuSansMono, size 12, traits 0x400
+Courier New -> DejaVuSansMono, size 12, traits 0x400
+.AppleSystemUIFont -> DejaVuSans, size 12, traits 0x80000000
+Arial BoldItalic -> DejaVuSans-Bold, size 12, traits 0x80000003
+NoSuchFontAnywhere -> DejaVuSans, size 12, traits 0
+glyphs found 1, nonzero 1 1 1, advances 13.682 + 19.775 + 13.369 = 46.826
+A's ink: 0.16 0.00 13.36 14.58, union 14.58
+bold copy DejaVuSans-Bold
+  bold trait 1, size 20
+system 13, small 11, fixed 10 monospace 1, none NULL 1
+descriptor size 20
+italic from descriptor: 1, size 30
+families: at least one 1
+-- lines
+width 118.48, ascent 18.564 (font 18.564), descent 4.717 (font 4.717), leading 0.0
+range 0+12, glyphs 12, trailing white 0.00
+  run 0: string 0+12, 12 glyphs, rtl 0, x 0.0@0 15.0@1 27.3@2 32.9@3 38.5@4 50.7@5 57.1@6 63.4@7
+offset of 5 50.69, index at it 5, at -10 0, at 1000 12
+image bounds inside: 1 1 1
+flush centre in 200: 40.76
+abc: line 35.947, font 35.947
+trailing white of "ab  " 12.71 (two spaces)
+Hebrew: glyphs 7
+  run 0: string 5+2, 2 glyphs, rtl 0, x 0.0@5 12.7@6
+  run 1: string 0+5, 5 glyphs, rtl 1, x 61.9@0 50.5@1 45.1@2 31.8@3 25.4@4
+  first letter right of the last: 1
+e + combining acute + x: width 23.79, e + x: 23.79
+  run 0: string 0+3, 2 glyphs, rtl 0, x 0.0@0 12.0@2
+Arabic: glyphs 3
+  run 0: string 0+4, 3 glyphs, rtl 1, x 24.3@0 12.4@1 0.0@3
+  positions decrease in string order: 1
+  sin shaped to a joining form: 1
+X + combining acute: mark raised 1, over the X 1
+surrogates: range 0+4
+  run 0: string 0+1, 1 glyphs, rtl 0, x 0.0@0
+  run 1: string 1+2, 1 glyphs, rtl 0, x 12.3@1
+  run 2: string 3+1, 1 glyphs, rtl 0, x 27.8@3
+two fonts: wider 1
+  run 0: string 0+7, 7 glyphs, rtl 0, x 0.0@0 15.0@1 27.3@2 32.9@3 38.5@4 50.7@5 57.1@6
+  run 1: string 7+5, 5 glyphs, rtl 0, x 63.4@7 81.9@8 95.6@9 105.5@10 112.3@11
+  second run's font is the bold one: 1
+drawn: ink above the baseline 1, below the descent none 1, left of 9 none 1, position kept 10 10
+first inked column 11
+opaque pixels are black: 1 (1)
+ink within image bounds: 1
+red run: red pixels 1, other opaque 0
+from context: blue 1, black 1
+text matrix 2: the I is 30 rows tall (twice the 20-point I)
+quasar: warn: CGContextSetTextDrawingMode: only kCGTextFill is provided (docs/FRAMEWORKS.md §6b); mode 1 ignored
+kern 3 on four characters: width grows by 9.00 (between them)
+underline rows: single 1, double more 1; strikethrough rows above the baseline 1
+global alpha 0.5: darkest 128
+quasar: warn: CTLineDraw: the context is not a bitmap context; nothing drawn
+NULL line and context survive: 1
+-- frames
+word wrapping in 120 x 200:
+  6 lines, visible 0+83
+  line 0: 0+16 at 0.00, 188.86, width 99.10
+  line 1: 16+19 at 0.00, 174.89, width 112.69
+  line 2: 35+10 at 0.00, 160.92, width 54.29
+  line 3: 45+18 at 0.00, 146.96, width 114.18
+  line 4: 63+1 at 0.00, 132.99, width 0.00
+  line 5: 64+19 at 0.00, 119.02, width 119.86
+  path kept 1, string range 83
+  line 3's run: 45+18, first index 45, offset of 52 47.98, index at that offset 52
+  suggested 119.86 x 83.81, fits 83
+  unlimited first 19 characters: 121.21 x 13.97
+30 high:
+  2 lines, visible 0+35
+  line 0: 0+16 at 0.00, 18.86, width 99.10
+  line 1: 16+19 at 0.00, 4.89, width 112.69
+range 45+18:
+  1 lines, visible 45+18
+  line 0: 45+18 at 0.00, 188.86, width 114.18
+right:
+  6 lines, visible 0+83
+  line 0: 0+16 at 20.90, 188.86, width 99.10
+  line 1: 16+19 at 7.31, 174.89, width 112.69
+  line 2: 35+10 at 65.71, 160.92, width 54.29
+  line 3: 45+18 at 5.82, 146.96, width 114.18
+  line 4: 63+1 at 120.00, 132.99, width 0.00
+  line 5: 64+19 at 0.14, 119.02, width 119.86
+center:
+  6 lines, visible 0+83
+  line 0: 0+16 at 10.45, 188.86, width 99.10
+  line 1: 16+19 at 3.65, 174.89, width 112.69
+  line 2: 35+10 at 32.85, 160.92, width 54.29
+  line 3: 45+18 at 2.91, 146.96, width 114.18
+  line 4: 63+1 at 60.00, 132.99, width 0.00
+  line 5: 64+19 at 0.07, 119.02, width 119.86
+char wrap:
+  6 lines, visible 0+83
+  line 0: 0+18 at 0.00, 188.86, width 118.81
+  line 1: 18+18 at 0.00, 174.89, width 112.97
+  line 2: 36+9 at 0.00, 160.92, width 50.96
+  line 3: 45+18 at 0.00, 146.96, width 114.18
+  line 4: 63+1 at 0.00, 132.99, width 0.00
+  line 5: 64+19 at 0.00, 119.02, width 119.86
+spacing 10 + indent 8:
+  6 lines, visible 0+83
+  line 0: 0+16 at 0.00, 188.86, width 99.10
+  line 1: 16+15 at 8.00, 174.89, width 89.19
+  line 2: 31+14 at 8.00, 160.92, width 77.80
+  line 3: 45+18 at 0.00, 136.96, width 114.18
+  line 4: 63+1 at 0.00, 112.99, width 0.00
+  line 5: 64+19 at 0.00, 89.02, width 119.86
+justified:
+  6 lines, visible 0+83
+  line 0: 0+16 at 0.00, 188.86, width 120.00
+  line 1: 16+19 at 0.00, 174.89, width 120.00
+  line 2: 35+10 at 0.00, 160.92, width 54.29
+  line 3: 45+18 at 0.00, 146.96, width 114.18
+  line 4: 63+1 at 0.00, 132.99, width 0.00
+  line 5: 64+19 at 0.00, 119.02, width 119.86
+  justified first line fills: 1
+line height x2, 7 before paragraphs:
+  6 lines, visible 0+83
+  line 0: 0+16 at 0.00, 174.89, width 99.10
+  line 1: 16+19 at 0.00, 146.96, width 112.69
+  line 2: 35+10 at 0.00, 119.02, width 54.29
+  line 3: 45+18 at 0.00, 84.08, width 114.18
+  line 4: 63+1 at 0.00, 49.14, width 0.00
+  line 5: 64+19 at 0.00, 14.21, width 119.86
+style values: 1 1, alignment 2, spacing 10, wrong size refused 1
+default alignment natural 1
+quasar: warn: CTParagraphStyleCreate: specifier 0 has a value of 4 bytes, not 1; ignored
+right-aligned "ab   ": visible end at 120.00
+Hebrew:
+  1 lines, visible 0+4
+  line 0: 0+4 at 93.45, 188.86, width 26.55
+text position kept by CTFrameDraw: 3 4
+frame drawn: ink 1, all inside (within a pixel) 1
+quasar: warn: CTFrameDraw: the context is not a bitmap context; nothing drawn
+quasar: warn: CTFramesetterCreateFrame: the path is not a CGPath; no frame
+non-path refused: 1
+-- images
+Ag:
+  ................................................................
+  ................................................................
+  ................................................................
+  ................................................................
+  ......+#+.......................................................
+  .....+###.......................................................
+  .....+###+......................................................
+  .....##+##.....+###+##..........................................
+  ....+##.##+...+##++###..........................................
+  ....+#+.+#+...##+..+##..........................................
+  ....##...##..+#+....##..........................................
+  ...+##+++##+.+#+....##..........................................
+  ...########+.+#+....##..........................................
+  ..+##.....##..##...+##..........................................
+  ..+#+.....+#+.+##++###..........................................
+  ..##+.....+##..+###+##..........................................
+  ...................+##..........................................
+  ..............+++.+##+..........................................
+  ..............+#####+...........................................
+  ...............+++++............................................
+  ................................................................
+  ................................................................
+Hebrew shalom:
+  ................................................................
+  ................................................................
+  ................................................................
+  ................................................................
+  .................+#+............................................
+  .................+#+............................................
+  .................+#+............................................
+  ...+#####+...+#+.+#######.+#+..#+..#+...........................
+  ...##+++##+..+#+.++++++##.+#+.+#+..#+...........................
+  ...##....##+.+#+......+#+.+#+.+#+.+#+...........................
+  ...##....+#+.+#+......##+..##.##+.+#+...........................
+  ...##....+#+.+#+.....+#+...####+..+#............................
+  ...##....+#+.+#+.....##+...##++..+##............................
+  ...##....+#+.+#+....+##....+#+...##+............................
+  ...##+++++#+.+#+....+#+....+#+++##+.............................
+  ...########+.+#+....##.....+#####+..............................
+  ................................................................
+  ................................................................
+  ................................................................
+  ................................................................
+  ................................................................
+  ................................................................
+Arabic salam:
+  ................................................................
+  ................................................................
+  ................................................................
+  ..................++............................................
+  ............++....##............................................
+  ............+#+...##............................................
+  .............##...##............................................
+  .............+#+..##............................................
+  ..............##..##............................................
+  ..............+#+.##............................................
+  ......+##+....+##+##............#+..............................
+  .....+####+....+#+##...+#+..#+..##..............................
+  .....##++##....+####...+#+.+##..##..............................
+  ...++##++##.....####+..##+.+##.+#+..............................
+  ...+######+..++###+#######+######+..............................
+  ...##.++++...###+..+####+###+####...............................
+  ...##........+++.........+++..++................................
+  ...##...........................................................
+  ...##...........................................................
+  ...##...........................................................
+  ................................................................
+  ................................................................
+-- random text
+300 lines and 300 frames set and drawn, 0 broken invariants
+space and mark at width 1: 4 lines, visible 5 0+1 1+1 2+2 4+1

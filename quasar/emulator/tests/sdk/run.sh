@@ -99,7 +99,7 @@ refused() {
     fi
 }
 
-LIBS="libSystem CoreFoundation Foundation CoreGraphics AppKit ImageIO libobjc"
+LIBS="libSystem CoreFoundation Foundation CoreGraphics AppKit ImageIO CoreText libobjc"
 
 # ---- link stubs -------------------------------------------------------------------
 
@@ -132,7 +132,9 @@ sed 's/^_//' sym-*.txt | sort -u >provided.txt
 HEADERS="CoreFoundation/CoreFoundation.h CoreFoundation/CFBase.h CoreFoundation/CFString.h CoreFoundation/CFArray.h
 CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h CoreFoundation/CFDate.h
 Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
-CoreGraphics/CGContext.h CoreGraphics/CGColorSpace.h CoreGraphics/CGColor.h CoreGraphics/CGPath.h CoreGraphics/CGGradient.h CoreGraphics/CGDataProvider.h CoreGraphics/CGImage.h ImageIO/ImageIO.h ImageIO/CGImageSource.h ImageIO/CGImageDestination.h ImageIO/CGImageProperties.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
+CoreGraphics/CGContext.h CoreGraphics/CGColorSpace.h CoreGraphics/CGColor.h CoreGraphics/CGPath.h CoreGraphics/CGGradient.h CoreGraphics/CGDataProvider.h CoreGraphics/CGImage.h ImageIO/ImageIO.h ImageIO/CGImageSource.h ImageIO/CGImageDestination.h ImageIO/CGImageProperties.h CoreFoundation/CFAttributedString.h CoreGraphics/CGFont.h
+CoreText/CoreText.h CoreText/CTFont.h CoreText/CTFontDescriptor.h CoreText/CTFontManager.h CoreText/CTStringAttributes.h
+CoreText/CTLine.h CoreText/CTRun.h CoreText/CTParagraphStyle.h CoreText/CTFrame.h CoreText/CTFramesetter.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
 objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/objc-exception.h objc/NSObject.h Block.h dispatch/dispatch.h"
 n=0
 for h in $HEADERS; do
@@ -147,7 +149,7 @@ done
 # The Objective-C headers also as Objective-C, where id, Class and SEL are
 # the compiler's own types.
 for h in objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/objc-exception.h objc/NSObject.h Block.h dispatch/dispatch.h \
-         Foundation/Foundation.h $(cd "$SDK/include" && ls Foundation/NS*.h); do
+         Foundation/Foundation.h $(cd "$SDK/include" && ls Foundation/NS*.h) AppKit/AppKit.h $(cd "$SDK/include" && ls AppKit/NS*.h); do
     n=$((n + 1))
     printf '#include <%s>\n' "$h" >"h$n.m"
     builds "header $h (Objective-C)" "$CC" -Wall -Wextra -Werror -pedantic -fsyntax-only "h$n.m"
@@ -157,15 +159,22 @@ done
 # inline helpers), from clang's AST.
 for h in $HEADERS; do printf '#include <%s>\n' "$h"; done >all.c
 "$CC" -fsyntax-only -Xclang -ast-dump all.c 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' |
-    grep -E '^[|`]-(FunctionDecl|VarDecl) ' | grep -v ' implicit ' | grep -v -E "' static( inline)?$|static inline" |
+    grep -E '^[|`]-(FunctionDecl|VarDecl) ' | grep -v ' implicit ' | grep -v -E "' static( inline)?$|static inline| static cinit$" |
     sed -E "s/^([^']*) ([A-Za-z_0-9]+) '.*/\2/" | sort -u >declared.txt
+# AppKit's classes and constants are declared for Objective-C only.
+printf '#include <AppKit/AppKit.h>\n' >all.m
+"$CC" -fsyntax-only -Xclang -ast-dump all.m 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' |
+    grep -E '^[|`]-(FunctionDecl|VarDecl) ' | grep -v ' implicit ' | grep -v -E "' static( inline)?$|static inline| static cinit$" |
+    sed -E "s/^([^']*) ([A-Za-z_0-9]+) '.*/\2/" | sort -u >declared-objc.txt
+sort -u declared.txt declared-objc.txt >declared-all.txt
+mv declared-all.txt declared.txt
 if [ "$(wc -l <declared.txt)" -gt 300 ]; then ok; else bad "headers: only $(wc -l <declared.txt) declarations found"; fi
 comm -23 declared.txt provided.txt >extra.txt
 if [ -s extra.txt ]; then bad "headers declare what Quasar does not provide:"; sed 's/^/  | /' extra.txt; else ok; fi
 # Each framework symbol is declared, except those clang refers to by
 # itself: the string class word (CFSTR) and the empty collections of the
 # literals @[] and @{} (macOS 11 and later).
-cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt sym-ImageIO.txt | sed 's/^_//' | sort -u |
+cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt sym-ImageIO.txt sym-CoreText.txt | sed 's/^_//' | sort -u |
     grep -v -E '^OBJC_((META)?CLASS|EHTYPE)_\$_' | comm -23 - declared.txt | grep -v -x -e '__CFConstantStringClassReference' -e '__NSArray0__' -e '__NSDictionary0__' >undeclared.txt
 if [ -s undeclared.txt ]; then bad "framework symbols without a declaration:"; sed 's/^/  | /' undeclared.txt; else ok; fi
 # Each Objective-C class Foundation exports has an @interface.
@@ -173,6 +182,10 @@ sed -n 's/^_OBJC_CLASS_\$_//p' sym-Foundation.txt | while read -r c; do
     grep -q "^@interface $c \(: \|<\)" "$SDK"/include/Foundation/*.h || echo "$c"
 done >nointerface.txt
 if [ -s nointerface.txt ]; then bad "Foundation classes without an @interface:"; sed 's/^/  | /' nointerface.txt; else ok; fi
+sed -n 's/^_OBJC_CLASS_\$_//p' sym-AppKit.txt | while read -r c; do
+    grep -q "^@interface $c \(: \|<\)" "$SDK"/include/AppKit/*.h || echo "$c"
+done >nointerface.txt
+if [ -s nointerface.txt ]; then bad "AppKit classes without an @interface:"; sed 's/^/  | /' nointerface.txt; else ok; fi
 echo "headers: $(wc -l <declared.txt) declarations; libSystem: $(sed 's/^_//' sym-libSystem.txt | sort -u | comm -12 - declared.txt | wc -l) of $(wc -l <sym-libSystem.txt) names declared"
 
 # ---- NovaC bindings ---------------------------------------------------------------

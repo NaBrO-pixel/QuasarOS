@@ -1,5 +1,6 @@
-/* Quasar SDK: AppKit's C functions (docs/FRAMEWORKS.md §7). AppKit's
- * classes need the Objective-C runtime, which Quasar does not have yet. */
+/* Quasar SDK: AppKit, the subset Quasar implements (docs/FRAMEWORKS.md §7,
+ * docs/APPKIT.md): so far NSBeep, and (in Objective-C) the text classes
+ * and string drawing of A3. */
 #ifndef QUASAR_APPKIT_H
 #define QUASAR_APPKIT_H
 
@@ -11,5 +12,13 @@ CF_EXTERN_C_BEGIN
 void NSBeep(void);
 
 CF_EXTERN_C_END
+
+#ifdef __OBJC__
+#include <AppKit/NSFontDescriptor.h>
+#include <AppKit/NSFont.h>
+#include <AppKit/NSParagraphStyle.h>
+#include <AppKit/NSGraphicsContext.h>
+#include <AppKit/NSStringDrawing.h>
+#endif
 
 #endif

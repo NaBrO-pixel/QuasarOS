@@ -10,6 +10,7 @@ import emulator.core.text;
 import emulator.system.host;
 import emulator.cli.out;
 import emulator.graphics.cairo;
+import emulator.graphics.pango;
 import emulator.graphics.pixbuf;
 
 public enum Status : u8 { Ok, Warn, Fail }
@@ -137,6 +138,14 @@ public Tally run(const config.Config& c) {
         line(&mut t, Status.Ok, "images: JPEG through gdk-pixbuf");
     } else {
         line(&mut t, Status.Warn, "images: {}; JPEG cannot be read or written", pixbuf.why());
+    }
+    // Text (CoreText and AppKit's string drawing, docs/APPKIT.md A3) needs
+    // Pango, HarfBuzz and fontconfig.
+    if (pango.available()) {
+        u64 p = pango.version();
+        line(&mut t, Status.Ok, "text: Pango {}.{}.{} loaded", p / 10000, p / 100 % 100, p % 100);
+    } else {
+        line(&mut t, Status.Warn, "text: {}; text cannot be set", pango.why());
     }
     return t;
 }

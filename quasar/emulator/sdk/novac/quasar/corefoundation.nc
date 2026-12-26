@@ -15,6 +15,7 @@ public struct CFNumber;
 public struct CFBoolean;
 public struct CFNull;
 public struct CFData;
+public struct CFAttributedString;
 
 public typedef c_void* CFTypeRef;
 public typedef CFAllocator* CFAllocatorRef;
@@ -29,6 +30,8 @@ public typedef CFBoolean* CFBooleanRef;
 public typedef CFNull* CFNullRef;
 public typedef CFData* CFDataRef;
 public typedef CFData* CFMutableDataRef;
+public typedef CFAttributedString* CFAttributedStringRef;
+public typedef CFAttributedString* CFMutableAttributedStringRef;
 
 public typedef i64 CFIndex;
 public typedef u64 CFTypeID;
@@ -251,6 +254,24 @@ extern "C" {
     public void CFDictionaryReplaceValue(CFMutableDictionaryRef d, const c_void* key, const c_void* value);
     public void CFDictionaryRemoveValue(CFMutableDictionaryRef d, const c_void* key);
     public void CFDictionaryRemoveAllValues(CFMutableDictionaryRef d);
+    // CFAttributedString (FRAMEWORKS.md §3), bridged with NSAttributedString.
+    public CFAttributedStringRef CFAttributedStringCreate(CFAllocatorRef alloc, CFStringRef s, CFDictionaryRef attributes);
+    public CFAttributedStringRef CFAttributedStringCreateWithSubstring(CFAllocatorRef alloc, CFAttributedStringRef a, CFRange range);
+    public CFAttributedStringRef CFAttributedStringCreateCopy(CFAllocatorRef alloc, CFAttributedStringRef a);
+    public CFMutableAttributedStringRef CFAttributedStringCreateMutable(CFAllocatorRef alloc, CFIndex max_length);
+    public CFMutableAttributedStringRef CFAttributedStringCreateMutableCopy(CFAllocatorRef alloc, CFIndex max_length, CFAttributedStringRef a);
+    public CFStringRef CFAttributedStringGetString(CFAttributedStringRef a);
+    public CFIndex CFAttributedStringGetLength(CFAttributedStringRef a);
+    public CFDictionaryRef CFAttributedStringGetAttributes(CFAttributedStringRef a, CFIndex loc, CFRange* effective);
+    public CFTypeRef CFAttributedStringGetAttribute(CFAttributedStringRef a, CFIndex loc, CFStringRef name, CFRange* effective);
+    public CFDictionaryRef CFAttributedStringGetAttributesAndLongestEffectiveRange(CFAttributedStringRef a, CFIndex loc, CFRange within, CFRange* longest);
+    public void CFAttributedStringReplaceString(CFMutableAttributedStringRef a, CFRange range, CFStringRef replacement);
+    public void CFAttributedStringReplaceAttributedString(CFMutableAttributedStringRef a, CFRange range, CFAttributedStringRef replacement);
+    public void CFAttributedStringSetAttributes(CFMutableAttributedStringRef a, CFRange range, CFDictionaryRef replacement, Boolean clear);
+    public void CFAttributedStringSetAttribute(CFMutableAttributedStringRef a, CFRange range, CFStringRef name, CFTypeRef value);
+    public void CFAttributedStringRemoveAttribute(CFMutableAttributedStringRef a, CFRange range, CFStringRef name);
+    public void CFAttributedStringBeginEditing(CFMutableAttributedStringRef a);
+    public void CFAttributedStringEndEditing(CFMutableAttributedStringRef a);
 }
 
 // Any CF object (or other pointer) as a CFTypeRef or `const void *` value.

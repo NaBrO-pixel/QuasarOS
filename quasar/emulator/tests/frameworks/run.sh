@@ -80,7 +80,7 @@ LINK="$LD -arch x86_64 -platform_version macos 11.0 11.0"
 # FD-4: a fixed library directory for the search-path checks.
 mkdir -p "$W"
 printf 'library = /quasar-test/Library\n' >"$W/lib.conf"
-PROGRAMS="cf-strings cf-collections foundation graphics drawing images effects no-cairo misuse-release missing-symbol"
+PROGRAMS="cf-strings cf-collections foundation graphics drawing images effects text no-cairo misuse-release missing-symbol"
 for n in $PROGRAMS; do
     build $CC "$HERE/programs/$n.c" -o "$n.o"
 done
@@ -94,7 +94,7 @@ stub() {   # stub FILE PATTERN: C definitions of the matching names
     grep -E "$2" undefined.txt | while read -r s; do
         c=${s#_}
         case $c in
-            kCF*|kCG*|__CFConstantStringClassReference|__stack_chk_guard|CGRectZero|CGRectNull|CGRectInfinite|CGPointZero|CGSizeZero|CGAffineTransformIdentity)
+            kCF*|kCG*|kCT*|__CFConstantStringClassReference|__stack_chk_guard|CGRectZero|CGRectNull|CGRectInfinite|CGPointZero|CGSizeZero|CGAffineTransformIdentity)
                 echo "char $c[64];" >>"$1" ;;
             *) echo "void $c(void) {}" >>"$1" ;;
         esac
@@ -104,6 +104,7 @@ stub cf.c '^_(_*CF|kCF)'
 stub foundation.c '^_NS' && grep -v 'NSBeep' foundation.c >f.tmp && mv f.tmp foundation.c
 stub appkit.c '^_NSBeep$'
 stub cg.c '^_(CG|kCG)' && grep -v -E 'CGImageSource|CGImageDestination|kCGImageDestination|kCGImageProperty' cg.c >g.tmp && mv g.tmp cg.c
+stub coretext.c '^_(CT|kCT)'
 stub imageio.c '^_(CGImageSource|CGImageDestination|kCGImageDestination|kCGImageProperty)'
 stub system.c '^_[^CNk_]|^___[a-z]|^__[a-z]'
 echo 'void stub_binder(void) __asm__("dyld_stub_binder"); void stub_binder(void) {}' >>system.c
@@ -118,6 +119,7 @@ lib foundation $FW/Foundation.framework/Versions/C/Foundation
 lib appkit $FW/AppKit.framework/Versions/C/AppKit
 lib cg $FW/CoreGraphics.framework/Versions/A/CoreGraphics
 lib imageio $FW/ImageIO.framework/Versions/A/ImageIO
+lib coretext $FW/CoreText.framework/Versions/A/CoreText
 
 # both NAME LIBS...: links NAME (LC_DYLD_INFO) and NAME-chained.
 both() {
@@ -134,6 +136,7 @@ both no-cairo cg.dylib
 both drawing cg.dylib cf.dylib
 both images imageio.dylib cg.dylib cf.dylib
 both effects cg.dylib
+both text coretext.dylib cg.dylib cf.dylib
 both misuse-release cf.dylib
 both missing-symbol cf.dylib
 
@@ -156,6 +159,9 @@ for v in "" -chained; do
     expect "graphics$v" 0 "$E/graphics.txt" -- "$Q" run "./graphics$v"
     expect "drawing$v" 0 "$E/drawing.txt" -- sh -c "exec '$Q' run ./drawing$v 2>&1"
     expect "effects$v" 0 "$E/effects.txt" -- sh -c "exec '$Q' run ./effects$v 2>&1"
+    expect "text$v" 0 "$E/text.txt" -- sh -c "exec '$Q' run ./text$v 2>&1"
+    # Pango hidden: CoreText refuses (NULL, with a warning) as docs/FRAMEWORKS.md §6b says.
+    expect "text-nopango$v" 0 "$E/text-nopango.txt" -- sh -c "QUASAR_PANGO_LIBRARY=/nonexistent/libpangocairo-1.0.so.0 exec '$Q' run ./text$v nopango 2>&1"
     expect "images$v" 0 "$E/images.txt" -- sh -c "exec '$Q' run ./images$v 2>&1"
     # gdk-pixbuf hidden: JPEG is refused as docs/FRAMEWORKS.md §6a says; PNG still works.
     expect "images-nopixbuf$v" 0 "$E/images-nopixbuf.txt" -- sh -c "QUASAR_PIXBUF_LIBRARY=/nonexistent/libgdk_pixbuf-2.0.so.0 exec '$Q' run ./images$v nopixbuf 2>&1"

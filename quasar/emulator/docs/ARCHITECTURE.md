@@ -249,8 +249,8 @@ NovaC's own `core`/`std` library modules.
 | `loader/` | bundles, mapping, binding, entry | Phase 2: `bundle.nc` (XML Info.plist). Phase 4: `image.nc`, `libsystem.nc`, `shims.nc`, `launch.nc` (see LOADING.md). Integration: `registry.nc` (APPLICATIONS.md) |
 | `runtime/` | process runtime: errno, files, time, system information, signals, threads, raw system calls | Phase 5: implemented for command-line programs (see RUNTIME.md) |
 | `libraries/` | CoreFoundation (`cf/`), Foundation's C functions, variadic trampolines, framework table | Phase 6: initial subsets (see FRAMEWORKS.md) |
-| `graphics/` | CoreGraphics geometry, colours, paths, images and bitmap contexts drawn with cairo (with blend modes, shadows and transparency layers) (loaded on first use); ImageIO's PNG (cairo) and JPEG (gdk-pixbuf) | Phase 6; AppKit A2 (APPKIT.md) |
-| `cocoa/` | AppKit | Phase 6: `NSBeep` only; classes need the Objective-C runtime (OBJC_RUNTIME.md) |
+| `graphics/` | CoreGraphics geometry, colours, paths, images and bitmap contexts drawn with cairo (with blend modes, shadows and transparency layers) (loaded on first use); ImageIO's PNG (cairo) and JPEG (gdk-pixbuf); CoreText over Pango, HarfBuzz and fontconfig (loaded on first use) | Phase 6; AppKit A2, A3 (APPKIT.md) |
+| `cocoa/` | AppKit | Phase 6: `NSBeep`; A3: the text classes (`NSFont`, `NSFontDescriptor`, `NSParagraphStyle`, `NSGraphicsContext`) and string drawing; windows, views and events planned (APPKIT.md A4 and later) |
 | `include/` | C headers for the implemented APIs | Phase 6: frameworks. Phase 7: libSystem headers |
 | `sdk/` | SDK drivers (`quasar-cc`, `quasar-ncc`), NovaC bindings, samples | Phase 7 (see SDK.md) |
 | `devices/` | IOKit-facing device emulation | not scheduled |

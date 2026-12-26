@@ -58,6 +58,7 @@ import emulator.objc.fattr;
 import emulator.objc.ftask;
 import emulator.objc.furl;
 import emulator.objc.fvalue;
+import emulator.cocoa.textkit;
 import emulator.objc.fvarargs;
 import emulator.objc.nsobject;
 import emulator.objc.unwind;
@@ -69,7 +70,7 @@ static u64[8] KEEP = {};
 bool bridged_type(u64 t) {
     return t == base.TYPE_STRING || t == base.TYPE_NUMBER || t == base.TYPE_BOOLEAN || t == base.TYPE_NULL ||
            t == base.TYPE_ARRAY || t == base.TYPE_DICTIONARY || t == base.TYPE_DATA ||
-           t == base.TYPE_SET || t == base.TYPE_BAG || t == charset.TYPE || t == error.TYPE || t == date.TYPE || t == timezone.TYPE || t == calendar.TYPE || t == locale.TYPE || t == url.TYPE || t == runloop.TYPE_TIMER;
+           t == base.TYPE_SET || t == base.TYPE_BAG || t == charset.TYPE || t == error.TYPE || t == date.TYPE || t == timezone.TYPE || t == calendar.TYPE || t == locale.TYPE || t == url.TYPE || t == runloop.TYPE_TIMER || textkit.owns_type(t);
 }
 
 public void init() {
@@ -130,6 +131,7 @@ public void init() {
     fdatefmt.install();
     fattr.install();
     ftask.install();
+    textkit.install();
     u64 root = nsobject.class_object();
     for (u64 t = 1; t < base.MAX_TYPES; t++) {
         if (!base.is_registered(t) || bridged_type(t)) continue;

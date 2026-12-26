@@ -44,11 +44,12 @@ import emulator.tests.support.check;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 425, "CoreFoundation: 425 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 442, "CoreFoundation: 442 symbols");
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 247, "Foundation: 247 symbols");
-    check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 237, "CoreGraphics: 237 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 36, "AppKit: 36 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     u32 unresolved = 0;
     u32 misnamed = 0;
     u32 duplicates = 0;

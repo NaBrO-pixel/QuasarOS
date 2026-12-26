@@ -1,0 +1,6 @@
+quasar: warn: CTFontCreateWithName: Pango (libpangocairo-1.0.so.0, or QUASAR_PANGO_LIBRARY) could not be loaded; install the libpangocairo-1.0-0 package (docs/APPKIT.md A3)
+quasar: warn: CTFontCreateUIFontForLanguage: Pango (libpangocairo-1.0.so.0, or QUASAR_PANGO_LIBRARY) could not be loaded; install the libpangocairo-1.0-0 package (docs/APPKIT.md A3)
+quasar: warn: CTLineCreateWithAttributedString: Pango (libpangocairo-1.0.so.0, or QUASAR_PANGO_LIBRARY) could not be loaded; install the libpangocairo-1.0-0 package (docs/APPKIT.md A3)
+quasar: warn: CTFramesetterCreateWithAttributedString: Pango (libpangocairo-1.0.so.0, or QUASAR_PANGO_LIBRARY) could not be loaded; install the libpangocairo-1.0-0 package (docs/APPKIT.md A3)
+no Pango: font 1, UI font 1, line 1, framesetter 1
+paragraph styles need no font: 1

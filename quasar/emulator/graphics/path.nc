@@ -825,7 +825,7 @@ extern "C" geometry.Point quasar_CGPathGetCurrentPoint(u64 p) {
     return current(p);
 }
 
-extern "C" geometry.Rect quasar_CGPathGetBoundingBox(u64 p) {
+public extern "C" geometry.Rect quasar_CGPathGetBoundingBox(u64 p) {
     if (!is_path(p)) return geometry.null_rect();
     return bounds_with_controls(p);
 }

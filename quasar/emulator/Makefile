@@ -39,7 +39,7 @@ SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(
 UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk unicode dispatch
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: install install-emulator install-sdk install-test all test unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
+.PHONY: install install-emulator install-sdk install-test all test unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test appkit-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
 	validate validate-suite coverage
 
 all: $(OUT)/quasar
@@ -122,6 +122,9 @@ objc-runtime-test: $(OUT)/quasar
 foundation-test: sdk
 	sh $(HERE)/tests/foundation/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/foundation)
 
+appkit-test: sdk
+	sh $(HERE)/tests/appkit/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/appkit)
+
 # Message costs (not a test; docs/OBJC_RUNTIME.md §7.5). BASE=another
 # quasar to compare with.
 objc-bench: $(OUT)/quasar
@@ -181,7 +184,7 @@ sdk-test: sdk
 framework-test: $(OUT)/quasar
 	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
 
-test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test foundation-test run-test apps-test framework-test sdk-test install-test
+test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test foundation-test appkit-test run-test apps-test framework-test sdk-test install-test
 
 # A scratch install under $(OUT)/install-test (tests/install/run.sh).
 install-test: $(OUT)/quasar sdk

@@ -11,8 +11,8 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
   been run. Objective-C programs built with clang run when they use
   their own classes, NSObject, blocks, exceptions and the Foundation
   classes §2b lists as working or partial (§2a, §2b, OBJC_RUNTIME.md
-  §7.5, FOUNDATION.md); AppKit's classes and a window system are not
-  implemented.
+  §7.5, FOUNDATION.md); AppKit's classes, apart from the text classes
+  of APPKIT.md A3, and a window system are not implemented.
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
   or NovaC, built with clang and ld64.lld, either:
   - against Quasar's SDK;
@@ -97,7 +97,8 @@ Each row names the tests that show it.
 | Foundation | `NSLog` and the other C functions in FRAMEWORKS.md §5 | `tests/frameworks`, SDK `foundation.nc` |
 | CoreGraphics | geometry, affine transforms, colour spaces, colours, gradients, paths, images and data providers; bitmap contexts drawn with cairo (fills, strokes, clipping, gradients, images, blend modes, shadows, transparency layers) | `tests/frameworks` (`graphics`, `drawing`, `images`, `effects`, `no-cairo`), SDK `draw.c`, `shapes.nc` |
 | ImageIO | PNG (cairo) and JPEG (gdk-pixbuf) image sources and destinations, one image each; damaged files refused | `tests/frameworks` (`images`, `images-nopixbuf`), validation `imagecheck` |
-| AppKit | `NSBeep` only | `tests/frameworks` |
+| CoreText | fonts by Apple's names mapped to the host's (AD-6), metrics and glyphs, lines and runs shaped by HarfBuzz (right to left, joining, marks), paragraph styles, framesetters and frames, drawing into bitmap contexts; without Pango, refused with a warning | `tests/frameworks` (`text`, `text-nopango`) |
+| AppKit | `NSBeep`; `NSFont`, `NSFontDescriptor`, `NSParagraphStyle`, a minimal `NSGraphicsContext`, `NSString` and `NSAttributedString` drawing and measuring (APPKIT.md A3); no windows, views or events | `tests/frameworks`, `tests/appkit` (`text.m`) |
 
 ### SDK and command
 
@@ -145,8 +146,8 @@ weak-refused).
 | superclass that is not an Objective-C class Quasar knows | 5 | `runtime.sh` (fake-base) |
 | damaged class list | 7 | `runtime.sh` (bad-classlist) |
 
-**Does not run, not tested:** AppKit's classes (`NSApplication`,
-`NSWindow`: no window system, FRAMEWORKS.md), Objective-C++ and C++
+**Does not run, not tested:** AppKit's classes other than A3's text
+classes (`NSApplication`, `NSWindow`: no window system, FRAMEWORKS.md), Objective-C++ and C++
 (no libc++), arm64 code, programs built by Apple's toolchain against
 Apple's SDK (not tried: Quasar may not use Apple's SDK). No application
 distributed for macOS has been run.
@@ -244,8 +245,9 @@ XPC, AppleScript, Spotlight, iCloud, `NSXMLDocument`,
   Foundation class or function Quasar does not have (§2b's missing row
   and FOUNDATION.md §6: networking, `NSXMLDocument` and the rest) are
   refused at load (status 5, naming the missing symbols).
-- AppKit beyond `NSBeep`, windows, events, drawing to a screen; Metal,
-  OpenGL, CoreText, Core Animation, audio and video frameworks.
+- AppKit beyond `NSBeep` and the text classes: windows, events, drawing
+  to a screen; Metal, OpenGL, Core Animation, audio and video frameworks.
+  CoreText beyond FRAMEWORKS.md §6b's subset.
 - Swift: no runtime. Programs are refused.
 - C++: no libc++. Linking fails with "library not found for -lc++".
   Existing C++ binaries are refused for the missing `libc++.1.dylib`

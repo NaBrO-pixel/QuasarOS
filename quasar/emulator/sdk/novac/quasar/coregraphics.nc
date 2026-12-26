@@ -365,4 +365,10 @@ extern "C" {
     public void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef g, CGPoint start, CGPoint end, CGGradientDrawingOptions options);
     public void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef g, CGPoint start, CGFloat start_radius, CGPoint end,
                                             CGFloat end_radius, CGGradientDrawingOptions options);
+    // Text (FRAMEWORKS.md §6b): the text matrix and position CoreText draws at.
+    public void CGContextSetTextMatrix(CGContextRef c, CGAffineTransform t);
+    public CGAffineTransform CGContextGetTextMatrix(CGContextRef c);
+    public void CGContextSetTextPosition(CGContextRef c, CGFloat x, CGFloat y);
+    public CGPoint CGContextGetTextPosition(CGContextRef c);
+    public void CGContextSetTextDrawingMode(CGContextRef c, i32 mode);
 }

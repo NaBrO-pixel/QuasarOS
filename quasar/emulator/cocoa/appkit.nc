@@ -1,10 +1,10 @@
-// emulator.cocoa.appkit: the start of AppKit (docs/FRAMEWORKS.md §7).
+// emulator.cocoa.appkit: AppKit's symbol table (docs/FRAMEWORKS.md §7).
 //
-// AppKit's windows, views, events and NSApplication are Objective-C
-// classes and need the Objective-C runtime, which Quasar does not have
-// yet (docs/OBJC_RUNTIME.md). Until then only AppKit's C functions that
-// need no Objective-C object are provided: NSBeep.
+// So far: NSBeep, and the text classes, attribute keys and string drawing
+// of A3 (cocoa/textkit.nc). Windows, views, events and NSApplication come
+// with A4 and later (docs/APPKIT.md §4).
 @mode(controlled) module emulator.cocoa.appkit;
+import emulator.cocoa.textkit;
 import emulator.libraries.cf.base;
 
 extern "C" {
@@ -22,25 +22,21 @@ extern "C" void quasar_NSBeep() {
 
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
-public constexpr u32 COUNT = 1;
+public constexpr u32 COUNT = 1 + textkit.COUNT;
 
 public str<'static> name(u32 i) {
-    switch (i) {
-        case 0: return "_NSBeep";
-        default: return "";
-    }
+    if (i == 0) return "_NSBeep";
+    return textkit.name(i - 1);
 }
 
 public u64 address(u32 i) {
-    switch (i) {
-        case 0: return base.fn_addr(quasar_NSBeep);
-        default: return 0;
-    }
+    if (i == 0) return base.fn_addr(quasar_NSBeep);
+    return textkit.address(i - 1);
 }
 
 public optional<u64> lookup(str n) {
-    for (u32 i = 0; i < COUNT; i++) {
-        if (base.same(name(i), n)) return some(address(i));
-    }
-    return none;
+    if (base.same(n, "_NSBeep")) return some(base.fn_addr(quasar_NSBeep));
+    return textkit.lookup(n);
 }
+
+public bool is_data(str n) { return textkit.is_data(n); }

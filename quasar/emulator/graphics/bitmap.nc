@@ -102,7 +102,9 @@ constexpr u64 MAIN_CR = 456; // ... and the cairo context on the context's surfa
 constexpr u64 LAYERS = 464;  // transparency layers: memory of LAYER_SIZE records
 constexpr u64 NLAYERS = 472;
 constexpr u64 LAYER_SIZE = 16;   // the surface and SHADOWED from before the layer
-constexpr usize CONTEXT_SIZE = 480;
+constexpr u64 TEXT_MATRIX = 480;   // a, b, c, d, tx, ty: tx, ty are the text position
+constexpr u64 TEXT_MODE = 528;
+constexpr usize CONTEXT_SIZE = 536;
 
 constexpr u32 ALPHA_NONE = 0;
 constexpr u32 ALPHA_PREMULTIPLIED_LAST = 1;
@@ -236,6 +238,8 @@ extern "C" u64 quasar_CGBitmapContextCreate(u64 data, u64 width, u64 height, u64
     base.store64(c + GRAY, gray ? 1 : 0);
     base.store64(c + PATH, path.make());
     initial_state(c, gray ? color.MODEL_GRAY : color.MODEL_RGB);
+    setf(c, TEXT_MATRIX, 1.0);
+    setf(c, TEXT_MATRIX + 24, 1.0);
     return c;
 }
 
@@ -497,7 +501,7 @@ extern "C" void quasar_CGContextRotateCTM(u64 c, f64 angle) {
     set_ctm(c, geometry.concat(geometry.rotation(angle), ctm(c)));
 }
 
-extern "C" void quasar_CGContextSaveGState(u64 c) {
+public extern "C" void quasar_CGContextSaveGState(u64 c) {
     ctx(c, "CGContextSaveGState");
     u64 depth = get(c, DEPTH);
     base.store64(c + STACK, base.mem_grow(get(c, STACK), usize((depth + 1) * GS_SIZE)));
@@ -509,7 +513,7 @@ extern "C" void quasar_CGContextSaveGState(u64 c) {
     base.store64(c + DEPTH, depth + 1);
 }
 
-extern "C" void quasar_CGContextRestoreGState(u64 c) {
+public extern "C" void quasar_CGContextRestoreGState(u64 c) {
     ctx(c, "CGContextRestoreGState");
     u64 depth = get(c, DEPTH);
     if (depth == 0) return;   // CoreGraphics ignores an unbalanced restore too
@@ -1059,7 +1063,7 @@ void clip_current(u64 c, bool eo) {
 extern "C" void quasar_CGContextClip(u64 c) { clip_current(ctx(c, "CGContextClip"), false); }
 extern "C" void quasar_CGContextEOClip(u64 c) { clip_current(ctx(c, "CGContextEOClip"), true); }
 
-extern "C" void quasar_CGContextClipToRect(u64 c, geometry.Rect r) {
+public extern "C" void quasar_CGContextClipToRect(u64 c, geometry.Rect r) {
     ctx(c, "CGContextClipToRect");
     clip_with(c, shape(c, r, false), false);
 }
@@ -1340,6 +1344,69 @@ extern "C" void quasar_CGContextEndTransparencyLayer(u64 c) {
     cairo.surface_destroy(l);
 }
 
+// ---- text --------------------------------------------------------------------------------
+//
+// The text matrix and position are not part of the graphics state, as in
+// CoreGraphics; the text position is the matrix's translation. Text is
+// drawn by CoreText (graphics/line.nc) through text_begin and text_end.
+
+geometry.Affine text_matrix(u64 c) {
+    geometry.Affine m = geometry.Affine{1.0, 0.0, 0.0, 1.0, 0.0, 0.0};
+    unsafe { base.copy(u64(addr(&mut m)), c + TEXT_MATRIX, 48); }
+    return m;
+}
+
+public extern "C" void quasar_CGContextSetTextMatrix(u64 c, geometry.Affine m) {
+    ctx(c, "CGContextSetTextMatrix");
+    unsafe { base.copy(c + TEXT_MATRIX, u64(addr(&m)), 48); }
+}
+public extern "C" geometry.Affine quasar_CGContextGetTextMatrix(u64 c) { return text_matrix(ctx(c, "CGContextGetTextMatrix")); }
+public extern "C" void quasar_CGContextSetTextPosition(u64 c, f64 x, f64 y) {
+    ctx(c, "CGContextSetTextPosition");
+    setf(c, TEXT_MATRIX + 32, x);
+    setf(c, TEXT_MATRIX + 40, y);
+}
+public extern "C" geometry.Point quasar_CGContextGetTextPosition(u64 c) {
+    ctx(c, "CGContextGetTextPosition");
+    return geometry.Point{getf(c, TEXT_MATRIX + 32), getf(c, TEXT_MATRIX + 40)};
+}
+// kCGTextFill (0) only; the other modes are refused with a warning.
+extern "C" void quasar_CGContextSetTextDrawingMode(u64 c, i32 mode) {
+    ctx(c, "CGContextSetTextDrawingMode");
+    if (mode != 0) {
+        log.warn("CGContextSetTextDrawingMode: only kCGTextFill is provided (docs/FRAMEWORKS.md §6b); mode {} ignored", mode);
+        return;
+    }
+    base.store64(c + TEXT_MODE, 0);
+}
+
+// A cairo context in text space: y down from the text position along the
+// text matrix, then the CTM, with the blend mode, shadow and clip, and
+// the fill colour (from_context) or black as the source, without the
+// global alpha (the caller applies it once). text_end ends it.
+public u64 text_begin(u64 c, bool from_context) {
+    u64 cr = prepare(c);
+    geometry.Affine down = geometry.Affine{1.0, 0.0, 0.0, -1.0, 0.0, 0.0};
+    geometry.Affine m = geometry.concat(geometry.concat(geometry.concat(down, text_matrix(c)), ctm(c)), flip(c));
+    if (geometry.invert(m) is none) {
+        finish(c, cr, false);
+        return 0;
+    }
+    set_affine(cr, m);
+    // The text is drawn into a group painted with the global alpha
+    // (line.nc), so the colours here are without it.
+    if (from_context) {
+        cairo.set_source_rgba(cr, gsf(c, G_FILL), gsf(c, G_FILL + 8), gsf(c, G_FILL + 16), gsf(c, G_FILL + 24));
+    } else {
+        cairo.set_source_rgba(cr, 0.0, 0.0, 0.0, 1.0);
+    }
+    cairo.move_to(cr, 0.0, 0.0);
+    return cr;
+}
+public void text_end(u64 c, u64 cr) { finish(c, cr, true); }
+public f64 global_alpha(u64 c) { return gsf(c, G_ALPHA); }
+public bool is_bitmap_context(u64 c) { return is_context(c); }
+
 // ---- registered operations ------------------------------------------------------------------
 
 extern "C" void quasar_cg_context_finalize(u64 c) {
@@ -1373,7 +1440,7 @@ public void init() {
 
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
-public constexpr u32 COUNT = 88;
+public constexpr u32 COUNT = 93;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -1465,6 +1532,11 @@ public str<'static> name(u32 i) {
         case 85: return "_CGContextBeginTransparencyLayer";
         case 86: return "_CGContextBeginTransparencyLayerWithRect";
         case 87: return "_CGContextEndTransparencyLayer";
+        case 88: return "_CGContextSetTextMatrix";
+        case 89: return "_CGContextGetTextMatrix";
+        case 90: return "_CGContextSetTextPosition";
+        case 91: return "_CGContextGetTextPosition";
+        case 92: return "_CGContextSetTextDrawingMode";
         default: return "";
     }
 }
@@ -1559,6 +1631,11 @@ public u64 address(u32 i) {
         case 85: return base.fn_addr(quasar_CGContextBeginTransparencyLayer);
         case 86: return base.fn_addr(quasar_CGContextBeginTransparencyLayerWithRect);
         case 87: return base.fn_addr(quasar_CGContextEndTransparencyLayer);
+        case 88: return base.fn_addr(quasar_CGContextSetTextMatrix);
+        case 89: return base.fn_addr(quasar_CGContextGetTextMatrix);
+        case 90: return base.fn_addr(quasar_CGContextSetTextPosition);
+        case 91: return base.fn_addr(quasar_CGContextGetTextPosition);
+        case 92: return base.fn_addr(quasar_CGContextSetTextDrawingMode);
         default: return 0;
     }
 }

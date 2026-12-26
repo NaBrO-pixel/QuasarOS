@@ -4,7 +4,9 @@ Status: plan of 2026-12-22; **A1 done** (2026-12-25: the run loop waits
 on descriptors, CFFileDescriptor, dispatch read and write sources);
 **A2 done** (2026-12-26: CoreGraphics draws with cairo; paths, colours,
 gradients, images, ImageIO PNG and JPEG, blend modes, shadows,
-transparency layers); A3 (text) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+transparency layers); **A3 done** (2026-12-26: CoreText over Pango,
+HarfBuzz and fontconfig; `NSFont`, `NSFontDescriptor`,
+`NSParagraphStyle`, string drawing); A4 (application core) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -526,3 +528,89 @@ commit).**
 - Docs: FRAMEWORKS.md §1, §6, §6a, §8–10; SDK.md; VALIDATION.md §5; the
   matrix (CoreGraphics row, new ImageIO row); ARCHITECTURE.md;
   COMPATIBILITY_REPORT.md.
+
+**A3, text (2026-12-26; the A3 commit).**
+- Pango (with HarfBuzz and fontconfig behind it) is opened with `dlopen`
+  on first use (`graphics/pango.nc`, `libpangocairo-1.0.so.0`, 1.44 or
+  later; `QUASAR_PANGO_LIBRARY` names another file). Without it fonts
+  and lines are NULL with one warning naming the package, and `quasar
+  doctor` warns; with it the doctor prints Pango's version.
+- CoreText as a sixth framework (93 symbols, FRAMEWORKS.md §6b):
+  `CTFont` and `CTFontDescriptor` (`graphics/font.nc`, 45: AD-6's table
+  from Apple's names to fontconfig families, metrics, glyphs, advances,
+  paths not included); `CTLine` and `CTRun` (`line.nc`, 32: shaping,
+  runs in visual order, bounds, caret offsets and hit testing, drawing
+  into bitmap contexts with the text matrix and position, colour from
+  the attribute or the context, kern, underline, strikethrough);
+  `CTParagraphStyle` (`paragraph.nc`, 4: 18 specifiers); framesetters
+  and frames (`frame.nc`, 12: wrapping per paragraph, alignment,
+  indents, line heights and spacing, the fit to the path's box).
+  `CFAttributedString`'s C functions (`objc/cfattr.nc`, 17) over
+  F7c's class. CoreGraphics' text matrix, position and drawing mode
+  (5; fill only, the others warn).
+- AppKit (`cocoa/textkit.nc`, 35 symbols more): `NSFont` and
+  `NSFontDescriptor` toll-free bridged with their CoreText types (the
+  system fonts and their sizes, weights, symbolic traits; no descriptor
+  matching),
+  `NSParagraphStyle` and `NSMutableParagraphStyle` over
+  `CTParagraphStyle`, a minimal `NSGraphicsContext` (a CGContext,
+  flipped or not, the current context and its save stack; A4 completes
+  it), `NSString` and `NSAttributedString` drawing at a point and in a
+  rectangle and measuring (`sizeWithAttributes:`,
+  `boundingRectWithSize:options:attributes:`), the attribute keys and
+  the font weights.
+- Quasar's choices: no Apple font is used or bundled (AD-6); metrics are
+  the host fonts' (DejaVu here), so sizes differ from macOS; kern is
+  Pango's letter spacing, between characters; the cap height is
+  HarfBuzz's estimate for fonts without one; a space before a combining
+  mark is given to Pango as a no-break space (below). None of these was
+  compared with macOS.
+- Found by the random-text test: Pango 1.56.3 aborts the process (an
+  assertion in `process_line`) when it wraps a space followed by a
+  combining mark at a width of about 2 points or less. Reproduced
+  outside Quasar with Pango alone and minimized to five characters;
+  12,000 random layouts crashed 14 times, every time on that pair, and
+  none after the substitution. Not reported upstream from here.
+- Not done: truncation, typesetters, glyph and path drawing
+  (`CTFontDrawGlyphs`, `CTFontCreatePathForGlyph`), vertical text, tab
+  stops, font collections, descriptor matching, the font manager
+  beyond listing the families,
+  `NSLayoutManager`/`NSTextStorage`/`NSTextView` (A6), text drawing
+  modes other than fill.
+- Tests: `tests/frameworks` `text` (with chained fixups) and
+  `text-nopango`: attributed strings, fonts by Apple and host names and
+  their fallback, metrics, lines (widths that add up, Arabic and Hebrew
+  in visual order, joining, a combining mark over its base, kern,
+  underlines, strikethrough, colours, global alpha, ink inside the
+  measured bounds), frames (wrapping at words and characters, line 3's
+  run offsets, alignment, right alignment ignoring trailing spaces,
+  right-to-left natural alignment, indents, line heights, spacing, the
+  fit, the text position kept), ASCII pictures of drawn text, and 300
+  random strings (lone surrogates, controls, marks, mixed scripts) set
+  as lines and in frames of odd sizes with the invariants checked.
+  `tests/appkit` is the new suite §4 describes: `text.m` built for
+  macOS 10.13, 11 and 14 at -O2, 11 at -O0, and with chained fixups,
+  all under ARC (fonts, descriptors, paragraph styles and their
+  immutability, string drawing into flipped and unflipped contexts,
+  measuring, no current context). `test_frameworks` counts; `tests/sdk`
+  compiles every new header, as Objective-C for AppKit's, and checks
+  that each stub symbol is declared. Both text programs joined
+  VALIDATION.md's stability runs.
+- Full `make test`: test_frameworks 502, cli 94, objc 246, foundation
+  447, appkit 11, frameworks 31, sdk 263; none failed. VALIDATION.md's
+  stability runs (52 programs × 25 runs) and robustness runs (23,520
+  Mach-O mutants; property lists, JSON, PNG and JPEG) passed.
+- Mutants: 48 in the A3 modules (line 15 + 1, frame 12, textkit 10,
+  font 4, bitmap 3, paragraph 2, cfattr 1). 47 caught, 5 of them only
+  after the tests were extended (a mark's vertical offset, runs and
+  indices of a frame's later lines, right alignment with trailing
+  spaces) and one (the no-break space) added with its fix.
+  1 equivalent: removing the clamp of `CTLineGetStringIndexForPosition`
+  to the line's range (Pango returns indices within the line).
+- Not as §4 describes: the leak check (FOUNDATION.md F1e) was not run on
+  the text programs; valgrind is not in the build system.
+- Counts: CoreFoundation 442, CoreGraphics 242, CoreText 93, AppKit 36,
+  1513 symbols in all.
+- Docs: FRAMEWORKS.md §1, §3, §6b (new), §7, §7a (new), §8–10; SDK.md;
+  VALIDATION.md §5; the matrix (AppKit, CoreGraphics, CoreText rows);
+  ARCHITECTURE.md; COMPATIBILITY_REPORT.md.

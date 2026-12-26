@@ -18,7 +18,7 @@ many more functions.
 ## 1. Frameworks and install names
 
 A program's `LC_LOAD_DYLIB` commands name frameworks by install name. The
-loader (`loader/image.nc`) maps these five names to Quasar's own code
+loader (`loader/image.nc`) maps these six names to Quasar's own code
 (`libraries/frameworks.nc`). Apple's binaries are never looked for or
 loaded.
 
@@ -27,15 +27,16 @@ loaded.
 | CoreFoundation | `/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation` | 127 |
 | Foundation | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` | 50 (14 functions, 16 classes and their metaclasses, 4 exception names), and re-exports CoreFoundation |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` | 80 |
-| AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` | 1 |
+| AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` | 36 (§7: `NSBeep`, five classes and their metaclasses, 25 constants) |
 | ImageIO | `/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO` | 21 (§6a) |
+| CoreText | `/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText` | 93 (§6b) |
 
 - Any other framework is refused with status 5, and the message lists the
-  five served frameworks.
+  six served frameworks.
 - Two-level binds resolve in the named framework. A program linked only
   against Foundation can use CoreFoundation's functions, as on macOS,
   because Foundation re-exports CoreFoundation.
-- Flat-namespace lookups search the five frameworks after the libSystem
+- Flat-namespace lookups search the six frameworks after the libSystem
   subset.
 - An import Quasar lacks is reported with every other missing import, and
   the program does not start (status 5). `quasar deps PROGRAM` lists each
@@ -195,7 +196,17 @@ Behaviour and limits:
   `CFFileDescriptorCreateRunLoopSource` makes a new source; a negative
   descriptor gives NULL with a warning; a descriptor closed while
   enabled is reported once and its callbacks are disabled.
-- **Not available:** `CFMachPort`, `CFTree`, `CFAttributedString`,
+- **CFAttributedString** (`CFAttributedString.h`, APPKIT.md A3): the C
+  functions over Foundation's `NSAttributedString` (FOUNDATION.md F7c),
+  so the two are the same object: creating (with a substring, copies,
+  mutable copies), the string and length, attributes at an index with
+  their effective and longest effective range, replacing characters and
+  attributed strings, setting (adding, or replacing with
+  `clearOtherAttributes`), setting and removing one attribute, and
+  `Begin`/`EndEditing` (no effect). Out-of-range arguments raise
+  `NSRangeException`, as Foundation's methods do.
+  `CFAttributedStringGetMutableString` and `GetTypeID` are not provided.
+- **Not available:** `CFMachPort`, `CFTree`,
   `CFNumberFormatter`, `CFStream`,
   `CFNotificationCenter` (toll-free bridging is in §5a).
 
@@ -467,16 +478,201 @@ doctor` warns, and PNG still works.
   incremental sources, thumbnails, metadata beyond the three properties
   and animated images are not provided.
 
+## 6b. CoreText
+
+Fonts, lines, glyph runs, paragraph styles and frames (93 symbols, APPKIT.md
+A3) over Pango, HarfBuzz and fontconfig: `quasar` opens
+libpangocairo-1.0.so.0 with `dlopen` when the first font is made
+(`QUASAR_PANGO_LIBRARY` names another file; Pango 1.44 or later). These
+are Debian libraries outside Quasar's own code (APPKIT.md AD-2's rule).
+Without Pango every function that needs a font returns NULL with a
+warning naming the package, `quasar doctor` warns, and paragraph styles
+still work. Text is laid out without hinting and with unrounded glyph
+positions, so it scales smoothly; one lock serialises Quasar's use of
+Pango.
+
+**Fonts** (`CTFont.h`, `CTFontDescriptor.h`, `CTFontManager.h`). Names
+are mapped by AD-6's table: Apple's sans-serif names (the system UI font,
+Helvetica, Helvetica Neue, Arial, Lucida Grande, Geneva, Verdana, Tahoma,
+SF Pro) to fontconfig's `sans-serif`, the serif ones (Times, Times New
+Roman, Georgia, Palatino, Baskerville, New York) to `serif`, the
+monospaced ones (Menlo, Monaco, Courier, Courier New, SF Mono, Andale
+Mono) to `monospace`; a PostScript or space-separated style suffix
+(`-Bold`, ` Italic`, `-BoldOblique`, `Light`, `Medium`, `Semibold`,
+`Heavy`, ...) sets the weight and slant. Any other name is given to
+fontconfig as a family, so a host family works by name; a name fontconfig
+does not know falls back to its default (sans-serif) — as CoreText
+falls back — while `NSFont`'s `fontWithName:size:` is nil (§7a). Size 0
+is 12. Fonts report the host font's own names (`CopyPostScriptName`,
+`FamilyName`, `FullName`, `DisplayName`). Bold and italic are always
+available: Pango synthesizes them when the family has no such face.
+- `CTFontCreateUIFontForLanguage`: sans-serif (monospace for
+  `kCTFontUIFontUserFixedPitch`), bold for the emphasized types, at
+  AppKit's sizes (system 13, small 11, mini 9, label 10, tool tips 11,
+  user and application 12, fixed pitch 10); NULL for
+  `kCTFontUIFontNone`.
+- Metrics from the font (HarfBuzz): ascent, descent, leading, units per
+  em, cap and x height (the OS/2 table, or HarfBuzz's estimate when the
+  table has none), underline position and thickness (the post table),
+  slant (0, or -12 degrees for an italic). Symbolic traits: bold,
+  italic, monospace, and a class (sans-serif or serif).
+- Glyphs: `GetGlyphsForCharacters` (surrogate pairs take two entries, the
+  glyph in the first), `GetAdvancesForGlyphs` (horizontal), and
+  `GetBoundingRectsForGlyphs` (ink boxes, y up).
+- Copies with another size, family, attributes, or symbolic traits
+  (bold and italic; others ignored).
+- Descriptors hold an attribute dictionary (name, family, size, traits
+  with the symbolic trait and the weight, style name); a font is made
+  from the family (or name), size, and bold and italic traits.
+  `CTFontCopyFontDescriptor`, `CTFontCopyAttribute`.
+- `CTFontManagerCopyAvailableFontFamilyNames`: fontconfig's families,
+  sorted.
+- Matrices are kept and returned but do not transform the glyphs; text is
+  transformed by the context's text matrix and CTM.
+
+**Lines and runs** (`CTLine.h`, `CTRun.h`, `CTStringAttributes.h`). A
+line is an attributed string laid out by Pango as one line: shaped by
+HarfBuzz and ordered by Pango's bidirectional algorithm (fribidi), so
+right-to-left scripts, joining (Arabic), ligatures and combining marks
+come out as the font shapes them. Newlines take no space and draw
+nothing. Attributes drawn: `kCTFontAttributeName` (Helvetica 12 when
+missing), `kCTForegroundColorAttributeName` (a `CGColor`; AppKit's
+`NSForegroundColorAttributeName` too; black when missing),
+`kCTForegroundColorFromContextAttributeName` (the context's fill
+colour), `kCTKernAttributeName` (between characters, as Pango's letter
+spacing: CoreText also adds it after the last), `kCTUnderlineStyleAttributeName`
+(single; thick drawn single; double) and AppKit's
+`NSStrikethroughStyleAttributeName`; other attributes are kept in the
+runs' dictionaries.
+- Typographic bounds (ascent and descent of the line's fonts, the
+  largest leading, the width), image bounds (the ink, y up; the context
+  is not used), trailing white space width, the string range, the
+  string index nearest an x position, the x offset of an index, the pen
+  offset for a flush factor.
+- Glyph runs: one per stretch of one font and one attribute dictionary,
+  in visual order. A run's glyphs, positions (from the line's origin, y
+  up), advances, string indices (UTF-16, as `CFString`'s), attributes,
+  status (right to left; non-monotonic) and typographic bounds; a
+  right-to-left run keeps its glyphs in logical order (string indices
+  increase, positions decrease).
+- `CTLineDraw` draws at the context's text position along its text
+  matrix (`CGContextSetTextPosition`, `CGContextSetTextMatrix`; the text
+  matrix and position are not part of the graphics state, as in
+  CoreGraphics), with the CTM, clip, global alpha, blend mode and shadow;
+  the text position is not moved. Only bitmap contexts draw text (a
+  NULL or other context is warned about). `CGContextSetTextDrawingMode`
+  accepts `kCGTextFill` only; the other modes are refused with a
+  warning.
+- Not provided: `CTLineCreateTruncatedLine`, `CTLineCreateJustifiedLine`,
+  `CTTypesetter`, `CTRunDraw`, `CTFontDrawGlyphs`, `CGContextShowGlyphs`
+  and the other `CGFont` and glyph-drawing functions, vertical text,
+  ruby, tab stops.
+
+**Paragraph styles** (`CTParagraphStyle.h`): created from settings (a
+setting whose value size is not the specifier's is ignored with a
+warning), copied, read with `GetValueForSpecifier`. Every specifier's
+value is kept; frames apply the alignment, line break mode, line height
+multiple, minimum and maximum line height, line spacing (adjustment and
+the deprecated one), spacing after and before paragraphs, and the three
+indents (a positive tail indent counts from the leading edge, a negative
+or zero one from the trailing edge). Tab stops, the writing direction
+and line bounds options are not used.
+
+**Framesetters and frames** (`CTFramesetter.h`, `CTFrame.h`). A frame
+sets a range of the string (length 0: to the end) in a path's bounding
+box (a non-rectangular path sets text in its box), from the top:
+- Each paragraph (ended by LF, CR, CR LF or U+2029) is laid out with the
+  paragraph style at its first character: wrapped at words (a word
+  longer than the line breaks between characters) or, for
+  `kCTLineBreakByCharWrapping`, at characters; not wrapped for the
+  clipping and truncating modes (text past the width is drawn; Quasar
+  does not truncate).
+- A space followed by a combining mark is set as a no-break space, as
+  Unicode draws such a mark, so a line does not break between the two
+  (UAX #14 allows a break there). Pango 1.56 aborts the process when it
+  wraps that pair at a width of about 2 points or less; the random-text
+  test in `text` found it, and 12,000 random layouts against Pango
+  directly crashed only on that pair (none after the substitution).
+- A line's height is its ascent + descent + leading, times the line
+  height multiple, within the minimum and maximum; then the line
+  spacing; paragraphs add their spacing after and (except the first)
+  before.
+- A line that does not fit wholly in the height is left out, with every
+  line after it; the visible range ends before it.
+- Alignment per line: natural is right for a right-to-left line;
+  justified lines are spread by Pango, a paragraph's last line is not.
+- Line origins are from the box's origin, y up; `CTFrameDraw` draws
+  each line at the box's origin plus its own, and restores the text
+  position.
+- `CTFramesetterSuggestFrameSizeWithConstraints`: the size the lines
+  take (the widest line without its trailing white space; the top to the
+  last line's bottom) and the range that fits; a constraint of 1e7 or
+  more is unlimited. The frame attributes are kept and returned but not
+  used.
+
 ## 7. AppKit
 
-Only `NSBeep`. It writes BEL to standard error when that is a terminal.
-Every AppKit class, and so every window, menu, view and event, needs a
-window-system backend and AppKit's classes over the Objective-C runtime
-and Foundation (OBJC_RUNTIME.md §7, O3 and O5, and FOUNDATION.md, both
-done). The window-system backend and the classes are planned in
-APPKIT.md (milestones A1–A10, not started).
-Programs that import any other AppKit symbol are refused with the list of
-missing symbols.
+`NSBeep`, which writes BEL to standard error when that is a terminal, and
+the text classes and string drawing of APPKIT.md A3 (§7a). Windows,
+views, events, menus and `NSApplication` are planned in APPKIT.md
+(milestones A4–A10). Programs that import any other AppKit symbol are
+refused with the list of missing symbols.
+
+## 7a. AppKit's text
+
+- **`NSFont`** is the class of CoreText's `CTFont` objects (toll-free
+  bridged): the system, bold system, weighted (above
+  `NSFontWeightMedium` is bold), monospaced, user, fixed-pitch, label,
+  message, menu, tool tips, title bar and control content fonts; the
+  three standard sizes (13, 11, 10); `fontWithName:size:` (nil for a
+  name that is neither one of Apple's, nor a generic family, nor a host
+  font) and `fontWithDescriptor:size:`; the name, family, display name,
+  metrics (`descender` negative), italic angle, `isFixedPitch` and
+  descriptor. Fonts are immutable: `copy` returns the font.
+- **`NSFontDescriptor`** is `CTFontDescriptor`'s class: made from a name
+  and size or attributes; its attributes, an attribute by key, the
+  PostScript name, size and symbolic traits; copies with traits (which
+  replace the descriptor's), a family, or added attributes. The
+  attribute keys (`NSFontNameAttribute`, ...) and the `NSFontWeight`
+  constants are exported.
+- **`NSParagraphStyle`** and **`NSMutableParagraphStyle`** are
+  `CTParagraphStyle` objects, whose class is `NSMutableParagraphStyle`
+  (a subclass of `NSParagraphStyle`): `defaultParagraphStyle`,
+  `alloc`/`init` (mutable from `NSMutableParagraphStyle`), `copy`
+  (immutable) and `mutableCopy`, every property (alignment, line break
+  mode, writing direction, the spacings, indents, line heights and
+  multiple, default tab interval, hyphenation factor, tab stops, empty).
+  The setters raise `NSInvalidArgumentException` on an immutable style.
+  Hyphenation is not kept.
+- **`NSGraphicsContext`**, so far: `graphicsContextWithCGContext:flipped:`
+  (bitmap contexts only; nil with a warning for others), the current
+  context (one per process until A4 makes it per thread),
+  `saveGraphicsState` and `restoreGraphicsState` (class: the current
+  context and its graphics state; instance: the graphics state),
+  `CGContext`, `graphicsPort`, `isFlipped`.
+- **String drawing** (`NSStringDrawing.h`): `NSString`'s
+  `sizeWithAttributes:`, `drawAtPoint:withAttributes:`,
+  `drawInRect:withAttributes:`, `boundingRectWithSize:options:attributes:`
+  (with or without a context, which is ignored), and `NSAttributedString`'s
+  `size`, `drawAtPoint:`, `drawInRect:`, `boundingRectWithSize:options:`
+  (and `context:`). Text is set as frames set it (§6b), into the current
+  context's `CGContext`: at a point without wrapping (the point is the
+  text's bottom left, or top left in a flipped context, where the text is
+  drawn upright), or in a rectangle wrapped at its width and clipped to
+  it. Missing attributes are Helvetica 12 and black. Sizes are the widest
+  line without its trailing white space by the lines' heights. With
+  `NSStringDrawingUsesLineFragmentOrigin` the bounding rectangle is the
+  wrapped lines' from (0, 0); without it, the text as one line from its
+  baseline (y is minus the descent); the other options are ignored.
+  Without a current context drawing warns and does nothing.
+- The attribute keys `NSFontAttributeName`,
+  `NSForegroundColorAttributeName`, `NSParagraphStyleAttributeName`,
+  `NSKernAttributeName`, `NSUnderlineStyleAttributeName`,
+  `NSStrikethroughStyleAttributeName` (all drawn) and
+  `NSBackgroundColorAttributeName`, `NSBaselineOffsetAttributeName`,
+  `NSLigatureAttributeName` (kept, not drawn) are exported; they are the
+  same strings as CoreText's keys where CoreText has one. Until `NSColor`
+  (A4) the foreground colour is a `CGColor`.
 
 ## 8. Headers
 
@@ -495,7 +691,13 @@ above, written for Quasar from the public documentation:
   `CGGradient.h`, `CGDataProvider.h`, `CGImage.h` and `CGContext.h`;
 - `ImageIO/ImageIO.h`, with `CGImageSource.h`, `CGImageDestination.h` and
   `CGImageProperties.h`;
-- `AppKit/AppKit.h`.
+- `CoreText/CoreText.h`, with `CTFont.h`, `CTFontDescriptor.h`,
+  `CTFontManager.h`, `CTStringAttributes.h`, `CTLine.h`, `CTRun.h`,
+  `CTParagraphStyle.h`, `CTFrame.h` and `CTFramesetter.h`; and
+  `CoreGraphics/CGFont.h` (`CGGlyph`) and `CoreFoundation/CFAttributedString.h`;
+- `AppKit/AppKit.h`: `NSBeep` and, in Objective-C, `NSFont.h`,
+  `NSFontDescriptor.h`, `NSParagraphStyle.h`, `NSGraphicsContext.h` and
+  `NSStringDrawing.h`.
 
 The header declares an encoding or option constant only if Quasar
 supports it, so unsupported uses fail at compile time. The SDK (SDK.md)
@@ -517,7 +719,10 @@ bindings, and tests that every declaration is provided.
 | `graphics/geometry.nc`, `color.nc`, `path.nc`, `image.nc`, `bitmap.nc` | CoreGraphics |
 | `graphics/cairo.nc`, `graphics/pixbuf.nc` | cairo and gdk-pixbuf, opened with `dlopen` |
 | `graphics/imageio.nc` | ImageIO |
-| `cocoa/appkit.nc` | AppKit |
+| `graphics/pango.nc` | Pango, HarfBuzz and GObject, opened with `dlopen` |
+| `graphics/font.nc`, `line.nc`, `paragraph.nc`, `frame.nc`, `coretext.nc` | CoreText |
+| `objc/cfattr.nc` | `CFAttributedString` over `NSAttributedString` |
+| `cocoa/appkit.nc`, `cocoa/textkit.nc` | AppKit |
 
 Each guest-visible function is an `extern "C"` NovaC function named
 `quasar_<Symbol>`, called by the guest through the System V ABI, which
@@ -537,6 +742,19 @@ through a hidden pointer.
   - comparison options, search, hashing and mutation;
   - retain counts;
   - dictionary growth, replacement and removal.
+- `tests/appkit/run.sh` (`make appkit-test`) builds Objective-C programs
+  with the SDK under ARC for macOS 10.13, 11 and 14 at -O2, for 11 at
+  -O0 and with chained fixups. `text.m` (A3): `NSFont` (the standard
+  sizes and fonts, weights, names, metrics equal to CoreText's, a missing
+  name nil, toll-free bridging both ways), `NSFontDescriptor` (traits,
+  families, added attributes), paragraph styles (defaults, setters,
+  bridging to `CTParagraphStyle`, immutable copies raising), measuring
+  (equal to CoreText's line, the default font, wrapped and one-line
+  bounding rectangles, two lines), drawing without a context (a warning),
+  into unflipped and flipped contexts (the point's meaning, upright
+  text), in a rectangle (wrapped, centred, clipped), attributed strings
+  with two colours, saving and restoring the current context, a
+  non-bitmap context refused.
 - `tests/frameworks/run.sh` (`make framework-test`, 17 checks) builds C
   programs with clang and ld64.lld against Quasar's headers and stand-in
   framework libraries. The stand-ins carry the real install names but are
@@ -574,6 +792,24 @@ through a hidden pointer.
     unknown destination types and an immutable `CFData` are refused.
     `images-nopixbuf` runs with gdk-pixbuf hidden: JPEG is refused with
     the warning, PNG still works.
+  - `text` (A3): fonts by Apple's names, host names and a missing name
+    (the documented fallback), metrics, glyphs and advances, bold
+    copies, the UI font sizes, descriptors; lines (widths equal to the
+    font's advances, trailing white space, index and offset round trips,
+    image bounds, flush offsets), runs (positions and UTF-16 indices,
+    surrogate pairs, two fonts, a run's attributes), Hebrew and Arabic
+    right to left (positions decreasing in string order, Arabic joined
+    and ligated), combining marks; drawing (black by default, a coloured
+    run, the context's colour, the text matrix and CTM, the ink inside
+    the measured image bounds, a refused drawing mode, a NULL context);
+    frames (word and character wrapping, a short box's visible range, a
+    sub-range, right, centre and justified alignment, paragraph spacing
+    and indents, a right-to-left paragraph, the suggested size, drawing
+    inside the box, a non-path refused), paragraph style values and a
+    wrong value size; and three expected images (Latin, Hebrew, Arabic at
+    16 points) printed pixel by pixel. `text-nopango` runs with Pango
+    hidden: fonts, lines and framesetters are NULL with the warning,
+    paragraph styles still work.
   - Negative cases:
     - `CFRelease(NULL)` stops with the message and status 134;
     - a program importing `_CFMachPortGetTypeID` is refused (status 5), and

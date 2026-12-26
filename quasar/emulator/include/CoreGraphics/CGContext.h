@@ -171,6 +171,17 @@ void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef gradient, CGPoint
 void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef gradient, CGPoint startCenter, CGFloat startRadius,
                                  CGPoint endCenter, CGFloat endRadius, CGGradientDrawingOptions options);
 
+/* Text (docs/FRAMEWORKS.md §6b): the text matrix and position are not
+ * part of the graphics state; CoreText draws at them. Only kCGTextFill is
+ * provided. */
+typedef SInt32 CGTextDrawingMode;
+enum { kCGTextFill, kCGTextStroke, kCGTextFillStroke, kCGTextInvisible, kCGTextFillClip, kCGTextStrokeClip, kCGTextFillStrokeClip, kCGTextClip };
+void CGContextSetTextMatrix(CGContextRef c, CGAffineTransform t);
+CGAffineTransform CGContextGetTextMatrix(CGContextRef c);
+void CGContextSetTextPosition(CGContextRef c, CGFloat x, CGFloat y);
+CGPoint CGContextGetTextPosition(CGContextRef c);
+void CGContextSetTextDrawingMode(CGContextRef c, CGTextDrawingMode mode);
+
 CF_EXTERN_C_END
 
 #endif
