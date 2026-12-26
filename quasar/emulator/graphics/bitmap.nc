@@ -12,18 +12,30 @@
 //
 // Drawing: CGContextFillRect, FillRects, FillEllipseInRect and ClearRect,
 // with a fill colour (RGB or gray with alpha), a global alpha, the
-// current transformation (translate, scale, rotate, concat) and a saved
-// graphics state stack. The origin is the bottom-left corner, as in every
-// CoreGraphics context: memory row 0 is the top of the image.
+// current transformation (translate, scale, rotate, concat), antialiasing
+// (on by default, as in CoreGraphics) and a saved graphics state stack.
+// The origin is the bottom-left corner, as in every CoreGraphics context:
+// memory row 0 is the top of the image.
 //
-// Differences: no antialiasing (a pixel is covered when its centre is
-// inside the shape: edges on pixel boundaries match CoreGraphics, others
-// may differ by a pixel); colours are not colour-managed (an RGB colour in
-// a gray context uses the 0.299/0.587/0.114 luma weights); blending is
-// source-over with values rounded to the nearest 8-bit step, so partly
-// transparent results may differ from CoreGraphics by one step.
+// Rasterizing is cairo's (graphics/cairo.nc, docs/APPKIT.md AD-2), loaded
+// when the first context is made; without cairo CGBitmapContextCreate
+// returns NULL and says why. A bitmap in cairo's own layout (premultiplied
+// or skipped alpha first, 32-bit little-endian: what macOS calls
+// kCGBitmapByteOrder32Host on x86-64) is drawn in place. Any other is
+// drawn through a cairo image of the context's own: each drawing call
+// copies the bitmap into it and the result back, so a program may change
+// the bitmap's bytes between calls in either case.
+//
+// Differences: with antialiasing off a pixel is covered when its centre
+// is inside the shape (edges on pixel boundaries match CoreGraphics,
+// others may differ by a pixel); antialiased edges are cairo's coverage,
+// not CoreGraphics's; colours are not colour-managed (an RGB colour in a
+// gray context uses the 0.299/0.587/0.114 luma weights); partly
+// transparent colours are reduced to 8 bits before blending (pixman), so
+// results may differ from CoreGraphics by one step.
 @mode(controlled) module emulator.graphics.bitmap;
 import emulator.core.log;
+import emulator.graphics.cairo;
 import emulator.graphics.geometry;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.object;
@@ -94,8 +106,11 @@ constexpr u64 CTM = 160;     // a, b, c, d, tx, ty
 constexpr u64 ALPHA = 208;
 constexpr u64 STACK = 216;
 constexpr u64 DEPTH = 224;
-constexpr usize CONTEXT_SIZE = 232;
-constexpr u64 STATE = 88;    // CTM, fill and alpha: 11 doubles
+constexpr u64 SURF = 232;    // the cairo image surface drawn on
+constexpr u64 SHADOWED = 240;   // 1: the surface is the context's own copy
+constexpr u64 AA = 248;      // 1: antialias (saved with the state)
+constexpr usize CONTEXT_SIZE = 256;
+constexpr u64 STATE = 96;    // CTM, fill, alpha and antialiasing: 12 words
 
 constexpr u32 ALPHA_NONE = 0;
 constexpr u32 ALPHA_PREMULTIPLIED_LAST = 1;
@@ -167,11 +182,35 @@ extern "C" u64 quasar_CGBitmapContextCreate(u64 data, u64 width, u64 height, u64
         refuse("bytesPerRow is smaller than width * bytes per pixel");
         return 0;
     }
+    if (!cairo.available()) {
+        log.warn("CGBitmapContextCreate: {}", cairo.why());
+        return 0;
+    }
     u64 c = base.create(base.TYPE_CONTEXT, CONTEXT_SIZE, 0);
     if (data == 0) {
         data = base.mem_zalloc(usize(row * height));
         base.store64(c + OWNS, 1);
     }
+    // cairo's own layouts are drawn in place; others through a copy.
+    u64 surf = 0;
+    if (!gray && order == ORDER_32_LITTLE && row % 4 == 0) {
+        if (alpha == ALPHA_PREMULTIPLIED_FIRST) surf = cairo.surface_for_data(data, cairo.FORMAT_ARGB32, width, height, row);
+        if (alpha == ALPHA_NONE_SKIP_FIRST) surf = cairo.surface_for_data(data, cairo.FORMAT_RGB24, width, height, row);
+    }
+    if (surf == 0) {
+        surf = cairo.image_surface(cairo.FORMAT_ARGB32, width, height);
+        base.store64(c + SHADOWED, 1);
+    }
+    if (surf == 0) {
+        // Too large for cairo (or out of memory): nothing to draw on.
+        if (get(c, OWNS) != 0) base.mem_free(data);
+        base.store64(c + OWNS, 0);
+        base.free_object(c);
+        refuse("cairo cannot make an image this large");
+        return 0;
+    }
+    base.store64(c + SURF, surf);
+    base.store64(c + AA, 1);
     base.store64(c + DATA, data);
     base.store64(c + WIDTH, width);
     base.store64(c + HEIGHT, height);
@@ -242,8 +281,12 @@ extern "C" void quasar_CGContextSetAlpha(u64 c, f64 a) {
     setf(c, ALPHA, clamp01(a));
 }
 
-// Antialiasing is never used; these record nothing.
-extern "C" void quasar_CGContextSetShouldAntialias(u64 c, u64 on) { ctx(c, "CGContextSetShouldAntialias"); }
+// Antialiasing is part of the graphics state. Allowing it is not recorded
+// (it is always allowed).
+extern "C" void quasar_CGContextSetShouldAntialias(u64 c, u64 on) {
+    ctx(c, "CGContextSetShouldAntialias");
+    base.store64(c + AA, base.boolean(on) ? 1 : 0);
+}
 extern "C" void quasar_CGContextSetAllowsAntialiasing(u64 c, u64 on) { ctx(c, "CGContextSetAllowsAntialiasing"); }
 
 // ---- transformation and state -------------------------------------------------------------
@@ -294,6 +337,7 @@ extern "C" void quasar_CGContextSaveGState(u64 c) {
     for (u64 i = 0; i < 6; i++) base.store64(at + i * 8, base.load64(c + CTM + i * 8));
     for (u64 i = 0; i < 4; i++) base.store64(at + 48 + i * 8, base.load64(c + FILL + i * 8));
     base.store64(at + 80, base.load64(c + ALPHA));
+    base.store64(at + 88, base.load64(c + AA));
     base.store64(c + DEPTH, depth + 1);
 }
 
@@ -305,6 +349,7 @@ extern "C" void quasar_CGContextRestoreGState(u64 c) {
     for (u64 i = 0; i < 6; i++) base.store64(c + CTM + i * 8, base.load64(at + i * 8));
     for (u64 i = 0; i < 4; i++) base.store64(c + FILL + i * 8, base.load64(at + 48 + i * 8));
     base.store64(c + ALPHA, base.load64(at + 80));
+    base.store64(c + AA, base.load64(at + 88));
     base.store64(c + DEPTH, depth - 1);
 }
 
@@ -317,85 +362,132 @@ u8 to_byte(f64 v) {
     return u8(u64(x));
 }
 
-f64 from_byte(u8 b) { return f64(b) / 255.0; }
-
-// Blends the fill colour into pixel (col, row), or clears it.
-void paint(u64 c, u64 col, u64 row, bool clear) {
-    u64 p = get(c, DATA) + row * get(c, ROW) + col * get(c, PIXEL);
+// Copies the bitmap into the context's own cairo image (premultiplied
+// ARGB in a native-endian 32-bit word).
+void load_copy(u64 c) {
+    u64 s = get(c, SURF);
+    cairo.flush(s);
+    u64 dst = cairo.surface_data(s);
+    u64 stride = cairo.surface_stride(s);
+    u64 src = get(c, DATA);
+    u64 row = get(c, ROW);
+    u64 w = get(c, WIDTH);
+    u64 h = get(c, HEIGHT);
+    bool gray = get(c, GRAY) != 0;
     u64 bpp = get(c, PIXEL);
-    if (clear) {
-        for (u64 i = 0; i < bpp; i++) base.store8(p + i, 0);
-        return;
+    u64 ra = get(c, R_AT);
+    u64 ga = get(c, G_AT);
+    u64 ba = get(c, B_AT);
+    u64 aa = get(c, A_AT);
+    for (u64 y = 0; y < h; y++) {
+        for (u64 x = 0; x < w; x++) {
+            u64 p = src + y * row + x * bpp;
+            u32 v = 0;
+            if (gray) {
+                u32 g = u32(base.load8(p));
+                v = 0xff000000 | (g << 16) | (g << 8) | g;
+            } else {
+                u32 a = aa == 0xff ? 0xff : u32(base.load8(p + aa));
+                v = (a << 24) | (u32(base.load8(p + ra)) << 16) | (u32(base.load8(p + ga)) << 8) | u32(base.load8(p + ba));
+            }
+            base.store32(dst + y * stride + x * 4, v);
+        }
     }
-    f64 sa = getf(c, FILL + 24) * getf(c, ALPHA);
-    f64 r = getf(c, FILL) * sa;
-    f64 g = getf(c, FILL + 8) * sa;
-    f64 b = getf(c, FILL + 16) * sa;
-    if (get(c, GRAY) != 0) {
-        // A gray colour is used as it is; an RGB one through the luma weights.
-        f64 y = (r == g && g == b) ? r : 0.299 * r + 0.587 * g + 0.114 * b;
-        base.store8(p, to_byte(y + from_byte(base.load8(p)) * (1.0 - sa)));
-        return;
-    }
-    u64 ra = p + get(c, R_AT);
-    u64 ga = p + get(c, G_AT);
-    u64 ba = p + get(c, B_AT);
-    base.store8(ra, to_byte(r + from_byte(base.load8(ra)) * (1.0 - sa)));
-    base.store8(ga, to_byte(g + from_byte(base.load8(ga)) * (1.0 - sa)));
-    base.store8(ba, to_byte(b + from_byte(base.load8(ba)) * (1.0 - sa)));
-    u64 at = get(c, A_AT);
-    if (at != 0xff) {
-        base.store8(p + at, to_byte(sa + from_byte(base.load8(p + at)) * (1.0 - sa)));
+    cairo.mark_dirty(s);
+}
+
+// Copies the context's own cairo image back into the bitmap.
+void store_copy(u64 c) {
+    u64 s = get(c, SURF);
+    u64 src = cairo.surface_data(s);
+    u64 stride = cairo.surface_stride(s);
+    u64 dst = get(c, DATA);
+    u64 row = get(c, ROW);
+    u64 w = get(c, WIDTH);
+    u64 h = get(c, HEIGHT);
+    bool gray = get(c, GRAY) != 0;
+    u64 bpp = get(c, PIXEL);
+    u64 ra = get(c, R_AT);
+    u64 ga = get(c, G_AT);
+    u64 ba = get(c, B_AT);
+    u64 aa = get(c, A_AT);
+    for (u64 y = 0; y < h; y++) {
+        for (u64 x = 0; x < w; x++) {
+            u32 v = base.load32(src + y * stride + x * 4);
+            u32 r = (v >> 16) & 0xff;
+            u32 g = (v >> 8) & 0xff;
+            u32 b = v & 0xff;
+            u64 p = dst + y * row + x * bpp;
+            if (gray) {
+                // A gray image stays gray; an RGB colour drawn into it is
+                // reduced with the luma weights.
+                u8 y8 = (r == g && g == b) ? u8(r) : to_byte((0.299 * f64(r) + 0.587 * f64(g) + 0.114 * f64(b)) / 255.0);
+                base.store8(p, y8);
+            } else {
+                base.store8(p + ra, u8(r));
+                base.store8(p + ga, u8(g));
+                base.store8(p + ba, u8(b));
+                if (aa != 0xff) base.store8(p + aa, u8(v >> 24));
+            }
+        }
     }
 }
 
-// Paints every pixel whose centre, taken back to user space by the
-// inverse CTM, is inside rect r (ellipse: inside the ellipse inscribed in
-// it); the half-open rule of CGRectContainsPoint decides the edges.
+// A cairo context drawing on c's bitmap in c's user space (the CTM, then
+// the flip to cairo's top-left origin), with c's antialiasing; 0 when
+// nothing can be drawn (the CTM is not invertible). end() finishes it.
+u64 begin(u64 c) {
+    geometry.Affine t = ctm(c);
+    if (geometry.invert(t) is none) return 0;
+    geometry.Affine m = geometry.concat(t, geometry.Affine{1.0, 0.0, 0.0, -1.0, 0.0, f64(get(c, HEIGHT))});
+    u64 s = get(c, SURF);
+    if (get(c, SHADOWED) != 0) {
+        load_copy(c);
+    } else {
+        cairo.mark_dirty(s);
+    }
+    u64 cr = cairo.create(s);
+    unsafe { cairo.set_matrix(cr, u64(addr(&m))); }
+    cairo.set_antialias(cr, get(c, AA) != 0 ? cairo.ANTIALIAS_DEFAULT : cairo.ANTIALIAS_NONE);
+    return cr;
+}
+
+void end(u64 c, u64 cr) {
+    u64 st = cairo.status(cr);
+    cairo.destroy(cr);
+    u64 s = get(c, SURF);
+    cairo.flush(s);
+    if (get(c, SHADOWED) != 0) store_copy(c);
+    if (st != 0) log.warn("CGContext: cairo reported error {} while drawing", st);
+}
+
+void set_fill(u64 c, u64 cr) {
+    cairo.set_source_rgba(cr, getf(c, FILL), getf(c, FILL + 8), getf(c, FILL + 16), getf(c, FILL + 24) * getf(c, ALPHA));
+}
+
+// Fills rect r (ellipse: the ellipse inscribed in it), or clears it.
 void fill(u64 c, geometry.Rect rect, bool ellipse, bool clear) {
     if (geometry.is_null(rect)) return;
     geometry.Rect r = geometry.standardize(rect);
     if (r.size.width == 0.0 || r.size.height == 0.0) return;
-    geometry.Affine t = ctm(c);
-    geometry.Affine inv = geometry.identity();
-    if (geometry.invert(t) is some(i)) { inv = i; } else { return; }
-    geometry.Rect dev = geometry.apply_rect(r, t);
-    f64 w = f64(get(c, WIDTH));
-    f64 h = f64(get(c, HEIGHT));
-    f64 x1 = 0.0;
-    f64 x2 = 0.0;
-    f64 y1 = 0.0;
-    f64 y2 = 0.0;
-    unsafe {
-        x1 = floor(geometry.min_x(dev));
-        x2 = ceil(geometry.max_x(dev));
-        y1 = floor(geometry.min_y(dev));
-        y2 = ceil(geometry.max_y(dev));
+    u64 cr = begin(c);
+    if (cr == 0) return;
+    if (ellipse) {
+        cairo.save(cr);
+        cairo.translate(cr, r.origin.x + r.size.width / 2.0, r.origin.y + r.size.height / 2.0);
+        cairo.scale(cr, r.size.width / 2.0, r.size.height / 2.0);
+        cairo.arc(cr, 0.0, 0.0, 1.0, 0.0, 6.283185307179586);
+        cairo.restore(cr);
+    } else {
+        cairo.rectangle(cr, r.origin.x, r.origin.y, r.size.width, r.size.height);
     }
-    if (x1 < 0.0) x1 = 0.0;
-    if (y1 < 0.0) y1 = 0.0;
-    if (x2 > w) x2 = w;
-    if (y2 > h) y2 = h;
-    if (x2 <= x1 || y2 <= y1) return;
-    f64 cx = r.origin.x + r.size.width / 2.0;
-    f64 cy = r.origin.y + r.size.height / 2.0;
-    f64 rx = r.size.width / 2.0;
-    f64 ry = r.size.height / 2.0;
-    u64 height = get(c, HEIGHT);
-    for (u64 dy = u64(y1); dy < u64(y2); dy++) {
-        for (u64 dx = u64(x1); dx < u64(x2); dx++) {
-            geometry.Point u = geometry.apply(geometry.Point{f64(dx) + 0.5, f64(dy) + 0.5}, inv);
-            bool inside = false;
-            if (ellipse) {
-                f64 ex = (u.x - cx) / rx;
-                f64 ey = (u.y - cy) / ry;
-                inside = ex * ex + ey * ey < 1.0;
-            } else {
-                inside = u.x >= r.origin.x && u.x < r.origin.x + r.size.width && u.y >= r.origin.y && u.y < r.origin.y + r.size.height;
-            }
-            if (inside) paint(c, dx, height - 1 - dy, clear);
-        }
+    if (clear) {
+        cairo.set_operator(cr, cairo.OPERATOR_CLEAR);
+    } else {
+        set_fill(c, cr);
     }
+    cairo.fill(cr);
+    end(c, cr);
 }
 
 extern "C" void quasar_CGContextFillRect(u64 c, geometry.Rect r) { fill(ctx(c, "CGContextFillRect"), r, false, false); }
@@ -417,6 +509,7 @@ extern "C" void quasar_CGContextFillRects(u64 c, u64 rects, u64 n) {
 // ---- registered operations ------------------------------------------------------------------
 
 extern "C" void quasar_cg_context_finalize(u64 c) {
+    if (get(c, SURF) != 0) cairo.surface_destroy(get(c, SURF));
     if (get(c, OWNS) != 0) base.mem_free(get(c, DATA));
     base.mem_free(get(c, STACK));
     object.release(get(c, SPACE));

@@ -174,5 +174,18 @@ else
     cat "$T/out" "$T/err"
 fi
 
+# The drawing line: cairo found (the test image has it), or a warning
+# naming the missing library.
+env -i PATH="$PATH" HOME="$T/home" $PROF "$Q" doctor >"$T/out" 2>"$T/err"
+env -i PATH="$PATH" HOME="$T/home" QUASAR_CAIRO_LIBRARY=/nonexistent/libcairo.so.2 $PROF "$Q" doctor >"$T/out2" 2>"$T/err2"
+if grep -qE '^\[ ok \] drawing: cairo 1\.[0-9]+\.[0-9]+ loaded$' "$T/out" \
+   && grep -q '^\[warn\] drawing: cairo (libcairo.so.2, or QUASAR_CAIRO_LIBRARY) could not be loaded' "$T/out2"; then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1))
+    echo "FAIL: doctor drawing line"
+    grep drawing "$T/out" "$T/out2"
+fi
+
 echo "cli tests: $pass passed, $fail failed"
 [ $fail -eq 0 ]

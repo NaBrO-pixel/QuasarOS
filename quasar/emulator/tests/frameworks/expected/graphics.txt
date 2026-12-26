@@ -25,7 +25,7 @@ red channel:
   ffff0000
   ffff0000
 bottom-left RGBA 255 0 0 255
-half blue over red: 128 0 128 255
+half blue over red: 127 0 128 255
 cleared: 0 0 0 0
 little-endian ARGB bytes: 0 128 255 255
 ellipse:
@@ -46,6 +46,17 @@ rotated square:
   fffff88fffff
   0ffffffffff0
   000ffffff000
+antialiased ellipse and half-covered pixels:
+  0039dffd9300
+  09ffffffff90
+  8ffffffffff8
+  effffffffffe
+  effffffffffe
+  8ffffffffff8
+  09ffffffff90
+  8839dffd9300
+bottom row, first three pixels: 128 128 57
+antialiasing restored: 128 128
 quasar: warn: CGBitmapContextCreate: unsupported parameter combination: only 8 bits per component are supported (docs/FRAMEWORKS.md §6)
 16 bits per component gives NULL: 1
 quasar: warn: CGBitmapContextCreate: unsupported parameter combination: RGB needs premultiplied or skipped alpha, first or last (docs/FRAMEWORKS.md §6)

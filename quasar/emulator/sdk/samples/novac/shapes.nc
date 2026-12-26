@@ -16,6 +16,8 @@ extern "C" i32 main() {
         coregraphics.CGColorSpaceRef gray = coregraphics.CGColorSpaceCreateDeviceGray();
         coregraphics.CGContextRef c = coregraphics.CGBitmapContextCreate(ptr_cast::<c_void*>(&mut pixels[0]), W, H, 8, W, gray,
                                                                        coregraphics.kCGImageAlphaNone);
+        // Whole pixels only, for text output (antialiasing is on by default).
+        coregraphics.CGContextSetShouldAntialias(c, 0);
         // A diamond: a square rotated 45 degrees about the image centre.
         coregraphics.CGContextTranslateCTM(c, 12.0, 6.0);
         coregraphics.CGContextRotateCTM(c, 0.7853981633974483);

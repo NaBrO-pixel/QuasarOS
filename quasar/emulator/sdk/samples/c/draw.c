@@ -19,6 +19,9 @@ int main(void) {
         printf("no context\n");
         return 1;
     }
+    /* Whole pixels only, for text output: an edge pixel is drawn when its
+     * centre is inside the shape (antialiasing is on by default). */
+    CGContextSetShouldAntialias(c, false);
 
     CGContextSetGrayFillColor(c, 0.5, 1.0);
     CGContextFillRect(c, CGRectMake(2, 2, 12, 12));     /* a square */

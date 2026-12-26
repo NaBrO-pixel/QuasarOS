@@ -1,7 +1,8 @@
 /* Quasar SDK: colour spaces and bitmap contexts (docs/FRAMEWORKS.md §6).
  * Supported bitmaps: DeviceRGB 8 bits per component with premultiplied or
  * skipped alpha (first or last, 32-bit big- or little-endian), and
- * DeviceGray 8 bits per component without alpha. No antialiasing. */
+ * DeviceGray 8 bits per component without alpha. Drawn with cairo
+ * (docs/APPKIT.md AD-2), antialiased by default. */
 #ifndef QUASAR_CGCONTEXT_H
 #define QUASAR_CGCONTEXT_H
 
@@ -63,7 +64,8 @@ void CGContextRelease(CGContextRef c);
 void CGContextSetRGBFillColor(CGContextRef c, CGFloat red, CGFloat green, CGFloat blue, CGFloat alpha);
 void CGContextSetGrayFillColor(CGContextRef c, CGFloat gray, CGFloat alpha);
 void CGContextSetAlpha(CGContextRef c, CGFloat alpha);
-/* Accepted; Quasar never antialiases. */
+/* Antialiasing is on by default and saved with the graphics state;
+ * allowing it is not recorded (it is always allowed). */
 void CGContextSetShouldAntialias(CGContextRef c, Boolean shouldAntialias);
 void CGContextSetAllowsAntialiasing(CGContextRef c, Boolean allowsAntialiasing);
 

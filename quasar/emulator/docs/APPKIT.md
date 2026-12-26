@@ -119,6 +119,34 @@ pixels where a shape's edges lie on pixel boundaries. A2 starts with a
 prototype that runs the existing `draw.c` and `shapes.nc` samples and
 the `tests/frameworks` graphics program both ways, to show this.
 
+Prototype (2026-12-25), **decided (b)**. `graphics/cairo.nc` loads
+libcairo.so.2 with `dlopen` on the first `CGBitmapContextCreate` and
+calls it through one function-pointer type (System V passes integer and
+double arguments in separate registers, so `call(f, six integers, eight
+doubles)` reaches every cairo function used). The rectangle, ellipse
+and clear operations of the existing renderer were rewritten over cairo,
+and the old rasterizer removed. Results, with cairo 1.18.4:
+- With antialiasing off, the `tests/frameworks` graphics program's
+  ellipse and rotated square, and the `draw.c` and `shapes.nc` samples,
+  give exactly the old renderer's pixels (cairo's non-antialiased fill
+  also covers a pixel when its centre is inside).
+- With antialiasing on (CoreGraphics's default, which Quasar now
+  follows), edge pixels are partly covered; the samples, whose output is
+  text, now turn antialiasing off, and the graphics program draws both
+  ways.
+- Half-transparent blue over red gives red 127 where the old renderer
+  gave 128: pixman reduces the colour to 8 bits (alpha 128) before
+  blending (255 × 127 / 255). The old documentation already allowed one
+  step's difference; CoreGraphics's own value was not measured.
+- Bitmaps in cairo's layout (premultiplied or skipped alpha first,
+  32-bit little-endian) are drawn in place; the others (RGBA in memory
+  order, gray) through a cairo image of the context's own, copied in and
+  out around each drawing call.
+- Without cairo (`QUASAR_CAIRO_LIBRARY` naming a missing file, in the
+  tests) `CGBitmapContextCreate` returns NULL with a warning naming the
+  package, and geometry still works; `quasar doctor` reports cairo's
+  version or the warning.
+
 **AD-3. How windows reach the desktop.**
 - (a) GTK 4 as the backend: each `NSWindow` is a `GtkWindow` holding
   one drawing widget. Quasar draws the whole content view hierarchy,

@@ -1,0 +1,5 @@
+quasar: warn: CGBitmapContextCreate: cairo (libcairo.so.2, or QUASAR_CAIRO_LIBRARY) could not be loaded; install the libcairo2 package (docs/APPKIT.md AD-4)
+context is NULL: 1
+quasar: warn: CGBitmapContextCreate: cairo (libcairo.so.2, or QUASAR_CAIRO_LIBRARY) could not be loaded; install the libcairo2 package (docs/APPKIT.md AD-4)
+again NULL: 1
+geometry: 3 3

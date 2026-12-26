@@ -9,6 +9,7 @@ import emulator.core.config;
 import emulator.core.text;
 import emulator.system.host;
 import emulator.cli.out;
+import emulator.graphics.cairo;
 
 public enum Status : u8 { Ok, Warn, Fail }
 
@@ -121,6 +122,14 @@ public Tally run(const config.Config& c) {
         line(&mut t, Status.Fail, "dynamic loading: {}", e);
     } else {
         line(&mut t, Status.Ok, "dynamic loading: dlopen(libc.so.6) and dlsym work");
+    }
+    // Drawing (CoreGraphics, docs/APPKIT.md AD-2, AD-4): only programs that
+    // draw need cairo, so its absence is a warning.
+    if (cairo.available()) {
+        u64 v = cairo.version();
+        line(&mut t, Status.Ok, "drawing: cairo {}.{}.{} loaded", v / 10000, v / 100 % 100, v % 100);
+    } else {
+        line(&mut t, Status.Warn, "drawing: {}; bitmap contexts cannot be made", cairo.why());
     }
     return t;
 }

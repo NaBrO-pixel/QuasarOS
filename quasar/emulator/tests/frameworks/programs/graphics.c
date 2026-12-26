@@ -93,6 +93,8 @@ int main(void) {
 
     CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
     CGContextRef g = CGBitmapContextCreate(NULL, 12, 8, 8, 0, gray, kCGImageAlphaNone);
+    /* Without antialiasing a pixel is covered when its centre is inside. */
+    CGContextSetShouldAntialias(g, false);
     CGContextSetGrayFillColor(g, 1, 1);
     CGContextFillEllipseInRect(g, CGRectMake(0, 0, 12, 8));
     printf("ellipse:\n");
@@ -104,6 +106,23 @@ int main(void) {
     printf("rotated square:\n");
     dump(g);
     CGContextRelease(g);
+
+    /* Antialiased (the default): edge pixels are partly covered. */
+    CGContextRef aa = CGBitmapContextCreate(NULL, 12, 8, 8, 0, gray, kCGImageAlphaNone);
+    CGContextSetGrayFillColor(aa, 1, 1);
+    CGContextFillEllipseInRect(aa, CGRectMake(0, 0, 12, 8));
+    CGContextFillRect(aa, CGRectMake(0.5, 0, 1, 1));
+    printf("antialiased ellipse and half-covered pixels:\n");
+    dump(aa);
+    unsigned char *ap = CGBitmapContextGetData(aa);
+    size_t arow = CGBitmapContextGetBytesPerRow(aa);
+    printf("bottom row, first three pixels: %d %d %d\n", ap[7 * arow], ap[7 * arow + 1], ap[7 * arow + 2]);
+    CGContextSaveGState(aa);
+    CGContextSetShouldAntialias(aa, false);
+    CGContextRestoreGState(aa);
+    CGContextFillRect(aa, CGRectMake(10.5, 0, 1, 1));
+    printf("antialiasing restored: %d %d\n", ap[7 * arow + 10], ap[7 * arow + 11]);
+    CGContextRelease(aa);
 
     CGContextRef bad = CGBitmapContextCreate(NULL, 4, 4, 16, 0, rgb, kCGImageAlphaPremultipliedLast);
     printf("16 bits per component gives NULL: %d\n", bad == NULL);
