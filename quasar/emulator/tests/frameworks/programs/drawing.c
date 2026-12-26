@@ -579,6 +579,35 @@ static void antialiased(void) {
     CGColorSpaceRelease(rgb);
 }
 
+/* A path turning the other way (negative winding) still contains its
+ * inside under the winding rule; CMYK with black. */
+static void more(void) {
+    printf("-- winding and CMYK black\n");
+    CGMutablePathRef p = CGPathCreateMutable();
+    CGPathMoveToPoint(p, NULL, 0, 0);
+    CGPathAddLineToPoint(p, NULL, 0, 4);
+    CGPathAddLineToPoint(p, NULL, 4, 4);
+    CGPathAddLineToPoint(p, NULL, 4, 0);
+    CGPathCloseSubpath(p);
+    printf("clockwise square contains its centre: winding %d, even-odd %d\n", CGPathContainsPoint(p, NULL, CGPointMake(2, 2), false),
+           CGPathContainsPoint(p, NULL, CGPointMake(2, 2), true));
+    CGContextRef c = gray(4, 4);
+    CGContextSetGrayFillColor(c, 1, 1);
+    CGContextAddPath(c, p);
+    CGContextFillPath(c);
+    printf("filled: centre %d\n", at(c, 2, 2));
+    CGContextRelease(c);
+    CGPathRelease(p);
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    c = CGBitmapContextCreate(NULL, 1, 1, 8, 0, rgb, kCGImageAlphaPremultipliedLast);
+    CGContextSetCMYKFillColor(c, 0, 1, 1, 0.5, 1);
+    CGContextFillRect(c, CGRectMake(0, 0, 1, 1));
+    unsigned char *px = CGBitmapContextGetData(c);
+    printf("cmyk 0 1 1 0.5: %d %d %d %d\n", px[0], px[1], px[2], px[3]);
+    CGContextRelease(c);
+    CGColorSpaceRelease(rgb);
+}
+
 int main(void) {
     paths();
     context_paths();
@@ -588,5 +617,6 @@ int main(void) {
     colors();
     gradients();
     antialiased();
+    more();
     return 0;
 }

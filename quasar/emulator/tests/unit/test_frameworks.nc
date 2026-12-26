@@ -46,7 +46,7 @@ void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 425, "CoreFoundation: 425 symbols");
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 247, "Foundation: 247 symbols");
-    check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 231, "CoreGraphics: 231 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 237, "CoreGraphics: 237 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 1, "AppKit: 1 symbol");
     u32 unresolved = 0;

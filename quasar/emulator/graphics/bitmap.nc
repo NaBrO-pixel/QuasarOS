@@ -96,7 +96,13 @@ constexpr u64 G_BLEND = 200;
 constexpr u64 G_SHADOW = 208;   // dx, dy, blur, r, g, b, a, on (A2d)
 constexpr u64 G_INTERP = 272;
 constexpr u64 GS_SIZE = 280;
-constexpr usize CONTEXT_SIZE = 448;
+// After the graphics state: effects in progress.
+constexpr u64 TMP = 448;     // while a shadowed operation draws: its own surface
+constexpr u64 MAIN_CR = 456; // ... and the cairo context on the context's surface
+constexpr u64 LAYERS = 464;  // transparency layers: memory of LAYER_SIZE records
+constexpr u64 NLAYERS = 472;
+constexpr u64 LAYER_SIZE = 16;   // the surface and SHADOWED from before the layer
+constexpr usize CONTEXT_SIZE = 480;
 
 constexpr u32 ALPHA_NONE = 0;
 constexpr u32 ALPHA_PREMULTIPLIED_LAST = 1;
@@ -622,7 +628,144 @@ u64 open(u64 c, bool copy) {
     return cr;
 }
 
-u64 prepare(u64 c) { return open(c, true); }
+// CGBlendMode, in CoreGraphics' order, as cairo operators (NO_OPERATOR:
+// none; cairo's CLEAR is 0).
+constexpr u64 NO_OPERATOR = 0xffff;
+u64 blend_operator(u64 mode) {
+    switch (mode) {
+        case 0: return cairo.OPERATOR_OVER;
+        case 1: return 14;   // multiply
+        case 2: return 15;   // screen
+        case 3: return 16;   // overlay
+        case 4: return 17;   // darken
+        case 5: return 18;   // lighten
+        case 6: return 19;   // colour dodge
+        case 7: return 20;   // colour burn
+        case 8: return 22;   // soft light
+        case 9: return 21;   // hard light
+        case 10: return 23;  // difference
+        case 11: return 24;  // exclusion
+        case 12: return 25;  // hue
+        case 13: return 26;  // saturation
+        case 14: return 27;  // colour
+        case 15: return 28;  // luminosity
+        case 16: return cairo.OPERATOR_CLEAR;
+        case 17: return cairo.OPERATOR_SOURCE;
+        case 18: return 3;   // source in
+        case 19: return 4;   // source out
+        case 20: return 5;   // source atop
+        case 21: return 7;   // destination over
+        case 22: return 8;   // destination in
+        case 23: return 9;   // destination out
+        case 24: return 10;  // destination atop
+        case 25: return 11;  // XOR
+        case 27: return 12;  // plus lighter: cairo's ADD
+        default: return NO_OPERATOR;   // 26, plus darker, has no cairo operator
+    }
+}
+
+bool shadowed(u64 c) { return gsw(c, G_SHADOW + 56) != 0; }
+
+// A cairo context for drawing an operation with c's blend mode and
+// shadow; finish() ends it. Without a shadow the operation draws on the
+// context's surface with the blend mode's operator. With one, it draws
+// on a transparent surface of the context's size (with the same clip),
+// which finish() composites with its shadow.
+u64 prepare(u64 c) {
+    u64 cr = open(c, true);
+    if (!shadowed(c)) {
+        cairo.set_operator(cr, blend_operator(gsw(c, G_BLEND)));
+        return cr;
+    }
+    u64 t = cairo.image_surface(cairo.FORMAT_ARGB32, get(c, WIDTH), get(c, HEIGHT));
+    if (t == 0) {
+        cairo.set_operator(cr, blend_operator(gsw(c, G_BLEND)));
+        return cr;
+    }
+    u64 tc = cairo.create(t);
+    set_affine(tc, flip(c));
+    cairo.set_antialias(tc, gsw(c, G_AA) != 0 ? cairo.ANTIALIAS_DEFAULT : cairo.ANTIALIAS_NONE);
+    if (gsf(c, G_FLAT) > 0.0) cairo.set_tolerance(tc, gsf(c, G_FLAT));
+    clip_apply(gsw(c, G_CLIP), tc);
+    cairo.new_path(tc);
+    base.store64(c + TMP, t);
+    base.store64(c + MAIN_CR, cr);
+    return tc;
+}
+
+// Box sizes for three box blurs that approximate a Gaussian of sigma.
+u64 box_radius(f64 sigma, u64 pass) {
+    f64 ideal = 1.0;
+    unsafe { ideal = sqrt(12.0 * sigma * sigma / 3.0 + 1.0); }
+    u64 wl = u64(ideal);
+    if (wl % 2 == 0) wl = wl - 1;
+    if (wl < 1) wl = 1;
+    f64 fl = f64(wl);
+    f64 m_ideal = (12.0 * sigma * sigma - 3.0 * fl * fl - 12.0 * fl - 9.0) / (-4.0 * fl - 4.0);
+    u64 m = m_ideal <= 0.0 ? 0 : u64(m_ideal + 0.5);
+    u64 size = pass < m ? wl : wl + 2;
+    return (size - 1) / 2;
+}
+
+// One box blur of radius r along rows (step 1, n per line, lines apart by
+// stride) from src to dst; outside the image counts as 0.
+void box_pass(u64 src, u64 dst, u64 lines, u64 n, u64 step, u64 stride, u64 r) {
+    u64 width = 2 * r + 1;
+    for (u64 l = 0; l < lines; l++) {
+        u64 a = src + l * stride;
+        u64 b = dst + l * stride;
+        u64 sum = 0;
+        for (u64 i = 0; i < r && i < n; i++) sum = sum + u64(base.load8(a + i * step));
+        for (u64 i = 0; i < n; i++) {
+            if (i + r < n) sum = sum + u64(base.load8(a + (i + r) * step));
+            base.store8(b + i * step, u8((sum + width / 2) / width));
+            if (i >= r) sum = sum - u64(base.load8(a + (i - r) * step));
+        }
+    }
+}
+
+// The shadow of the drawing on surface t: the shadow colour with t's
+// alpha, blurred; a new surface, or 0.
+u64 shadow_surface(u64 c, u64 t) {
+    u64 w = get(c, WIDTH);
+    u64 h = get(c, HEIGHT);
+    u64 sd = cairo.surface_data(t);
+    u64 ss = cairo.surface_stride(t);
+    u64 a = base.mem_alloc(usize(w * h));
+    u64 b = base.mem_alloc(usize(w * h));
+    for (u64 y = 0; y < h; y++) {
+        for (u64 x = 0; x < w; x++) base.store8(a + y * w + x, u8(base.load32(sd + y * ss + x * 4) >> 24));
+    }
+    f64 sigma = gsf(c, G_SHADOW + 16) / 2.0;
+    if (sigma > 0.0) {
+        for (u64 pass = 0; pass < 3; pass++) {
+            u64 r = box_radius(sigma, pass);
+            box_pass(a, b, h, w, 1, w, r);
+            box_pass(b, a, w, h, w, 1, r);
+        }
+    }
+    u64 sh = cairo.image_surface(cairo.FORMAT_ARGB32, w, h);
+    if (sh != 0) {
+        cairo.flush(sh);
+        u64 dd = cairo.surface_data(sh);
+        u64 ds = cairo.surface_stride(sh);
+        f64 cr = gsf(c, G_SHADOW + 24);
+        f64 cg = gsf(c, G_SHADOW + 32);
+        f64 cb = gsf(c, G_SHADOW + 40);
+        f64 ca = gsf(c, G_SHADOW + 48);
+        for (u64 y = 0; y < h; y++) {
+            for (u64 x = 0; x < w; x++) {
+                f64 al = ca * f64(base.load8(a + y * w + x)) / 255.0;
+                u32 v = (u32(to_byte(al)) << 24) | (u32(to_byte(cr * al)) << 16) | (u32(to_byte(cg * al)) << 8) | u32(to_byte(cb * al));
+                base.store32(dd + y * ds + x * 4, v);
+            }
+        }
+        cairo.mark_dirty(sh);
+    }
+    base.mem_free(a);
+    base.mem_free(b);
+    return sh;
+}
 
 // Switches cr to c's user space (the CTM, then the flip); false when the
 // CTM is not invertible.
@@ -634,6 +777,33 @@ bool user_space(u64 c, u64 cr) {
 }
 
 void finish(u64 c, u64 cr, bool drew) {
+    u64 t = get(c, TMP);
+    if (t != 0) {
+        // A shadowed operation: its shadow, then the drawing, with the
+        // blend mode, on the context's surface within the clip.
+        u64 main = get(c, MAIN_CR);
+        base.store64(c + TMP, 0);
+        base.store64(c + MAIN_CR, 0);
+        u64 tst = cairo.status(cr);
+        cairo.destroy(cr);
+        if (tst != 0) log.warn("CGContext: cairo reported error {} while drawing", tst);
+        if (drew) {
+            cairo.flush(t);
+            cairo.identity_matrix(main);
+            cairo.set_operator(main, blend_operator(gsw(c, G_BLEND)));
+            u64 sh = shadow_surface(c, t);
+            if (sh != 0) {
+                // Shadow offsets are in base space, whose y axis points up.
+                cairo.set_source_surface(main, sh, gsf(c, G_SHADOW), -gsf(c, G_SHADOW + 8));
+                cairo.paint(main);
+                cairo.surface_destroy(sh);
+            }
+            cairo.set_source_surface(main, t, 0.0, 0.0);
+            cairo.paint(main);
+        }
+        cairo.surface_destroy(t);
+        cr = main;
+    }
     u64 st = cairo.status(cr);
     cairo.destroy(cr);
     if (drew) {
@@ -689,7 +859,7 @@ void stroke_path(u64 c, u64 p) {
 
 void clear_path(u64 c, u64 p) {
     if (path.is_empty(p)) return;
-    u64 cr = prepare(c);
+    u64 cr = open(c, true);   // clearing has no blend mode or shadow
     path.emit(p, cr);
     cairo.set_operator(cr, cairo.OPERATOR_CLEAR);
     cairo.fill(cr);
@@ -1002,9 +1172,13 @@ extern "C" u64 quasar_CGBitmapContextCreateImage(u64 c) {
     if (!is_context(c)) return 0;
     u64 w = get(c, WIDTH);
     u64 h = get(c, HEIGHT);
-    u64 s = get(c, SURF);
-    if (get(c, SHADOWED) != 0) {
+    // Under a transparency layer: the bitmap, without the layer.
+    u64 s = bottom_surface(c);
+    if (bottom_shadowed(c) != 0) {
+        u64 top = get(c, SURF);
+        base.store64(c + SURF, s);
         load_copy(c);
+        base.store64(c + SURF, top);
     } else {
         cairo.flush(s);
     }
@@ -1062,6 +1236,110 @@ extern "C" void quasar_CGContextDrawImage(u64 c, geometry.Rect rect, u64 img) {
     finish(c, cr, true);
 }
 
+// ---- blend modes, shadows, transparency layers ----------------------------------------------
+
+extern "C" void quasar_CGContextSetBlendMode(u64 c, i32 mode) {
+    ctx(c, "CGContextSetBlendMode");
+    if (mode < 0 || mode > 27) {
+        log.warn("CGContextSetBlendMode: {} is not a blend mode; ignored", mode);
+        return;
+    }
+    if (blend_operator(u64(mode)) == NO_OPERATOR) {
+        log.warn("CGContextSetBlendMode: kCGBlendModePlusDarker is not provided (docs/FRAMEWORKS.md §6); ignored");
+        return;
+    }
+    set_gsw(c, G_BLEND, u64(mode));
+}
+
+void set_shadow(u64 c, geometry.Size offset, f64 blur, f64 r, f64 g, f64 b, f64 a) {
+    set_gsf(c, G_SHADOW, offset.width);
+    set_gsf(c, G_SHADOW + 8, offset.height);
+    set_gsf(c, G_SHADOW + 16, blur > 0.0 ? blur : 0.0);
+    set_gsf(c, G_SHADOW + 24, r);
+    set_gsf(c, G_SHADOW + 32, g);
+    set_gsf(c, G_SHADOW + 40, b);
+    set_gsf(c, G_SHADOW + 48, a);
+    set_gsw(c, G_SHADOW + 56, a > 0.0 ? 1 : 0);
+}
+
+// Black at a third opaque, as in CoreGraphics.
+extern "C" void quasar_CGContextSetShadow(u64 c, geometry.Size offset, f64 blur) {
+    set_shadow(ctx(c, "CGContextSetShadow"), offset, blur, 0.0, 0.0, 0.0, 1.0 / 3.0);
+}
+
+// A NULL colour turns the shadow off.
+extern "C" void quasar_CGContextSetShadowWithColor(u64 c, geometry.Size offset, f64 blur, u64 col) {
+    ctx(c, "CGContextSetShadowWithColor");
+    if (!color.is_color(col)) {
+        set_shadow(c, offset, blur, 0.0, 0.0, 0.0, 0.0);
+        return;
+    }
+    f64[4] rgba = {0.0, 0.0, 0.0, 0.0};
+    color.color_rgba(col, &mut rgba);
+    f64[4] k = {0.0, 0.0, 0.0, 0.0};
+    for (usize i = 0; i < 4; i++) k[i] = rgba[i] < 0.0 ? 0.0 : (rgba[i] > 1.0 ? 1.0 : rgba[i]);
+    set_shadow(c, offset, blur, k[0], k[1], k[2], k[3]);
+}
+
+// The surface and SHADOWED of the bitmap itself (under any layers).
+u64 bottom_surface(u64 c) { return get(c, NLAYERS) == 0 ? get(c, SURF) : base.load64(get(c, LAYERS)); }
+u64 bottom_shadowed(u64 c) { return get(c, NLAYERS) == 0 ? get(c, SHADOWED) : base.load64(get(c, LAYERS) + 8); }
+
+// Saves the state and draws on a new transparent surface, with full
+// alpha, no shadow and the normal blend mode; EndTransparencyLayer
+// composites it with the state of the moment Begin was called.
+void begin_layer(u64 c) {
+    u64 l = cairo.image_surface(cairo.FORMAT_ARGB32, get(c, WIDTH), get(c, HEIGHT));
+    quasar_CGContextSaveGState(c);
+    if (l == 0) {
+        log.warn("CGContextBeginTransparencyLayer: cairo cannot make the layer; drawing goes to the context");
+        return;
+    }
+    u64 n = get(c, NLAYERS);
+    base.store64(c + LAYERS, base.mem_grow(get(c, LAYERS), usize((n + 1) * LAYER_SIZE)));
+    u64 rec = get(c, LAYERS) + n * LAYER_SIZE;
+    base.store64(rec, get(c, SURF));
+    base.store64(rec + 8, get(c, SHADOWED));
+    base.store64(c + NLAYERS, n + 1);
+    base.store64(c + SURF, l);
+    base.store64(c + SHADOWED, 0);
+    set_gsf(c, G_ALPHA, 1.0);
+    set_gsw(c, G_BLEND, 0);
+    set_gsw(c, G_SHADOW + 56, 0);
+}
+
+extern "C" void quasar_CGContextBeginTransparencyLayer(u64 c, u64 aux) {
+    begin_layer(ctx(c, "CGContextBeginTransparencyLayer"));
+}
+
+// The layer is clipped to rect.
+extern "C" void quasar_CGContextBeginTransparencyLayerWithRect(u64 c, geometry.Rect rect, u64 aux) {
+    begin_layer(ctx(c, "CGContextBeginTransparencyLayerWithRect"));
+    quasar_CGContextClipToRect(c, rect);
+}
+
+extern "C" void quasar_CGContextEndTransparencyLayer(u64 c) {
+    ctx(c, "CGContextEndTransparencyLayer");
+    u64 n = get(c, NLAYERS);
+    if (n == 0) {
+        log.warn("CGContextEndTransparencyLayer: no transparency layer is open; ignored");
+        return;
+    }
+    u64 l = get(c, SURF);
+    u64 rec = get(c, LAYERS) + (n - 1) * LAYER_SIZE;
+    base.store64(c + SURF, base.load64(rec));
+    base.store64(c + SHADOWED, base.load64(rec + 8));
+    base.store64(c + NLAYERS, n - 1);
+    quasar_CGContextRestoreGState(c);
+    cairo.flush(l);
+    u64 cr = prepare(c);
+    cairo.identity_matrix(cr);
+    cairo.set_source_surface(cr, l, 0.0, 0.0);
+    cairo.paint_with_alpha(cr, gsf(c, G_ALPHA));
+    finish(c, cr, true);
+    cairo.surface_destroy(l);
+}
+
 // ---- registered operations ------------------------------------------------------------------
 
 extern "C" void quasar_cg_context_finalize(u64 c) {
@@ -1075,6 +1353,14 @@ extern "C" void quasar_cg_context_finalize(u64 c) {
     base.mem_free(gsw(c, G_DASH));
     clip_release(gsw(c, G_CLIP));
     object.release(get(c, PATH));
+    // Layers never ended: the surface drawn on and each earlier layer's.
+    for (u64 i = get(c, NLAYERS); i > 0; i--) {
+        cairo.surface_destroy(get(c, SURF));
+        u64 rec = get(c, LAYERS) + (i - 1) * LAYER_SIZE;
+        base.store64(c + SURF, base.load64(rec));
+        base.store64(c + SHADOWED, base.load64(rec + 8));
+    }
+    base.mem_free(get(c, LAYERS));
     if (get(c, SURF) != 0) cairo.surface_destroy(get(c, SURF));
     if (get(c, OWNS) != 0) base.mem_free(get(c, DATA));
     base.mem_free(get(c, STACK));
@@ -1087,7 +1373,7 @@ public void init() {
 
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
-public constexpr u32 COUNT = 82;
+public constexpr u32 COUNT = 88;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -1173,6 +1459,12 @@ public str<'static> name(u32 i) {
         case 79: return "_CGContextSetInterpolationQuality";
         case 80: return "_CGContextGetInterpolationQuality";
         case 81: return "_CGContextDrawImage";
+        case 82: return "_CGContextSetBlendMode";
+        case 83: return "_CGContextSetShadow";
+        case 84: return "_CGContextSetShadowWithColor";
+        case 85: return "_CGContextBeginTransparencyLayer";
+        case 86: return "_CGContextBeginTransparencyLayerWithRect";
+        case 87: return "_CGContextEndTransparencyLayer";
         default: return "";
     }
 }
@@ -1261,6 +1553,12 @@ public u64 address(u32 i) {
         case 79: return base.fn_addr(quasar_CGContextSetInterpolationQuality);
         case 80: return base.fn_addr(quasar_CGContextGetInterpolationQuality);
         case 81: return base.fn_addr(quasar_CGContextDrawImage);
+        case 82: return base.fn_addr(quasar_CGContextSetBlendMode);
+        case 83: return base.fn_addr(quasar_CGContextSetShadow);
+        case 84: return base.fn_addr(quasar_CGContextSetShadowWithColor);
+        case 85: return base.fn_addr(quasar_CGContextBeginTransparencyLayer);
+        case 86: return base.fn_addr(quasar_CGContextBeginTransparencyLayerWithRect);
+        case 87: return base.fn_addr(quasar_CGContextEndTransparencyLayer);
         default: return 0;
     }
 }

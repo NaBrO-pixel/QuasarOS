@@ -80,7 +80,7 @@ LINK="$LD -arch x86_64 -platform_version macos 11.0 11.0"
 # FD-4: a fixed library directory for the search-path checks.
 mkdir -p "$W"
 printf 'library = /quasar-test/Library\n' >"$W/lib.conf"
-PROGRAMS="cf-strings cf-collections foundation graphics drawing images no-cairo misuse-release missing-symbol"
+PROGRAMS="cf-strings cf-collections foundation graphics drawing images effects no-cairo misuse-release missing-symbol"
 for n in $PROGRAMS; do
     build $CC "$HERE/programs/$n.c" -o "$n.o"
 done
@@ -133,6 +133,7 @@ both graphics cg.dylib
 both no-cairo cg.dylib
 both drawing cg.dylib cf.dylib
 both images imageio.dylib cg.dylib cf.dylib
+both effects cg.dylib
 both misuse-release cf.dylib
 both missing-symbol cf.dylib
 
@@ -154,6 +155,7 @@ for v in "" -chained; do
     expect "cf-collections$v" 0 "$E/cf-collections.txt" -- "$Q" run "./cf-collections$v"
     expect "graphics$v" 0 "$E/graphics.txt" -- "$Q" run "./graphics$v"
     expect "drawing$v" 0 "$E/drawing.txt" -- sh -c "exec '$Q' run ./drawing$v 2>&1"
+    expect "effects$v" 0 "$E/effects.txt" -- sh -c "exec '$Q' run ./effects$v 2>&1"
     expect "images$v" 0 "$E/images.txt" -- sh -c "exec '$Q' run ./images$v 2>&1"
     # gdk-pixbuf hidden: JPEG is refused as docs/FRAMEWORKS.md §6a says; PNG still works.
     expect "images-nopixbuf$v" 0 "$E/images-nopixbuf.txt" -- sh -c "QUASAR_PIXBUF_LIBRARY=/nonexistent/libgdk_pixbuf-2.0.so.0 exec '$Q' run ./images$v nopixbuf 2>&1"

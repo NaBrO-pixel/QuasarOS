@@ -21,6 +21,8 @@ in rect (1.5, 0, 2, 1): 3x1, alpha info 2
 outside: NULL 1; cut to the image: 1 wide
 copy 4 wide
 gray image, middle 128 128 128 255
+not interpolated, scaled: second 0 0 0 255
+third 128 128 128 255
 gray with alpha, white at half 128 128 128 128
 24-bit RGB, second pixel 40 50 60 255
 quasar: warn: CGImageCreate: unsupported image: only 8 bits per component are supported (docs/FRAMEWORKS.md §6)

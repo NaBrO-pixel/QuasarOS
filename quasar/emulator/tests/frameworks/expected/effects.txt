@@ -1,0 +1,60 @@
+-- blend modes (left pixel drawn on, right untouched)
+multiply red by gray 128 0 0 255
+screen red with blue 255 0 255 255
+darken gray with red 128 0 0 255
+lighten gray with red 255 128 128 255
+difference red, white 0 255 255 255
+exclusion white, white 0 0 0 255
+plus lighter red, green 255 255 0 255
+copy half-transparent blue 0 0 128 128
+clear 0 0 0 0
+destination over 255 0 0 255
+normal, half alpha 127 0 128 255
+destination over nothing 0 255 0 255
+XOR over green 0 0 0 0
+XOR over nothing 0 0 255 255
+restored to XOR (Clear would leave nothing): blue over nothing 0 0 255 255
+quasar: warn: CGContextSetBlendMode: kCGBlendModePlusDarker is not provided (docs/FRAMEWORKS.md §6); ignored
+quasar: warn: CGContextSetBlendMode: 99 is not a blend mode; ignored
+still normal 255 255 0 255
+cleared under destination over 0 0 0 0
+-- shadows
+square 255 0 0 255
+square over its shadow 255 0 0 255
+shadow 0 0 255 255
+shadow, left edge 0 0 255 255
+beyond the shadow 0 0 0 0
+above the square 0 0 0 0
+default shadow 0 0 0 85
+shape 0 255 0 255
+no shadow with a NULL colour 0 0 0 0
+shadow again after restore 0 0 0 85
+half-alpha shape 128 0 0 128
+its shadow 0 0 128 128
+shadow inside the clip 0 0 255 255
+shadow outside the clip 0 0 0 0
+clipped shape 255 0 0 255
+no shadow from the part clipped away 0 0 0 0
+shadow of the part left 0 0 255 255
+cleared with a shadow set 0 0 0 0
+an invisible shape casts no shadow: 0
+outside the shape: sharp 0, blurred > 0 1
+blurred: fading with distance from the edge 1 1, partly transparent 1 pixel out 1, nothing 13 pixels out 1
+far corner untouched: 0
+-- transparency layers
+no layer, overlap 64 0 128 192
+inside the layer the bitmap is unchanged: alpha 0
+layer, overlap 0 0 128 128
+layer, red only 128 0 0 128
+image made in the layer: bottom row alpha 0
+no shadow inside the layer 0 0 0 0
+layer's shadow 0 255 0 255
+between 0 0 0 0
+layer's shadow 0 255 0 255
+no shadow of a shadow (the layer drew without one) 0 0 0 0
+shadow restored after the layer 0 255 0 255
+inside the rectangle 255 255 0 255
+outside the rectangle 0 0 0 0
+quasar: warn: CGContextEndTransparencyLayer: no transparency layer is open; ignored
+released with two layers open
+gray: half white over black 128, untouched 0

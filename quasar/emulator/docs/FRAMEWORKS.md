@@ -345,7 +345,7 @@ refused with a warning; rounded-rectangle corners that do not fit give
 NULL (macOS stops the program). `CGPathCreateCopyByStrokingPath` and
 `CGPathCreateCopyByDashingPath` are not provided.
 
-**Bitmap contexts** (78 symbols): drawing into caller-provided or
+**Bitmap contexts** (88 symbols): drawing into caller-provided or
 Quasar-allocated memory.
 
 - Pixel formats: 8 bits per component only.
@@ -388,9 +388,33 @@ Quasar-allocated memory.
   clip and with the global alpha; `CGContextSet/GetInterpolationQuality`
   choose cairo's filter (None, or an image that should not interpolate:
   the nearest pixel; Low: bilinear; Default and Medium: good; High: best).
-- Not available yet: blend modes, shadows and transparency layers (A2d),
-  text (A3), patterns, image masks, PDF contexts, `CGLayer`, displays and
-  windows (`CGDisplay`, `CGWindow`, `CGEvent`).
+- Blend modes (`CGContextSetBlendMode`, part of the saved state) are
+  cairo's operators, for every mode but `kCGBlendModePlusDarker` (refused
+  with a warning, the mode unchanged); `PlusLighter` is cairo's ADD.
+  Fills, strokes, gradients, images and layers use the mode;
+  `ClearRect` does not. The Porter-Duff modes that cairo treats as
+  unbounded (`SourceIn`, `SourceOut`, `DestinationIn`,
+  `DestinationAtop`) also change the destination outside the shape,
+  within the clip; whether macOS does the same is not checked.
+- Shadows (`CGContextSetShadow`: black at a third; `SetShadowWithColor`;
+  a NULL colour turns them off; part of the saved state): the operation
+  is drawn on a transparent surface the size of the context, within the
+  clip; its alpha, times the shadow colour, is blurred and composited at
+  the offset (base space, y up) under the drawing, both with the blend
+  mode and within the clip. The blur is three box blurs approximating a
+  Gaussian of standard deviation blur / 2; the exact falloff of macOS's
+  blur is not matched.
+- Transparency layers (`CGContextBeginTransparencyLayer`,
+  `...WithRect`, which also clips to the rectangle, and
+  `CGContextEndTransparencyLayer`): Begin saves the state and draws on a
+  new transparent surface with full alpha, no shadow and the normal
+  blend mode; End restores the state and composites the layer with the
+  alpha, shadow, blend mode and clip of that state. Layers nest; an End
+  without a Begin is ignored with a warning; layers still open when the
+  context is freed are dropped. The bitmap's memory, and
+  `CGBitmapContextCreateImage`, do not see a layer until it ends.
+- Not available yet: text (A3), patterns, image masks, PDF contexts,
+  `CGLayer`, displays and windows (`CGDisplay`, `CGWindow`, `CGEvent`).
 
 **Images and data providers** (26 symbols): `CGDataProvider` from bytes
 (the caller's, with an optional release callback called when the
@@ -532,6 +556,15 @@ through a hidden pointer.
     unsupported formats.
   - `drawing`: paths, stroking, fill rules, clipping, colours and
     gradients (A2b); `no-cairo` runs with cairo hidden.
+  - `effects`: blend modes on known colours (multiply, screen, darken,
+    lighten, difference, exclusion, plus lighter, copy, clear,
+    destination over, XOR), saved and restored, the refused modes,
+    `ClearRect` ignoring them; shadows exact without blur (offset, the
+    default colour, global alpha, the clip, a NULL colour, save and
+    restore), blurred ones fading with distance; transparency layers
+    (overlap at half alpha, one shadow for the layer, the rectangle,
+    nesting, the bitmap and its image unchanged until End, a gray
+    context, layers left open at release, End without Begin).
   - `images`: data providers, every `CGImageCreate` format and the
     refused ones, drawing images (scaled, nearest pixel, clipped, with
     alpha), sub-images, a context's image; PNG written and read back

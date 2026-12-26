@@ -1,8 +1,10 @@
 # AppKit: plan for windows, views, events and controls
 
 Status: plan of 2026-12-22; **A1 done** (2026-12-25: the run loop waits
-on descriptors, CFFileDescriptor, dispatch read and write sources); A2
-(drawing) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+on descriptors, CFFileDescriptor, dispatch read and write sources);
+**A2 done** (2026-12-26: CoreGraphics draws with cairo; paths, colours,
+gradients, images, ImageIO PNG and JPEG, blend modes, shadows,
+transparency layers); A3 (text) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -462,3 +464,65 @@ the leak check FOUNDATION.md F1e introduced.
   said "no CFRunLoop", stale since F5b), and §1 of this plan, which had
   said `CFRunLoopObserver` was missing; it existed since F5b, so A1 did
   not add it.
+
+**A2, drawing (2026-12-26; commits eb240d0, 86e2fcf, 8831db8 and the A2d
+commit).**
+- A2a, AD-2 decided (b): CoreGraphics draws with cairo
+  (`graphics/cairo.nc`), opened with `dlopen` on first use
+  (`QUASAR_CAIRO_LIBRARY` names another file); without it
+  `CGBitmapContextCreate` returns NULL with a warning naming the package,
+  and `quasar doctor` warns. Bitmaps in cairo's own layouts are drawn in
+  place, others through a copy around each call.
+- A2b: `CGPath`/`CGMutablePath` (33 symbols), `CGColor`, colour spaces
+  and `CGGradient` (46), and the context's path, stroking, dashes, fill
+  rules, clipping and gradients (FRAMEWORKS.md §6).
+- A2c: `CGDataProvider` and `CGImage` (26 symbols),
+  `CGBitmapContextCreateImage`, `CGContextDrawImage`, interpolation
+  quality; ImageIO as a fifth framework (21 symbols, FRAMEWORKS.md §6a):
+  PNG through cairo, JPEG through gdk-pixbuf (opened like cairo,
+  `QUASAR_PIXBUF_LIBRARY`); damaged data gives NULL and
+  `kCGImageStatusInvalidData`.
+- A2d: blend modes (cairo's operators; `PlusDarker` refused), shadows
+  (drawn through a surface the size of the context, blurred with three
+  box blurs) and transparency layers, 6 symbols.
+- Quasar's choices: a shape is clipped before it casts its shadow; the
+  Porter-Duff modes that cairo treats as unbounded change the
+  destination outside the shape within the clip; the blur is not
+  macOS's exact falloff; antialiased edges are cairo's coverage.
+  None of these was compared with macOS (no Apple system is used).
+- Not done: `CGLayer` (planned), patterns, image masks, PDF contexts,
+  `CGPathCreateCopyByStrokingPath`/`...ByDashingPath`, colour management,
+  image formats other than PNG and JPEG.
+- Tests: `tests/frameworks` `drawing`, `images`, `effects`, `no-cairo`
+  and `images-nopixbuf` (each linked with `LC_DYLD_INFO` and with chained
+  fixups), their expected output worked out by hand: exact pixels for
+  axis-aligned shapes with antialiasing off, tolerances for antialiasing
+  and JPEG (12 per component); PNG written and read back equal; damaged
+  PNG and JPEG refused with NULL; cairo and gdk-pixbuf missing giving
+  the documented warnings. The existing `graphics` program passes with
+  antialiasing off, except one expected line: the half-transparent
+  blend, one 8-bit step away (AD-2). `test_frameworks` 501, cli 94 (the
+  doctor's drawing and images lines). VALIDATION.md's robustness runs
+  read mutated PNG and JPEG files (`imagecheck`, 120 mutants, none
+  failed); they also found a crash in `quasar inspect --symbols` on a
+  symbol in section 0, older than A2 (fixed in the A2c commit, with a
+  test in `tests/macho`).
+- Not as §4 describes: A2's programs are C programs in
+  `tests/frameworks`, built for macOS 11 at -O1, not the
+  `tests/appkit` matrix (macOS 10.13, 11 and 14, -O0 and -O2, ARC),
+  which starts with the first Objective-C AppKit milestone (A4); the
+  leak check (FOUNDATION.md F1e) counts Objective-C and CF objects
+  across rounds and was not run on them; memcheck of `imagecheck` needs
+  valgrind, which the build system lacks (the suite reports SKIP).
+- Mutants: 37 in the A2 modules (path, colour, image, ImageIO,
+  gdk-pixbuf, bitmap). 34 caught, 5 of them only after the tests were
+  extended: a negative winding, CMYK with black, an image that should
+  not interpolate, the clip before the shadow, `ClearRect` under a
+  shadow, a layer's own shadow. 2 equivalent (removing the colour clamp:
+  cairo clamps too; the blend-mode check written another way).
+  1 survived: removing the PNG reader's bounds check reads past the
+  data, which only memcheck sees; the test output did not change.
+- Counts: CoreGraphics 237 symbols, ImageIO 21, 1363 in all.
+- Docs: FRAMEWORKS.md §1, §6, §6a, §8–10; SDK.md; VALIDATION.md §5; the
+  matrix (CoreGraphics row, new ImageIO row); ARCHITECTURE.md;
+  COMPATIBILITY_REPORT.md.

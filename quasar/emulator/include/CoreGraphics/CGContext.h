@@ -13,6 +13,7 @@
 #include <CoreGraphics/CGPath.h>
 #include <CoreGraphics/CGGradient.h>
 #include <CoreGraphics/CGImage.h>
+#include <CoreFoundation/CFDictionary.h>
 
 CF_EXTERN_C_BEGIN
 
@@ -32,6 +33,19 @@ enum {
     kCGInterpolationLow = 2,
     kCGInterpolationMedium = 4,
     kCGInterpolationHigh = 3
+};
+
+typedef SInt32 CGBlendMode;
+enum {
+    kCGBlendModeNormal, kCGBlendModeMultiply, kCGBlendModeScreen, kCGBlendModeOverlay,
+    kCGBlendModeDarken, kCGBlendModeLighten, kCGBlendModeColorDodge, kCGBlendModeColorBurn,
+    kCGBlendModeSoftLight, kCGBlendModeHardLight, kCGBlendModeDifference, kCGBlendModeExclusion,
+    kCGBlendModeHue, kCGBlendModeSaturation, kCGBlendModeColor, kCGBlendModeLuminosity,
+    kCGBlendModeClear, kCGBlendModeCopy, kCGBlendModeSourceIn, kCGBlendModeSourceOut,
+    kCGBlendModeSourceAtop, kCGBlendModeDestinationOver, kCGBlendModeDestinationIn,
+    kCGBlendModeDestinationOut, kCGBlendModeDestinationAtop, kCGBlendModeXOR,
+    kCGBlendModePlusDarker, /* not provided: CGContextSetBlendMode ignores it with a warning */
+    kCGBlendModePlusLighter
 };
 
 CFTypeID CGContextGetTypeID(void);
@@ -127,6 +141,19 @@ void CGContextEOClip(CGContextRef c);
 void CGContextClipToRect(CGContextRef c, CGRect rect);
 void CGContextClipToRects(CGContextRef c, const CGRect *rects, size_t count);
 CGRect CGContextGetClipBoundingBox(CGContextRef c);
+
+/* Blend modes, shadows and transparency layers (docs/FRAMEWORKS.md §6).
+ * Blend modes are cairo's operators; the Porter-Duff modes that cairo
+ * treats as unbounded (SourceIn, SourceOut, DestinationIn,
+ * DestinationAtop) also change the destination outside the shape, within
+ * the clip. A shadow's offset is in base space (y up); its blur is a
+ * Gaussian of standard deviation blur / 2. */
+void CGContextSetBlendMode(CGContextRef c, CGBlendMode mode);
+void CGContextSetShadow(CGContextRef c, CGSize offset, CGFloat blur);
+void CGContextSetShadowWithColor(CGContextRef c, CGSize offset, CGFloat blur, CGColorRef color);
+void CGContextBeginTransparencyLayer(CGContextRef c, CFDictionaryRef auxiliaryInfo);
+void CGContextBeginTransparencyLayerWithRect(CGContextRef c, CGRect rect, CFDictionaryRef auxInfo);
+void CGContextEndTransparencyLayer(CGContextRef c);
 
 /* Images. A context's image is a copy in the context's own format. An
  * image is drawn upright in rect, within the clip, with the global alpha;

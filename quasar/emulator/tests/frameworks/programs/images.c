@@ -125,6 +125,13 @@ static void creating(void) {
     CGContextDrawImage(c, CGRectMake(0, 0, 3, 1), gi);
     px("gray image, middle", c, 1, 0);
     CGContextRelease(c);
+    /* It should not interpolate: scaled at the default quality it still
+     * takes the nearest pixel (0 0 128 128 255 255). */
+    c = bgra(6, 1);
+    CGContextDrawImage(c, CGRectMake(0, 0, 6, 1), gi);
+    px("not interpolated, scaled: second", c, 1, 0);
+    px("third", c, 2, 0);
+    CGContextRelease(c);
     CGImageRelease(gi);
     unsigned char ga[4] = {255, 128, 0, 255};
     CGDataProviderRef gap = CGDataProviderCreateWithData(NULL, ga, 4, NULL);

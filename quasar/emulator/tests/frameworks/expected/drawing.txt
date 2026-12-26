@@ -167,3 +167,7 @@ no stops gives NULL: 1
 width 1 between two rows: 128 128 0
 on a row's centre at half alpha: 0 128 0
 stroke in an RGBA bitmap: 0 255 0 255, the program's pixel kept: 10 20 30 255
+-- winding and CMYK black
+clockwise square contains its centre: winding 1, even-odd 1
+filled: centre 255
+cmyk 0 1 1 0.5: 128 0 0 255
