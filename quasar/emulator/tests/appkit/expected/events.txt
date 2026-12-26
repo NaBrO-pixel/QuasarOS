@@ -2,6 +2,12 @@ NSApp is the shared application 1, running 0
 delegate: will finish launching, running 1
 delegate: did finish launching
 window: key 1, first responder is the window 1, windows 1
+first mouse: clicked x 20, second window key 1
+first mouse: refusing view got the mouse down
+first mouse: clicked x 20, second window key 1
+first mouse: accepting view got the mouse down
+first mouse: clicked x 70, second window key 1
+window: key again 1, windows 2
 thread: NSInternalInconsistencyException
 first responder is the window 1, target for customAction: none
 sendAction to nil: 0
@@ -32,6 +38,7 @@ tracker: moved to (15, 32)
 tracker: exited
 keys: become first responder
 keys: down at (20, 20) flipped
+keys: closed the second window
 keys: key down U+0061 ignoring U+0061 code 0 mods 0x0 repeat 0
 keys: key down U+0042 ignoring U+0042 code 11 mods 0x2 repeat 0
 keys: performKeyEquivalent cmd+k handled
@@ -45,7 +52,11 @@ keys: key down U+F708 ignoring U+F708 code 96 mods 0x80 repeat 0
 canvas: scroll 0 -3
 canvas: right mouse down, button 1
 window: will resize to 500x228, clamped to width 300
-window: did resize, content {300, 200}, keys view at {{200, 150}, {100, 50}}
+window: did resize, frame {{100, 0}, {300, 228}}, content {300, 200}, keys view at {{200, 150}, {100, 50}}
+window: will resize to 250x260, clamped to width 300
+window: did resize, frame {{100, -32}, {250, 260}}, content {250, 232}, keys view at {{150, 182}, {100, 50}}
+window: will resize to 1000x128, clamped to width 300
+window: did resize, frame {{100, 100}, {300, 128}}, content {300, 100}, keys view at {{200, 50}, {100, 50}}
 delegate: should terminate (1)? cancel
 delegate: should terminate (2)? now
 delegate: will terminate; key downs the monitor saw 10; cursor is IBeam 1

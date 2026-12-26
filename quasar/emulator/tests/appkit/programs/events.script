@@ -28,5 +28,9 @@ scroll 0 -3 50 50
 rightclick 30 30
 resize 500 200
 snapshot events-window
+# Taller than the maximum size (260 high with the title bar).
+resize 250 400
+# Wider than the maximum (1000): the delegate is asked about 1000 wide.
+resize 1200 100
 quit
 quit

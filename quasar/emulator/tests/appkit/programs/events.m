@@ -16,6 +16,7 @@ static unsigned long mods(NSEvent *e) {
 
 /* Draws a grey field and, in black, the path the mouse was dragged
  * along; its mouseDown: tracks the drag in its own loop, as programs do. */
+static NSWindow *SECOND; /* the second window (AppDelegate) */
 @interface Canvas : NSView
 @property (strong) NSBezierPath *path;
 @end
@@ -84,6 +85,10 @@ static unsigned long mods(NSEvent *e) {
     printf("keys: down at (%.0f, %.0f) flipped\n", p.x, p.y);
 }
 - (void)keyDown:(NSEvent *)e {
+    if (SECOND.visible && [e.characters isEqualToString:@"a"]) {
+        [SECOND close];
+        printf("keys: closed the second window\n");
+    }
     NSMutableString *u = [NSMutableString string];
     for (NSUInteger i = 0; i < e.characters.length; i++) [u appendFormat:@"%s%04X", i ? " " : "", [e.characters characterAtIndex:i]];
     NSMutableString *v = [NSMutableString string];
@@ -126,6 +131,22 @@ static unsigned long mods(NSEvent *e) {
 }
 @end
 
+/* A view in a second window: it gets a click that activates its window
+ * only if it accepts the first mouse. */
+@interface FirstMouse : NSView
+@property BOOL accepts;
+@property const char *name;
+@end
+@implementation FirstMouse
+- (BOOL)acceptsFirstMouse:(NSEvent *)e { return self.accepts; }
+- (void)mouseDown:(NSEvent *)e { printf("first mouse: %s got the mouse down\n", self.name); }
+@end
+static void click_second(CGFloat x) {
+    [SECOND sendEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(x, 50) modifierFlags:0 timestamp:0
+                                     windowNumber:SECOND.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]];
+    printf("first mouse: clicked x %.0f, second window key %d\n", x, SECOND.keyWindow);
+}
+
 @interface AppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property (strong) NSWindow *window;
 @property int quits;
@@ -156,7 +177,26 @@ static unsigned long mods(NSEvent *e) {
     [w makeKeyAndOrderFront:nil];
     [w resetCursorRects];
     w.minSize = NSMakeSize(150, 80);
+    w.maxSize = NSMakeSize(1000, 260);
     printf("window: key %d, first responder is the window %d, windows %lu\n", w.keyWindow, w.firstResponder == w, (unsigned long)NSApp.windows.count);
+    /* A second window, ordered in but not key. */
+    SECOND = [[NSWindow alloc] initWithContentRect:NSMakeRect(400, 100, 100, 100) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
+                                           backing:NSBackingStoreBuffered defer:NO];
+    SECOND.releasedWhenClosed = NO;
+    FirstMouse *no = [[FirstMouse alloc] initWithFrame:NSMakeRect(0, 0, 50, 100)];
+    FirstMouse *yes = [[FirstMouse alloc] initWithFrame:NSMakeRect(50, 0, 50, 100)];
+    no.name = "refusing view";
+    yes.name = "accepting view";
+    yes.accepts = YES;
+    [SECOND.contentView addSubview:no];
+    [SECOND.contentView addSubview:yes];
+    [SECOND orderFront:nil];
+    click_second(20);
+    click_second(20);
+    [w makeKeyAndOrderFront:nil];
+    click_second(70);
+    [w makeKeyAndOrderFront:nil];
+    printf("window: key again %d, windows %lu\n", w.keyWindow, (unsigned long)NSApp.windows.count);
     /* A local monitor sees the key downs and swallows x. */
     __weak AppDelegate *me = self;
     self.monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *e) {
@@ -218,8 +258,13 @@ static unsigned long mods(NSEvent *e) {
 - (void)windowDidResize:(NSNotification *)n {
     NSWindow *w = n.object;
     NSView *k = w.contentView.subviews[1];
-    printf("window: did resize, content %s, keys view at %s\n", NSStringFromSize(w.contentView.frame.size).UTF8String,
-           NSStringFromRect(k.frame).UTF8String);
+    printf("window: did resize, frame %s, content %s, keys view at %s\n", NSStringFromRect(w.frame).UTF8String,
+           NSStringFromSize(w.contentView.frame.size).UTF8String, NSStringFromRect(k.frame).UTF8String);
+}
+/* Not asked while a window is left (the second one closes at the first key). */
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a {
+    printf("delegate: asked about the last window\n");
+    return NO;
 }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a {
     self.quits++;

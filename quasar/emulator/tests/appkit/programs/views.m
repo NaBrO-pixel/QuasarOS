@@ -351,6 +351,17 @@ static void drawing(void) {
     printf("edges in an unflipped superview: (30,21) %s, top (30,50) %s, bottom (30,20) %s, right (70,30) %s\n",
            s([cv hitTest:NSMakePoint(30, 21)].identifier), s([cv hitTest:NSMakePoint(30, 50)].identifier),
            s([cv hitTest:NSMakePoint(30, 20)].identifier), [cv hitTest:NSMakePoint(70, 30)] == cv ? "content" : "?");
+    /* In a flipped superview the edges swap: the top (minimum y) is in,
+     * the bottom (maximum y) out. The box is flipped and not in a window;
+     * its "superview" coordinates are unflipped, 100 high. */
+    Box *fl = [[Box alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    fl.flip = YES;
+    fl.identifier = @"flipped box";
+    NSView *inner = [[NSView alloc] initWithFrame:NSMakeRect(10, 10, 20, 20)];
+    inner.identifier = @"inner";
+    [fl addSubview:inner];
+    printf("edges in a flipped superview: top y 10 %s, bottom y 30 %s\n", s([fl hitTest:NSMakePoint(15, 90)].identifier),
+           s([fl hitTest:NSMakePoint(15, 70)].identifier));
     green.hidden = YES;
     printf("hidden green: (40,30) %s\n", s([cv hitTest:NSMakePoint(40, 30)].identifier));
     green.hidden = NO;

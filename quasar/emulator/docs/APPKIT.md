@@ -6,7 +6,9 @@ on descriptors, CFFileDescriptor, dispatch read and write sources);
 gradients, images, ImageIO PNG and JPEG, blend modes, shadows,
 transparency layers); **A3 done** (2026-12-26: CoreText over Pango,
 HarfBuzz and fontconfig; `NSFont`, `NSFontDescriptor`,
-`NSParagraphStyle`, string drawing); A4 (application core) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+`NSParagraphStyle`, string drawing); **A4 done** (2026-12-26:
+the application core, offscreen: views, windows, events, the
+application, drawing classes); A5 (the window system) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -614,3 +616,55 @@ commit).**
 - Docs: FRAMEWORKS.md §1, §3, §6b (new), §7, §7a (new), §8–10; SDK.md;
   VALIDATION.md §5; the matrix (AppKit, CoreGraphics, CoreText rows);
   ARCHITECTURE.md; COMPATIBILITY_REPORT.md.
+
+**A4, application core, offscreen (2026-12-26; commit 026e720 and the
+A4 tests commit after it).**
+- Drawing classes (FRAMEWORKS.md §7b): `NSColor` (component, pattern-free
+  colours; the system colours from QuasarOS's palette in light and dark,
+  DESKTOP.md DD-6, not Apple's values), `NSColorSpace`, `NSAppearance`,
+  `NSBezierPath` and the `NSRect...` functions, `NSImage`,
+  `NSImageRep` and `NSBitmapImageRep` (PNG and JPEG through A2's
+  ImageIO), a complete `NSGraphicsContext`, and Foundation's
+  `NSAffineTransform` and geometry functions.
+- Application core (FRAMEWORKS.md §7c; `cocoa/view.nc`, `window.nc`,
+  `event.nc`, `application.nc`): `NSResponder`, `NSView`, `NSWindow`
+  with a bitmap backing (offscreen, AD-10), `NSScreen`, `NSCursor`,
+  `NSEvent` with local monitors, `NSTrackingArea` and cursor rectangles,
+  `NSApplication` (its event queue a common-mode run loop source;
+  `nextEventMatchingMask:` raises off the main thread; `run`, `stop:`,
+  `terminate:` with `applicationShouldTerminate:`, the last window
+  closing, the action responder chain) and `NSApplicationMain`. Window
+  and application delegates are zeroing weak references.
+- The offscreen script (`QUASAR_APPKIT_SCRIPT`: clicks, drags, keys,
+  typing, resizes, snapshots into `QUASAR_SNAPSHOT_DIR`) and `snapcmp`,
+  which compares a snapshot with an expected PNG.
+- Quasar's choices: bounds rotation keeps the bounds rectangle as set;
+  views always clip to their bounds; `close` never releases the window
+  (the window list's reference is dropped), whatever
+  `releasedWhenClosed` says, so ARC programs stay right; one screen of
+  1440x900 points (`QUASAR_SCREEN`), scale 1; the title bar is 28
+  points and not drawn; shifted symbols on a US layout give the
+  unshifted key's code. None was compared with macOS.
+- Not done: `NSMenu` and controls (A6), the window system (A5),
+  `NSPasteboard` (A5), global event monitors (return nil), layers
+  (`wantsLayer` is kept and ignored), `NSImage`'s other formats and
+  drawing with hints.
+- Tests: `tests/appkit` `drawing`, `views` and `events` (the last with a
+  script and a snapshot compared by `snapcmp`), each built for macOS
+  10.13, 11 and 14 at -O2, 11 at -O0 and with chained fixups, under
+  ARC; the script's and `snapcmp`'s negative cases (unknown commands,
+  missing files, other sizes). Full `make test`: test_frameworks 511,
+  cli 94, appkit 54, sdk 279; none failed. VALIDATION.md's stability
+  runs (55 programs × 25 runs, now with `drawing-11`, `views-11` and
+  `events-11` under its script) and robustness runs passed.
+- Mutants: 27 in the A4 modules (application 9, view 6, event 5,
+  window 2, nscolor 2, the geometry functions 2, the affine transform 1).
+  27 caught, 5 of them only after the tests were extended: hit testing
+  in a flipped superview, a window refusing the first mouse, the
+  maximum size clamping a resize, the top left kept on a resize, and
+  `applicationShouldTerminateAfterLastWindowClosed:` answered NO.
+- Not as §4 describes: the leak check (FOUNDATION.md F1e) was not run;
+  valgrind is not in the build system.
+- Counts: Foundation 273, AppKit 103, 1606 symbols in all.
+- Docs: FRAMEWORKS.md §7, §7b and §7c (new); SDK.md; VALIDATION.md §5;
+  the matrix; ARCHITECTURE.md; COMPATIBILITY_REPORT.md.
