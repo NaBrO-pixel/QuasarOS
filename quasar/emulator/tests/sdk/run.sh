@@ -99,7 +99,7 @@ refused() {
     fi
 }
 
-LIBS="libSystem CoreFoundation Foundation CoreGraphics AppKit libobjc"
+LIBS="libSystem CoreFoundation Foundation CoreGraphics AppKit ImageIO libobjc"
 
 # ---- link stubs -------------------------------------------------------------------
 
@@ -132,7 +132,7 @@ sed 's/^_//' sym-*.txt | sort -u >provided.txt
 HEADERS="CoreFoundation/CoreFoundation.h CoreFoundation/CFBase.h CoreFoundation/CFString.h CoreFoundation/CFArray.h
 CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h CoreFoundation/CFDate.h
 Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
-CoreGraphics/CGContext.h CoreGraphics/CGColorSpace.h CoreGraphics/CGColor.h CoreGraphics/CGPath.h CoreGraphics/CGGradient.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
+CoreGraphics/CGContext.h CoreGraphics/CGColorSpace.h CoreGraphics/CGColor.h CoreGraphics/CGPath.h CoreGraphics/CGGradient.h CoreGraphics/CGDataProvider.h CoreGraphics/CGImage.h ImageIO/ImageIO.h ImageIO/CGImageSource.h ImageIO/CGImageDestination.h ImageIO/CGImageProperties.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
 objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/objc-exception.h objc/NSObject.h Block.h dispatch/dispatch.h"
 n=0
 for h in $HEADERS; do
@@ -165,7 +165,7 @@ if [ -s extra.txt ]; then bad "headers declare what Quasar does not provide:"; s
 # Each framework symbol is declared, except those clang refers to by
 # itself: the string class word (CFSTR) and the empty collections of the
 # literals @[] and @{} (macOS 11 and later).
-cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt | sed 's/^_//' | sort -u |
+cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt sym-ImageIO.txt | sed 's/^_//' | sort -u |
     grep -v -E '^OBJC_((META)?CLASS|EHTYPE)_\$_' | comm -23 - declared.txt | grep -v -x -e '__CFConstantStringClassReference' -e '__NSArray0__' -e '__NSDictionary0__' >undeclared.txt
 if [ -s undeclared.txt ]; then bad "framework symbols without a declaration:"; sed 's/^/  | /' undeclared.txt; else ok; fi
 # Each Objective-C class Foundation exports has an @interface.

@@ -1,0 +1,6 @@
+quasar: warn: CGImageDestinationFinalize: gdk-pixbuf (libgdk_pixbuf-2.0.so.0, or QUASAR_PIXBUF_LIBRARY) could not be loaded; install the libgdk-pixbuf-2.0-0 package (docs/APPKIT.md A2)
+JPEG written without gdk-pixbuf: NULL 1
+quasar: warn: CGImageSourceCreateImageAtIndex: gdk-pixbuf (libgdk_pixbuf-2.0.so.0, or QUASAR_PIXBUF_LIBRARY) could not be loaded; install the libgdk-pixbuf-2.0-0 package (docs/APPKIT.md A2)
+  source: type public.jpeg, count 1, status -4, image 0
+JPEG read without gdk-pixbuf: NULL 1
+PNG still works: 1

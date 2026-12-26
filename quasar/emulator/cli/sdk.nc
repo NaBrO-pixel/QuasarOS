@@ -172,12 +172,12 @@ public result<i32, error.Error> run(slice<const str<'static>> args) {
         return ok(0);
     }
     if (text.equals(sub, "symbols")) {
-        if (args.len != 2) return err(error.make(error.Kind.Usage, "sdk symbols needs one library: libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit or libobjc"));
+        if (args.len != 2) return err(error.make(error.Kind.Usage, "sdk symbols needs one library: libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit, ImageIO or libobjc"));
         if (find_library(args[1]) is some(l)) {
             for (u32 i = 0; i < library_count(l); i++) io.println("{}", library_symbol(l, i));
             return ok(0);
         }
-        return err(error.make(error.Kind.Usage, "unknown library '{}': libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit or libobjc", args[1]));
+        return err(error.make(error.Kind.Usage, "unknown library '{}': libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit, ImageIO or libobjc", args[1]));
     }
     if (text.equals(sub, "stubs")) {
         if (args.len != 2) return err(error.make(error.Kind.Usage, "sdk stubs needs one directory: quasar sdk stubs DIR"));

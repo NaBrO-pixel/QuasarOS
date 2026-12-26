@@ -192,13 +192,22 @@ unmasked by the guest.
   with each reading option, written compact and pretty with sorted keys,
   and must read back equal. A refusal must name a reason, a line and a
   column.
+
+  PNG and JPEG (since APPKIT.md A2) are checked by
+  `tests/validate/imagecheck.nc`: its four fixtures (a 23×17 image with
+  and without alpha as PNG, and as JPEG at qualities 0.9 and 0.2) are
+  mutated, and each copy is read as `CGImageSourceCreateImageAtIndex`
+  reads it (cairo for PNG, gdk-pixbuf for JPEG). No image is fine; an
+  image must have a sane size and survive being written as PNG and read
+  back at that size.
 - **Memory checking:** valgrind's memcheck runs:
   - the unit tests that work under it;
   - `quasar inspect --symbols --objc` on every fixture;
   - `quasar inspect --symbols --objc` on mutants of five fixtures and of
     five Objective-C fixtures.
   - `plistcheck` on the property-list fixtures and ten mutants of each;
-  - `jsoncheck` on the JSON fixtures and ten mutants of each.
+  - `jsoncheck` on the JSON fixtures and ten mutants of each;
+  - `imagecheck` on the PNG and JPEG fixtures and ten mutants of each.
 
   Any invalid read or write, use of uninitialised memory or invalid free
   is a failure. `test_memory`, `test_cpu` and `test_trap`, and `quasar

@@ -16,7 +16,8 @@
 #                 programs run many times; every run must give the first
 #                 run's output and status
 #   robustness    every Mach-O fixture mutated (mutate.nc); `quasar inspect` (plain, --symbols, --objc);
-#                 serialized-format fixtures mutated and read by their checkers (plistcheck, jsoncheck)
+#                 serialized-format fixtures mutated and read by their checkers (plistcheck, jsoncheck,
+#                 imagecheck for PNG and JPEG)
 #                 and `quasar deps` must end with a defined status (0, 4, 5
 #                 or 7), never a crash, an internal error or a hang
 #   memcheck      valgrind on the unit tests that run under it and on
@@ -227,7 +228,7 @@ fi
 # files, and the checker reads every mutant (every reader and writer, and
 # CF). A refusal is fine; a crash, a panic, a time-out or a broken round
 # trip is not.
-CHECKERS="plistcheck jsoncheck"
+CHECKERS="plistcheck jsoncheck imagecheck"
 if want robustness && [ -x "$MUTATE" ]; then
     seed=500
     for tool in $CHECKERS; do

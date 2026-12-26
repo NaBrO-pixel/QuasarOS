@@ -18,7 +18,7 @@ many more functions.
 ## 1. Frameworks and install names
 
 A program's `LC_LOAD_DYLIB` commands name frameworks by install name. The
-loader (`loader/image.nc`) maps these four names to Quasar's own code
+loader (`loader/image.nc`) maps these five names to Quasar's own code
 (`libraries/frameworks.nc`). Apple's binaries are never looked for or
 loaded.
 
@@ -28,13 +28,14 @@ loaded.
 | Foundation | `/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation` | 50 (14 functions, 16 classes and their metaclasses, 4 exception names), and re-exports CoreFoundation |
 | CoreGraphics | `/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics` | 80 |
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` | 1 |
+| ImageIO | `/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO` | 21 (§6a) |
 
 - Any other framework is refused with status 5, and the message lists the
-  four served frameworks.
+  five served frameworks.
 - Two-level binds resolve in the named framework. A program linked only
   against Foundation can use CoreFoundation's functions, as on macOS,
   because Foundation re-exports CoreFoundation.
-- Flat-namespace lookups search the four frameworks after the libSystem
+- Flat-namespace lookups search the five frameworks after the libSystem
   subset.
 - An import Quasar lacks is reported with every other missing import, and
   the program does not start (status 5). `quasar deps PROGRAM` lists each
@@ -381,9 +382,66 @@ Quasar-allocated memory.
   antialiasing off a pixel is covered when its centre is inside;
   partly transparent colours may differ by one 8-bit step (pixman
   reduces the colour to 8 bits first).
-- Not available yet: images (`CGImage`, A2c), blend modes, shadows and
-  transparency layers (A2d), text (A3), patterns, PDF contexts,
-  `CGLayer`, displays and windows (`CGDisplay`, `CGWindow`, `CGEvent`).
+- Images: `CGBitmapContextCreateImage` copies the bitmap (later drawing
+  does not change the image), in the context's own format;
+  `CGContextDrawImage` draws an image upright in a rectangle, within the
+  clip and with the global alpha; `CGContextSet/GetInterpolationQuality`
+  choose cairo's filter (None, or an image that should not interpolate:
+  the nearest pixel; Low: bilinear; Default and Medium: good; High: best).
+- Not available yet: blend modes, shadows and transparency layers (A2d),
+  text (A3), patterns, image masks, PDF contexts, `CGLayer`, displays and
+  windows (`CGDisplay`, `CGWindow`, `CGEvent`).
+
+**Images and data providers** (26 symbols): `CGDataProvider` from bytes
+(the caller's, with an optional release callback called when the
+provider is freed), a `CFData`, a file URL or a file name (the file is
+read whole when the provider is made; a missing file gives NULL), and
+`CGDataProviderCopyData`. `CGImageCreate` takes 8 bits per component:
+RGB in 32 bits with alpha premultiplied, not premultiplied or skipped,
+first or last, in any 32-bit byte order, or RGB in 24 bits without alpha;
+gray in 8 bits, or 16 bits with alpha last. The pixels are converted once
+to cairo's premultiplied format when the image is made. Other formats
+(16-bit or float components, CMYK, indexed) and a provider with too few
+bytes give NULL with a warning; a decode array is ignored with a warning.
+`CGImageCreateCopy`, `CGImageCreateWithImageInRect` (the rectangle made
+integral and cut to the image, rows counted from the top; NULL when
+nothing is left), the getters (`GetWidth` ... `GetRenderingIntent`,
+`GetDataProvider`), retain and release. Image masks
+(`CGImageMaskCreate`, `CGImageCreateWithMask`) are not provided;
+`CGImageIsMask` is always false.
+
+## 6a. ImageIO
+
+PNG and JPEG, one image per file (21 symbols). PNG is read and written by
+cairo, JPEG by gdk-pixbuf (`libgdk_pixbuf-2.0.so.0`, opened with `dlopen`
+when first needed; `QUASAR_PIXBUF_LIBRARY` names another file). Both are
+Debian libraries outside Quasar's own code (docs/APPKIT.md AD-2); without
+gdk-pixbuf JPEG is refused with a warning naming the package, `quasar
+doctor` warns, and PNG still works.
+
+- `CGImageSource` from a `CFData`, a file URL or a data provider (the
+  bytes are copied; options are ignored). The type comes from the first
+  bytes (`public.png`, `public.jpeg`, or NULL and
+  `kCGImageStatusUnknownType` for anything else); the count is 1 for a
+  known type. `CreateImageAtIndex` decodes the image the first time it is
+  asked for; damaged or truncated data gives NULL and the status
+  `kCGImageStatusInvalidData`, never a crash (the validation suite reads
+  mutated PNG and JPEG files, VALIDATION.md §5).
+  `CopyPropertiesAtIndex` gives `kCGImagePropertyPixelWidth`,
+  `PixelHeight` and `HasAlpha` only. Decoded images are 32-bit
+  premultiplied (alpha first, little-endian) or, when opaque, with
+  skipped alpha.
+- `CGImageDestination` to a file URL or a `CFMutableData`, for
+  `public.png` or `public.jpeg` (other types give NULL with a warning).
+  A destination takes one image; more are ignored with a warning.
+  `Finalize` writes it once (false the second time, or when no image was
+  added, or the file cannot be written). JPEG is written without alpha:
+  partly transparent pixels as composited over black;
+  `kCGImageDestinationLossyCompressionQuality` (0 to 1, default 0.9) sets
+  the quality.
+- `CopyTypeIdentifiers` for both. Other formats (GIF, TIFF, HEIC, ...),
+  incremental sources, thumbnails, metadata beyond the three properties
+  and animated images are not provided.
 
 ## 7. AppKit
 
@@ -409,7 +467,10 @@ above, written for Quasar from the public documentation:
   `NSString *`; in Objective-C, the classes of §5a (`NSString.h`,
   `NSArray.h` and the others) and the functions with `NSString *`;
 - `CoreGraphics/CoreGraphics.h`, with `CGGeometry.h`,
-  `CGAffineTransform.h` and `CGContext.h`;
+  `CGAffineTransform.h`, `CGColorSpace.h`, `CGColor.h`, `CGPath.h`,
+  `CGGradient.h`, `CGDataProvider.h`, `CGImage.h` and `CGContext.h`;
+- `ImageIO/ImageIO.h`, with `CGImageSource.h`, `CGImageDestination.h` and
+  `CGImageProperties.h`;
 - `AppKit/AppKit.h`.
 
 The header declares an encoding or option constant only if Quasar
@@ -429,7 +490,9 @@ bindings, and tests that every declaration is provided.
 | `libraries/variadic.nc` | variadic trampolines (`NSLog`, `CFStringCreateWithFormat`, `CFStringAppendFormat`) |
 | `libraries/foundation.nc` | Foundation's C functions |
 | `libraries/frameworks.nc` | install names, symbol tables, resolution, re-export |
-| `graphics/geometry.nc`, `graphics/bitmap.nc` | CoreGraphics |
+| `graphics/geometry.nc`, `color.nc`, `path.nc`, `image.nc`, `bitmap.nc` | CoreGraphics |
+| `graphics/cairo.nc`, `graphics/pixbuf.nc` | cairo and gdk-pixbuf, opened with `dlopen` |
+| `graphics/imageio.nc` | ImageIO |
 | `cocoa/appkit.nc` | AppKit |
 
 Each guest-visible function is an `extern "C"` NovaC function named
@@ -467,6 +530,17 @@ through a hidden pointer.
   - `graphics`: geometry, transforms, bitmap contexts in several pixel
     formats, blending, clearing, ellipses, a rotated CTM, and the
     unsupported formats.
+  - `drawing`: paths, stroking, fill rules, clipping, colours and
+    gradients (A2b); `no-cairo` runs with cairo hidden.
+  - `images`: data providers, every `CGImageCreate` format and the
+    refused ones, drawing images (scaled, nearest pixel, clipped, with
+    alpha), sub-images, a context's image; PNG written and read back
+    equal (memory, file, data provider), JPEG read back within 12 of 255
+    per component, smaller at lower quality; cut and corrupted PNG and
+    JPEG data give NULL and `kCGImageStatusInvalidData`; unknown data,
+    unknown destination types and an immutable `CFData` are refused.
+    `images-nopixbuf` runs with gdk-pixbuf hidden: JPEG is refused with
+    the warning, PNG still works.
   - Negative cases:
     - `CFRelease(NULL)` stops with the message and status 134;
     - a program importing `_CFMachPortGetTypeID` is refused (status 5), and

@@ -10,6 +10,7 @@ import emulator.core.text;
 import emulator.system.host;
 import emulator.cli.out;
 import emulator.graphics.cairo;
+import emulator.graphics.pixbuf;
 
 public enum Status : u8 { Ok, Warn, Fail }
 
@@ -130,6 +131,12 @@ public Tally run(const config.Config& c) {
         line(&mut t, Status.Ok, "drawing: cairo {}.{}.{} loaded", v / 10000, v / 100 % 100, v % 100);
     } else {
         line(&mut t, Status.Warn, "drawing: {}; bitmap contexts cannot be made", cairo.why());
+    }
+    // JPEG (ImageIO, docs/APPKIT.md A2) needs gdk-pixbuf; PNG needs only cairo.
+    if (pixbuf.available()) {
+        line(&mut t, Status.Ok, "images: JPEG through gdk-pixbuf");
+    } else {
+        line(&mut t, Status.Warn, "images: {}; JPEG cannot be read or written", pixbuf.why());
     }
     return t;
 }

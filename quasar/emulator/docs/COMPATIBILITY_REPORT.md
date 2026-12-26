@@ -95,7 +95,8 @@ Each row names the tests that show it.
 |---|---|---|
 | CoreFoundation | object model; CFString with format strings; CFNumber, CFBoolean, CFNull, CFData, CFArray, CFDictionary | `test_frameworks` (77), `tests/frameworks` (17), SDK samples |
 | Foundation | `NSLog` and the other C functions in FRAMEWORKS.md §5 | `tests/frameworks`, SDK `foundation.nc` |
-| CoreGraphics | geometry, affine transforms, colour spaces, colours, gradients, paths; bitmap contexts drawn with cairo (fills, strokes, clipping, gradients) | `tests/frameworks` (`graphics`, `drawing`, `no-cairo`), SDK `draw.c`, `shapes.nc` |
+| CoreGraphics | geometry, affine transforms, colour spaces, colours, gradients, paths, images and data providers; bitmap contexts drawn with cairo (fills, strokes, clipping, gradients, images) | `tests/frameworks` (`graphics`, `drawing`, `images`, `no-cairo`), SDK `draw.c`, `shapes.nc` |
+| ImageIO | PNG (cairo) and JPEG (gdk-pixbuf) image sources and destinations, one image each; damaged files refused | `tests/frameworks` (`images`, `images-nopixbuf`), validation `imagecheck` |
 | AppKit | `NSBeep` only | `tests/frameworks` |
 
 ### SDK and command

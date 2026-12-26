@@ -211,6 +211,17 @@ cp hello-fat fat-overlap && patch fat-overlap 16 00000000
 expect "fat slice overlap"   7 "overlaps" -- fat-overlap
 cp hello-fat fat-empty && patch fat-empty 4 00000000
 expect "fat no architectures" 7 "no architectures" -- fat-empty
+# Every symbol's section number 0 (a defined symbol names no section):
+# listed with the letter S, not a crash (found by the validation suite).
+cp hello-x86_64 sect-zero
+symoff=$($OBJDUMP --macho --private-headers hello-x86_64 | awk '$1 == "symoff" { print $2; exit }')
+nsyms=$($OBJDUMP --macho --private-headers hello-x86_64 | awk '$1 == "nsyms" { print $2; exit }')
+i=0
+while [ "$i" -lt "${nsyms:-0}" ]; do
+    patch sect-zero $((symoff + i * 16 + 5)) 00
+    i=$((i + 1))
+done
+expect "symbol in section 0" 0 "S _main" -- --symbols sect-zero
 cp hello-x86_64 bad-magic && patch bad-magic 0 01020304
 expect "bad magic"           5 "not a Mach-O file" -- bad-magic
 printf '\312\376\272\276\000\000\000\064rest' > Java.class

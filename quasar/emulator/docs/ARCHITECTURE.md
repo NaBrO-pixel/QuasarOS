@@ -249,7 +249,7 @@ NovaC's own `core`/`std` library modules.
 | `loader/` | bundles, mapping, binding, entry | Phase 2: `bundle.nc` (XML Info.plist). Phase 4: `image.nc`, `libsystem.nc`, `shims.nc`, `launch.nc` (see LOADING.md). Integration: `registry.nc` (APPLICATIONS.md) |
 | `runtime/` | process runtime: errno, files, time, system information, signals, threads, raw system calls | Phase 5: implemented for command-line programs (see RUNTIME.md) |
 | `libraries/` | CoreFoundation (`cf/`), Foundation's C functions, variadic trampolines, framework table | Phase 6: initial subsets (see FRAMEWORKS.md) |
-| `graphics/` | CoreGraphics geometry, colours, paths and bitmap contexts drawn with cairo (loaded on first use) | Phase 6; AppKit A2 (APPKIT.md) |
+| `graphics/` | CoreGraphics geometry, colours, paths, images and bitmap contexts drawn with cairo (loaded on first use); ImageIO's PNG (cairo) and JPEG (gdk-pixbuf) | Phase 6; AppKit A2 (APPKIT.md) |
 | `cocoa/` | AppKit | Phase 6: `NSBeep` only; classes need the Objective-C runtime (OBJC_RUNTIME.md) |
 | `include/` | C headers for the implemented APIs | Phase 6: frameworks. Phase 7: libSystem headers |
 | `sdk/` | SDK drivers (`quasar-cc`, `quasar-ncc`), NovaC bindings, samples | Phase 7 (see SDK.md) |

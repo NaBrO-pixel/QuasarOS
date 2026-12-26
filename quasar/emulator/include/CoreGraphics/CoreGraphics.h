@@ -9,6 +9,8 @@
 #include <CoreGraphics/CGColor.h>
 #include <CoreGraphics/CGPath.h>
 #include <CoreGraphics/CGGradient.h>
+#include <CoreGraphics/CGDataProvider.h>
+#include <CoreGraphics/CGImage.h>
 #include <CoreGraphics/CGContext.h>
 
 #endif

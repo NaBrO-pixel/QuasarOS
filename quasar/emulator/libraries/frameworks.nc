@@ -11,6 +11,8 @@ import emulator.cocoa.appkit;
 import emulator.graphics.bitmap;
 import emulator.graphics.color;
 import emulator.graphics.geometry;
+import emulator.graphics.image;
+import emulator.graphics.imageio;
 import emulator.graphics.path;
 import emulator.libraries.cf.array;
 import emulator.libraries.cf.base;
@@ -56,12 +58,14 @@ public constexpr u32 CORE_FOUNDATION = 0;
 public constexpr u32 FOUNDATION = 1;
 public constexpr u32 CORE_GRAPHICS = 2;
 public constexpr u32 APPKIT = 3;
-public constexpr u32 COUNT = 4;
+public constexpr u32 IMAGE_IO = 4;
+public constexpr u32 COUNT = 5;
 
 public str<'static> install_name(u32 id) {
     if (id == CORE_FOUNDATION) return "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation";
     if (id == FOUNDATION) return "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation";
     if (id == CORE_GRAPHICS) return "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics";
+    if (id == IMAGE_IO) return "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO";
     return "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit";
 }
 
@@ -69,6 +73,7 @@ public str<'static> name(u32 id) {
     if (id == CORE_FOUNDATION) return "CoreFoundation";
     if (id == FOUNDATION) return "Foundation";
     if (id == CORE_GRAPHICS) return "CoreGraphics";
+    if (id == IMAGE_IO) return "ImageIO";
     return "AppKit";
 }
 
@@ -109,6 +114,8 @@ public void init() {
     geometry.init();
     color.init();
     path.init();
+    image.init();
+    imageio.init();
     bitmap.init();
     // Foundation's classes over the CF types (docs/OBJC_RUNTIME.md §7, O5).
     fclasses.init();
@@ -179,8 +186,10 @@ public optional<u64> resolve(u32 id, str n) {
         if (geometry.lookup(n) is some(a)) return some(a);
         if (color.lookup(n) is some(a)) return some(a);
         if (path.lookup(n) is some(a)) return some(a);
+        if (image.lookup(n) is some(a)) return some(a);
         return bitmap.lookup(n);
     }
+    if (id == IMAGE_IO) return imageio.lookup(n);
     return appkit.lookup(n);
 }
 
@@ -200,7 +209,8 @@ public u32 symbol_count(u32 id) {
         return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + url.COUNT + bundle.COUNT + plist.COUNT + prefs.COUNT + runloop.COUNT + fmisc.NEMPTY + format.COUNT + 2;
     }
     if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT + ffile.COUNT + fdefaults.COUNT + fcoder.COUNT + frunloop.COUNT + fthread.COUNT + fkvo.COUNT + fundo.COUNT + ftask.COUNT;
-    if (id == CORE_GRAPHICS) return geometry.COUNT + color.COUNT + path.COUNT + bitmap.COUNT;
+    if (id == CORE_GRAPHICS) return geometry.COUNT + color.COUNT + path.COUNT + image.COUNT + bitmap.COUNT;
+    if (id == IMAGE_IO) return imageio.COUNT;
     return appkit.COUNT;
 }
 
@@ -284,15 +294,18 @@ public str<'static> symbol(u32 id, u32 i) {
         if (k < color.COUNT) return color.name(k);
         k = k - color.COUNT;
         if (k < path.COUNT) return path.name(k);
-        return bitmap.name(k - path.COUNT);
+        k = k - path.COUNT;
+        if (k < image.COUNT) return image.name(k);
+        return bitmap.name(k - image.COUNT);
     }
+    if (id == IMAGE_IO) return imageio.name(k);
     return appkit.name(k);
 }
 
 // Whether symbol n of framework id is data (a variable) rather than a
 // function, for the SDK's link stubs.
 public bool is_data(str n) {
-    return fclasses.is_data(n) || color.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fthread.lookup(n).is_some() || fkvo.lookup(n).is_some() || fundo.lookup(n).is_some() || ftask.lookup(n).is_some() || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
+    return fclasses.is_data(n) || color.is_data(n) || imageio.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fthread.lookup(n).is_some() || fkvo.lookup(n).is_some() || fundo.lookup(n).is_some() || ftask.lookup(n).is_some() || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
            base.same(n, "_CGPointZero") || base.same(n, "_CGSizeZero") || base.same(n, "_CGRectNull") ||
            base.same(n, "_CGRectInfinite") || base.same(n, "_CGAffineTransformIdentity");
 }

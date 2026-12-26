@@ -1,0 +1,81 @@
+-- data providers
+the image keeps the provider: 1, its data 32 bytes, first 255, released yet 0
+released with the image: 1032 (32 bytes, info passed)
+from CFData: 3 bytes, 'c'
+missing file: NULL 1
+type 1
+-- CGImageCreate
+4x2, 8 bits per component, 32 per pixel, 16 per row, alpha info 3, rgb 1, interpolates 1, not a mask 1
+drawn at its own size (rows from the top):
+  red 255 0 0 255
+  blue 0 0 255 255
+  half-transparent white, premultiplied 128 128 128 128
+  gray 128 128 128 255
+  transparent 0 0 0 0
+interpolation quality 1
+scaled twice, nearest pixel: (1, 1) and (0, 0) the same 1, (2, 3) gray 1
+clipped, half alpha: red 128 0 0 128
+outside the clip 0 0 0 0
+in rect (1.5, 0, 2, 1): 3x1, alpha info 2
+  first pixel green 0 255 0 255
+outside: NULL 1; cut to the image: 1 wide
+copy 4 wide
+gray image, middle 128 128 128 255
+gray with alpha, white at half 128 128 128 128
+24-bit RGB, second pixel 40 50 60 255
+quasar: warn: CGImageCreate: unsupported image: only 8 bits per component are supported (docs/FRAMEWORKS.md §6)
+16 bits per component NULL 1
+quasar: warn: CGImageCreate: unsupported image: CMYK images are not supported (docs/FRAMEWORKS.md §6)
+CMYK NULL 1
+quasar: warn: CGImageCreate: unsupported image: the data provider holds too few bytes (docs/FRAMEWORKS.md §6)
+too few bytes NULL 1
+quasar: warn: CGImageCreate: unsupported image: bytesPerRow is smaller than the width (docs/FRAMEWORKS.md §6)
+row too short NULL 1
+quasar: warn: CGImageCreate: unsupported image: width or height is 0 or more than 32767 (docs/FRAMEWORKS.md §6)
+no width NULL 1
+quasar: warn: CGImageCreate: unsupported image: RGB images need 32 bits per pixel (with alpha or skipped alpha) or 24 without alpha (docs/FRAMEWORKS.md §6)
+24 bits with alpha NULL 1
+quasar: warn: CGImageCreate: unsupported image: no colour space or data provider (docs/FRAMEWORKS.md §6)
+no provider NULL 1
+quasar: warn: CGImageCreate: a decode array is ignored (docs/FRAMEWORKS.md §6)
+with a decode array: made 1
+-- a context's image
+gray, 8 bits per pixel, 4 per row, 8 bytes: 255 255 0 0 / 0 0 0 0
+drawn: top left 255 255 255 255
+bottom right 0 0 0 255
+-- PNG
+written: signature 1, 50 bytes or more 1
+  source: type public.png, count 1, status 0, image 1
+read back 4x2, alpha info 2, equal within one step 1
+properties: 4 x 2, alpha 1; index 1: NULL 1
+quasar: warn: CGImageDestinationAddImage: Quasar's destinations take one image; this one is ignored
+to a file: 1
+finalized twice: 0
+from the file: equal 1
+through a data provider: equal 1
+a missing file: source NULL 1
+into a missing directory: 0
+-- JPEG
+written: starts FF D8 1, lower quality is smaller 1
+  source: type public.jpeg, count 1, status 0, image 1
+read back 16x16, opaque 1, close (within 12) 1
+properties: alpha 0
+-- damaged and unknown data
+  source: type public.png, count 1, status -4, image 0
+cut PNG: image NULL 1
+  source: type public.png, count 1, status -4, image 0
+corrupted PNG: image NULL 1
+  source: type public.jpeg, count 1, status -4, image 0
+JPEG cut in its header: image NULL 1
+  source: type public.jpeg, count 1, status -4, image 0
+JPEG with a destroyed header: image NULL 1
+  source: type (none), count 0, status -3, image 0
+  source: type (none), count 0, status -3, image 0
+no data: source NULL 1
+quasar: warn: CGImageDestinationCreateWithData: unsupported image type (Quasar writes public.png and public.jpeg)
+unknown destination type: NULL 1
+no images: NULL 1
+an immutable CFData: NULL 1
+quasar: warn: CGImageDestinationFinalize: no image was added
+finalized with no image: 0, nothing written 1
+type identifiers: 2, png first 1

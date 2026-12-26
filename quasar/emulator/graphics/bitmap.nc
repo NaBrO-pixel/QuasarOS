@@ -43,6 +43,7 @@ import emulator.core.log;
 import emulator.graphics.cairo;
 import emulator.graphics.color;
 import emulator.graphics.geometry;
+import emulator.graphics.image;
 import emulator.graphics.path;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.object;
@@ -993,6 +994,74 @@ extern "C" void quasar_CGContextDrawRadialGradient(u64 c, u64 g, geometry.Point 
     draw_gradient(ctx(c, "CGContextDrawRadialGradient"), g, true, start, r0, end, r1, options);
 }
 
+// ---- images ---------------------------------------------------------------------------------------
+
+// A copy of the bitmap as an image in the context's own format (its
+// provider holds a copy of the bytes); later drawing does not change it.
+extern "C" u64 quasar_CGBitmapContextCreateImage(u64 c) {
+    if (!is_context(c)) return 0;
+    u64 w = get(c, WIDTH);
+    u64 h = get(c, HEIGHT);
+    u64 s = get(c, SURF);
+    if (get(c, SHADOWED) != 0) {
+        load_copy(c);
+    } else {
+        cairo.flush(s);
+    }
+    bool opaque = get(c, A_AT) == 0xff;
+    u64 n = cairo.image_surface(opaque ? cairo.FORMAT_RGB24 : cairo.FORMAT_ARGB32, w, h);
+    if (n == 0) return 0;
+    cairo.flush(n);
+    u64 ss = cairo.surface_stride(s);
+    u64 ns = cairo.surface_stride(n);
+    for (u64 y = 0; y < h; y++) base.copy(cairo.surface_data(n) + y * ns, cairo.surface_data(s) + y * ss, usize(w * 4));
+    cairo.mark_dirty(n);
+    u64 prov = image.provider_copy(get(c, DATA), get(c, ROW) * h);
+    u64 img = image.make(w, h, get(c, BPC), get(c, PIXEL) * 8, get(c, ROW), get(c, SPACE), u32(get(c, INFO)), prov, n);
+    object.release(prov);
+    return img;
+}
+
+// kCGInterpolationDefault 0, None 1, Low 2, High 3, Medium 4.
+extern "C" void quasar_CGContextSetInterpolationQuality(u64 c, i32 q) {
+    ctx(c, "CGContextSetInterpolationQuality");
+    if (q >= 0 && q <= 4) set_gsw(c, G_INTERP, u64(q));
+}
+
+extern "C" i32 quasar_CGContextGetInterpolationQuality(u64 c) {
+    ctx(c, "CGContextGetInterpolationQuality");
+    return i32(gsw(c, G_INTERP));
+}
+
+// The image fills rect, upright (its first row at the top of rect), within
+// the clip, with the global alpha.
+extern "C" void quasar_CGContextDrawImage(u64 c, geometry.Rect rect, u64 img) {
+    ctx(c, "CGContextDrawImage");
+    if (!image.is_image(img) || geometry.is_null(rect)) return;
+    geometry.Rect r = geometry.standardize(rect);
+    if (r.size.width == 0.0 || r.size.height == 0.0) return;
+    u64 cr = prepare(c);
+    if (!user_space(c, cr)) {
+        finish(c, cr, false);
+        return;
+    }
+    f64 w = f64(image.width(img));
+    f64 h = f64(image.height(img));
+    cairo.translate(cr, r.origin.x, r.origin.y + r.size.height);
+    cairo.scale(cr, r.size.width / w, -r.size.height / h);
+    cairo.set_source_surface(cr, image.surface(img), 0.0, 0.0);
+    u64 q = gsw(c, G_INTERP);
+    u64 f = cairo.FILTER_GOOD;
+    if (q == 1 || !image.interpolates(img)) f = cairo.FILTER_NEAREST;
+    if (q == 2) f = cairo.FILTER_BILINEAR;
+    if (q == 3) f = cairo.FILTER_BEST;
+    cairo.set_filter(cairo.get_source(cr), f);
+    cairo.rectangle(cr, 0.0, 0.0, w, h);
+    cairo.clip(cr);
+    cairo.paint_with_alpha(cr, gsf(c, G_ALPHA));
+    finish(c, cr, true);
+}
+
 // ---- registered operations ------------------------------------------------------------------
 
 extern "C" void quasar_cg_context_finalize(u64 c) {
@@ -1018,7 +1087,7 @@ public void init() {
 
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
-public constexpr u32 COUNT = 78;
+public constexpr u32 COUNT = 82;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -1100,6 +1169,10 @@ public str<'static> name(u32 i) {
         case 75: return "_CGContextGetClipBoundingBox";
         case 76: return "_CGContextDrawLinearGradient";
         case 77: return "_CGContextDrawRadialGradient";
+        case 78: return "_CGBitmapContextCreateImage";
+        case 79: return "_CGContextSetInterpolationQuality";
+        case 80: return "_CGContextGetInterpolationQuality";
+        case 81: return "_CGContextDrawImage";
         default: return "";
     }
 }
@@ -1184,6 +1257,10 @@ public u64 address(u32 i) {
         case 75: return base.fn_addr(quasar_CGContextGetClipBoundingBox);
         case 76: return base.fn_addr(quasar_CGContextDrawLinearGradient);
         case 77: return base.fn_addr(quasar_CGContextDrawRadialGradient);
+        case 78: return base.fn_addr(quasar_CGBitmapContextCreateImage);
+        case 79: return base.fn_addr(quasar_CGContextSetInterpolationQuality);
+        case 80: return base.fn_addr(quasar_CGContextGetInterpolationQuality);
+        case 81: return base.fn_addr(quasar_CGContextDrawImage);
         default: return 0;
     }
 }

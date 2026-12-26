@@ -28,7 +28,7 @@ extern "C" {
 }
 
 // The functions used, by index.
-constexpr u32 NFN = 56;
+constexpr u32 NFN = 64;
 
 str<'static> fn_name(u32 i) {
     switch (i) {
@@ -88,6 +88,14 @@ str<'static> fn_name(u32 i) {
         case 53: return "cairo_clip_extents";
         case 54: return "cairo_pattern_status";
         case 55: return "cairo_get_matrix";
+        case 56: return "cairo_image_surface_create_from_png_stream";
+        case 57: return "cairo_surface_write_to_png_stream";
+        case 58: return "cairo_image_surface_get_width";
+        case 59: return "cairo_image_surface_get_height";
+        case 60: return "cairo_image_surface_get_format";
+        case 61: return "cairo_pattern_set_filter";
+        case 62: return "cairo_get_source";
+        case 63: return "cairo_rectangle_list_destroy";
         default: return "";
     }
 }
@@ -154,7 +162,7 @@ public u64 version() { unsafe { return VERSION; } }
 
 extern "C" u64 quasar_cairo_pick(u64 a, u64 b, u64 c, u64 d, u64 e, u64 f, f64 x0, f64 x1, f64 x2, f64 x3, f64 x4, f64 x5, f64 x6, f64 x7) { return a; }
 
-u64 call(u64 f, u64 a, u64 b, u64 c, u64 d, u64 e, u64 g, f64 x0, f64 x1, f64 x2, f64 x3, f64 x4, f64 x5, f64 x6, f64 x7) {
+public u64 call(u64 f, u64 a, u64 b, u64 c, u64 d, u64 e, u64 g, f64 x0, f64 x1, f64 x2, f64 x3, f64 x4, f64 x5, f64 x6, f64 x7) {
     @callconv(c) u64 fn(u64, u64, u64, u64, u64, u64, f64, f64, f64, f64, f64, f64, f64, f64) p = quasar_cairo_pick;
     unsafe { *ptr_from_addr::<u64>(addr(&mut p)) = f; return p(a, b, c, d, e, g, x0, x1, x2, x3, x4, x5, x6, x7); }
 }
@@ -283,3 +291,32 @@ public bool in_stroke(u64 cr, f64 x, f64 y) { return (call(fnat(52), cr, 0, 0, 0
 // out: four doubles, x1 y1 x2 y2 in user space.
 public void clip_extents(u64 cr, u64 out) { u64 r = call(fnat(53), cr, out, out + 8, out + 16, out + 24, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0); }
 public u64 pattern_status(u64 p) { return c0(54, p) & 0xffffffff; }
+
+// ---- images ------------------------------------------------------------------------------------
+
+// read(closure, data, length) returns 0, or 10 (CAIRO_STATUS_READ_ERROR).
+// The surface, or 0 when the PNG is damaged or not a PNG.
+public u64 png_read(u64 read, u64 closure) {
+    u64 s = c1(56, read, closure);
+    if (status_of_surface(s) != 0) {
+        surface_destroy(s);
+        return 0;
+    }
+    return s;
+}
+
+// write(closure, data, length) returns 0, or 11 (CAIRO_STATUS_WRITE_ERROR).
+public u64 png_write(u64 surface, u64 write, u64 closure) {
+    return call(fnat(57), surface, write, closure, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0) & 0xffffffff;
+}
+
+public u64 surface_width(u64 s) { return c0(58, s) & 0xffffffff; }
+public u64 surface_height(u64 s) { return c0(59, s) & 0xffffffff; }
+public u64 surface_format(u64 s) { return c0(60, s) & 0xffffffff; }
+
+public constexpr u64 FILTER_GOOD = 1;
+public constexpr u64 FILTER_BEST = 2;
+public constexpr u64 FILTER_NEAREST = 3;
+public constexpr u64 FILTER_BILINEAR = 4;
+public void set_filter(u64 pattern, u64 f) { u64 r = c1(61, pattern, f); }
+public u64 get_source(u64 cr) { return c0(62, cr); }

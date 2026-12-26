@@ -36,6 +36,16 @@ public struct CGContext;
 public struct CGColor;
 public struct CGGradient;
 public struct CGPath;
+public struct CGImage;
+public struct CGDataProvider;
+public typedef CGImage* CGImageRef;
+public typedef CGDataProvider* CGDataProviderRef;
+public typedef i32 CGInterpolationQuality;
+public constexpr CGInterpolationQuality kCGInterpolationDefault = 0;
+public constexpr CGInterpolationQuality kCGInterpolationNone = 1;
+public constexpr CGInterpolationQuality kCGInterpolationLow = 2;
+public constexpr CGInterpolationQuality kCGInterpolationHigh = 3;
+public constexpr CGInterpolationQuality kCGInterpolationMedium = 4;
 public typedef CGColorSpace* CGColorSpaceRef;
 public typedef CGContext* CGContextRef;
 public typedef CGColor* CGColorRef;
@@ -75,6 +85,8 @@ public constexpr CGColorSpaceModel kCGColorSpaceModelRGB = 1;
 public constexpr CGImageAlphaInfo kCGImageAlphaNone = 0;
 public constexpr CGImageAlphaInfo kCGImageAlphaPremultipliedLast = 1;
 public constexpr CGImageAlphaInfo kCGImageAlphaPremultipliedFirst = 2;
+public constexpr CGImageAlphaInfo kCGImageAlphaLast = 3;
+public constexpr CGImageAlphaInfo kCGImageAlphaFirst = 4;
 public constexpr CGImageAlphaInfo kCGImageAlphaNoneSkipLast = 5;
 public constexpr CGImageAlphaInfo kCGImageAlphaNoneSkipFirst = 6;
 public constexpr CGBitmapInfo kCGBitmapByteOrderDefault = 0;
@@ -297,6 +309,41 @@ extern "C" {
     public void CGContextClipToRect(CGContextRef c, CGRect r);
     public void CGContextClipToRects(CGContextRef c, const CGRect* rects, usize count);
     public CGRect CGContextGetClipBoundingBox(CGContextRef c);
+    public CFTypeID CGDataProviderGetTypeID();
+    // release: a C function (c_void* info, const c_void* data, usize size), or null.
+    public CGDataProviderRef CGDataProviderCreateWithData(c_void* info, const c_void* data, usize size, c_void* release);
+    public CGDataProviderRef CGDataProviderCreateWithCFData(c_void* data);
+    public CGDataProviderRef CGDataProviderCreateWithURL(c_void* url);
+    public CGDataProviderRef CGDataProviderCreateWithFilename(const c_char* filename);
+    public c_void* CGDataProviderCopyData(CGDataProviderRef provider);
+    public CGDataProviderRef CGDataProviderRetain(CGDataProviderRef provider);
+    public void CGDataProviderRelease(CGDataProviderRef provider);
+
+    public CFTypeID CGImageGetTypeID();
+    public CGImageRef CGImageCreate(usize width, usize height, usize bits_per_component, usize bits_per_pixel, usize bytes_per_row,
+                                    CGColorSpaceRef space, CGBitmapInfo info, CGDataProviderRef provider, const CGFloat* decode,
+                                    Boolean should_interpolate, i32 intent);
+    public CGImageRef CGImageCreateCopy(CGImageRef image);
+    public CGImageRef CGImageCreateWithImageInRect(CGImageRef image, CGRect rect);
+    public CGImageRef CGImageRetain(CGImageRef image);
+    public void CGImageRelease(CGImageRef image);
+    public usize CGImageGetWidth(CGImageRef image);
+    public usize CGImageGetHeight(CGImageRef image);
+    public usize CGImageGetBitsPerComponent(CGImageRef image);
+    public usize CGImageGetBitsPerPixel(CGImageRef image);
+    public usize CGImageGetBytesPerRow(CGImageRef image);
+    public CGColorSpaceRef CGImageGetColorSpace(CGImageRef image);
+    public CGBitmapInfo CGImageGetBitmapInfo(CGImageRef image);
+    public CGImageAlphaInfo CGImageGetAlphaInfo(CGImageRef image);
+    public CGDataProviderRef CGImageGetDataProvider(CGImageRef image);
+    public Boolean CGImageGetShouldInterpolate(CGImageRef image);
+    public i32 CGImageGetRenderingIntent(CGImageRef image);
+    public Boolean CGImageIsMask(CGImageRef image);
+
+    public CGImageRef CGBitmapContextCreateImage(CGContextRef c);
+    public void CGContextDrawImage(CGContextRef c, CGRect rect, CGImageRef image);
+    public void CGContextSetInterpolationQuality(CGContextRef c, CGInterpolationQuality quality);
+    public CGInterpolationQuality CGContextGetInterpolationQuality(CGContextRef c);
     public void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef g, CGPoint start, CGPoint end, CGGradientDrawingOptions options);
     public void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef g, CGPoint start, CGFloat start_radius, CGPoint end,
                                             CGFloat end_radius, CGGradientDrawingOptions options);

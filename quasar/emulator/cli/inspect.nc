@@ -49,16 +49,19 @@ optional<str<'a>> dependency<'a>(slice<const u8, 'a> f, const parse.Image& im, u
 
 // The section numbered n (1-based, in load-command order), as segname and
 // sectname offsets.
+// A damaged file can name section 0 or have counts that overflow u32;
+// both give none.
 optional<parse.Section> section_number(slice<const u8> f, const parse.Image& im, u32 n) {
+    if (n == 0) return none;
     u64 off = im->cmds;
-    u32 seen = 0;
+    u64 seen = 0;
     for (u32 i = 0; i < im->ncmds; i++) {
         parse.Command c = parse.command(f, im, off, i);
         off = off + u64(c.size);
         if (c.cmd != format.LC_SEGMENT_64 && c.cmd != format.LC_SEGMENT) continue;
         if (parse.segment(f, im, &c) is ok(s)) {
-            if (n <= seen + s.nsects) return some(parse.section(f, im, &s, n - seen - 1));
-            seen = seen + s.nsects;
+            if (u64(n) <= seen + u64(s.nsects)) return some(parse.section(f, im, &s, u32(u64(n) - seen - 1)));
+            seen = seen + u64(s.nsects);
         }
     }
     return none;

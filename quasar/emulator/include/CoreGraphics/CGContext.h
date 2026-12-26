@@ -12,6 +12,7 @@
 #include <CoreGraphics/CGColor.h>
 #include <CoreGraphics/CGPath.h>
 #include <CoreGraphics/CGGradient.h>
+#include <CoreGraphics/CGImage.h>
 
 CF_EXTERN_C_BEGIN
 
@@ -24,21 +25,13 @@ enum { kCGLineJoinMiter = 0, kCGLineJoinRound = 1, kCGLineJoinBevel = 2 };
 typedef SInt32 CGPathDrawingMode;
 enum { kCGPathFill = 0, kCGPathEOFill = 1, kCGPathStroke = 2, kCGPathFillStroke = 3, kCGPathEOFillStroke = 4 };
 
-typedef UInt32 CGImageAlphaInfo;
+typedef SInt32 CGInterpolationQuality;
 enum {
-    kCGImageAlphaNone = 0,
-    kCGImageAlphaPremultipliedLast = 1,
-    kCGImageAlphaPremultipliedFirst = 2,
-    kCGImageAlphaNoneSkipLast = 5,
-    kCGImageAlphaNoneSkipFirst = 6
-};
-typedef UInt32 CGBitmapInfo;
-enum {
-    kCGBitmapAlphaInfoMask = 0x1F,
-    kCGBitmapByteOrderMask = 0x7000,
-    kCGBitmapByteOrderDefault = 0,
-    kCGBitmapByteOrder32Little = 2 << 12,
-    kCGBitmapByteOrder32Big = 4 << 12
+    kCGInterpolationDefault = 0,
+    kCGInterpolationNone = 1,
+    kCGInterpolationLow = 2,
+    kCGInterpolationMedium = 4,
+    kCGInterpolationHigh = 3
 };
 
 CFTypeID CGContextGetTypeID(void);
@@ -134,6 +127,15 @@ void CGContextEOClip(CGContextRef c);
 void CGContextClipToRect(CGContextRef c, CGRect rect);
 void CGContextClipToRects(CGContextRef c, const CGRect *rects, size_t count);
 CGRect CGContextGetClipBoundingBox(CGContextRef c);
+
+/* Images. A context's image is a copy in the context's own format. An
+ * image is drawn upright in rect, within the clip, with the global alpha;
+ * kCGInterpolationNone (or an image that should not interpolate) takes the
+ * nearest pixel. */
+CGImageRef CGBitmapContextCreateImage(CGContextRef context);
+void CGContextDrawImage(CGContextRef c, CGRect rect, CGImageRef image);
+void CGContextSetInterpolationQuality(CGContextRef c, CGInterpolationQuality quality);
+CGInterpolationQuality CGContextGetInterpolationQuality(CGContextRef c);
 
 /* Gradients, within the clip. A radial gradient extended on one side only
  * is exact when one circle contains the other. */

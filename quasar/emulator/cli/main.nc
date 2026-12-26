@@ -201,7 +201,7 @@ void cmd_info(const config.Config& c) {
     io.println("  x86_64 Mach-O:  native execution {}; command-line programs within the loading subset run",
                x86 ? "is possible on this host" : "is not possible on this host");
     io.println("  arm64 Mach-O:   not supported");
-    io.println("  frameworks:     C-function subsets of CoreFoundation, Foundation, CoreGraphics, AppKit");
+    io.println("  frameworks:     C-function subsets of CoreFoundation, Foundation, CoreGraphics, ImageIO, AppKit");
     io.println("  Objective-C:    classes, messages, NSObject, ARC, blocks, exceptions; a subset of Foundation (docs/FOUNDATION.md)");
     io.println("  applications:   none (no AppKit classes yet: docs/FOUNDATION.md)");
     io.println("");
