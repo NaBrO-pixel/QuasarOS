@@ -216,8 +216,25 @@ void put_in(u64 w, i64 place, u64 other) {
         NLIST++;
     }
     if (!was) fit_decor(w);
+    bool shown = base.load64(w + view.W_VISIBLE) != 0;
     base.store64(w + view.W_VISIBLE, 1);
     u64 x = view.host(view.H_SHOW, w, 0);
+    if (!shown) visibility_changed(w, 1);
+}
+// Windows shown and hidden, content views changed (cocoa/controller.nc:
+// view controllers' appearance and the responder chain): called with the
+// window and 1 after it is ordered in, 0 after it is ordered out; with the
+// window, the old content view and the new one after the content changed.
+static u64 VISIBILITY = 0;
+static u64 CONTENT = 0;
+public void set_visibility_hook(u64 f) { unsafe { VISIBILITY = f; } }
+public void set_content_hook(u64 f) { unsafe { CONTENT = f; } }
+void visibility_changed(u64 w, u64 on) {
+    u64 f = 0;
+    unsafe { f = VISIBILITY; }
+    if (f != 0) {
+        u64 x = base.call2(f, w, on);
+    }
 }
 
 // ---- notifications --------------------------------------------------------------------------
@@ -430,18 +447,26 @@ void install_content(u64 w, u64 cv) {
         if (view.superview(cv) != 0) view.quasar_NSView_removeFromSuperview(cv, 0);
     }
     if (old != 0) {
+        fbase.retain(old);
         view.set_window(old, 0);
         base.store64(old + view.R_NEXT, 0);
         base.store64(w + view.W_CONTENT, 0);
         fbase.release(old);
     }
     base.store64(w + view.W_CONTENT, cv);
-    if (cv == 0) return;
-    geometry.Size s = content_rect(w).size;
-    msg.send_rect(cv, msg.get(msg.SET_FRAME), rect(0.0, 0.0, s.width, s.height));
-    base.store64(cv + view.R_NEXT, w);
-    view.set_window(cv, w);
-    view.dirty(w, rect(0.0, 0.0, s.width, s.height));
+    if (cv != 0) {
+        geometry.Size s = content_rect(w).size;
+        msg.send_rect(cv, msg.get(msg.SET_FRAME), rect(0.0, 0.0, s.width, s.height));
+        base.store64(cv + view.R_NEXT, w);
+        view.set_window(cv, w);
+        view.dirty(w, rect(0.0, 0.0, s.width, s.height));
+    }
+    u64 f = 0;
+    unsafe { f = CONTENT; }
+    if (f != 0) {
+        u64 x = base.call3(f, w, old, cv);
+    }
+    if (old != 0) fbase.release(old);
 }
 public extern "C" u64 quasar_NSWindow_contentView(u64 w, u64 cmd) { return base.load64(w + view.W_CONTENT); }
 public extern "C" void quasar_NSWindow_setContentView(u64 w, u64 cmd, u64 v) { install_content(w, v); }
@@ -591,8 +616,10 @@ public extern "C" void quasar_NSWindow_orderFrontRegardless(u64 w, u64 cmd) { qu
 // Takes w out; key and main pass to the frontmost window that can take them.
 public extern "C" void quasar_NSWindow_orderOut(u64 w, u64 cmd, u64 sender) {
     bool listed = index_of(w) >= 0;
+    bool shown = base.load64(w + view.W_VISIBLE) != 0;
     base.store64(w + view.W_VISIBLE, 0);
     u64 x = view.host(view.H_HIDE, w, 0);
+    if (shown) visibility_changed(w, 0);
     fbase.retain(w);
     if (listed) {
         take_out(w);

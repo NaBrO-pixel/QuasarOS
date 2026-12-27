@@ -1,0 +1,26 @@
+defaults: translates 1, intrinsic (-1 -1), hugging 250, resistance 750, requires 0
+before layout: a (0 0 0 0), needsLayout 1, held by the content view 7, active 1
+side by side: a (20 180 175 100), b (205 220 175 60), needsLayout 0
+gap 30: a (20 180 165 100), b (215 220 165 60)
+centred, wanting 300 @250 but at most 200 @750: (100 130 200 40)
+and at least 250 (required): (75 130 250 40)
+priority of an active required constraint to 250: NSInternalInconsistencyException
+at least 250 @250 loses to at most 200 @750: (100 130 200 40), priority 250
+labels: the hugging one keeps its width 1 and height 1, the other reaches the margin 380; editable field width -1
+a longer label grows: 1
+beside a fixed view: (65 10 20 50) (fixed (10 10 50 50))
+the fixed view moved: (85 20 20 50)
+unsatisfiable: width 100 (the later constraint broken), still active 1
+removed: g's constraint with the fixed view active 0, others kept 1, held 19 -> 16, g's own width constraint kept 1
+fittingSize 53 x 70 (updateConstraints 1, needs 0)
+outside a window: (10 440 33 50) in (0 0 500 500)
+a location constrained to a constant: NSInvalidArgumentException
+x paired with y: NSInvalidArgumentException
+anchors of different kinds: NSInvalidArgumentException
+a nil first item: NSInvalidArgumentException
+no common ancestor: NSGenericException
+addConstraint: outside the receiver's subtree: NSGenericException
+a constant constraint: first 1 attr 7 rel 1 second (nil) attr 0 multiplier 3 constant 7 active 0
+description mentions: 1 1
+layout: (100 50 190 140)
+layout: (100 50 290 200)

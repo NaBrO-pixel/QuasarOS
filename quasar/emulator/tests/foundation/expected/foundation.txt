@@ -30,6 +30,8 @@ block 1 apple
 stopped after 2
 40 numbers sum 780
 mutable 39 head zero contains 1 index 5
+identical: indexOfObject 0, indexOfObjectIdenticalTo s2 1, absent 1
+removeObjectIdenticalTo s1: 1 left, the one left is s2 1
 reverse fig
 reverse apple
 reverse pear

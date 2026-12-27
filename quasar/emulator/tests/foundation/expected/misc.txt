@@ -43,6 +43,7 @@ Bob25 Al25 Ann30 Cid30 Bea30
 Bob25 Al25 Cid30 Bea30 Ann30
 Cid30 Bob25 Bea30 Ann30 Al25
 key age
+descriptor equality: same 1, other direction 0, other key 0, other selector 0, equal hashes 1, arrays 1
 error nil domain: NSInvalidArgumentException
 error user info not a dictionary: NSInvalidArgumentException
 value of an unknown type: NSInvalidArgumentException

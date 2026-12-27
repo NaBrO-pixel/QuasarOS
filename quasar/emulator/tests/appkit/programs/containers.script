@@ -1,0 +1,24 @@
+# The AD-10 script for containers.m: the content is 320x220 (y from the
+# bottom); a split view (x 10 to 310, y 60 to 210) holds a box (100 wide)
+# and a tab view beside its divider (x 110 to 119); a stack of three boxes
+# is below (y 10 to 50).
+snapshot containers-light
+# The divider is dragged 50 points right: the box is 150 wide.
+down 114 140
+drag 140 140
+drag 164 140
+up 164 140
+# The second tab (empty labels: two 24-point tabs centred over the tab
+# view, x 215 to 263, y 186 to 210) is clicked: the selection prints the
+# split.
+click 251 200
+# The divider is dragged far left: past half of the delegate's 40-point
+# minimum, the box collapses.
+down 164 140
+drag 60 140
+drag 22 140
+up 22 140
+# The first stacked box prints the state and switches to dark.
+click 50 30
+snapshot containers-dark
+quit

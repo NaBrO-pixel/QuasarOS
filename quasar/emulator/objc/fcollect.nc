@@ -192,6 +192,14 @@ extern "C" u64 quasar_NSArray_indexOfObject(u64 a, u64 cmd, u64 o) {
     i64 i = array.quasar_CFArrayGetFirstIndexOfValue(a, string.Range{.loc = 0, .len = array.count(a)}, o);
     return i < 0 ? NOT_FOUND : u64(i);
 }
+// The first index of o itself (pointer identity, not isEqual:).
+extern "C" u64 quasar_NSArray_indexOfObjectIdenticalTo(u64 a, u64 cmd, u64 o) {
+    i64 n = array.count(a);
+    for (i64 i = 0; i < n; i++) {
+        if (array.value(a, i) == o) return u64(i);
+    }
+    return NOT_FOUND;
+}
 extern "C" u64 quasar_NSArray_arrayByAddingObject(u64 a, u64 cmd, u64 o) {
     need_object(o, "arrayByAddingObject:");
     u64 m = array.quasar_CFArrayCreateMutableCopy(0, 0, a);
@@ -282,6 +290,16 @@ extern "C" void quasar_NSMutableArray_removeObject(u64 a, u64 cmd, u64 o) {
     i64 i = array.count(a) - 1;
     while (i >= 0) {
         if (object.equal(array.value(a, i), o)) array.quasar_CFArrayRemoveValueAtIndex(a, i);
+        i--;
+    }
+}
+// Removes every occurrence of o itself (pointer identity).
+extern "C" void quasar_NSMutableArray_removeObjectIdenticalTo(u64 a, u64 cmd, u64 o) {
+    need_mutable(a, "removeObjectIdenticalTo:");
+    if (o == 0) return;
+    i64 i = array.count(a) - 1;
+    while (i >= 0) {
+        if (array.value(a, i) == o) array.quasar_CFArrayRemoveValueAtIndex(a, i);
         i--;
     }
 }
@@ -555,6 +573,7 @@ public void install() {
     fbase.im(na, "lastObject", "@16@0:8", base.fn_addr(quasar_NSArray_lastObject));
     fbase.im(na, "containsObject:", "c24@0:8@16", base.fn_addr(quasar_NSArray_containsObject));
     fbase.im(na, "indexOfObject:", "Q24@0:8@16", base.fn_addr(quasar_NSArray_indexOfObject));
+    fbase.im(na, "indexOfObjectIdenticalTo:", "Q24@0:8@16", base.fn_addr(quasar_NSArray_indexOfObjectIdenticalTo));
     fbase.im(na, "arrayByAddingObject:", "@24@0:8@16", base.fn_addr(quasar_NSArray_arrayByAddingObject));
     fbase.im(na, "componentsJoinedByString:", "@24@0:8@16", base.fn_addr(quasar_NSArray_componentsJoinedByString));
     fbase.im(na, "isEqualToArray:", "c24@0:8@16", base.fn_addr(quasar_NSArray_isEqualToArray));
@@ -574,6 +593,7 @@ public void install() {
     fbase.im(ma, "removeLastObject", "v16@0:8", base.fn_addr(quasar_NSMutableArray_removeLastObject));
     fbase.im(ma, "removeAllObjects", "v16@0:8", base.fn_addr(quasar_NSMutableArray_removeAllObjects));
     fbase.im(ma, "removeObject:", "v24@0:8@16", base.fn_addr(quasar_NSMutableArray_removeObject));
+    fbase.im(ma, "removeObjectIdenticalTo:", "v24@0:8@16", base.fn_addr(quasar_NSMutableArray_removeObjectIdenticalTo));
     fbase.im(ma, "replaceObjectAtIndex:withObject:", "v32@0:8Q16@24", base.fn_addr(quasar_NSMutableArray_replaceObjectAtIndex));
     fbase.im(ma, "setObject:atIndexedSubscript:", "v32@0:8@16Q24", base.fn_addr(quasar_NSMutableArray_setObjectAtIndexedSubscript));
     fbase.im(ma, "addObjectsFromArray:", "v24@0:8@16", base.fn_addr(quasar_NSMutableArray_addObjectsFromArray));

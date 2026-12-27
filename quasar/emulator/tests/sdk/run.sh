@@ -179,11 +179,11 @@ cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.tx
 if [ -s undeclared.txt ]; then bad "framework symbols without a declaration:"; sed 's/^/  | /' undeclared.txt; else ok; fi
 # Each Objective-C class Foundation exports has an @interface.
 sed -n 's/^_OBJC_CLASS_\$_//p' sym-Foundation.txt | while read -r c; do
-    grep -q "^@interface $c \(: \|<\)" "$SDK"/include/Foundation/*.h || echo "$c"
+    grep -q "^@interface $c\( : \| <\|<\)" "$SDK"/include/Foundation/*.h || echo "$c"
 done >nointerface.txt
 if [ -s nointerface.txt ]; then bad "Foundation classes without an @interface:"; sed 's/^/  | /' nointerface.txt; else ok; fi
 sed -n 's/^_OBJC_CLASS_\$_//p' sym-AppKit.txt | while read -r c; do
-    grep -q "^@interface $c \(: \|<\)" "$SDK"/include/AppKit/*.h || echo "$c"
+    grep -q "^@interface $c\( : \| <\|<\)" "$SDK"/include/AppKit/*.h || echo "$c"
 done >nointerface.txt
 if [ -s nointerface.txt ]; then bad "AppKit classes without an @interface:"; sed 's/^/  | /' nointerface.txt; else ok; fi
 echo "headers: $(wc -l <declared.txt) declarations; libSystem: $(sed 's/^_//' sym-libSystem.txt | sort -u | comm -12 - declared.txt | wc -l) of $(wc -l <sym-libSystem.txt) names declared"

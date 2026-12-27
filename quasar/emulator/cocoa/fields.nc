@@ -79,7 +79,7 @@ import emulator.objc.nsobject;
 // 3 NSSecureTextField, 4 NSSlider, 5 NSStepper, 6 NSSegmentedControl.
 constexpr u32 NCLASSES = 7;
 static u64[7] CLS = {};
-u64 cls(u32 i) { unsafe { return CLS[usize(i)]; } }
+public u64 cls(u32 i) { unsafe { return CLS[usize(i)]; } }
 constexpr u32 C_TF_CELL = 0;
 constexpr u32 C_TEXT_FIELD = 1;
 constexpr u32 C_SECURE_CELL = 2;
@@ -713,7 +713,13 @@ public extern "C" void quasar_NSTextField_mouseDown(u64 v, u64 cmd, u64 e) {
     if (!control.enabled(v)) return;
     if (!editing(v)) {
         u64 w = view.window_of(v);
-        if (quasar_NSTextField_acceptsFirstResponder(v, 0) == 0 || w == 0) return;
+        // A label (neither editable nor selectable) passes the click on,
+        // as AppKit's do (a click on a table row's label selects the row).
+        if (quasar_NSTextField_acceptsFirstResponder(v, 0) == 0) {
+            view.quasar_NSResponder_forward(v, cmd, e);
+            return;
+        }
+        if (w == 0) return;
         if (window.quasar_NSWindow_makeFirstResponder(w, 0, v) == 0) return;
     }
     i64 i = index_at(v, control.local_point(v, e));
@@ -1365,10 +1371,14 @@ i64 segment_at(u64 v, geometry.Point p) {
     }
     return -1;
 }
-public extern "C" void quasar_NSSegmentedControl_sizeToFit(u64 v, u64 cmd) {
+// The size the segments need (sizeToFit, intrinsicContentSize).
+public geometry.Size segmented_size(u64 v) {
     f64 w = 2.0;
     for (i64 k = 0; k < seg_count(v); k++) w += natural_width(v, k);
-    msg.send_size(v, msg.get(msg.SET_FRAME_SIZE), geometry.Size{w, 24.0});
+    return geometry.Size{w, 24.0};
+}
+public extern "C" void quasar_NSSegmentedControl_sizeToFit(u64 v, u64 cmd) {
+    msg.send_size(v, msg.get(msg.SET_FRAME_SIZE), segmented_size(v));
 }
 // A click (or the space bar) on segment i.
 void choose(u64 v, i64 i) {

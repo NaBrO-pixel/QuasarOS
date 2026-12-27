@@ -1,0 +1,27 @@
+new: clip (0 0 200 150), has scrollers 0 0, vertical nil, border 0, line 10, page 10, draws background 1
+scrollers and a border: clip (1 16 183 133), vertical (184 16 15 133), horizontal (1 1 183 15), content size 183 x 133
+class sizes: content 183 x 133, frame for it (vertical only, no border) 198 x 133, scroller width 15
+flipped document: visible (0 0 183 133), clip flipped 1, knobs 0.133 0.458, values 0.00 0.00
+scrollRectToVisible: 1, visible (167 417 183 133), vertical value 0.481
+already visible: 0
+scrollPoint past the end: visible (0 867 183 133), values 1.00 0.00
+constrainBoundsRect: (0 900 100 100)
+enclosingScrollView 1, of the scroll view nil 1
+unflipped document: visible (0 0 100 133) (its bottom), vertical value 1.00, old document's superview nil 1
+to its top: vertical value 0.00
+autohides, narrow document: horizontal hidden 1, vertical hidden 0, clip (1 1 183 148)
+document shrunk: vertical hidden 1, clip (1 1 198 148), visible (0 0 100 50)
+notifications: frame 1 (one while posting), bounds 0, posts 0 1
+no document: visible (0 0 198 148), document nil 1
+window: clip (1 16 203 153), vertical scroller (204 16 15 153), knob (2 128 11 23)
+visible (0 20 203 153)
+visible (0 10 203 153)
+visible (30 10 203 153)
+visible (30 252 203 153)
+visible (30 513 203 153)
+visible (30 656 203 153)
+visible (30 513 203 153)
+visible (30 656 203 153)
+visible (30 847 203 153)
+visible (30 0 203 153)
+resized: clip (1 16 203 253), visible (30 0 203 253)

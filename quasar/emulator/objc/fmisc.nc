@@ -484,6 +484,21 @@ extern "C" u64 quasar_NSSortDescriptor_reversed(u64 d, u64 cmd) {
     sort_fill(r, classes.rd(d + 8), classes.rd(d + 16) == 0 ? 1 : 0, classes.rd(d + 24), classes.rd(d + 32));
     return fbase.ar(r);
 }
+// Equal descriptors have equal keys (or none), the same direction and the
+// same selector, or the same comparator block.
+extern "C" u8 quasar_NSSortDescriptor_isEqual(u64 d, u64 cmd, u64 o) {
+    if (o == d) return 1;
+    if (o == 0 || !fbase.kind_of(o, fbase.cls(fbase.NSSORTDESCRIPTOR))) return 0;
+    u64 k1 = classes.rd(d + 8);
+    u64 k2 = classes.rd(o + 8);
+    if (k1 != k2 && (k1 == 0 || k2 == 0 || !object.equal(k1, k2))) return 0;
+    return classes.rd(d + 16) == classes.rd(o + 16) && classes.rd(d + 24) == classes.rd(o + 24) && classes.rd(d + 32) == classes.rd(o + 32) ? 1 : 0;
+}
+extern "C" u64 quasar_NSSortDescriptor_hash(u64 d, u64 cmd) {
+    u64 k = classes.rd(d + 8);
+    u64 h = k != 0 ? dispatch.send0(k, fbase.sel("hash")) : 0;
+    return h ^ (classes.rd(d + 16) != 0 ? 1 : 0);
+}
 extern "C" u64 quasar_NSSortDescriptor_copy(u64 o, u64 cmd) { return fbase.retain(o); }
 extern "C" u64 quasar_NSSortDescriptor_copyWithZone(u64 o, u64 cmd, u64 z) { return fbase.retain(o); }
 
@@ -649,6 +664,8 @@ public void install() {
     fbase.im(sd, "compareObject:toObject:", "q32@0:8@16@24", base.fn_addr(quasar_NSSortDescriptor_compareObject));
     fbase.im(sd, "reversedSortDescriptor", "@16@0:8", base.fn_addr(quasar_NSSortDescriptor_reversed));
     fbase.im(sd, "copy", "@16@0:8", base.fn_addr(quasar_NSSortDescriptor_copy));
+    fbase.im(sd, "isEqual:", "c24@0:8@16", base.fn_addr(quasar_NSSortDescriptor_isEqual));
+    fbase.im(sd, "hash", "Q16@0:8", base.fn_addr(quasar_NSSortDescriptor_hash));
     fbase.im(sd, "copyWithZone:", "@24@0:8^v16", base.fn_addr(quasar_NSSortDescriptor_copyWithZone));
     fbase.im(fbase.cls(fbase.NSARRAY), "sortedArrayUsingDescriptors:", "@24@0:8@16", base.fn_addr(quasar_NSArray_sortedArrayUsingDescriptors));
     fbase.im(fbase.cls(fbase.NSMUTABLEARRAY), "sortUsingDescriptors:", "v24@0:8@16", base.fn_addr(quasar_NSMutableArray_sortUsingDescriptors));

@@ -1,0 +1,42 @@
+# The AD-10 script for tables.m: the content is 420x260. The table's scroll
+# view is at (10, 10), 250x240 with a line border and a vertical scroller:
+# the header is y 221-249, the rows below it, 26 points each from the top
+# (row r's middle at y 208 - 26r); column 0's middle at x 42, column 1's
+# at 105. The outline's scroll view is at (270, 10), 140x240 with no
+# header: row r's middle at y 236 - 26r, the disclosure triangle at x 280.
+click 42 208
+click 42 156 shift
+click 105 182 cmd
+# Row 3 is refused by the delegate: a click leaves the selection.
+click 42 130
+# Down passes over the refused row 3 to 4; Shift+Up extends back to 2.
+key down
+key shift+up
+doubleclick 105 104
+# The header: column 1 sorts (ascending, then reversed).
+click 105 235
+click 105 235
+# The wheel scrolls ten lines; End and Home scroll to the ends without
+# selecting; Down then selects the row after the selection.
+scroll 0 -10 120 120
+key end
+key home
+key down
+# The outline: open A, select A2 and open it with the right arrow, go back
+# to A with left (twice: A2 closes, then its parent), close A.
+click 280 236
+click 340 184
+key right
+key left
+key left
+key left
+snapshot tables-light
+key home
+click 340 236 cmd
+click 280 236
+click 280 184
+key cmd+a
+# A second double click (row 0) switches the window to dark.
+doubleclick 42 208
+snapshot tables-dark
+quit

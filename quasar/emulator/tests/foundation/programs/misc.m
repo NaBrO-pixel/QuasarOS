@@ -172,6 +172,11 @@ static void sorting(void) {
     [m sortUsingDescriptors:@[ byName ]];
     put(names(m));
     printf("key %s\n", byAge.key.UTF8String);
+    NSSortDescriptor *again = [NSSortDescriptor sortDescriptorWithKey:@"age" ascending:YES];
+    printf("descriptor equality: same %d, other direction %d, other key %d, other selector %d, equal hashes %d, arrays %d\n",
+           [byAge isEqual:again], [byAge isEqual:byAge.reversedSortDescriptor], [byAge isEqual:byName],
+           [byAge isEqual:[NSSortDescriptor sortDescriptorWithKey:@"age" ascending:YES selector:@selector(caseInsensitiveCompare:)]],
+           byAge.hash == again.hash, [@[ byAge ] isEqualToArray:@[ again ]]);
 }
 
 static void failures(void) {

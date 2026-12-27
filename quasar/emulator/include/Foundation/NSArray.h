@@ -25,6 +25,7 @@
 @property (readonly) id lastObject;
 - (BOOL)containsObject:(id)anObject;
 - (NSUInteger)indexOfObject:(id)anObject;
+- (NSUInteger)indexOfObjectIdenticalTo:(id)anObject;
 - (NSArray *)arrayByAddingObject:(id)anObject;
 - (NSString *)componentsJoinedByString:(NSString *)separator;
 - (BOOL)isEqualToArray:(NSArray *)otherArray;
@@ -46,6 +47,7 @@
 - (void)removeLastObject;
 - (void)removeAllObjects;
 - (void)removeObject:(id)anObject;
+- (void)removeObjectIdenticalTo:(id)anObject;
 - (void)replaceObjectAtIndex:(NSUInteger)index withObject:(id)anObject;
 - (void)setObject:(id)obj atIndexedSubscript:(NSUInteger)idx;
 - (void)addObjectsFromArray:(NSArray *)otherArray;

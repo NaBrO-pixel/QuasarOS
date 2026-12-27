@@ -139,6 +139,64 @@ public u64 window_backing(u64 w) { return w == 0 ? 0 : base.load64(w + W_BACKING
 // The menu bar (cocoa/menu.nc, APPKIT.md AD-8 (a)): its height above a
 // window's content (0: none), what is drawn over the window after its
 // views (the bar and open menus), and the mouse-down it takes.
+// Frame and bounds changes (cocoa/scroll.nc: the notifications, clip
+// views following their document views): called with the view and
+// CHANGE_FRAME or CHANGE_BOUNDS after the change.
+public constexpr u64 CHANGE_FRAME = 0;
+public constexpr u64 CHANGE_BOUNDS = 1;
+public constexpr u64 CHANGE_HIDDEN = 2;     // after setHidden: changed it (cocoa/container.nc: stack views)
+// Up to four hooks (cocoa/scroll.nc, cocoa/layout.nc), called in the
+// order they were set.
+static u64[4] CHANGE = {};
+public void set_change_hook(u64 f) {
+    unsafe {
+        for (usize i = 0; i < 4; i++) {
+            if (CHANGE[i] == 0 || CHANGE[i] == f) {
+                CHANGE[i] = f;
+                return;
+            }
+        }
+    }
+}
+void changed(u64 v, u64 which) {
+    if (base.load64(v + V_READY) == 0) return;
+    for (usize i = 0; i < 4; i++) {
+        u64 f = 0;
+        unsafe { f = CHANGE[i]; }
+        if (f == 0) return;
+        u64 x = base.call2(f, v, which);
+    }
+}
+// The view tree (cocoa/layout.nc, cocoa/controller.nc): up to four hooks,
+// called in the order they were set with a view and TREE_ADDED after it is
+// added to a superview, TREE_REMOVING before it is removed and
+// TREE_REMOVED after.
+public constexpr u64 TREE_ADDED = 0;
+public constexpr u64 TREE_REMOVING = 1;
+public constexpr u64 TREE_REMOVED = 2;
+static u64[4] TREE = {};
+public void set_tree_hook(u64 f) {
+    unsafe {
+        for (usize i = 0; i < 4; i++) {
+            if (TREE[i] == 0 || TREE[i] == f) {
+                TREE[i] = f;
+                return;
+            }
+        }
+    }
+}
+void tree_changed(u64 v, u64 which) {
+    for (usize i = 0; i < 4; i++) {
+        u64 f = 0;
+        unsafe { f = TREE[i]; }
+        if (f == 0) return;
+        u64 x = base.call2(f, v, which);
+    }
+}
+// Layout before display (cocoa/layout.nc): called with the window first
+// thing in display_if_needed.
+static u64 LAYOUT = 0;
+public void set_layout_hook(u64 f) { unsafe { LAYOUT = f; } }
 static u64 BAR_HEIGHT = 0;
 static u64 OVERLAY = 0;
 static u64 BAR_MOUSE = 0;
@@ -231,7 +289,8 @@ public extern "C" void quasar_NSResponder_doCommandBySelector(u64 o, u64 cmd, u6
 // autoresizing mask, +136 1 when it does not autoresize its subviews,
 // +144 the tracking areas (an NSMutableArray, or 0), +152 wantsLayer,
 // +160 1 - alphaValue, +168 the identifier, +176 the tool tip, +184 the
-// appearance (each retained), +192 1 when it does not clip,
+// appearance (each retained), +192 flags (1 when it does not clip, 2 when
+// it does not post frame changes, 4 when it does not post bounds changes),
 // +200 1 after initWithFrame:, +208 the cursor rectangles (cocoa/event.nc),
 // +216 the next key view and +224 the previous one (set explicitly; not
 // retained), +232 the focus ring type.
@@ -400,6 +459,7 @@ public extern "C" void quasar_NSView_setFrameOrigin(u64 v, u64 cmd, geometry.Poi
     setf(v, V_FRAME, p.x);
     setf(v, V_FRAME + 8, p.y);
     mark_superview_area(v);
+    changed(v, CHANGE_FRAME);
 }
 // The new size; the bounds follow when they were not scaled (the bounds
 // size equal to the old frame size), and the subviews autoresize.
@@ -415,25 +475,30 @@ public extern "C" void quasar_NSView_setFrameSize(u64 v, u64 cmd, geometry.Size 
     setf(v, V_FRAME + 24, s.height);
     mark_superview_area(v);
     if (base.load64(v + V_NO_AUTORESIZE) == 0 && subview_count(v) > 0) msg.send_size(v, sel(msg.RESIZE_SUBVIEWS), f.size);
+    changed(v, CHANGE_FRAME);
 }
 public extern "C" void quasar_NSView_setBounds(u64 v, u64 cmd, geometry.Rect r) {
     put_rect(v, V_BOUNDS, r);
     quasar_NSView_setNeedsDisplay(v, cmd, 1);
+    changed(v, CHANGE_BOUNDS);
 }
 public extern "C" void quasar_NSView_setBoundsOrigin(u64 v, u64 cmd, geometry.Point p) {
     setf(v, V_BOUNDS, p.x);
     setf(v, V_BOUNDS + 8, p.y);
     quasar_NSView_setNeedsDisplay(v, cmd, 1);
+    changed(v, CHANGE_BOUNDS);
 }
 public extern "C" void quasar_NSView_setBoundsSize(u64 v, u64 cmd, geometry.Size s) {
     setf(v, V_BOUNDS + 16, s.width);
     setf(v, V_BOUNDS + 24, s.height);
     quasar_NSView_setNeedsDisplay(v, cmd, 1);
+    changed(v, CHANGE_BOUNDS);
 }
 // Moves the bounds origin so that (0, 0) is where p was.
 public extern "C" void quasar_NSView_translateOriginToPoint(u64 v, u64 cmd, geometry.Point p) {
     setf(v, V_BOUNDS, getf(v, V_BOUNDS) - p.x);
     setf(v, V_BOUNDS + 8, getf(v, V_BOUNDS + 8) - p.y);
+    changed(v, CHANGE_BOUNDS);
 }
 // Scales the bounds: a unit becomes s units of the old size.
 public extern "C" void quasar_NSView_scaleUnitSquareToSize(u64 v, u64 cmd, geometry.Size s) {
@@ -534,6 +599,7 @@ void insert(u64 v, u64 sub, i64 i) {
     x = msg.send0(sub, sel(msg.VIEW_DID_MOVE_TO_SUPERVIEW));
     x = msg.send1(v, sel(msg.DID_ADD_SUBVIEW), sub);
     mark_superview_area(sub);
+    tree_changed(sub, TREE_ADDED);
     fbase.release(sub);
 }
 public extern "C" void quasar_NSView_addSubview(u64 v, u64 cmd, u64 sub) { insert(v, sub, -1); }
@@ -565,6 +631,7 @@ public extern "C" void quasar_NSView_addSubviewPositioned(u64 v, u64 cmd, u64 su
 public extern "C" void quasar_NSView_removeFromSuperview(u64 v, u64 cmd) {
     u64 s = superview(v);
     if (s == 0) return;
+    tree_changed(v, TREE_REMOVING);
     mark_superview_area(v);
     u64 x = msg.send1(s, sel(msg.WILL_REMOVE_SUBVIEW), v);
     x = msg.send1(v, sel(msg.VIEW_WILL_MOVE_TO_SUPERVIEW), 0);
@@ -574,6 +641,7 @@ public extern "C" void quasar_NSView_removeFromSuperview(u64 v, u64 cmd) {
     base.store64(v + R_NEXT, 0);
     x = msg.send1(base.load64(s + V_SUBVIEWS), sel(msg.REMOVE_OBJECT), v);
     x = msg.send0(v, sel(msg.VIEW_DID_MOVE_TO_SUPERVIEW));
+    tree_changed(v, TREE_REMOVED);
     fbase.release(v);
 }
 public extern "C" void quasar_NSView_replaceSubview(u64 v, u64 cmd, u64 old, u64 by) {
@@ -630,6 +698,7 @@ public extern "C" void quasar_NSView_setHidden(u64 v, u64 cmd, u8 h) {
     if (hidden(v) == (h != 0)) return;
     base.store64(v + V_HIDDEN, h != 0 ? 1 : 0);
     mark_superview_area(v);
+    changed(v, CHANGE_HIDDEN);
     if (h != 0) {
         u64 w = window_of(v);
         if (w != 0) {
@@ -792,7 +861,13 @@ public void redraw(u64 w, geometry.Rect region) {
 }
 // Redraws what is dirty in w, and clears its dirty region.
 public void display_if_needed(u64 w) {
-    if (w == 0 || base.load64(w + W_NEEDS) == 0) return;
+    if (w == 0) return;
+    u64 lf = 0;
+    unsafe { lf = LAYOUT; }
+    if (lf != 0) {
+        u64 y = base.call1(lf, w);
+    }
+    if (base.load64(w + W_NEEDS) == 0) return;
     geometry.Rect d = get_rect(w, W_DIRTY);
     put_rect(w, W_DIRTY, zero());
     base.store64(w + W_NEEDS, 0);
@@ -920,8 +995,13 @@ public extern "C" u64 quasar_NSView_effectiveAppearance(u64 v, u64 cmd) {
 public extern "C" u8 quasar_NSView_wantsLayer(u64 v, u64 cmd) { return u8(base.load64(v + V_LAYER)); }
 public extern "C" void quasar_NSView_setWantsLayer(u64 v, u64 cmd, u8 b) { base.store64(v + V_LAYER, b != 0 ? 1 : 0); }
 public extern "C" u64 quasar_NSView_layer(u64 v, u64 cmd) { return 0; }
-public extern "C" u8 quasar_NSView_clipsToBounds(u64 v, u64 cmd) { return base.load64(v + V_NO_CLIP) == 0 ? 1 : 0; }
-public extern "C" void quasar_NSView_setClipsToBounds(u64 v, u64 cmd, u8 b) { base.store64(v + V_NO_CLIP, b != 0 ? 0 : 1); }
+public extern "C" u8 quasar_NSView_clipsToBounds(u64 v, u64 cmd) { return (base.load64(v + V_NO_CLIP) & 1) == 0 ? 1 : 0; }
+public extern "C" void quasar_NSView_setClipsToBounds(u64 v, u64 cmd, u8 b) { set_flag(v, 1, b == 0); }
+public void set_flag(u64 v, u64 bit, bool on) {
+    u64 f = base.load64(v + V_NO_CLIP);
+    base.store64(v + V_NO_CLIP, on ? (f | bit) : (f & ~bit));
+}
+public bool has_flag(u64 v, u64 bit) { return (base.load64(v + V_NO_CLIP) & bit) != 0; }
 public extern "C" u64 quasar_NSView_nil(u64 v, u64 cmd) { return 0; }
 public extern "C" f64 quasar_NSView_one(u64 v, u64 cmd) { return 1.0; }
 
@@ -1206,7 +1286,6 @@ public void install() {
     fbase.im(v, "layer", "@16@0:8", base.fn_addr(quasar_NSView_layer));
     fbase.im(v, "clipsToBounds", "c16@0:8", base.fn_addr(quasar_NSView_clipsToBounds));
     fbase.im(v, "setClipsToBounds:", "v20@0:8c16", base.fn_addr(quasar_NSView_setClipsToBounds));
-    fbase.im(v, "enclosingScrollView", "@16@0:8", base.fn_addr(quasar_NSView_nil));
     fbase.im(v, "nextKeyView", "@16@0:8", base.fn_addr(quasar_NSView_nextKeyView));
     fbase.im(v, "setNextKeyView:", "v24@0:8@16", base.fn_addr(quasar_NSView_setNextKeyView));
     fbase.im(v, "previousKeyView", "@16@0:8", base.fn_addr(quasar_NSView_previousKeyView));

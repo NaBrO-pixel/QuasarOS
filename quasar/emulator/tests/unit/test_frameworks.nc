@@ -47,6 +47,8 @@ import emulator.cocoa.event;
 import emulator.cocoa.control;
 import emulator.cocoa.fields;
 import emulator.cocoa.menu;
+import emulator.cocoa.scroll;
+import emulator.cocoa.lsolve;
 
 void test_tables() {
     frameworks.init();
@@ -54,7 +56,7 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 273, "Foundation: 273 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 159, "AppKit: 159 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 209, "AppKit: 209 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     u32 unresolved = 0;
     u32 misnamed = 0;
@@ -93,7 +95,23 @@ void test_tables() {
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSAffineTransform").is_some(), "Foundation exports NSAffineTransform's class");
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSMenu").is_some() &&
                    frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSPopUpButton").is_some(), "AppKit exports NSMenu and NSPopUpButton (A6)");
-    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTableView").is_none(), "unimplemented: NSTableView (A7)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSScrollView").is_some() && frameworks.is_data("_NSViewBoundsDidChangeNotification"),
+               "AppKit exports NSScrollView and the view change notifications (A7)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTableView").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSOutlineView").is_some() &&
+                   frameworks.is_data("_NSOutlineViewItemDidExpandNotification") && frameworks.is_data("_NSTableViewSelectionDidChangeNotification"),
+               "AppKit exports NSTableView, NSOutlineView and their notifications (A7)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSLayoutConstraint").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSLayoutDimension").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSStackView").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSSplitView").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTabViewItem").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSViewController").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSWindowController").is_some() &&
+                   frameworks.is_data("_NSSplitViewDidResizeSubviewsNotification"),
+               "AppKit exports Auto Layout, the stack, split and tab views and the controllers (A7c)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSSplitViewController").is_none(), "unimplemented: NSSplitViewController");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTextView").is_none(), "unimplemented: NSTextView (A7d)");
     // A5: the pasteboard and the full-screen notifications.
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSPasteboard").is_some() &&
                frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSPasteboard").is_some(), "AppKit exports NSPasteboard");
@@ -2111,6 +2129,79 @@ void test_menus() {
     object.release(nokey);
 }
 
+void test_scroll() {
+    geometry.Rect slot = geometry.Rect{geometry.Point{2.0, 2.0}, geometry.Size{11.0, 100.0}};
+    check.that(rect_is(scroll.knob_in(slot, true, 0.0, 0.5), 2.0, 52.0, 11.0, 50.0) &&
+                   rect_is(scroll.knob_in(slot, true, 1.0, 0.5), 2.0, 2.0, 11.0, 50.0),
+               "scroller: a vertical knob's value 0 is at the top, 1 at the bottom");
+    check.that(rect_is(scroll.knob_in(slot, true, 0.0, 0.01), 2.0, 82.0, 11.0, 20.0), "scroller: the knob is at least 20 points long");
+    geometry.Rect hslot = geometry.Rect{geometry.Point{2.0, 2.0}, geometry.Size{100.0, 11.0}};
+    check.that(rect_is(scroll.knob_in(hslot, false, 0.5, 0.25), 39.5, 2.0, 25.0, 11.0), "scroller: a horizontal knob from the left");
+    check.that(rect_is(scroll.knob_in(slot, true, 0.0, 2.0), 2.0, 2.0, 11.0, 100.0), "scroller: the knob fills the slot at most");
+    geometry.Size c = scroll.content_for(geometry.Size{200.0, 150.0}, true, true, 1);
+    check.that(c.width == 183.0 && c.height == 133.0, "scroll view: the content inside a border and two scrollers");
+    geometry.Size d = scroll.content_for(geometry.Size{10.0, 10.0}, true, true, 2);
+    check.that(d.width == 0.0 && d.height == 0.0, "scroll view: no negative content size");
+}
+
+// One constraint c0 + a*x[v] (+ b*x[w]) REL 0.
+u64 con(u64 s, u64 rel, f64 p, f64 c, u64 v, f64 a, u64 w, f64 b) {
+    u64 i = lsolve.add(s, rel, p, c);
+    lsolve.term(s, i, v, a);
+    if (b != 0.0) lsolve.term(s, i, w, b);
+    return i;
+}
+void test_lsolve() {
+    u64 s = lsolve.create(2);
+    u64 a = con(s, lsolve.EQ, 1000.0, -10.0, 0, 1.0, 0, 0.0);          // x0 = 10
+    u64 b = con(s, lsolve.EQ, 1000.0, -20.0, 1, 1.0, 0, -1.0);         // x1 = x0 + 20
+    check.that(lsolve.solve(s) == 0 && lsolve.value(s, 0) == 10.0 && lsolve.value(s, 1) == 30.0, "solver: required equalities");
+    lsolve.destroy(s);
+    s = lsolve.create(1);
+    a = con(s, lsolve.EQ, 750.0, -100.0, 0, 1.0, 0, 0.0);              // x = 100 @750
+    b = con(s, lsolve.EQ, 250.0, -50.0, 0, 1.0, 0, 0.0);               // x = 50 @250
+    check.that(lsolve.solve(s) == 0 && lsolve.value(s, 0) == 100.0, "solver: the higher priority wins");
+    u64 c = con(s, lsolve.LE, 1000.0, -80.0, 0, 1.0, 0, 0.0);          // x <= 80
+    check.that(lsolve.solve(s) == 0 && lsolve.value(s, 0) == 80.0, "solver: a required inequality bounds an optional equality");
+    lsolve.destroy(s);
+    s = lsolve.create(1);
+    a = con(s, lsolve.EQ, 750.0, 0.0, 0, 1.0, 0, 0.0);                 // x = 0 @750
+    for (u64 i = 0; i < 50; i++) b = con(s, lsolve.EQ, 749.0, -10.0, 0, 1.0, 0, 0.0);   // fifty x = 10 @749
+    check.that(lsolve.solve(s) == 0 && lsolve.value(s, 0) == 0.0, "solver: priorities are lexicographic (no sum of lower errors outweighs a higher one)");
+    lsolve.destroy(s);
+    s = lsolve.create(1);
+    a = con(s, lsolve.GE, 1000.0, -5.0, 0, 1.0, 0, 0.0);               // x >= 5
+    b = con(s, lsolve.EQ, 250.0, 0.0, 0, 1.0, 0, 0.0);                 // x = 0 @250
+    check.that(lsolve.solve(s) == 0 && lsolve.value(s, 0) == 5.0, "solver: as close as a lower bound allows");
+    lsolve.destroy(s);
+    s = lsolve.create(2);
+    a = con(s, lsolve.EQ, 1000.0, 30.0, 0, 1.0, 0, 0.0);               // x0 = -30
+    b = con(s, lsolve.EQ, 1000.0, 0.0, 1, 2.0, 0, -1.0);               // 2 x1 = x0
+    check.that(lsolve.solve(s) == 0 && lsolve.value(s, 0) == -30.0 && lsolve.value(s, 1) == -15.0, "solver: negative values and multipliers");
+    lsolve.destroy(s);
+    s = lsolve.create(1);
+    a = con(s, lsolve.EQ, 1000.0, -10.0, 0, 1.0, 0, 0.0);              // x = 10
+    b = con(s, lsolve.EQ, 1000.0, -20.0, 0, 1.0, 0, 0.0);              // x = 20 (unsatisfiable)
+    c = con(s, lsolve.GE, 1000.0, -5.0, 0, 1.0, 0, 0.0);               // x >= 5 (still holds)
+    check.that(lsolve.solve(s) == 1 && !lsolve.broken(s, a) && lsolve.broken(s, b) && !lsolve.broken(s, c) && lsolve.value(s, 0) == 10.0,
+               "solver: an unsatisfiable required constraint is broken (the later one), the rest hold");
+    lsolve.destroy(s);
+    // Two views side by side in 300 points with 20 between and at the
+    // edges (the right one at most): widths equal (required), at least 50
+    // (@750), wanting 200 (@250): 120 each.
+    s = lsolve.create(4);   // l1 w1 l2 w2
+    a = con(s, lsolve.EQ, 1000.0, -20.0, 0, 1.0, 0, 0.0);
+    a = con(s, lsolve.EQ, 1000.0, -20.0, 2, 1.0, 0, -1.0);      // l2 = l1 + w1 + 20
+    lsolve.term(s, a, 1, -1.0);
+    a = con(s, lsolve.LE, 1000.0, -280.0, 2, 1.0, 3, 1.0);      // l2 + w2 <= 280
+    a = con(s, lsolve.EQ, 1000.0, 0.0, 1, 1.0, 3, -1.0);        // w1 = w2
+    a = con(s, lsolve.GE, 750.0, -50.0, 1, 1.0, 0, 0.0);
+    a = con(s, lsolve.EQ, 250.0, -200.0, 1, 1.0, 0, 0.0);
+    check.that(lsolve.solve(s) == 0 && lsolve.value(s, 0) == 20.0 && lsolve.value(s, 1) == 120.0 && lsolve.value(s, 2) == 160.0 &&
+                   lsolve.value(s, 3) == 120.0, "solver: two equal views growing towards 200 until the right margin stops them");
+    lsolve.destroy(s);
+}
+
 void test_desktop_input() {
     check.that(gtkwin.mac_code(30) == 0x00 && gtkwin.mac_code(31) == 0x01 && gtkwin.mac_code(44) == 0x06,
                "key codes: A S Z are kVK_ANSI_A S Z (0 1 6)");
@@ -2174,5 +2265,7 @@ i32 main() {
     test_controls();
     test_fields();
     test_menus();
+    test_scroll();
+    test_lsolve();
     return check.finish("test_frameworks");
 }

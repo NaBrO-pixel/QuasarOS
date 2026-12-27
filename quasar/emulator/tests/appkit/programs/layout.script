@@ -1,0 +1,9 @@
+# The AD-10 script for layout.m: the content is 300x200; the right box is
+# 10 points from the edges, beside an 80-point box, above a 30-point bar.
+snapshot layout-light
+# The window grows: the right box and the bar follow (the layout lines).
+resize 400 260
+# A click on the left box (x 50, y 120) switches to the dark appearance.
+click 50 120
+snapshot layout-dark
+quit

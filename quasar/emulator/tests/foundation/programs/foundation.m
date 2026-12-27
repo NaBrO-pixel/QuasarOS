@@ -102,6 +102,15 @@ static void arrays(void) {
     [m insertObject:@"head" atIndex:0];
     printf("mutable %lu %s %s contains %d index %lu\n", (unsigned long)m.count, [m[0] UTF8String], [m[1] UTF8String],
            [m containsObject:@5], (unsigned long)[m indexOfObject:@5]);
+    {
+        /* Identity, not equality: two equal strings are different objects. */
+        NSMutableString *s1 = [NSMutableString stringWithString:@"same"], *s2 = [NSMutableString stringWithString:@"same"];
+        NSMutableArray *ids = [NSMutableArray arrayWithObjects:s1, s2, s1, nil];
+        printf("identical: indexOfObject %lu, indexOfObjectIdenticalTo s2 %lu, absent %d\n", (unsigned long)[ids indexOfObject:s2],
+               (unsigned long)[ids indexOfObjectIdenticalTo:s2], [ids indexOfObjectIdenticalTo:@"other"] == NSNotFound);
+        [ids removeObjectIdenticalTo:s1];
+        printf("removeObjectIdenticalTo s1: %lu left, the one left is s2 %d\n", (unsigned long)ids.count, ids[0] == s2);
+    }
     NSEnumerator *e = [a reverseObjectEnumerator];
     id x;
     while ((x = [e nextObject])) printf("reverse %s\n", [x UTF8String]);

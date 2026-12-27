@@ -1,0 +1,115 @@
+stack defaults: orientation 0, alignment centerY 1, spacing 8, distribution -1, detaches 1, hugging 249, arranged 3, subviews 3, translates 0, custom spacing default 1
+insets: 5 10 5 10
+gravity: (10 40 40 20) (58 30 60 40) (126 35 30 30)
+fill: (10 40 40 20) (58 30 60 40) (126 35 164 30)
+fill equally: (10 40 88 20) (106 30 88 40) (202 35 88 30)
+fill proportionally: (10 40 81 20) (99 30 122 40) (229 35 61 30)
+equal spacing: (10 40 40 20) (125 30 60 40) (260 35 30 30)
+equal centering: (10 40 40 20) (123 30 60 40) (260 35 30 30)
+top: (10 75 40 20) (58 55 60 40) (126 65 164 30)
+bottom: (10 5 40 20) (58 5 60 40) (126 5 164 30)
+custom spacing 20: (70 30 60 40) (138 35 152 30)
+hidden middle: (58 35 232 30), the hidden one keeps (70 30 60 40)
+not detached: (126 35 164 30)
+shown again: (126 35 164 30)
+removed from the arranged: arranged 2, subviews 3, still a subview 1, (10 30 60 40)
+removed from the superview: arranged 1, first 1
+inserted: order 1 1 1, (10 30 60 40) (78 40 40 20) (126 35 164 30)
+insert beyond: NSRangeException
+unknown distribution: NSInvalidArgumentException
+nil view: NSInvalidArgumentException
+column: alignment centerX 1
+column centred: (75 280 50 20) (60 246 80 30)
+column leading: (0 280 50 20) (0 246 80 30)
+fitting: 108 x 40
+split defaults: vertical 0, style 1, thickness 9, flipped 1
+adjusted: (0 0 47 100) (56 0 94 100) (159 0 141 100), notifications 1
+divider 0 range: 0 to 141; divider 1: 56 to 291
+divider 0 at 100: (0 0 100 100) (109 0 41 100) (159 0 141 100)
+divider 0 at -50: (0 0 0 100) (9 0 141 100), collapsed 0, notifications 3
+grown with only the last adjustable: (0 0 60 100) (69 0 81 100) (159 0 241 100), delegate 1 1
+shrunk in proportion: (0 0 29 100) (38 0 39 100) (86 0 114 100)
+thin: thickness 1, (0 0 32 100) (33 0 42 100) (76 0 124 100)
+horizontal: (0 0 200 33) (0 34 200 33) (0 68 200 32)
+one removed: (0 0 200 50) (0 51 200 49)
+divider beyond: NSRangeException
+unknown style: NSInvalidArgumentException
+tab defaults: type 0, items 0, selected 0, background 1, content (6 6 188 114)
+adding:
+  now 1 items
+  now 2 items
+first selected 1, its view in 1 at (6 6 188 114), states 0 1, tab view 1
+selecting the second:
+  should select Two: yes
+  will select Two
+  did select Two
+selected Two, first view out 1, second in 1 at (6 6 188 114)
+refused:
+  should select One: no
+still Two
+previous, next, first, last:
+  should select One: yes
+  will select One
+  did select One
+  should select Two: yes
+  will select Two
+  did select Two
+  should select One: yes
+  will select One
+  did select One
+  should select Two: yes
+  will select Two
+  did select Two
+index of two 1, of nope 1, item 0 1
+first tab starts at x 50; nothing below the tabs 1
+inserting at 1:
+  now 3 items
+removing the selected:
+  now 2 items
+selected Three, removed one's tab view nil 1, its view out 1
+no tabs: content (6 6 288 188), minimum 12 x 12
+no border: content (0 0 300 200)
+insert beyond: NSRangeException
+item beyond: NSRangeException
+unknown identifier: NSInvalidArgumentException
+tabs on the left: NSInvalidArgumentException
+loaded 0
+view:
+  main: loadView
+  main: viewDidLoad
+loaded 1, the view's next responder is the controller 1, second use loads nothing:
+plain view controller: NSInternalInconsistencyException
+nib name Main
+nib: NSInternalInconsistencyException
+children: 3, order 1 1 1, parent 1
+after removals and a move: 0, c1's parent other 1, c3's nil 1
+child beyond: NSRangeException
+own child: NSInvalidArgumentException
+represented thing, preferred 10 x 20
+window: title main, content is the view 1, content size 120 x 80, controller 1, style 15, chain view->controller 1, controller->window 1
+window controller: window's 1, next responder 1, loaded 1, owner 1, nib nil, content view controller 1
+show:
+  main: viewWillAppear
+  main: viewDidAppear
+visible 1
+a child's view added:
+  inner: loadView
+  inner: viewDidLoad
+  inner: viewWillAppear
+  inner: viewDidAppear
+chain: inner view -> inner 1 -> main's view 1
+removed:
+  inner: viewWillDisappear
+  inner: viewDidDisappear
+chain after: 1 1
+window title follows: renamed
+close:
+  renamed: viewWillDisappear
+  renamed: viewDidDisappear
+visible 0
+nib controller: nib Document, owner 1, loaded 0
+window nib: NSInternalInconsistencyException
+document doc, title for Untitled
+not a view controller: NSInvalidArgumentException
+tab 1 selected; split (0 0 150 150) (159 0 141 150)
+box clicked; split (0 0 0 150) (9 0 291 150), first collapsed 1; stack (102 0 96 40)

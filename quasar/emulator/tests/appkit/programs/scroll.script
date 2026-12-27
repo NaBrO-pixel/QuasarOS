@@ -1,0 +1,26 @@
+# The AD-10 script for scroll.m: the content is 300x220 from the bottom
+# left; the scroll view is at (20, 20), 220x170, with a line border. The
+# vertical scroller is x 224-239, y 36-189; its knob starts at the top.
+# The wheel: two lines down (20 points), then one up.
+scroll 0 -2 100 100
+scroll 0 1 100 100
+# Sideways: three lines right (deltaX negative).
+scroll -3 0 100 100
+# Drag the knob down 75 points.
+down 231 176
+drag 231 140
+drag 231 101
+up 231 101
+# A click in the slot below the knob: a page down; above it: a page up.
+click 231 40
+click 231 185
+# Keys reach the scroll view through the responder chain.
+key pagedown
+key end
+snapshot scroll-light
+key home
+# A taller window: the scroll view grows, the clip view with it.
+resize 300 320
+key d
+snapshot scroll-dark
+quit

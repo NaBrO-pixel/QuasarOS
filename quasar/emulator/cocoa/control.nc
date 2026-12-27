@@ -161,9 +161,14 @@ public constexpr i64 OFF = 0;
 public constexpr i64 ON = 1;
 
 // Something about the cell changed: its control redraws.
+// A cell's value or look changed: its control redraws, and its intrinsic
+// size may differ (cocoa/layout.nc).
 public void changed(u64 c) {
     u64 v = base.load64(c + L_VIEW);
-    if (v != 0) view.quasar_NSView_setNeedsDisplay(v, 0, 1);
+    if (v != 0) {
+        view.quasar_NSView_setNeedsDisplay(v, 0, 1);
+        u64 x = msg.send0(v, sel("invalidateIntrinsicContentSize"));
+    }
 }
 public bool is_button_cell(u64 c) { return c != 0 && cls(C_BUTTON_CELL) != 0 && fbase.kind_of(c, cls(C_BUTTON_CELL)); }
 public bool is_action_cell(u64 c) { return c != 0 && cls(C_ACTION_CELL) != 0 && fbase.kind_of(c, cls(C_ACTION_CELL)); }

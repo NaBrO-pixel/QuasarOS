@@ -1,0 +1,52 @@
+table: 10000 rows, 3 columns, row height 24, spacing 3 x 2, flipped 1, header (0 0 285 28)
+frame (0 0 285 260000) in a clip view (0 0 285 172), header shown above it 1
+rectOfRow:5 (0 130 285 26), rectOfColumn:1 (63 0 63 260000), frameOfCellAtColumn:2 row:1 (128 27 80 24)
+rowAtPoint (10, 130) 5, columnAtPoint (70, 0) 1, (500, 0) -1, row past the end -1
+visible rows 0+7, row views 7, cell views asked 63, made 21
+row 5000 shown: visible rows 4994+7, row views 7, cell views made 21 (reused), row 5000's view present
+row 10's view without making it: nil
+rowForView 4998, columnForView 2
+selection: none, selectedRow -1
+single selection given three rows: 7
+multiple: 2 4 7 (a row past the end ignored), 3 selected, row 4 selected 1
+deselect 4, then select all: 10000 selected; notifications 4
+deselect all twice: 0 selected, notifications 5 (no change, no notification)
+rows cut to 100: 100 rows, selection none, frame height 2600
+moveColumn:toColumn: 5: NSRangeException
+columns after moving the first last: b c a, column "a" at 2
+width below the minimum: 30; hidden column b: rectOfColumn:0 (0 0 0 2600), table width 285
+variable heights: rectOfRow:3 (0 86 285 42), rowAtPoint y 75 -> 2, y 90 -> 3, 100 rows tall 3200
+sort: n descending (was 0 descriptors)
+sort changes 1
+value cell: NSTableCellView, object value x-2, label "x-2"
+outline: 3 rows, outline column is the first 1, indentation 16
+A expanded: 5 rows, A2 at row 2 level 1, parent of A2 is A 1, A expanded 1, B expandable 0
+all expanded: 7 rows, A2a level 2, B still selected at row 4
+A2a's cell indented: (50 79 102 24)
+A collapsed with children: 4 rows, A2 expanded 0; expand/collapse notes 3/2
+C refused by the delegate: expanded 0, rows 3, row of an absent item -1
+window: table clip (1 1 233 210), header clip height 28, outline rows 3
+selection: 0 (clicked row 0)
+selection: 0 1 2 (clicked row 2)
+selection: 0 2 (clicked row 1)
+selection: 4 (clicked row 3)
+selection: 2 4 (clicked row 3)
+selection: 4 (clicked row 4)
+double action: row 4, column 1
+sort: n ascending (was 0 descriptors)
+sort: n descending (was 1 descriptors)
+visible rows 3+9, row views 9, cell views made 27
+visible rows 9991+9, row views 9, cell views made 27
+visible rows 0+9, row views 9, cell views made 27
+selection: 5 (clicked row 4)
+expanded A: 5 rows
+outline selection: row 2 (A2)
+expanded A2: 6 rows
+collapsed A2: 5 rows
+outline selection: row 0 (A)
+collapsed A: 3 rows
+outline selection: row -1 (none)
+expanded A: 5 rows
+outline selection: row 2 (A2)
+selection: 0 (clicked row 0)
+double action: row 0, column 0

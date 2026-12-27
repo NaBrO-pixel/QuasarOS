@@ -19,7 +19,20 @@ public u64 send2(u64 o, u64 s, u64 a, u64 b) { return dispatch.send2(o, s, a, b)
 public bool send0_bool(u64 o, u64 s) { return o != 0 && (dispatch.send0(o, s) & 0xff) != 0; }
 public bool send1_bool(u64 o, u64 s, u64 a) { return o != 0 && (dispatch.send1(o, s, a) & 0xff) != 0; }
 // Whether o answers s (no forwarding).
-public bool responds(u64 o, u64 s) { return o != 0 && dispatch.responds(o, s) != 0; }
+// Whether o answers s, asked as AppKit asks delegates: by sending
+// respondsToSelector: (so an override is honoured), or from its methods
+// when it has no respondsToSelector:.
+static u64 RESPONDS = 0;
+public bool responds(u64 o, u64 s) {
+    if (o == 0) return false;
+    u64 rs = 0;
+    unsafe {
+        if (RESPONDS == 0) RESPONDS = fbase.sel("respondsToSelector:");
+        rs = RESPONDS;
+    }
+    if (dispatch.responds(o, rs) == 0) return dispatch.responds(o, s) != 0;
+    return (dispatch.send1(o, rs, s) & 0xff) != 0;
+}
 
 extern "C" void quasar_msg_stub_rect(u64 o, u64 s, geometry.Rect r) {}
 extern "C" void quasar_msg_stub_size(u64 o, u64 s, geometry.Size z) {}
@@ -32,6 +45,8 @@ extern "C" void quasar_msg_stub_double(u64 o, u64 s, f64 d) {}
 extern "C" f64 quasar_msg_stub_ret_double(u64 o, u64 s) { return 0.0; }
 extern "C" geometry.Size quasar_msg_stub_ret_size(u64 o, u64 s) { return geometry.Size{0.0, 0.0}; }
 extern "C" void quasar_msg_stub_rect_ret(u64 out, u64 o, u64 s) {}
+extern "C" u64 quasar_msg_stub_3(u64 o, u64 s, u64 a, u64 b, u64 c) { return 0; }
+extern "C" f64 quasar_msg_stub_2_ret_double(u64 o, u64 s, u64 a, u64 b) { return 0.0; }
 
 // [o s:rect] (void).
 public void send_rect(u64 o, u64 s, geometry.Rect r) {
@@ -94,6 +109,24 @@ public void send_double(u64 o, u64 s, f64 d) {
     unsafe {
         *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
         f(o, s, d);
+    }
+}
+// [o s:a b:b c:c] (integer and pointer arguments).
+public u64 send3(u64 o, u64 s, u64 a, u64 b, u64 c) {
+    if (o == 0) return 0;
+    @callconv(c) u64 fn(u64, u64, u64, u64, u64) f = quasar_msg_stub_3;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
+        return f(o, s, a, b, c);
+    }
+}
+// [o s:a b:b] returning a double.
+public f64 send2_ret_double(u64 o, u64 s, u64 a, u64 b) {
+    if (o == 0) return 0.0;
+    @callconv(c) f64 fn(u64, u64, u64, u64) f = quasar_msg_stub_2_ret_double;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
+        return f(o, s, a, b);
     }
 }
 // [o s] returning a double.

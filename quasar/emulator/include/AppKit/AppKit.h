@@ -51,6 +51,20 @@ CF_EXTERN_C_END
 #include <AppKit/NSMenuItem.h>
 #include <AppKit/NSMenu.h>
 #include <AppKit/NSPopUpButton.h>
+#include <AppKit/NSClipView.h>
+#include <AppKit/NSScroller.h>
+#include <AppKit/NSScrollView.h>
+#include <AppKit/NSTableView.h>
+#include <AppKit/NSOutlineView.h>
+#include <AppKit/NSLayoutAnchor.h>
+#include <AppKit/NSLayoutConstraint.h>
+#include <AppKit/NSUserInterfaceLayout.h>
+#include <AppKit/NSStackView.h>
+#include <AppKit/NSSplitView.h>
+#include <AppKit/NSTabViewItem.h>
+#include <AppKit/NSTabView.h>
+#include <AppKit/NSViewController.h>
+#include <AppKit/NSWindowController.h>
 #endif
 
 #endif

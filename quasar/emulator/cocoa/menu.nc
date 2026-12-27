@@ -83,7 +83,7 @@ import emulator.objc.nsobject;
 // 0 NSMenuItem, 1 NSMenu, 2 NSPopUpButton.
 constexpr u32 NCLASSES = 3;
 static u64[3] CLS = {};
-u64 cls(u32 i) { unsafe { return CLS[usize(i)]; } }
+public u64 cls(u32 i) { unsafe { return CLS[usize(i)]; } }
 
 u64 sel(str s) { return fbase.sel(s); }
 f64 getf(u64 o, u64 off) { return control.getf(o, off); }
@@ -1199,14 +1199,18 @@ public extern "C" void quasar_NSPopUpButton_setTitle(u64 b, u64 cmd, u64 t) {
     if (quasar_NSMenu_indexOfItemWithTitle(m, 0, t) < 0) quasar_NSPopUpButton_addItemWithTitle(b, 0, t);
     quasar_NSPopUpButton_selectItemWithTitle(b, 0, t);
 }
-public extern "C" void quasar_NSPopUpButton_sizeToFit(u64 b, u64 cmd) {
+// The size the widest item needs (sizeToFit, intrinsicContentSize).
+public geometry.Size popup_size(u64 b) {
     f64 w = 60.0;
     u64 m = pmenu(b);
     for (u64 k = 0; k < nitems(m); k++) {
         f64 tw = control.text_size(title_of(item_at(m, k)), control.cell_font(control.cell_of(b))).width + 44.0;
         if (tw > w) w = tw;
     }
-    msg.send_size(b, msg.get(msg.SET_FRAME_SIZE), geometry.Size{f64(i64(w + 0.999)), 24.0});
+    return geometry.Size{f64(i64(w + 0.999)), 24.0};
+}
+public extern "C" void quasar_NSPopUpButton_sizeToFit(u64 b, u64 cmd) {
+    msg.send_size(b, msg.get(msg.SET_FRAME_SIZE), popup_size(b));
 }
 // Opens the menu over (pop-up) or below (pull-down) the button.
 void pop(u64 b) {

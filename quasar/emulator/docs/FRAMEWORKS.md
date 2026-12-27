@@ -1043,6 +1043,248 @@ default buttons, selections and progress, and a focus ring in
   a global menu (AO-4); `NSMatrix`, `NSColorWell`, the small and mini
   control sizes (kept, drawn as regular), the bezel styles' own shapes.
 
+## 7f. AppKit's scroll views, tables and outlines
+
+APPKIT.md A7; `cocoa/scroll.nc` and `cocoa/table.nc`, drawn in QuasarOS's
+look (DESKTOP.md DD-6) in the view's effective appearance.
+
+- **`NSView` changes.** `postsFrameChangedNotifications` and
+  `postsBoundsChangedNotifications` (both YES by default):
+  `NSViewFrameDidChangeNotification` after `setFrameOrigin:`,
+  `setFrameSize:` and `setFrame:`, `NSViewBoundsDidChangeNotification`
+  after `setBoundsOrigin:`, `setBoundsSize:`, `setBounds:` and
+  `translateOriginToPoint:`. `enclosingScrollView`, `scrollPoint:` and
+  `scrollRectToVisible:` (through the enclosing clip view).
+- **`NSClipView`**: `documentView` (its frame changes are followed),
+  `documentRect`, `documentVisibleRect`, `scrollToPoint:` (constrained
+  by `constrainBoundsRect:`: the document's edges are not passed; a
+  document smaller than the clip view, if not flipped, shows its
+  bottom), `drawsBackground`, `backgroundColor`, `copiesOnScroll`
+  (kept; the clip view redraws).
+- **`NSScroller`**: legacy scrollers 15 points wide
+  (`scrollerWidthForControlSize:scrollerStyle:`, `preferredScrollerStyle`
+  is legacy; there are no overlay scrollers), `doubleValue`,
+  `knobProportion`, `hitPart`, `rectForPart:`, `testPart:`,
+  `usableParts`, `scrollerStyle` and `controlSize` (kept). Dragging the
+  knob, and a click in the slot that pages towards the click, send the
+  action (to the scroll view). No arrow buttons (`NSScrollerIncrementLine`
+  and `...DecrementLine` are not used).
+- **`NSScrollView`**: `documentView`, `contentView`,
+  `hasVerticalScroller`, `hasHorizontalScroller`, `autohidesScrollers`,
+  `borderType` (none, line, bezel and groove are drawn as one line),
+  `verticalScroller`, `horizontalScroller`, `documentVisibleRect`,
+  `contentSize`, `+contentSizeForFrameSize:...` and
+  `+frameSizeForContentSize:...`, `lineScroll` (10), `pageScroll` (10:
+  the overlap kept when paging), `verticalLineScroll` and
+  `verticalPageScroll` (the same values), `drawsBackground`,
+  `backgroundColor`, `tile`, `reflectScrolledClipView:`. The wheel (line
+  deltas are multiplied by the line scroll; precise deltas are points;
+  an event with nothing to scroll is passed on), Page Up and Page Down,
+  Home and End scroll, as do `scrollPageUp:`, `scrollPageDown:`,
+  `scrollLineUp:`, `scrollLineDown:`, `scrollToBeginningOfDocument:` and
+  `scrollToEndOfDocument:`. A document view's `headerView` (a table's) is
+  placed in a clip view of its own above the content and follows the
+  horizontal scrolling. Not done: rulers, magnification, find bar,
+  elastic scrolling, momentum, floating subviews, `scrollsDynamically`,
+  the horizontal line and page scroll properties,
+  `NSScrollViewWillStartLiveScrollNotification` and the other
+  live-scroll notifications.
+- **`NSTableView`** (view-based only; an `NSControl`): columns
+  (`NSTableColumn`: identifier, title, width with minimum and maximum,
+  hidden, `sortDescriptorPrototype`, `resizingMask` (kept: columns are
+  not resized by the user or to fit)), `addTableColumn:`,
+  `removeTableColumn:`, `moveColumn:toColumn:` (a bad index raises
+  `NSRangeException`), `columnWithIdentifier:`. Rows from the data
+  source's `numberOfRowsInTableView:`, `rowHeight` (24) and
+  `intercellSpacing` (3 x 2) or the delegate's `tableView:heightOfRow:`
+  (`noteHeightOfRowsWithIndexesChanged:`). Geometry: `rectOfRow:`,
+  `rectOfColumn:`, `frameOfCellAtColumn:row:`, `rowAtPoint:`,
+  `columnAtPoint:`, `rowsInRect:`.
+  - Views: only the rows in the visible rect have views (an
+    `NSTableRowView` each, holding the cell views), made when the table
+    is in a view hierarchy and scrolled, and given back for reuse when
+    they leave. Cell views come from the delegate's
+    `tableView:viewForTableColumn:row:` (which can call
+    `makeViewWithIdentifier:owner:` to reuse one; there are no nibs, so
+    it returns nil for an identifier it has not seen leave), else an
+    `NSTableCellView` with a label showing the data source's
+    `tableView:objectValueForTableColumn:row:`. Row views come from
+    `tableView:rowViewForRow:` or are `NSTableRowView`s;
+    `tableView:didAddRowView:forRow:` and `...didRemoveRowView:...` are
+    sent. `viewAtColumn:row:makeIfNecessary:`,
+    `rowViewAtRow:makeIfNecessary:`, `rowForView:`, `columnForView:`,
+    `enumerateAvailableRowViewsUsingBlock:`. `reloadData`,
+    `noteNumberOfRowsChanged`, `reloadDataForRowIndexes:columnIndexes:`
+    (reloads everything visible).
+  - Selection: `selectRowIndexes:byExtendingSelection:` (only one row
+    without `allowsMultipleSelection`; rows past the end ignored),
+    `selectedRowIndexes`, `selectedRow` (the last), `deselectRow:`,
+    `deselectAll:`, `selectAll:`, `allowsEmptySelection`; the delegate's
+    `selectionShouldChangeInTableView:` and `tableView:shouldSelectRow:`
+    are asked for the user's changes; `tableViewSelectionDidChange:` and
+    `NSTableViewSelectionDidChangeNotification` when the selection
+    changes (not when it is set to what it was). Clicks select; Shift
+    extends from the anchor, Command toggles (also deselecting the
+    selected row with single selection); a drag extends; the arrows move
+    (passing over rows the delegate refuses; Shift extends); Command-A
+    selects all; Home and End only scroll. `clickedRow`,
+    `clickedColumn`; the action on a click and `doubleAction` on a
+    double click, sent to the target. Selected rows are drawn in the
+    accent colour while the table is first responder in the key window
+    (`emphasized`), otherwise in a muted colour; cell views get
+    `backgroundStyle` emphasized.
+  - `usesAlternatingRowBackgroundColors`, `gridStyleMask` (vertical and
+    horizontal solid lines), `backgroundColor`,
+    `selectionHighlightStyle` (regular or none).
+  - **`NSTableHeaderView`** (`headerView`; nil for none): the columns'
+    titles, the sort indicator; a click in a column with a
+    `sortDescriptorPrototype` makes it the first sort descriptor (a
+    second click reverses it) and the data source gets
+    `tableView:sortDescriptorsDidChange:`; the delegate gets
+    `tableView:mouseDownInHeaderOfTableColumn:` and
+    `tableView:didClickTableColumn:`. `sortDescriptors` can be set; the
+    same descriptors again do not notify.
+  - Not done: cell-based tables (`NSCell` data cells), column resizing
+    and reordering by the user, editing in place, drag and drop, type
+    select, group rows, floating rows, row actions, animations
+    (`insertRowsAtIndexes:withAnimation:` and the others), bindings,
+    `NSTableViewDiffableDataSource`.
+- **`NSOutlineView`** (an `NSTableView`): the data source's
+  `outlineView:numberOfChildrenOfItem:`, `outlineView:child:ofItem:`,
+  `outlineView:isItemExpandable:` (and
+  `outlineView:objectValueForTableColumn:byItem:`); the delegate's
+  `outlineView:viewForTableColumn:item:`, `...rowViewForItem:`,
+  `...heightOfRowByItem:`, `...shouldExpandItem:`,
+  `...shouldCollapseItem:`, `...shouldSelectItem:`,
+  `selectionShouldChangeInOutlineView:`. `itemAtRow:`, `rowForItem:`,
+  `levelForRow:`, `levelForItem:`, `parentForItem:`, `isItemExpanded:`,
+  `isExpandable:`, `expandItem:` and `collapseItem:` (with or without
+  their children; nil for every root item), `reloadItem:` (reloads
+  everything), `outlineTableColumn` (the first column by default),
+  `indentationPerLevel` (16). The disclosure triangle (a click on it,
+  with Option for the children too) and the right and left arrows
+  (left on a collapsed item selects its parent). The selection follows
+  its items when rows come and go.
+  `NSOutlineViewItemWillExpandNotification`, `...DidExpand...`,
+  `...WillCollapse...`, `...DidCollapse...` (the item under
+  `NSObject` in the user info; the did-notifications after the rows
+  have changed) and `NSOutlineViewSelectionDidChangeNotification`, also
+  sent to the delegate's matching methods. Not done: autosaving the
+  expanded items, `NSTreeController`, drag and drop.
+
+## 7g. AppKit's layout, containers and controllers
+
+APPKIT.md A7; `cocoa/lsolve.nc`, `cocoa/layout.nc`, `cocoa/container.nc`
+and `cocoa/controller.nc`, drawn in QuasarOS's look (DESKTOP.md DD-6).
+
+- **The solver** (`cocoa/lsolve.nc`): a dense simplex over the layout's
+  variables with Bland's rule, the priorities solved lexicographically
+  (required constraints first, then each lower priority in turn without
+  undoing a higher one's result). Required constraints that cannot all
+  hold are broken in the order they were added, and the layout reports
+  which. It is Quasar's own, written from the documented behaviour (no
+  other solver's code was read).
+- **`NSLayoutConstraint`**:
+  `constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:`
+  (left, right, top, bottom, leading, trailing, width, height, centerX,
+  centerY; leading and trailing are left and right: left-to-right only),
+  `active`, `activateConstraints:`, `deactivateConstraints:`,
+  `constant`, `priority`, `identifier`, the items, attributes, relation
+  and multiplier, `description`. Activating installs on the nearest
+  common ancestor (none: `NSGenericException`); a baseline or margin
+  attribute, a non-view item, a required priority changed on an
+  installed constraint, raise `NSInvalidArgumentException` or
+  `NSInternalInconsistencyException` as documented.
+- **Anchors**: `NSLayoutXAxisAnchor`, `NSLayoutYAxisAnchor` and
+  `NSLayoutDimension` from NSView's `leadingAnchor` ... `centerYAnchor`;
+  the equal, at-least and at-most constraints with constants and (for
+  dimensions) multipliers. Mixing axes raises.
+- **`NSView`**: `translatesAutoresizingMaskIntoConstraints` (a view that
+  translates keeps its frame, fixed relative to its superview),
+  `constraints`, `addConstraint(s):`, `removeConstraint(s):`,
+  `intrinsicContentSize` (`NSViewNoIntrinsicMetric`; controls: their
+  cell's size; text fields: their text, an editable one with no width;
+  image views, sliders, steppers, segmented controls, pop-up buttons,
+  progress indicators), `invalidateIntrinsicContentSize`, content
+  hugging (250) and compression resistance (750) priorities per
+  orientation, `needsLayout`, `layout`, `layoutSubtreeIfNeeded`,
+  `needsUpdateConstraints`, `updateConstraints`,
+  `updateConstraintsForSubtreeIfNeeded`, `fittingSize` (the smallest
+  size the constraints allow), `requiresConstraintBasedLayout` (NO).
+  `NSWindow`: `layoutIfNeeded`, `updateConstraintsIfNeeded`; a window
+  lays out before it displays. The layout root is a window's content
+  view (sized by the window: constraints do not size windows) or the
+  topmost view. Frames are rounded to whole points by their edges.
+  Unsatisfiable constraints are logged as AppKit logs them ("Unable to
+  simultaneously satisfy constraints ...") and one is broken. Not done:
+  the visual format language, layout guides and margins, baselines,
+  alignment rects, right-to-left, ambiguity checks, animation.
+- **`NSStackView`**: `stackViewWithViews:`, `arrangedSubviews`,
+  `addArrangedSubview:`, `insertArrangedSubview:atIndex:`,
+  `removeArrangedSubview:` (the view stays a subview; removing it from
+  the superview also takes it out), `orientation`
+  (`NSUserInterfaceLayoutOrientation`), `alignment` (top, bottom,
+  centerY in a row; leading, trailing, left, right, centerX in a column;
+  other values align nothing), `spacing` (8), `distribution` (gravity
+  areas, fill, fill equally, fill proportionally, equal spacing, equal
+  centering), `edgeInsets`, `detachesHiddenViews` (YES),
+  `setCustomSpacing:afterView:` and `customSpacingAfterView:`
+  (`NSStackViewSpacingUseDefault`), hugging priorities per orientation
+  (Quasar's default 249: with room to spare, a gravity-areas stack
+  leaves the space at its end). The stack makes and installs its own
+  constraints, remade before a layout after a change. Not done: gravity
+  areas other than the leading one (`addView:inGravity:`), the
+  delegate, visibility priorities, clipping resistance.
+- **`NSSplitView`** (flipped): `vertical` (NO: one above another),
+  `dividerStyle` (thick and pane splitter 9 points, thin 1),
+  `dividerThickness`, `dividerColor`, `adjustSubviews` (in proportion;
+  subviews added or removed are fitted before the next layout or
+  drawing), `setPosition:ofDividerAtIndex:` (not asking the delegate),
+  `minPossiblePositionOfDividerAtIndex:`,
+  `maxPossiblePositionOfDividerAtIndex:`, `isSubviewCollapsed:`,
+  `drawDividerInRect:`. Dragging a divider (with the resize cursors)
+  asks the delegate's constrain methods; dragged more than half way past
+  a limit towards a subview the delegate lets collapse, the subview
+  collapses (hidden). A resize goes to the delegate's
+  `splitView:resizeSubviewsWithOldSize:`, or to the subviews its
+  `splitView:shouldAdjustSizeOfSubview:` allows, or `adjustSubviews`.
+  `NSSplitViewWillResizeSubviewsNotification` and
+  `...DidResizeSubviewsNotification` (no user info), also sent to the
+  delegate. Not done: holding priorities, `arrangesAllSubviews` NO,
+  autosaving, divider double-clicks, `NSSplitViewController`.
+- **`NSTabView`** and **`NSTabViewItem`**: the items (add, insert,
+  remove, by index, by identifier, at a point), `selectedTabViewItem`,
+  the select methods (first, last, next, previous, by index or
+  identifier), `tabViewType` (top tabs; no tabs with a bezel, a line or
+  no border; tabs on the left, bottom or right raise), `contentRect`,
+  `minimumSize`, `font`, `drawsBackground`, the delegate's
+  should/will/did select and number-changed methods; a click on a tab
+  selects it. The selected item's view fills the content rectangle. An
+  item has an identifier, a label, a view or a view controller
+  (`tabViewItemWithViewController:` takes its title), its tab view and
+  state. Not done: tab keyboard navigation, images, truncation,
+  `NSTabViewController`.
+- **`NSViewController`** (an `NSResponder`): `view` (loaded on first use:
+  `loadView`, then `viewDidLoad`; nibs are not provided (APPKIT.md
+  AD-11), so `NSViewController`'s own `loadView` raises
+  `NSInternalInconsistencyException`), `isViewLoaded`, `title`,
+  `representedObject`, `nibName`, `nibBundle`, `preferredContentSize`,
+  child view controllers (add, insert, remove, parent). It is its
+  view's next responder. `viewWillAppear` and `viewDidAppear` when its
+  view joins a visible window's hierarchy or the window is ordered in;
+  `viewWillDisappear` and `viewDidDisappear` when it leaves or the
+  window is ordered out. Not done: presentations, segues, storyboards,
+  `viewWillLayout`/`viewDidLayout`.
+- **`NSWindowController`** (an `NSResponder`): `initWithWindow:`,
+  `window` (a window nib raises when it would be loaded), `showWindow:`,
+  `close`, `isWindowLoaded`, `windowNibName`, `owner`, `document`
+  (kept; no `NSDocument`), `windowTitleForDocumentDisplayName:`,
+  `contentViewController`; the window's `windowController` and next
+  responder. `NSWindow`: `contentViewController` (the view becomes the
+  content view, the content is sized to it, the controller's title is
+  the window's) and `windowWithContentViewController:` (titled,
+  closable, miniaturizable, resizable).
+
 ## 8. Headers
 
 `quasar/emulator/include/` holds C headers for exactly the functions

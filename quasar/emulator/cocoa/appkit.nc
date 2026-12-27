@@ -13,9 +13,14 @@ import emulator.cocoa.window;
 import emulator.cocoa.event;
 import emulator.cocoa.application;
 import emulator.cocoa.pasteboard;
+import emulator.cocoa.container;
 import emulator.cocoa.control;
+import emulator.cocoa.controller;
 import emulator.cocoa.fields;
 import emulator.cocoa.menu;
+import emulator.cocoa.scroll;
+import emulator.cocoa.table;
+import emulator.cocoa.layout;
 import emulator.libraries.cf.base;
 
 extern "C" {
@@ -34,7 +39,7 @@ extern "C" void quasar_NSBeep() {
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
 // The parts of AppKit, each a module with its own exported symbols.
-constexpr u32 PARTS = 12;
+constexpr u32 PARTS = 17;
 u32 part_count(u32 j) {
     switch (j) {
         case 0: return textkit.COUNT;
@@ -49,6 +54,11 @@ u32 part_count(u32 j) {
         case 9: return control.COUNT;
         case 10: return fields.COUNT;
         case 11: return menu.COUNT;
+        case 12: return scroll.COUNT;
+        case 13: return table.COUNT;
+        case 14: return layout.COUNT;
+        case 15: return container.COUNT;
+        case 16: return controller.COUNT;
         default: return 0;
     }
 }
@@ -66,6 +76,11 @@ str<'static> part_name(u32 j, u32 k) {
         case 9: return control.name(k);
         case 10: return fields.name(k);
         case 11: return menu.name(k);
+        case 12: return scroll.name(k);
+        case 13: return table.name(k);
+        case 14: return layout.name(k);
+        case 15: return container.name(k);
+        case 16: return controller.name(k);
         default: return "";
     }
 }
@@ -83,11 +98,16 @@ u64 part_address(u32 j, u32 k) {
         case 9: return control.address(k);
         case 10: return fields.address(k);
         case 11: return menu.address(k);
+        case 12: return scroll.address(k);
+        case 13: return table.address(k);
+        case 14: return layout.address(k);
+        case 15: return container.address(k);
+        case 16: return controller.address(k);
         default: return 0;
     }
 }
 
-public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT + control.COUNT + fields.COUNT + menu.COUNT;
+public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT + control.COUNT + fields.COUNT + menu.COUNT + scroll.COUNT + table.COUNT + layout.COUNT + container.COUNT + controller.COUNT;
 
 public str<'static> name(u32 i) {
     if (i == 0) return "_NSBeep";
@@ -123,10 +143,15 @@ public optional<u64> lookup(str n) {
     if (control.lookup(n) is some(a)) return some(a);
     if (fields.lookup(n) is some(a)) return some(a);
     if (menu.lookup(n) is some(a)) return some(a);
+    if (scroll.lookup(n) is some(a)) return some(a);
+    if (table.lookup(n) is some(a)) return some(a);
+    if (layout.lookup(n) is some(a)) return some(a);
+    if (container.lookup(n) is some(a)) return some(a);
+    if (controller.lookup(n) is some(a)) return some(a);
     return none;
 }
 
-public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n) || control.is_data(n) || fields.is_data(n) || menu.is_data(n); }
+public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n) || control.is_data(n) || fields.is_data(n) || menu.is_data(n) || scroll.is_data(n) || table.is_data(n) || layout.is_data(n) || container.is_data(n) || controller.is_data(n); }
 
 public void install() {
     textkit.install();
@@ -141,4 +166,9 @@ public void install() {
     control.install();
     fields.install();
     menu.install();
+    scroll.install();
+    table.install();
+    layout.install();
+    container.install();
+    controller.install();
 }

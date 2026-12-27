@@ -47,8 +47,8 @@ i32 tm_field(slice<u8> tm, usize at) {
 
 // "2026-12-13 10:15:42.123 prog[pid:tid] message\n" on standard error;
 // the newline only when the message does not end with one.
-public extern "C" void quasar_NSLogv(u64 fmt, u64 va) {
-    buf.Buf line = buf.make();
+// NSLog's prefix: the date and time, the process name, its pid and thread.
+void log_prefix(buf.Buf& line) {
     u64[2] tv = {0, 0};
     u8[64] tm = {};
     unsafe {
@@ -57,45 +57,61 @@ public extern "C" void quasar_NSLogv(u64 fmt, u64 va) {
         localtime_r(&secs, &mut tm[0]);
     }
     i32 year = tm_field(&mut tm, 20) + 1900;
-    buf.signed(&mut line, i64(year));
-    buf.byte(&mut line, '-');
-    two(&mut line, tm_field(&mut tm, 16) + 1);
-    buf.byte(&mut line, '-');
-    two(&mut line, tm_field(&mut tm, 12));
-    buf.byte(&mut line, ' ');
-    two(&mut line, tm_field(&mut tm, 8));
-    buf.byte(&mut line, ':');
-    two(&mut line, tm_field(&mut tm, 4));
-    buf.byte(&mut line, ':');
-    two(&mut line, tm_field(&mut tm, 0));
-    buf.byte(&mut line, '.');
+    buf.signed(line, i64(year));
+    buf.byte(line, '-');
+    two(line, tm_field(&mut tm, 16) + 1);
+    buf.byte(line, '-');
+    two(line, tm_field(&mut tm, 12));
+    buf.byte(line, ' ');
+    two(line, tm_field(&mut tm, 8));
+    buf.byte(line, ':');
+    two(line, tm_field(&mut tm, 4));
+    buf.byte(line, ':');
+    two(line, tm_field(&mut tm, 0));
+    buf.byte(line, '.');
     i32 ms = i32(tv[1] / 1000);
-    buf.byte(&mut line, u8(i32('0') + ms / 100));
-    two(&mut line, ms % 100);
-    buf.byte(&mut line, ' ');
+    buf.byte(line, u8(i32('0') + ms / 100));
+    two(line, ms % 100);
+    buf.byte(line, ' ');
     u64 name = 0;
     name = sysinfo.progname();
     if (name != 0) {
-        unsafe { buf.text(&mut line, ffi.to_str(ptr_from_addr::<c_char>(usize(name)))); }
+        unsafe { buf.text(line, ffi.to_str(ptr_from_addr::<c_char>(usize(name)))); }
     } else {
-        buf.text(&mut line, "quasar");
+        buf.text(line, "quasar");
     }
-    buf.byte(&mut line, '[');
+    buf.byte(line, '[');
     unsafe {
-        buf.signed(&mut line, i64(getpid()));
-        buf.byte(&mut line, ':');
-        buf.signed(&mut line, i64(gettid()));
+        buf.signed(line, i64(getpid()));
+        buf.byte(line, ':');
+        buf.signed(line, i64(gettid()));
     }
-    buf.text(&mut line, "] ");
+    buf.text(line, "] ");
+}
+// Writes line to standard error with a newline, and releases it.
+void log_finish(buf.Buf& line) {
+    if (line->len == 0 || base.load8(line->p + u64(line->len - 1)) != '\n') buf.byte(line, '\n');
+    unsafe { write(2, ptr_from_addr::<u8>(usize(line->p)), line->len); }
+    buf.release(line);
+}
+// Logs the string s as NSLog(@"%@", s) does (AppKit's own messages).
+public void log_string(u64 s) {
+    buf.Buf line = buf.make();
+    log_prefix(&mut line);
+    if (s == 0) buf.text(&mut line, "(null)");
+    else string.utf8(s, &mut line);
+    log_finish(&mut line);
+}
+public extern "C" void quasar_NSLogv(u64 fmt, u64 va) {
+    buf.Buf line = buf.make();
+    log_prefix(&mut line);
     if (fmt == 0) {
         buf.text(&mut line, "(null)");
     } else {
         string.check(fmt, "NSLog");
         format.format(fmt, va, &mut line);
     }
-    if (line.len == 0 || base.load8(line.p + u64(line.len - 1)) != '\n') buf.byte(&mut line, '\n');
-    unsafe { write(2, ptr_from_addr::<u8>(usize(line.p)), line.len); }
-    buf.release(&mut line);
+    log_finish(&mut line);
 }
 
 // ---- the user's directories ----------------------------------------------------------------

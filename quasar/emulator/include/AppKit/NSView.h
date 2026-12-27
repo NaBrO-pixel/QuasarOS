@@ -123,6 +123,11 @@ typedef NS_OPTIONS(unsigned long long, NSAlignmentOptions) {
 @property BOOL wantsLayer;
 @property BOOL clipsToBounds;
 @property (readonly) NSScrollView *enclosingScrollView;
+/* Scrolling and change notifications (docs/FRAMEWORKS.md §7f). */
+- (void)scrollPoint:(NSPoint)point;
+- (BOOL)scrollRectToVisible:(NSRect)rect;
+@property BOOL postsFrameChangedNotifications;
+@property BOOL postsBoundsChangedNotifications;
 
 - (void)addTrackingArea:(NSTrackingArea *)trackingArea;
 - (void)removeTrackingArea:(NSTrackingArea *)trackingArea;
@@ -146,5 +151,8 @@ typedef NS_OPTIONS(unsigned long long, NSAlignmentOptions) {
 @property (readonly) BOOL canBecomeKeyView;
 @property NSFocusRingType focusRingType;
 @end
+
+extern NSNotificationName const NSViewFrameDidChangeNotification;
+extern NSNotificationName const NSViewBoundsDidChangeNotification;
 
 #endif
