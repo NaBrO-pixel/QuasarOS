@@ -137,6 +137,10 @@ static void stacks(void) {
     col.alignment = NSLayoutAttributeLeading;
     [root2 layoutSubtreeIfNeeded];
     printf("column leading: %s %s\n", F(p), F(q));
+    col.alignment = NSLayoutAttributeCenterX;
+    col.edgeInsets = NSEdgeInsetsMake(0, 10, 0, 50);
+    [root2 layoutSubtreeIfNeeded];
+    printf("column centred between insets 10 and 50: %s %s\n", F(p), F(q));
 
     /* A stack sized by its views. */
     NSStackView *fit = [NSStackView stackViewWithViews:@[ sized(40, 20), sized(60, 40) ]];
@@ -269,6 +273,7 @@ static void tabs(void) {
 /* A view controller that makes its view. */
 @interface Pane : NSViewController
 @property int hue;
+@property(strong) NSViewController *addOnAppear;
 @end
 @implementation Pane
 - (void)loadView {
@@ -276,7 +281,13 @@ static void tabs(void) {
     self.view = box(self.hue, NSMakeRect(0, 0, 120, 80));
 }
 - (void)viewDidLoad { printf("  %s: viewDidLoad\n", S(self.title)); }
-- (void)viewWillAppear { printf("  %s: viewWillAppear\n", S(self.title)); }
+- (void)viewWillAppear {
+    printf("  %s: viewWillAppear\n", S(self.title));
+    if (self.addOnAppear) {
+        [self.view addSubview:self.addOnAppear.view];
+        self.addOnAppear = nil;
+    }
+}
 - (void)viewDidAppear { printf("  %s: viewDidAppear\n", S(self.title)); }
 - (void)viewWillDisappear { printf("  %s: viewWillDisappear\n", S(self.title)); }
 - (void)viewDidDisappear { printf("  %s: viewDidDisappear\n", S(self.title)); }
@@ -329,6 +340,8 @@ static void controllers(void) {
     printf("show:\n");
     [wc showWindow:nil];
     printf("visible %d\n", w.isVisible);
+    printf("shown again while visible (nothing more):\n");
+    [wc showWindow:nil];
     Pane *inner = pane(@"inner", 2);
     printf("a child's view added:\n");
     [v addSubview:inner.view];
@@ -341,6 +354,11 @@ static void controllers(void) {
     printf("close:\n");
     [wc close];
     printf("visible %d\n", w.isVisible);
+    printf("shown again after closing, main adding a child's view in viewWillAppear (the child appears once):\n");
+    Pane *late = pane(@"late", 3);
+    ((Pane *)wc.contentViewController).addOnAppear = late;
+    [wc showWindow:nil];
+    [wc close];
 
     NSWindowController *nibc = [[NSWindowController alloc] initWithWindowNibName:@"Document"];
     printf("nib controller: nib %s, owner %d, loaded %d\n", S(nibc.windowNibName), nibc.owner == nibc, nibc.isWindowLoaded);

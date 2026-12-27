@@ -18,6 +18,11 @@ down 164 140
 drag 60 140
 drag 22 140
 up 22 140
+# Dragged back out past the minimum, the box shows again (97 wide).
+down 13 140
+drag 60 140
+drag 110 140
+up 110 140
 # The first stacked box prints the state and switches to dark.
 click 50 30
 snapshot containers-dark

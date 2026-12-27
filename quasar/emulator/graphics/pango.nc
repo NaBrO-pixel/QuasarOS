@@ -345,7 +345,13 @@ public void insert(u64 list, u64 attr, u64 start, u64 end) {
 }
 public u64 attr_font(u64 desc) { return c0(41, desc); }
 public u64 attr_color(f64 r, f64 g, f64 b) { return c2(42, u16bits(r), u16bits(g), u16bits(b)); }
-public u64 attr_alpha(f64 a) { return c0(43, u16bits(a)); }
+// Pango takes a foreground alpha of 0 as unset (drawn opaque): a
+// transparent colour gets the smallest alpha, which draws nothing in 8-bit
+// channels.
+public u64 attr_alpha(f64 a) {
+    u64 bits = u16bits(a);
+    return c0(43, bits == 0 ? 1 : bits);
+}
 public u64 attr_underline(u64 style) { return c0(44, style); }
 public u64 attr_strikethrough(bool on) { return c0(57, on ? 1 : 0); }
 public u64 attr_letter_spacing(f64 units) { return c0(45, bitcast::<u64>(i64(units * f64(SCALE)))); }

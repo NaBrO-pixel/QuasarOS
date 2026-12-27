@@ -65,6 +65,11 @@ CF_EXTERN_C_END
 #include <AppKit/NSTabView.h>
 #include <AppKit/NSViewController.h>
 #include <AppKit/NSWindowController.h>
+#include <AppKit/NSTextStorage.h>
+#include <AppKit/NSTextContainer.h>
+#include <AppKit/NSLayoutManager.h>
+#include <AppKit/NSText.h>
+#include <AppKit/NSTextView.h>
 #endif
 
 #endif

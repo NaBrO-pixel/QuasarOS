@@ -424,8 +424,8 @@ public extern "C" void quasar_NSWindow_dealloc(u64 w, u64 cmd) {
         base.store64(cv + view.R_NEXT, 0);
         fbase.release(cv);
     }
-    u64[6] offs = {view.W_TITLE, view.W_BACKGROUND, view.W_APPEARANCE, view.W_IDENTIFIER, view.W_REPRESENTED, view.W_ENTERED};
-    for (usize i = 0; i < 6; i++) {
+    u64[7] offs = {view.W_TITLE, view.W_BACKGROUND, view.W_APPEARANCE, view.W_IDENTIFIER, view.W_REPRESENTED, view.W_ENTERED, view.W_UNDO};
+    for (usize i = 0; i < 7; i++) {
         u64 v = base.load64(w + offs[i]);
         if (v != 0) fbase.release(v);
     }

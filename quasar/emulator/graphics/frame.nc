@@ -44,10 +44,13 @@ f64 maxf(f64 a, f64 b) { return a > b ? a : b; }
 // lines (a CFArray), each line's origin as x from the left edge and the
 // baseline's distance down from the top (CGPoints, mem_alloc'd), where
 // the visible text ends, and the size the lines take (the widest line
-// without its trailing white space; the top to the last line's bottom).
+// without its trailing white space; the top to the last line's bottom);
+// tops: each line's top and height (two doubles; the layout manager's
+// line fragments, cocoa/textstore.nc). Free origins and tops.
 public struct Set {
     public u64 lines;
     public u64 origins;
+    public u64 tops;
     public i64 count;
     public i64 end;
     public f64 width;
@@ -66,7 +69,7 @@ i64 paragraph_end(u64 str_, i64 pos, i64 end) {
 }
 
 public Set set_lines(u64 astr, i64 loc, i64 len, f64 width, f64 height) {
-    Set out = Set{.lines = array.quasar_CFArrayCreateMutable(0, 0, object.array_callbacks()), .origins = 0, .count = 0, .end = loc, .width = 0.0, .height = 0.0};
+    Set out = Set{.lines = array.quasar_CFArrayCreateMutable(0, 0, object.array_callbacks()), .origins = 0, .tops = 0, .count = 0, .end = loc, .width = 0.0, .height = 0.0};
     u64 str_ = cfattr.quasar_CFAttributedStringGetString(astr);
     i64 total = string.length(str_);
     i64 a = loc < 0 ? 0 : (loc > total ? total : loc);
@@ -74,6 +77,7 @@ public Set set_lines(u64 astr, i64 loc, i64 len, f64 width, f64 height) {
     out.end = a;
     u64 cap = 16;
     out.origins = base.mem_alloc(usize(cap * 16));
+    out.tops = base.mem_alloc(usize(cap * 16));
     f64 used = 0.0;
     bool first = true;
     bool full = false;
@@ -137,10 +141,16 @@ public Set set_lines(u64 astr, i64 loc, i64 len, f64 width, f64 height) {
                 base.copy(bigger, out.origins, usize(cap * 16));
                 base.mem_free(out.origins);
                 out.origins = bigger;
+                u64 bigger_tops = base.mem_alloc(usize(cap * 32));
+                base.copy(bigger_tops, out.tops, usize(cap * 16));
+                base.mem_free(out.tops);
+                out.tops = bigger_tops;
                 cap = cap * 2;
             }
             setf(out.origins, u64(out.count) * 16, x);
             setf(out.origins, u64(out.count) * 16 + 8, baseline);
+            setf(out.tops, u64(out.count) * 16, top);
+            setf(out.tops, u64(out.count) * 16 + 8, h);
             out.count++;
             array.append(out.lines, l);
             object.release(l);
@@ -188,6 +198,7 @@ public extern "C" geometry.Size quasar_CTFramesetterSuggestFrameSizeWithConstrai
     }
     object.release(s.lines);
     base.mem_free(s.origins);
+    base.mem_free(s.tops);
     return geometry.Size{s.width, s.height};
 }
 
@@ -218,6 +229,7 @@ public extern "C" u64 quasar_CTFramesetterCreateFrame(u64 f, string.Range r, u64
         setf(o, 8, box.size.height - getf(o, 8));
     }
     base.store64(fr + 24, s.origins);
+    base.mem_free(s.tops);
     base.retain(p);
     base.store64(fr + 32, p);
     setf(fr, 40, box.origin.x);

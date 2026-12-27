@@ -16,6 +16,8 @@ import emulator.cocoa.pasteboard;
 import emulator.cocoa.container;
 import emulator.cocoa.control;
 import emulator.cocoa.controller;
+import emulator.cocoa.textstore;
+import emulator.cocoa.textview;
 import emulator.cocoa.fields;
 import emulator.cocoa.menu;
 import emulator.cocoa.scroll;
@@ -39,7 +41,7 @@ extern "C" void quasar_NSBeep() {
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
 // The parts of AppKit, each a module with its own exported symbols.
-constexpr u32 PARTS = 17;
+constexpr u32 PARTS = 19;
 u32 part_count(u32 j) {
     switch (j) {
         case 0: return textkit.COUNT;
@@ -59,6 +61,8 @@ u32 part_count(u32 j) {
         case 14: return layout.COUNT;
         case 15: return container.COUNT;
         case 16: return controller.COUNT;
+        case 17: return textstore.COUNT;
+        case 18: return textview.COUNT;
         default: return 0;
     }
 }
@@ -81,6 +85,8 @@ str<'static> part_name(u32 j, u32 k) {
         case 14: return layout.name(k);
         case 15: return container.name(k);
         case 16: return controller.name(k);
+        case 17: return textstore.name(k);
+        case 18: return textview.name(k);
         default: return "";
     }
 }
@@ -103,11 +109,13 @@ u64 part_address(u32 j, u32 k) {
         case 14: return layout.address(k);
         case 15: return container.address(k);
         case 16: return controller.address(k);
+        case 17: return textstore.address(k);
+        case 18: return textview.address(k);
         default: return 0;
     }
 }
 
-public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT + control.COUNT + fields.COUNT + menu.COUNT + scroll.COUNT + table.COUNT + layout.COUNT + container.COUNT + controller.COUNT;
+public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT + control.COUNT + fields.COUNT + menu.COUNT + scroll.COUNT + table.COUNT + layout.COUNT + container.COUNT + controller.COUNT + textstore.COUNT + textview.COUNT;
 
 public str<'static> name(u32 i) {
     if (i == 0) return "_NSBeep";
@@ -148,10 +156,12 @@ public optional<u64> lookup(str n) {
     if (layout.lookup(n) is some(a)) return some(a);
     if (container.lookup(n) is some(a)) return some(a);
     if (controller.lookup(n) is some(a)) return some(a);
+    if (textstore.lookup(n) is some(a)) return some(a);
+    if (textview.lookup(n) is some(a)) return some(a);
     return none;
 }
 
-public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n) || control.is_data(n) || fields.is_data(n) || menu.is_data(n) || scroll.is_data(n) || table.is_data(n) || layout.is_data(n) || container.is_data(n) || controller.is_data(n); }
+public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n) || control.is_data(n) || fields.is_data(n) || menu.is_data(n) || scroll.is_data(n) || table.is_data(n) || layout.is_data(n) || container.is_data(n) || controller.is_data(n) || textstore.is_data(n) || textview.is_data(n); }
 
 public void install() {
     textkit.install();
@@ -171,4 +181,6 @@ public void install() {
     layout.install();
     container.install();
     controller.install();
+    textstore.install();
+    textview.install();
 }

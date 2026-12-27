@@ -422,6 +422,7 @@ void draw(u64 astr, f64 x, f64 y, f64 width, f64 height, str what) {
     if (clip) bitmap.quasar_CGContextRestoreGState(cg);
     object.release(s.lines);
     base.mem_free(s.origins);
+    base.mem_free(s.tops);
 }
 
 geometry.Size measure(u64 astr) {
@@ -429,6 +430,7 @@ geometry.Size measure(u64 astr) {
     frame.Set s = frame.set_lines(astr, 0, 0, -1.0, -1.0);
     object.release(s.lines);
     base.mem_free(s.origins);
+    base.mem_free(s.tops);
     return geometry.Size{s.width, s.height};
 }
 
@@ -443,6 +445,7 @@ void bounding(u64 out, u64 astr, geometry.Size sz, u64 options) {
             r.size = geometry.Size{s.width, s.height};
             object.release(s.lines);
             base.mem_free(s.origins);
+    base.mem_free(s.tops);
         } else {
             u64 l = line.quasar_CTLineCreateWithAttributedString(astr);
             f64[3] b = {0.0, 0.0, 0.0};

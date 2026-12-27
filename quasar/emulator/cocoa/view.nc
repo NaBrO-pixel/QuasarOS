@@ -111,7 +111,8 @@ public constexpr u64 W_NO_AUTODISPLAY = 392;
 public constexpr u64 W_REPRESENTED = 400;
 public constexpr u64 W_HOST = 408;          // the window system's record of the window (cocoa/gtkwin.nc), or 0
 public constexpr u64 W_SAVED_FRAME = 416;   // 4 doubles: the frame before full screen
-public constexpr u32 WINDOW_SIZE = 448;
+public constexpr u64 W_UNDO = 448;          // the window's NSUndoManager (cocoa/textview.nc), retained, or 0
+public constexpr u32 WINDOW_SIZE = 456;
 
 // The window system (APPKIT.md A5): cocoa/gtkwin.nc installs host(op,
 // window, arg) when NSApplication connects to a display; without it
@@ -145,12 +146,12 @@ public u64 window_backing(u64 w) { return w == 0 ? 0 : base.load64(w + W_BACKING
 public constexpr u64 CHANGE_FRAME = 0;
 public constexpr u64 CHANGE_BOUNDS = 1;
 public constexpr u64 CHANGE_HIDDEN = 2;     // after setHidden: changed it (cocoa/container.nc: stack views)
-// Up to four hooks (cocoa/scroll.nc, cocoa/layout.nc), called in the
+// Up to eight hooks (cocoa/scroll.nc, cocoa/layout.nc, ...), called in the
 // order they were set.
-static u64[4] CHANGE = {};
+static u64[8] CHANGE = {};
 public void set_change_hook(u64 f) {
     unsafe {
-        for (usize i = 0; i < 4; i++) {
+        for (usize i = 0; i < 8; i++) {
             if (CHANGE[i] == 0 || CHANGE[i] == f) {
                 CHANGE[i] = f;
                 return;
@@ -160,24 +161,24 @@ public void set_change_hook(u64 f) {
 }
 void changed(u64 v, u64 which) {
     if (base.load64(v + V_READY) == 0) return;
-    for (usize i = 0; i < 4; i++) {
+    for (usize i = 0; i < 8; i++) {
         u64 f = 0;
         unsafe { f = CHANGE[i]; }
         if (f == 0) return;
         u64 x = base.call2(f, v, which);
     }
 }
-// The view tree (cocoa/layout.nc, cocoa/controller.nc): up to four hooks,
+// The view tree (cocoa/layout.nc, cocoa/controller.nc, ...): up to eight hooks,
 // called in the order they were set with a view and TREE_ADDED after it is
 // added to a superview, TREE_REMOVING before it is removed and
 // TREE_REMOVED after.
 public constexpr u64 TREE_ADDED = 0;
 public constexpr u64 TREE_REMOVING = 1;
 public constexpr u64 TREE_REMOVED = 2;
-static u64[4] TREE = {};
+static u64[8] TREE = {};
 public void set_tree_hook(u64 f) {
     unsafe {
-        for (usize i = 0; i < 4; i++) {
+        for (usize i = 0; i < 8; i++) {
             if (TREE[i] == 0 || TREE[i] == f) {
                 TREE[i] = f;
                 return;
@@ -186,7 +187,7 @@ public void set_tree_hook(u64 f) {
     }
 }
 void tree_changed(u64 v, u64 which) {
-    for (usize i = 0; i < 4; i++) {
+    for (usize i = 0; i < 8; i++) {
         u64 f = 0;
         unsafe { f = TREE[i]; }
         if (f == 0) return;

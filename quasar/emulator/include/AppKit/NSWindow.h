@@ -13,7 +13,7 @@
 #include <AppKit/NSView.h>
 #include <AppKit/NSEvent.h>
 
-@class NSScreen, NSColor, NSAppearance, NSGraphicsContext, NSWindowController, NSToolbar;
+@class NSScreen, NSColor, NSAppearance, NSGraphicsContext, NSWindowController, NSToolbar, NSUndoManager;
 
 typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) {
     NSWindowStyleMaskBorderless = 0,
@@ -80,6 +80,7 @@ extern NSNotificationName const NSWindowDidExitFullScreenNotification;
 @class NSWindow;
 @protocol NSWindowDelegate <NSObject>
 @optional
+- (NSUndoManager *)windowWillReturnUndoManager:(NSWindow *)window;
 - (BOOL)windowShouldClose:(NSWindow *)sender;
 - (NSSize)windowWillResize:(NSWindow *)sender toSize:(NSSize)frameSize;
 - (void)windowDidBecomeKey:(NSNotification *)notification;

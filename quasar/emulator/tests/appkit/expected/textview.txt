@@ -1,0 +1,152 @@
+== NSTextStorage
+is a mutable attributed string 1, length 5, mask 0, edited range (9223372036854775807 0)
+append:
+  will process: mask 3 range (5 6) delta 6
+  did process: mask 3 range (5 6) delta 6 (text "Hello world")
+  notification NSTextStorageDidProcessEditingNotification
+replace:
+  will process: mask 3 range (0 7) delta 2
+  did process: mask 3 range (0 7) delta 2 (text "Goodbye world")
+  notification NSTextStorageDidProcessEditingNotification
+attribute:
+  will process: mask 1 range (0 4) delta 0
+  did process: mask 1 range (0 4) delta 0 (text "Goodbye world")
+  notification NSTextStorageDidProcessEditingNotification
+nested editing (two changes, processed once):
+  inner end: mask 2 range (0 0) delta -4
+  will process: mask 3 range (0 3) delta -1
+  did process: mask 3 range (0 3) delta -1 (text ">> bye world")
+  notification NSTextStorageDidProcessEditingNotification
+after: mask 0
+unbalanced endEditing: NSInternalInconsistencyException
+addLayoutManager: with a string: NSInvalidArgumentException
+== NSTextContainer
+init: size (1e+07 1e+07), padding 5, tracks 0 0, layout manager 1
+== NSLayoutManager
+storage 1, containers 1, container's manager 1, storage's managers 1
+glyphs 23, range (0 23), used (0 0 79.6328 27.9375)
+line 0: (0 0 300 13.9688) (0 12), used (0 0 77.2715 13.9688)
+line 1: (0 13.9688 300 13.9688) (12 11)
+extra fragment (0 0 0 0) (none: no final newline)
+glyph 6 at (39.2305 11.1387); container 1
+glyph at that point 6, fraction in (0 1) 1
+character at the far right of line 0: 11 (before the newline)
+character below the text: 12
+bounding rect of 6..16 spans both lines 1, from x 1
+indices: 7 7 (2 3)
+default line height 1
+a final newline makes an extra fragment:
+extra fragment at the bottom 1, as wide as the container 1, container 1
+narrow container (wrapping):
+  4 line fragments, used width <= 60 1
+padding 0:
+  glyph 0 at x 0
+both paddings count against the width:
+  two points too narrow: the first line ends at 6 (wrapped 1)
+  wide enough: one line 1
+line fragment beyond the glyphs: NSRangeException
+insert a string as a container: NSInvalidArgumentException
+insert a container beyond the end: NSRangeException
+a second container gets no text: (0 0)
+removed: containers 1, its manager nil 1
+removed from the storage: storage nil 1, glyphs 0
+== NSTextView
+network: container 1, manager 1, storage 1, first text view 1
+defaults: editable 1 selectable 1 rich 1 draws 1 undo 0 vres 1 hres 0 flipped 1
+min (200 100), container (200 x big 1), tracks width 1, inset (0 0), origin (0 0)
+font DejaVuSans 12, typing attributes 3
+string "one two three", selection (13 0), frame (0 0 200 100)
+ten lines: the frame follows 1
+not resizable: height stays 139.688
+min 0, sized to fit: 1 lines
+horizontally resizable: width = used + 0 inset 1
+width follows the frame again: container width 200
+inset (4 6): container width 192, origin (4 6)
+a long line wraps in the 192-point container: 3 lines
+scrollable text view: width 185, after the scroll view grows 285 (its autoresizing mask 2)
+a text view without the mask in a clip view: (0 0 50 100) (its width kept, the clip view's height)
+attributes:
+  colour at 5 blue 0; at 1 blue 1
+  plain text: a ranged font applies to all 1
+  alignment 2, typing paragraph style centred 1
+selection and editing commands:
+  word forward (3 0)
+  extend by a word (3 4)
+  right collapses to the end (7 0)
+  paragraph end (13 0)
+  down (the second paragraph is shorter) (23 0)
+  line selected (14 9)
+  extended to the start (0 14)
+  selectWord (0 18)
+  selectParagraph (0 14)
+  delete a word back: "one  three\nfour five" (4 0)
+  insert and transpose: "one  2three\nfour five" (6 0)
+  newline, attributed insert, delete to the paragraph start: "one  2three\nfour five\n"
+  ^K twice (the line, then its newline): "four five\n"
+  replaceCharactersInRange: "FOUR five\n"
+  insertion index right of the first line (inset 4 6): 9
+  down twice through a short line: (17 0) then (32 0) (the column kept)
+  end of a wrapped line: (25 0), before the space it broke at 1
+  a word back from after a space: (4 0)
+  typed after a red a: "aXbc", X red 1, c red 0
+  up from the extra line fragment at the end: (3 0)
+setSelectedRange: beyond: NSRangeException
+replaceCharactersInRange: beyond: NSRangeException
+the delegate:
+  delegate asked: (2 0) with "c"
+  changed: "abc"
+  delegate asked: (3 0) with "!"
+  refused "!": "abc" (2 asks)
+  delegate took insertTab:
+  delegate asked: (3 0) with "\n"
+  changed: "abc\n"
+  tab taken by the delegate, newline done: "abc\n"
+not editable: shouldChange 0, selectable 1
+  insertText: ignored: "abc\n"
+not selectable: accepts first responder 0
+== undo
+window's undo manager 1, the same each time 1, the text view's 1
+allowsUndo NO: nothing registered 1
+typed abc, deleted c: "ab", undo name "Typing"
+undo: "abc" (2 1)
+undo (the typing, one action): "" (0 0), can undo 0
+redo: "abc" (0 3)
+replaced b with XY then Z: "aXYZc"
+undo: "abc"
+the window's undo: 1
+after it (the typing of abc undone): "", can redo 1
+the window's redo: 1
+after it: "abc"
+the delegate's undo manager: 1
+== interpretKeyEvents:
+  insert "q"
+  command moveLeftAndModifySelection:
+  command moveWordLeft:
+  command moveToBeginningOfDocumentAndModifySelection:
+  command deleteWordBackward:
+  command insertNewline:
+  command insertBacktab:
+  command moveToEndOfParagraph:
+  command transpose:
+  command deleteToEndOfParagraph:
+  command scrollPageDown:
+  command noop:
+  command noop:
+NSResponder's insertText: with no next responder beeps; with one it goes on:
+  insert "on"
+undoManager of a lone responder nil 1
+scrollable text view: document 1, vertical scroller 1, text view frame (0 0 285 140) (the clip view's width and height)
+probe: a "Hello world\nsecond line here" (28 0); b "alpha beta gamma" (0 5); first a; began 1 ended 0 changes 28 selections>0 1; a scrolled to 0, height 140
+probe: a "Hello world\nsecond line here" (5 6); b "alpha beta gamma" (0 5); first a; began 1 ended 0 changes 28 selections>0 1; a scrolled to 0, height 140
+probe: a "Hello\nsecond line here" (10 0); b "alpha beta gamma" (0 5); first a; began 1 ended 0 changes 29 selections>0 1; a scrolled to 0, height 140
+probe: a "Hello\n" (6 0); b "alpha beta gamma" (0 5); first a; began 1 ended 0 changes 31 selections>0 1; a scrolled to 0, height 140
+probe: a "Hello\nsecond line heer" (6 16); b "alpha beta gamma" (0 5); first a; began 1 ended 0 changes 32 selections>0 1; a scrolled to 0, height 140
+probe: a "Hello\n" (6 0); b "alpha beta gamma" (0 5); first a; began 1 ended 0 changes 33 selections>0 1; a scrolled to 0, height 140
+probe: a "Hello\nsecond line heer" (0 22); b "alpha beta gammaHello\nsecond line heer" (38 0); first b; began 1 ended 1 changes 34 selections>0 1; a scrolled to 0, height 140
+probe: a "Hello\nsecond line heer" (0 22); b "alpha beta gammaHello\nsecond line heer" (0 5); first b; began 1 ended 1 changes 34 selections>0 0; a scrolled to 0, height 140
+probe: a "Hello\nsecond line heer" (0 22); b "alpha beta gammaHello\nsecond line heer" (0 22); first b; began 1 ended 1 changes 34 selections>0 0; a scrolled to 0, height 140
+probe: a "Hello\nsecond line heer" (0 22); b "alpha beta gammaHello\nsecond line heer" (1 11); first b; began 1 ended 1 changes 34 selections>0 0; a scrolled to 0, height 140
+probe: a "Hello\nsecond line heer" (0 22); b "alpha beta gammaHello\nsecond line heer" (1 18); first b; began 1 ended 1 changes 34 selections>0 0; a scrolled to 0, height 140
+probe: a "Hello\nsecond line heer\n\n\n\n\n\n\n\n\n\n\n\n\n\nthe end" (43 0); b "alpha beta gammaHello\nsecond line heer" (1 18); first a; began 2 ended 1 changes 55 selections>0 1; a scrolled to 83.5, height 223.5
+probe: a "Hello\nsecond line heer\n\n\n\n\n\n\n\n\n\n\n\n\n\nthe end" (43 0); b "alpha beta gammaHello\nsecond line heer" (1 18); first a; began 2 ended 1 changes 55 selections>0 0; a scrolled to 0, height 223.5
+probe: a "Hello\nsecond line heer\n\n\n\n\n\n\n\n\n\n\n\n\n\nthe end" (43 0); b "alpha beta gammaHello\nsecond line heer" (1 18); first a; began 2 ended 1 changes 55 selections>0 0; a scrolled to 83.5, height 223.5

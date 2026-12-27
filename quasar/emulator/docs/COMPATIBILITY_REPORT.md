@@ -101,7 +101,7 @@ Each row names the tests that show it.
 | CoreGraphics | geometry, affine transforms, colour spaces, colours, gradients, paths, images and data providers; bitmap contexts drawn with cairo (fills, strokes, clipping, gradients, images, blend modes, shadows, transparency layers) | `tests/frameworks` (`graphics`, `drawing`, `images`, `effects`, `no-cairo`), SDK `draw.c`, `shapes.nc` |
 | ImageIO | PNG (cairo) and JPEG (gdk-pixbuf) image sources and destinations, one image each; damaged files refused | `tests/frameworks` (`images`, `images-nopixbuf`), validation `imagecheck` |
 | CoreText | fonts by Apple's names mapped to the host's (AD-6), metrics and glyphs, lines and runs shaped by HarfBuzz (right to left, joining, marks), paragraph styles, framesetters and frames, drawing into bitmap contexts; without Pango, refused with a warning | `tests/frameworks` (`text`, `text-nopango`) |
-| AppKit | `NSBeep`; the text classes and string drawing (A3); `NSColor`, `NSBezierPath`, `NSImage`, `NSGraphicsContext`, `NSAffineTransform`; `NSApplication`, `NSResponder`, `NSView`, `NSWindow`, `NSEvent`, `NSTrackingArea`, `NSScreen`, `NSCursor`, offscreen driven by the AD-10 script (A4) or on the desktop through GTK 4 with input, cursors, full screen and the appearance (A5); `NSPasteboard` (strings, data, URLs; the general one shared with the desktop's clipboard); controls (buttons, text fields with a field editor, sliders, steppers, segmented controls, boxes, image views, progress indicators) and menus (validation, key equivalents, context menus, pop-up buttons, a menu bar drawn in each window: AD-8 (a)) (A6); no table or text views, panels or nibs | `tests/frameworks`, `tests/appkit` (`text.m`, `drawing.m`, `views.m`, `events.m` with a snapshot, `pasteboard.m`; `controls.m`, `fields.m`, `menus.m` scripted with snapshots in both appearances), `tests/window` (under headless labwc) |
+| AppKit | `NSBeep`; the text classes and string drawing (A3); `NSColor`, `NSBezierPath`, `NSImage`, `NSGraphicsContext`, `NSAffineTransform`; `NSApplication`, `NSResponder`, `NSView`, `NSWindow`, `NSEvent`, `NSTrackingArea`, `NSScreen`, `NSCursor`, offscreen driven by the AD-10 script (A4) or on the desktop through GTK 4 with input, cursors, full screen and the appearance (A5); `NSPasteboard` (strings, data, URLs; the general one shared with the desktop's clipboard); controls (buttons, text fields with a field editor, sliders, steppers, segmented controls, boxes, image views, progress indicators) and menus (validation, key equivalents, context menus, pop-up buttons, a menu bar drawn in each window: AD-8 (a)) (A6); scroll views, view-based tables and outlines, Auto Layout with Quasar's solver, stack, split and tab views, view and window controllers, TextKit 1 and `NSTextView` with the standard key bindings and undo (A7); no panels, documents or nibs | `tests/frameworks`, `tests/appkit` (`text.m`, `drawing.m`, `views.m`, `events.m` with a snapshot, `pasteboard.m`; `controls.m`, `fields.m`, `menus.m`, `scroll.m`, `tables.m`, `layout.m`, `containers.m`, `textview.m` scripted with snapshots in both appearances), `tests/window` (under headless labwc) |
 
 ### SDK and command
 
@@ -149,8 +149,8 @@ weak-refused).
 | superclass that is not an Objective-C class Quasar knows | 5 | `runtime.sh` (fake-base) |
 | damaged class list | 7 | `runtime.sh` (bad-classlist) |
 
-**Does not run, not tested:** AppKit's controls, menus, text views and
-nibs; AppKit at scale factors above 1 and on more than one screen; AppKit
+**Does not run, not tested:** AppKit's panels, documents and nibs
+(APPKIT.md A8–A9); AppKit at scale factors above 1 and on more than one screen; AppKit
 on a GPU-rendered or X11 desktop (tested only under labwc with pixman
 and GTK's cairo renderer) (FRAMEWORKS.md §7), Objective-C++ and C++
 (no libc++), arm64 code, programs built by Apple's toolchain against
@@ -250,8 +250,8 @@ XPC, AppleScript, Spotlight, iCloud, `NSXMLDocument`,
   Foundation class or function Quasar does not have (§2b's missing row
   and FOUNDATION.md §6: networking, `NSXMLDocument` and the rest) are
   refused at load (status 5, naming the missing symbols).
-- AppKit beyond FRAMEWORKS.md §7–§7d: controls,
-  menus, text views, nibs; Metal, OpenGL, Core Animation, audio and video frameworks.
+- AppKit beyond FRAMEWORKS.md §7–§7h: panels, sheets, documents,
+  nibs; Metal, OpenGL, Core Animation, audio and video frameworks.
   CoreText beyond FRAMEWORKS.md §6b's subset.
 - Swift: no runtime. Programs are refused.
 - C++: no libc++. Linking fails with "library not found for -lc++".

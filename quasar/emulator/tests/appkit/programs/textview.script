@@ -1,0 +1,84 @@
+# The AD-10 script for textview.m: the content is 320x240 (y from the
+# bottom). Text view a is in a scroll view at x 10 to 295 (the scroller
+# beyond), y 90 to 230: its first line (about 14 points high, from the top)
+# is centred near y 223, the text starts at x 15 (the line fragment
+# padding). Text view b is at x 10 to 210, y 40 to 80 (its line centred
+# near y 73). The blue probe (x 230 to 310, y 40 to 80) prints the state;
+# the red one (y 10 to 35) prints it and switches to dark.
+snapshot textview-light
+# Typing into a.
+click 100 223
+type Hello world
+key return
+type second line here
+click 270 60
+# To the start, a word right, a word more selected.
+key cmd+up
+key alt+right
+key shift+alt+right
+click 270 60
+# The selection deleted; down to the second line under the insertion point.
+key delete
+key down
+click 270 60
+# Emacs bindings: to the paragraph end, transpose, to its start, kill.
+key ctrl+e
+key ctrl+t
+key ctrl+a
+key ctrl+k
+click 270 60
+# Undo brings the killed text back (selected); redo and undo again.
+key cmd+z
+click 270 60
+key shift+cmd+z
+click 270 60
+key cmd+z
+# Everything copied; a click in b ends a's editing; pasted at b's end.
+key cmd+a
+key cmd+c
+click 100 73
+key cmd+right
+key cmd+v
+click 270 60
+# A double click selects a word, a triple click the paragraph, a drag a range.
+doubleclick 30 73
+click 270 60
+tripleclick 30 73
+click 270 60
+down 20 73
+drag 60 73
+drag 90 73
+up 90 73
+click 270 60
+# Shift-click extends; a click back in a (its insertion point at the end of
+# its first line).
+click 150 73 shift
+click 270 60
+click 280 223
+# To the end, then lines past the visible height: a grows and scrolls to
+# the insertion point.
+key cmd+down
+key return
+key return
+key return
+key return
+key return
+key return
+key return
+key return
+key return
+key return
+key return
+key return
+key return
+key return
+type the end
+click 270 60
+# Page Up scrolls (the enclosing scroll view does it); End scrolls to the
+# end again.
+key pageup
+click 270 60
+key end
+click 270 20
+snapshot textview-dark
+quit

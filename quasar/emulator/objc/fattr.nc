@@ -48,7 +48,7 @@ u64 sel(str s) { return fbase.sel(s); }
 
 // isa, +8 the string, +16 runs (16 bytes each: length, dictionary), +24
 // their count, +32 the space for them.
-constexpr u64 SIZE = 40;
+public constexpr u64 SIZE = 40;
 constexpr u64 STR = 8;
 constexpr u64 RUNS = 16;
 constexpr u64 NRUNS = 24;
@@ -238,7 +238,7 @@ extern "C" u64 quasar_NSAttributedString_initWithAttributedString(u64 o, u64 cmd
     copy_runs(o, src, string.Range{.loc = 0, .len = length(src)});
     return o;
 }
-extern "C" void quasar_NSAttributedString_dealloc(u64 o, u64 cmd) {
+public extern "C" void quasar_NSAttributedString_dealloc(u64 o, u64 cmd) {
     clear_runs(o);
     if (rd(o, RUNS) != 0) base.mem_free(rd(o, RUNS));
     if (rd(o, STR) != 0) arc.quasar_objc_release(rd(o, STR));
@@ -485,22 +485,22 @@ void each_run(u64 o, string.Range r, u64 mode, u64 a, u64 b) {
     }
     normalize(o);
 }
-extern "C" void quasar_NSMutableAttributedString_setAttributes(u64 o, u64 cmd, u64 attrs, string.Range r) {
+public extern "C" void quasar_NSMutableAttributedString_setAttributes(u64 o, u64 cmd, u64 attrs, string.Range r) {
     need_range(o, r, "-[NSMutableAttributedString setAttributes:range:]");
     each_run(o, r, 0, attrs, 0);
 }
-extern "C" void quasar_NSMutableAttributedString_addAttribute(u64 o, u64 cmd, u64 key, u64 value, string.Range r) {
+public extern "C" void quasar_NSMutableAttributedString_addAttribute(u64 o, u64 cmd, u64 key, u64 value, string.Range r) {
     need(key != 0, "-[NSMutableAttributedString addAttribute:value:range:]: nil attribute name");
     need(value != 0, "-[NSMutableAttributedString addAttribute:value:range:]: nil value");
     need_range(o, r, "-[NSMutableAttributedString addAttribute:value:range:]");
     each_run(o, r, 1, key, value);
 }
-extern "C" void quasar_NSMutableAttributedString_addAttributes(u64 o, u64 cmd, u64 attrs, string.Range r) {
+public extern "C" void quasar_NSMutableAttributedString_addAttributes(u64 o, u64 cmd, u64 attrs, string.Range r) {
     need(attrs != 0, "-[NSMutableAttributedString addAttributes:range:]: nil value");
     need_range(o, r, "-[NSMutableAttributedString addAttributes:range:]");
     each_run(o, r, 2, attrs, 0);
 }
-extern "C" void quasar_NSMutableAttributedString_removeAttribute(u64 o, u64 cmd, u64 key, string.Range r) {
+public extern "C" void quasar_NSMutableAttributedString_removeAttribute(u64 o, u64 cmd, u64 key, string.Range r) {
     need(key != 0, "-[NSMutableAttributedString removeAttribute:range:]: nil attribute name");
     need_range(o, r, "-[NSMutableAttributedString removeAttribute:range:]");
     each_run(o, r, 3, key, 0);
@@ -532,7 +532,7 @@ void replace(u64 o, string.Range r, u64 s, u64 src, u64 attrs) {
     }
     normalize(o);
 }
-extern "C" void quasar_NSMutableAttributedString_replaceCharacters(u64 o, u64 cmd, string.Range r, u64 s) {
+public extern "C" void quasar_NSMutableAttributedString_replaceCharacters(u64 o, u64 cmd, string.Range r, u64 s) {
     need(s != 0 && string.is_string(s), "-[NSMutableAttributedString replaceCharactersInRange:withString:]: nil argument");
     need_range(o, r, "-[NSMutableAttributedString replaceCharactersInRange:withString:]");
     // The attributes the new characters take.
@@ -546,7 +546,7 @@ extern "C" void quasar_NSMutableAttributedString_replaceCharacters(u64 o, u64 cm
     }
     replace(o, r, s, 0, attrs);
 }
-extern "C" void quasar_NSMutableAttributedString_replaceWithAttributed(u64 o, u64 cmd, string.Range r, u64 src) {
+public extern "C" void quasar_NSMutableAttributedString_replaceWithAttributed(u64 o, u64 cmd, string.Range r, u64 src) {
     need(is_attributed(src), "-[NSMutableAttributedString replaceCharactersInRange:withAttributedString:]: nil argument");
     need_range(o, r, "-[NSMutableAttributedString replaceCharactersInRange:withAttributedString:]");
     // src may be o itself: work from a copy.
@@ -554,28 +554,28 @@ extern "C" void quasar_NSMutableAttributedString_replaceWithAttributed(u64 o, u6
     replace(o, r, rd(cp, STR), cp, 0);
     arc.quasar_objc_release(cp);
 }
-extern "C" void quasar_NSMutableAttributedString_insert(u64 o, u64 cmd, u64 src, u64 i) {
+public extern "C" void quasar_NSMutableAttributedString_insert(u64 o, u64 cmd, u64 src, u64 i) {
     i64 at = bitcast::<i64>(i);
     need(is_attributed(src), "-[NSMutableAttributedString insertAttributedString:atIndex:]: nil argument");
     need_range(o, string.Range{.loc = at, .len = 0}, "-[NSMutableAttributedString insertAttributedString:atIndex:]");
     quasar_NSMutableAttributedString_replaceWithAttributed(o, cmd, string.Range{.loc = at, .len = 0}, src);
 }
-extern "C" void quasar_NSMutableAttributedString_append(u64 o, u64 cmd, u64 src) {
+public extern "C" void quasar_NSMutableAttributedString_append(u64 o, u64 cmd, u64 src) {
     need(is_attributed(src), "-[NSMutableAttributedString appendAttributedString:]: nil argument");
     quasar_NSMutableAttributedString_replaceWithAttributed(o, cmd, string.Range{.loc = length(o), .len = 0}, src);
 }
-extern "C" void quasar_NSMutableAttributedString_delete(u64 o, u64 cmd, string.Range r) {
+public extern "C" void quasar_NSMutableAttributedString_delete(u64 o, u64 cmd, string.Range r) {
     need_range(o, r, "-[NSMutableAttributedString deleteCharactersInRange:]");
     u64 e = string.from_str("");
     replace(o, r, e, 0, empty_dict());
     object.release(e);
 }
-extern "C" void quasar_NSMutableAttributedString_setAttributedString(u64 o, u64 cmd, u64 src) {
+public extern "C" void quasar_NSMutableAttributedString_setAttributedString(u64 o, u64 cmd, u64 src) {
     need(is_attributed(src), "-[NSMutableAttributedString setAttributedString:]: nil argument");
     quasar_NSMutableAttributedString_replaceWithAttributed(o, cmd, string.Range{.loc = 0, .len = length(o)}, src);
 }
-extern "C" void quasar_NSMutableAttributedString_beginEditing(u64 o, u64 cmd) {}
-extern "C" void quasar_NSMutableAttributedString_endEditing(u64 o, u64 cmd) {}
+public extern "C" void quasar_NSMutableAttributedString_beginEditing(u64 o, u64 cmd) {}
+public extern "C" void quasar_NSMutableAttributedString_endEditing(u64 o, u64 cmd) {}
 
 public void install() {
     u64 root = nsobject.class_object();

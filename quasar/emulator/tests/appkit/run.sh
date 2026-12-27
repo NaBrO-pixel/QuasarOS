@@ -78,13 +78,13 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers; do
+for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
     build "$prog-O0" -O0 $ARC "$P/$prog.m"
     build "$prog-chained" -O2 $ARC -Wl,-fixup_chains "$P/$prog.m"
-    if [ "$prog" = text ] && [ $text = no ]; then
+    if { [ "$prog" = text ] || [ "$prog" = textview ]; } && [ $text = no ]; then
         echo "SKIP: $prog (Pango is not available: quasar doctor)"
         continue
     fi
@@ -103,9 +103,10 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
             fi
             continue
         fi
-        if [ "$prog" = controls ] || [ "$prog" = fields ] || [ "$prog" = menus ] || [ "$prog" = scroll ] || [ "$prog" = tables ] || [ "$prog" = layout ] || [ "$prog" = containers ]; then
+        if [ "$prog" = controls ] || [ "$prog" = fields ] || [ "$prog" = menus ] || [ "$prog" = scroll ] || [ "$prog" = tables ] || [ "$prog" = layout ] || [ "$prog" = containers ] || [ "$prog" = textview ]; then
             # Driven by their scripts; the snapshots (light, then dark)
-            # have no text, so they are compared exactly.
+            # have no text (textview's is drawn in the clear colour), so
+            # they are compared exactly.
             rm -f "$prog-light.png" "$prog-dark.png"
             expect "$prog-$v" 0 "$E/$prog.txt" -- env QUASAR_APPKIT_SCRIPT="$P/$prog.script" QUASAR_SNAPSHOT_DIR="$W" "$Q" run "./$prog-$v"
             [ -n "$SNAPCMP" ] || continue

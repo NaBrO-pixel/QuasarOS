@@ -56,7 +56,7 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 273, "Foundation: 273 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 209, "AppKit: 209 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 225, "AppKit: 225 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     u32 unresolved = 0;
     u32 misnamed = 0;
@@ -111,7 +111,15 @@ void test_tables() {
                    frameworks.is_data("_NSSplitViewDidResizeSubviewsNotification"),
                "AppKit exports Auto Layout, the stack, split and tab views and the controllers (A7c)");
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSSplitViewController").is_none(), "unimplemented: NSSplitViewController");
-    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTextView").is_none(), "unimplemented: NSTextView (A7d)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTextView").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSText").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTextStorage").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTextContainer").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSLayoutManager").is_some() &&
+                   frameworks.is_data("_NSTextDidChangeNotification") && frameworks.is_data("_NSTextViewDidChangeSelectionNotification") &&
+                   frameworks.is_data("_NSTextStorageDidProcessEditingNotification"),
+               "AppKit exports TextKit 1, NSText and NSTextView and their notifications (A7d)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTextLayoutManager").is_none(), "unimplemented: TextKit 2's NSTextLayoutManager");
     // A5: the pasteboard and the full-screen notifications.
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSPasteboard").is_some() &&
                frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSPasteboard").is_some(), "AppKit exports NSPasteboard");

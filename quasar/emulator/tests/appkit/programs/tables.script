@@ -7,6 +7,11 @@
 click 42 208
 click 42 156 shift
 click 105 182 cmd
+# Command adds row 6 (the new anchor); Shift extends from it to row 7.
+click 42 52 cmd
+click 42 26 shift
+# Row 2 alone again.
+click 42 156
 # Row 3 is refused by the delegate: a click leaves the selection.
 click 42 130
 # Down passes over the refused row 3 to 4; Shift+Up extends back to 2.

@@ -21,6 +21,7 @@ nil view: NSInvalidArgumentException
 column: alignment centerX 1
 column centred: (75 280 50 20) (60 246 80 30)
 column leading: (0 280 50 20) (0 246 80 30)
+column centred between insets 10 and 50: (55 280 50 20) (40 246 80 30)
 fitting: 108 x 40
 split defaults: vertical 0, style 1, thickness 9, flipped 1
 adjusted: (0 0 47 100) (56 0 94 100) (159 0 141 100), notifications 1
@@ -92,6 +93,7 @@ show:
   main: viewWillAppear
   main: viewDidAppear
 visible 1
+shown again while visible (nothing more):
 a child's view added:
   inner: loadView
   inner: viewDidLoad
@@ -107,9 +109,20 @@ close:
   renamed: viewWillDisappear
   renamed: viewDidDisappear
 visible 0
+shown again after closing, main adding a child's view in viewWillAppear (the child appears once):
+  renamed: viewWillAppear
+  late: loadView
+  late: viewDidLoad
+  late: viewWillAppear
+  late: viewDidAppear
+  renamed: viewDidAppear
+  renamed: viewWillDisappear
+  late: viewWillDisappear
+  renamed: viewDidDisappear
+  late: viewDidDisappear
 nib controller: nib Document, owner 1, loaded 0
 window nib: NSInternalInconsistencyException
 document doc, title for Untitled
 not a view controller: NSInvalidArgumentException
 tab 1 selected; split (0 0 150 150) (159 0 141 150)
-box clicked; split (0 0 0 150) (9 0 291 150), first collapsed 1; stack (102 0 96 40)
+box clicked; split (0 0 97 150) (106 0 194 150), first collapsed 0; stack (102 0 96 40)

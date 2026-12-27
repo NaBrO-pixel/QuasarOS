@@ -837,7 +837,7 @@ pixel a point.
 - **The offscreen script** (AD-10): with `QUASAR_APPKIT_SCRIPT=FILE`, the
   application is driven by a file of commands, one a line, taken only
   when the program waits for an event and none is queued, so runs are
-  deterministic: `click`, `doubleclick`, `rightclick`, `down`, `drag`,
+  deterministic: `click`, `doubleclick`, `tripleclick`, `rightclick`, `down`, `drag`,
   `up`, `move`, `scroll`, `key SPEC` (modifiers `cmd`, `shift`, `ctrl`,
   `alt`, `fn` with `+`; named keys such as `return`, `tab`, `left`,
   `f5`; US-keyboard key codes, Shift for capitals and shifted symbols),
@@ -1284,6 +1284,133 @@ and `cocoa/controller.nc`, drawn in QuasarOS's look (DESKTOP.md DD-6).
   content view, the content is sized to it, the controller's title is
   the window's) and `windowWithContentViewController:` (titled,
   closable, miniaturizable, resizable).
+
+## 7h. AppKit's text system (TextKit 1)
+
+APPKIT.md A7; `cocoa/textstore.nc` (the model) and `cocoa/textview.nc`
+(the views), over CoreText's frame setter (§7a: Pango lines and the
+paragraph styles), drawn in QuasarOS's look (DESKTOP.md DD-6).
+
+- **`NSTextStorage`** (an `NSMutableAttributedString`): every mutating
+  method records its change (`edited:range:changeInLength:` with
+  `NSTextStorageEditedCharacters` and/or `NSTextStorageEditedAttributes`);
+  outside `beginEditing`/`endEditing` (nesting) a change is processed at
+  once, otherwise at the outermost `endEditing` (an unbalanced one raises
+  `NSInternalInconsistencyException`). Processing sends the delegate's
+  `textStorage:willProcessEditing:range:changeInLength:`, posts
+  `NSTextStorageWillProcessEditingNotification`, sends
+  `...didProcessEditing:...`, posts
+  `NSTextStorageDidProcessEditingNotification` and tells its layout
+  managers; `editedMask`, `editedRange` (in the new text) and
+  `changeInLength` describe the accumulated changes meanwhile.
+  `layoutManagers`, `addLayoutManager:` (not a layout manager:
+  `NSInvalidArgumentException`), `removeLayoutManager:`, `processEditing`.
+- **`NSTextContainer`**: `initWithSize:` (and `initWithContainerSize:`;
+  `init`: 10,000,000 square), `size`, `lineFragmentPadding` (5),
+  `widthTracksTextView`, `heightTracksTextView`, `layoutManager`,
+  `textView`. Rectangular only (no exclusion paths).
+- **`NSLayoutManager`**: the text storage, the text containers (add,
+  insert, remove; not a container or beyond the end raise), the
+  delegate's `layoutManager:didCompleteLayoutForTextContainer:atEnd:`,
+  `firstTextView`, `defaultLineHeightForFont:` (ascent + descent +
+  leading). The text is laid out on demand in the first container, its
+  lines wrapped at the container width less twice the padding; a later
+  container gets no text (Quasar uses one per layout manager). One glyph
+  per UTF-16 code unit (glyph and character indices are the same:
+  `numberOfGlyphs` is the length; Pango shapes, and no glyph IDs are
+  exposed). Each line is a line fragment (the container's width by the
+  line's height); a text that is empty or ends with a paragraph separator
+  has an extra line fragment as high as the end font's default line
+  height. `glyphRangeForTextContainer:`, `usedRectForTextContainer:`,
+  `extraLineFragmentRect`/`UsedRect`/`TextContainer`,
+  `lineFragmentRectForGlyphAtIndex:effectiveRange:` and `...UsedRect...`
+  (beyond the text: `NSRangeException`),
+  `textContainerForGlyphAtIndex:effectiveRange:`,
+  `locationForGlyphAtIndex:`, `boundingRectForGlyphRange:inTextContainer:`,
+  `glyphIndexForPoint:inTextContainer:` (with the fraction),
+  `characterIndexForPoint:...fractionOfDistanceBetweenInsertionPoints:`,
+  the index and range conversions, `ensureLayoutFor...`,
+  `invalidateLayoutForCharacterRange:actualCharacterRange:`,
+  `invalidateDisplayFor...`, `drawBackgroundForGlyphRange:atPoint:` (the
+  background colour attribute) and `drawGlyphsForGlyphRange:atPoint:`.
+  `allowsNonContiguousLayout` is kept; layout is always contiguous. Not
+  done: temporary attributes, glyph generation and substitution,
+  hyphenation, invisible characters, attachments, TextKit 2
+  (`NSTextLayoutManager`).
+- **`NSText`** and **`NSTextView`** (flipped): `initWithFrame:` makes the
+  storage, layout manager and container (as wide as the frame, its width
+  following the view); `initWithFrame:textContainer:`; `textContainer`,
+  `layoutManager`, `textStorage`, `textContainerInset`,
+  `textContainerOrigin`. `string`, `setString:` (the typing attributes;
+  not undoable), `replaceCharactersInRange:withString:`,
+  `selectedRange` (beyond the text: `NSRangeException`), `font`,
+  `textColor`, `alignment` (as attributes of the whole text and the
+  typing attributes; with `richText` NO the ranged setters apply to all
+  of it), `backgroundColor`, `drawsBackground`, `editable`, `selectable`,
+  `insertionPointColor`, `typingAttributes` (the user font at 12 points,
+  the text colour, the default paragraph style; a selection the user
+  makes takes the attributes before it), `delegate`, `minSize`,
+  `maxSize`, `verticallyResizable` (YES: the height follows the text) and
+  `horizontallyResizable`, `sizeToFit`, `scrollRangeToVisible:`,
+  `characterIndexForInsertionAtPoint:`, `+scrollableTextView` (a scroll
+  view with a vertical scroller and a text view that follows the clip
+  view's width by its autoresizing mask; in a clip view a text view is at
+  least the clip view's height, Quasar's choice).
+- **Editing**: `keyDown:` sends `interpretKeyEvents:` (NSResponder's maps
+  each key to the standard binding's selector, sent with
+  `doCommandBySelector:`, or inserts its characters with `insertText:`).
+  The bindings (Apple's "Text System Defaults and Key Bindings"): the
+  arrows (Shift extends, Option by words or paragraphs, Command to the
+  line or document ends), Home and End (scrolling), Page Up and Down
+  (scrolling; Option moves a page), Delete and forward delete (Option by
+  words, Command to the line start), Return and Enter, Tab and Shift-Tab,
+  Escape (`cancelOperation:`), Control-A, E, F, B, N, P (Shift extends),
+  D, H, K and T; other Command and Control keys and function keys send
+  `noop:`. The text view implements the moves (`moveLeft:` ...
+  `moveParagraphForwardAndModifySelection:`, the
+  `NSStandardKeyBindingResponding` methods `NSResponder.h` lists), the
+  deletions (`deleteBackward:` ... `deleteToEndOfParagraph:`, which at a
+  paragraph's end deletes the separator), `insertNewline:`,
+  `insertTab:` (and their `...IgnoringFieldEditor:` forms),
+  `transpose:`, `selectAll:`, `selectWord:`, `selectLine:`,
+  `selectParagraph:`, `copy:`, `cut:`, `paste:` and `delete:` (plain text
+  on the general pasteboard); the delegate's
+  `textView:doCommandBySelector:` may take a command first, and what the
+  view does not implement goes along the responder chain (a scroll view
+  scrolls). Command-A, C, X, V, Z and Shift-Command-Z are handled by the
+  view itself when no menu item took them (Quasar's choice, as for text
+  fields). Each change asks `shouldChangeTextInRange:replacementString:`
+  (NO when not editable; the first change of an editing session asks the
+  delegate's `textShouldBeginEditing:` and posts
+  `NSTextDidBeginEditingNotification`; then the delegate's
+  `textView:shouldChangeTextInRange:replacementString:`) and ends with
+  `didChangeText` (`NSTextDidChangeNotification`). Resigning first
+  responder ends the session (`textShouldEndEditing:` may refuse;
+  `NSTextDidEndEditingNotification`). Selection changes post
+  `NSTextViewDidChangeSelectionNotification` (user info
+  `NSOldSelectedCharacterRange`). Each notification also goes to the
+  delegate's method.
+- **Undo** (`allowsUndo`, NO by default: Quasar's choice): each change
+  registers its inverse with the view's `undoManager`; consecutive typing
+  at the insertion point is one action ("Typing"), ended by another
+  change, a selection the user makes or an undo; undoing selects the
+  restored text. `NSResponder`'s `undoManager` asks the next responder;
+  `NSWindow`'s is its delegate's `windowWillReturnUndoManager:` or its
+  own, and it answers `undo:` and `redo:` (a beep with nothing to undo).
+- **Mouse**: a click places the insertion point, a Shift-click extends,
+  a drag selects, a double click a word and a triple click a paragraph
+  (a drag then extends by words or paragraphs).
+- **Drawing**: the background, the background colour attribute, the
+  selection (`selectedTextBackgroundColor` in the key window, the
+  unemphasized colour otherwise), the glyphs and a steady insertion point
+  when editable, first responder and in the key window.
+- Not done: the field editor (text fields keep their own, §7e), rulers,
+  the font and colour panels, rich-text pasteboard types, drag and drop,
+  spelling and grammar, completion, marked text and
+  `NSTextInputClient`, links and attachments, smart quotes, find,
+  multiple selections, selection affinity and granularity methods,
+  right-to-left caret movement, autoscrolling while dragging, a blinking
+  insertion point, `insertBacktab:` (a beep).
 
 ## 8. Headers
 

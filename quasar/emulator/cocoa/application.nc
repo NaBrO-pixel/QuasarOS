@@ -36,7 +36,7 @@
 // a line, for the key window (or the frontmost one), with points in its
 // content area's coordinates (window coordinates: the origin at the
 // bottom left, y up):
-//   click X Y [MODS], doubleclick X Y, rightclick X Y, down X Y,
+//   click X Y [MODS], doubleclick X Y, tripleclick X Y, rightclick X Y, down X Y,
 //   drag X Y, up X Y, move X Y, scroll DX DY [X Y], key SPEC (MODS+KEY,
 //   e.g. cmd+s, shift+tab, return, left, f5), type TEXT, resize W H (as
 //   a user does: the delegate's windowWillResize:toSize:, the minimum
@@ -1123,10 +1123,10 @@ void run_command(u64 a, u64 mode, Words& wd, u64 stop) {
         script_error("expected wait SECONDS");
     }
     u64 w = target_window();
-    if (word_is(wd, 0, "click") || word_is(wd, 0, "doubleclick")) {
+    if (word_is(wd, 0, "click") || word_is(wd, 0, "doubleclick") || word_is(wd, 0, "tripleclick")) {
         geometry.Point p = point_arg(wd, 1);
         u64 flags = (*wd).n > 3 ? mods_of((*wd).at[3], (*wd).at[3] + (*wd).len[3]) : 0;
-        i64 times = word_is(wd, 0, "click") ? 1 : 2;
+        i64 times = word_is(wd, 0, "click") ? 1 : (word_is(wd, 0, "doubleclick") ? 2 : 3);
         for (i64 k = 1; k <= times; k++) {
             mouse(w, event.LEFT_DOWN, p, flags, k, 1);
             mouse(w, event.LEFT_UP, p, flags, k, 0);

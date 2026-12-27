@@ -27,12 +27,12 @@
 // otherwise than by Return. A secure field draws a bullet per character
 // (none without echosBullets) and does not copy or cut.
 //
-// The field editor is the text field's own (Quasar's choice): there is no
-// NSText or NSTextView object (A7) for currentEditor to return, so
-// currentEditor, the window's fieldEditor:forObject: and the delegate's
+// The field editor is the text field's own (Quasar's choice): it is not an
+// NSTextView (cocoa/textview.nc), so currentEditor, the window's
+// fieldEditor:forObject: and the delegate's
 // control:textView:doCommandBySelector: are not provided. One line of
 // text; newlines pasted become spaces; the caret does not blink; no undo
-// in the field (A7's text view brings it), no input method preedit drawn
+// in the field (text views have it), no input method preedit drawn
 // (committed text is inserted).
 //
 // NSSlider: a horizontal (or, taller than wide or with vertical set,
@@ -501,7 +501,7 @@ public i64 step_index(u64 s, i64 i, bool forward) {
     if (c >= 0xDC00 && c <= 0xDFFF && i >= 2) return i - 2;
     return i - 1;
 }
-bool word_unit(u16 c) {
+public bool word_unit(u16 c) {
     return c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 95 || c >= 0xC0 && c != 0x2022 && !(c >= 0xD800 && c <= 0xDFFF) && !(c >= 0x2000 && c <= 0x206F) && !(c >= 0x3000 && c <= 0x303F);
 }
 // The word round i: [start, end) of the letters and digits there.

@@ -14,7 +14,10 @@ the clipboard, the appearance from the session); **A6 done**
 (2026-12-27: cells and controls, text fields with a field editor,
 sliders, steppers, segmented controls, menus, key equivalents, menu
 validation, context menus, pop-up buttons and the in-window menu bar);
-A7 (containers, layout and text views) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+**A7 done** (2026-12-27: scroll views, tables and outlines, Auto Layout
+with Quasar's solver, stack, split and tab views, view and window
+controllers, TextKit 1 and `NSTextView`); A8 (panels, sheets and
+documents) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -807,8 +810,83 @@ A4 tests commit after it).**
   script goes down three items, then up one), and the menu bar given to
   a window without a title bar (menus.m orders in a borderless window
   and checks its frame). 32 of 32 caught.
-- Counts: AppKit 159, 1662 symbols in all.
 - Counts: AppKit 159 (+40: 16 in control, 18 in fields, 6 in menu),
   1662 symbols in all.
 - Docs: FRAMEWORKS.md §7, §7e (new); SDK.md; the matrix;
+  COMPATIBILITY_REPORT.md; ARCHITECTURE.md.
+
+**A7, containers, layout and text views (2026-12-27).**
+- `cocoa/scroll.nc` and `cocoa/table.nc` (A7a/b): `NSClipView`,
+  `NSScroller`, `NSScrollView`, NSView's scrolling methods and the frame
+  and bounds notifications; view-based `NSTableView` (only the visible
+  rows have views), `NSTableColumn`, `NSTableHeaderView`,
+  `NSTableRowView`, `NSTableCellView`, sorting by a clicked column,
+  selection by clicks and keys, `NSOutlineView`. FRAMEWORKS.md §7f.
+- `cocoa/lsolve.nc`, `cocoa/layout.nc`, `cocoa/container.nc`,
+  `cocoa/controller.nc` (A7c): Quasar's own simplex solver with
+  priorities solved lexicographically, `NSLayoutConstraint` and the
+  anchors, intrinsic sizes, `NSStackView`, `NSSplitView`, `NSTabView`,
+  `NSTabViewItem`, `NSViewController`, `NSWindowController`. §7g.
+- `cocoa/textstore.nc` and `cocoa/textview.nc` (A7d): `NSTextStorage`,
+  `NSTextContainer`, `NSLayoutManager` over CoreText's frame setter (one
+  glyph per UTF-16 unit, one container per layout manager), `NSText` and
+  `NSTextView` with the standard key bindings through NSResponder's new
+  `interpretKeyEvents:`, mouse selection by characters, words and
+  paragraphs, the pasteboard, undo through the responder chain's
+  `undoManager` (NSWindow's own or its delegate's) with typing coalesced,
+  the editing and selection notifications, sizing to the text and
+  `+scrollableTextView`. §7h.
+- Fixed on the way: Pango takes a foreground alpha of 0 as unset, so a
+  transparent text colour drew opaque text (A3's `graphics/pango.nc` now
+  gives such text the smallest alpha); the view change and tree hooks
+  have eight slots (four modules now use each). The AD-10 script gains
+  `tripleclick`.
+- Quasar's choices: `allowsUndo` NO by default; Command-A, C, X, V and Z
+  handled by a text view when no menu item took them; a text view in a
+  clip view at least as tall as the clip view; the field editor stays the
+  text field's own.
+- Not done: see FRAMEWORKS.md §7f–§7h (the visual format language,
+  layout guides, right-to-left, `NSSplitViewController`,
+  `NSTabViewController`, several text containers, rich pasteboard types,
+  find, spelling, marked text, TextKit 2).
+- Tests: `tests/appkit` gains `scroll.m`, `tables.m`, `layout.m`,
+  `containers.m` and `textview.m`, each driven by its AD-10 script in
+  five builds with light and dark snapshots compared exactly (the text
+  view's text is drawn in the clear colour); the negative cases raise
+  `NSRangeException`, `NSInvalidArgumentException`,
+  `NSInternalInconsistencyException` and `NSGenericException` as
+  documented. `test_frameworks` checks the exports and the solver.
+- Full `make test` on the final A7 tree: test_frameworks 584, cli 94,
+  objc 246, foundation 447, appkit 224, window 88, run 60, application
+  37, framework 31, sdk 319, install 25, and the other unit suites; none
+  failed (the last `containers.m` case was added after it and its program
+  rerun against the same build).
+  VALIDATION.md's stability runs (64 programs, now with the five A7
+  programs) and robustness runs (23520 mutated inputs) passed.
+- Mutants: 34 in the A7 code (textview 16, textstore 7, container 3,
+  scroll 2, table 2, controller 2, lsolve 1, layout 1), each run against
+  `test_frameworks` and the A7 programs. 21 caught at first. Of the 13
+  that survived, 11 were each answered by a test and then caught: a
+  Command-click not becoming the anchor of a later Shift-click (the
+  tables script Command-clicks a row, then Shift-clicks the next), a
+  centred column stack between unequal insets, a collapsed split pane
+  not shown again when dragged back out (the containers script drags it
+  back), the appearance messages sent twice or not again after closing
+  (containers.m shows the window again while visible, and after closing
+  with a controller that adds a child's view in its `viewWillAppear`: the
+  child appears once), the wrap width counting one padding, the insertion point at
+  the end of a text ending with a newline, the goal column lost on a
+  second Down, the end of a wrapped line, a word back from after a
+  space, and the typing attributes taken from the character after the
+  insertion point (textview.m checks each). One is equivalent (the
+  pending edited range's end moved by `>` instead of `>=`: at equality
+  both give the same end). One showed a rule to be redundant and wrong:
+  forcing a text view in a clip view to the clip view's width (the
+  scrollable text view follows it by its autoresizing mask, as on macOS;
+  a text view without the mask keeps its width): the rule was removed
+  and textview.m checks both. 32 of 32 non-equivalent mutants caught or
+  answered.
+- Counts: AppKit 225 (+66: 50 in A7a–c, 8 in textstore, 8 in textview),
+  1728 symbols in all.
+- Docs: FRAMEWORKS.md §7f, §7g, §7h (new); SDK.md; the matrix;
   COMPATIBILITY_REPORT.md; ARCHITECTURE.md.
