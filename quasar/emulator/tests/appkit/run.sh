@@ -18,6 +18,8 @@
 # documents.m (A8): a document-based application, built into Notes.app
 # with documents.plist as its Info.plist (the document types) and run
 # with HOME set to a fresh directory.
+# dragdrop.m (A8): drag sessions between views and windows, driven by its
+# script: drops accepted, refused, failing, cancelled and outside.
 # Needs clang and ld64.lld (LLVM 18 names first) on an x86_64 host.
 # Without them the script prints SKIP and exits 0.
 set -u
@@ -100,7 +102,7 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels; do
+for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -123,6 +125,10 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
                 bad "$prog-$v: snapshot differs"
                 sed 's/^/  | /' snap.txt
             fi
+            continue
+        fi
+        if [ "$prog" = dragdrop ]; then
+            expect "$prog-$v" 0 "$E/$prog.txt" -- env QUASAR_APPKIT_SCRIPT="$P/$prog.script" "$Q" run "./$prog-$v"
             continue
         fi
         if [ "$prog" = panels ]; then

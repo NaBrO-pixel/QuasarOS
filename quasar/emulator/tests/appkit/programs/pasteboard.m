@@ -74,6 +74,16 @@ int main(void) {
                [f canReadObjectForClasses:@[ [NSNumber class] ] options:nil]);
         printf("numbers: %s\n", [f readObjectsForClasses:@[ [NSNumber class] ] options:nil].count == 0 ? "none" : "some");
         printf("writeObjects of a number: %d\n", [f writeObjects:@[ @42 ]]);
+        // Several of a type: the first is the type's; all are read back,
+        // until the program sets data itself.
+        [f clearContents];
+        [f writeObjects:@[ @"one", @"two", [NSURL URLWithString:@"https://example.org/"], @"three" ]];
+        NSArray *all = [f readObjectsForClasses:@[ [NSString class], [NSURL class] ] options:nil];
+        printf("several: string \"%s\", %lu read: %s\n", [f stringForType:NSPasteboardTypeString].UTF8String, (unsigned long)all.count,
+               [[all componentsJoinedByString:@" "] UTF8String]);
+        [f setString:@"own" forType:NSPasteboardTypeString];
+        printf("after setString: %lu: %s\n", (unsigned long)[f readObjectsForClasses:@[ [NSString class] ] options:nil].count,
+               [[f readObjectsForClasses:@[ [NSString class] ] options:nil].firstObject UTF8String]);
 
         // Each pasteboard is its own.
         [g clearContents];

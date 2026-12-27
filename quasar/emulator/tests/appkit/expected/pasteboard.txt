@@ -28,5 +28,7 @@ URLs: 1, file:///tmp/a%20b.txt
 can read a URL: 1; a number: 0
 numbers: none
 writeObjects of a number: 0
-general: general; test still: first
+several: string "one", 4 read: one two https://example.org/ three
+after setString: 1: own
+general: general; test still: own
 nil type: 0

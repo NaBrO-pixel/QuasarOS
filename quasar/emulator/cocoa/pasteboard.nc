@@ -7,7 +7,10 @@
 // setData:forType:, setString:forType: and writeObjects: (strings, and
 // URLs as NSPasteboardTypeFileURL or NSPasteboardTypeURL) add to it;
 // dataForType:, stringForType:, types, availableTypeFromArray: and
-// readObjectsForClasses:options: (NSString, NSURL) read it.
+// readObjectsForClasses:options: (NSString, NSURL) read it. writeObjects:
+// keeps every object it wrote (the first of each type is what that type
+// reads), and readObjectsForClasses:options: answers all of those of the
+// classes wanted, in order (until the next clear).
 //
 // Pasteboards by name live in the process. The general pasteboard is also
 // the desktop's clipboard when the window system is connected
@@ -41,8 +44,11 @@ import emulator.objc.fbase;
 import emulator.objc.nsobject;
 
 // The instance: +8 name, +16 data by type (NSMutableDictionary), +24 the
-// types in order (NSMutableArray), +32 changeCount, +40 1 for the general one.
-constexpr u32 SIZE = 48;
+// types in order (NSMutableArray), +32 changeCount, +40 1 for the general
+// one, +48 the objects writeObjects: wrote since the last clear (an
+// NSMutableArray, or 0).
+constexpr u32 SIZE = 56;
+constexpr u64 P_OBJECTS = 48;
 static u64[2] CLS = {};
 public u64 pasteboard_class() { unsafe { return CLS[0]; } }
 
@@ -168,6 +174,7 @@ public extern "C" i64 quasar_NSPasteboard_changeCount(u64 p, u64 cmd) {
 public extern "C" i64 quasar_NSPasteboard_clearContents(u64 p, u64 cmd) {
     u64 x = msg.send0(base.load64(p + 16), fbase.sel("removeAllObjects"));
     x = msg.send0(base.load64(p + 24), fbase.sel("removeAllObjects"));
+    if (base.load64(p + P_OBJECTS) != 0) x = msg.send0(base.load64(p + P_OBJECTS), fbase.sel("removeAllObjects"));
     base.store64(p + 32, base.load64(p + 32) + 1);
     if (shared(p)) publish(p);
     return quasar_NSPasteboard_changeCount(p, cmd);
@@ -239,6 +246,9 @@ bool foreign(u64 p) { return shared(p) && !gtkwin.clip_local(); }
 
 public extern "C" u8 quasar_NSPasteboard_setData(u64 p, u64 cmd, u64 d, u64 t) {
     if (t == 0) return 0;
+    // The program setting data itself (not writeObjects:, which passes no
+    // selector) leaves the objects it wrote behind.
+    if (cmd != 0 && base.load64(p + P_OBJECTS) != 0) u64 y = msg.send0(base.load64(p + P_OBJECTS), fbase.sel("removeAllObjects"));
     u64 dict = base.load64(p + 16);
     u64 order = base.load64(p + 24);
     if (d == 0) {
@@ -323,15 +333,25 @@ public extern "C" u8 quasar_NSPasteboard_writeObjects(u64 p, u64 cmd, u64 object
         u64 o = msg.send1(objects, msg.get(msg.OBJECT_AT_INDEX), i);
         if (base.type_of(o) != base.TYPE_STRING && !url.is_url(o)) return 0;
     }
+    if (base.load64(p + P_OBJECTS) == 0) {
+        base.store64(p + P_OBJECTS, msg.send0(msg.send0(fbase.cls(fbase.NSMUTABLEARRAY), msg.get(msg.ALLOC)), msg.get(msg.INIT)));
+    }
+    u64 kept = base.load64(p + P_OBJECTS);
     for (u64 i = 0; i < n; i++) {
         u64 o = msg.send1(objects, msg.get(msg.OBJECT_AT_INDEX), i);
+        u64 t = 0;
+        u64 s = o;
         if (base.type_of(o) == base.TYPE_STRING) {
-            u8 x = quasar_NSPasteboard_setString(p, cmd, o, type_string(0));
+            t = type_string(0);
         } else {
-            u64 s = msg.send0(o, fbase.sel("absoluteString"));
-            bool file = msg.send0_bool(o, fbase.sel("isFileURL"));
-            u8 x = quasar_NSPasteboard_setString(p, cmd, s, type_string(file ? 3 : 4));
+            s = msg.send0(o, fbase.sel("absoluteString"));
+            t = type_string(msg.send0_bool(o, fbase.sel("isFileURL")) ? 3 : 4);
         }
+        // The first object of a type is the one its type reads.
+        if (msg.send1(base.load64(p + 16), fbase.sel("objectForKey:"), t) == 0) u8 x = quasar_NSPasteboard_setString(p, 0, s, t);
+        u64 c = msg.send0(o, msg.get(msg.COPY));
+        u64 y = msg.send1(kept, msg.get(msg.ADD_OBJECT), c);
+        fbase.release(c);
     }
     return 1;
 }
@@ -340,6 +360,23 @@ public extern "C" u64 quasar_NSPasteboard_readObjects(u64 p, u64 cmd, u64 wanted
     u64 out = fbase.ar(msg.send0(msg.send0(fbase.cls(fbase.NSMUTABLEARRAY), msg.get(msg.ALLOC)), msg.get(msg.INIT)));
     if (wanted_classes == 0) return out;
     u64 n = msg.send0(wanted_classes, fbase.sel("count"));
+    // What writeObjects: wrote: each object of a class wanted, in order.
+    u64 kept = base.load64(p + P_OBJECTS);
+    if (kept != 0 && msg.send0(kept, fbase.sel("count")) > 0) {
+        for (u64 k = 0; k < msg.send0(kept, fbase.sel("count")); k++) {
+            u64 o = msg.send1(kept, msg.get(msg.OBJECT_AT_INDEX), k);
+            for (u64 i = 0; i < n; i++) {
+                u64 c = msg.send1(wanted_classes, msg.get(msg.OBJECT_AT_INDEX), i);
+                bool want = (is_class(c, fbase.NSURL) && url.is_url(o)) ||
+                            ((is_class(c, fbase.NSSTRING) || is_class(c, fbase.NSMUTABLESTRING)) && base.type_of(o) == base.TYPE_STRING);
+                if (want) {
+                    u64 x = msg.send1(out, msg.get(msg.ADD_OBJECT), o);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
     for (u64 i = 0; i < n; i++) {
         u64 c = msg.send1(wanted_classes, msg.get(msg.OBJECT_AT_INDEX), i);
         if (is_class(c, fbase.NSURL)) {
@@ -371,6 +408,7 @@ public extern "C" void quasar_NSPasteboard_dealloc(u64 p, u64 cmd) {
     for (u64 off = 8; off <= 24; off += 8) {
         if (base.load64(p + off) != 0) fbase.release(base.load64(p + off));
     }
+    if (base.load64(p + P_OBJECTS) != 0) fbase.release(base.load64(p + P_OBJECTS));
     nsobject.dispose(p);
 }
 

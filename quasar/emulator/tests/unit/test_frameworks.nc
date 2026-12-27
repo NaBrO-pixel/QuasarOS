@@ -56,7 +56,7 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 273, "Foundation: 273 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 241, "AppKit: 241 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 245, "AppKit: 245 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     u32 unresolved = 0;
     u32 misnamed = 0;
@@ -132,6 +132,9 @@ void test_tables() {
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSDocument").is_some() && frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSDocumentController").is_some() &&
                frameworks.is_data("_OBJC_CLASS_$_NSDocumentController") && frameworks.is_data("_OBJC_METACLASS_$_NSDocument"),
                "AppKit exports NSDocument and NSDocumentController (A8c)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSDraggingItem").is_some() && frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSDraggingSession").is_some() &&
+               frameworks.is_data("_OBJC_CLASS_$_NSDraggingSession") && frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$__QuasarDraggingInfo").is_none(),
+               "AppKit exports NSDraggingItem and NSDraggingSession, not its private dragging info (A8d)");
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$__QuasarAlertView").is_none(), "the alert's private view class is not exported");
     // A5: the pasteboard and the full-screen notifications.
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSPasteboard").is_some() &&

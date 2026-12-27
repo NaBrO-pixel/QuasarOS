@@ -1585,6 +1585,47 @@ A8c adds documents (`cocoa/document.nc`):
   application terminates, duplicate/move/rename/lock, UTIs
   (`LSItemContentTypes`), the document's own `readableTypes`.
 
+A8d adds drag and drop between the views of an application
+(`cocoa/drag.nc`):
+
+- **`NSView`**: `registerForDraggedTypes:` (added to those registered
+  before), `unregisterDraggedTypes`, `registeredDraggedTypes`,
+  `beginDraggingSessionWithItems:event:source:` (no items, a nil source,
+  a view without a window or a session already running raise).
+- **`NSDraggingItem`** (`initWithPasteboardWriter:` with a string or a
+  URL, `item`, `draggingFrame`, `setDraggingFrame:contents:`; the image
+  is kept, not drawn) and **`NSDraggingSession`**
+  (`draggingPasteboard`, `draggingSequenceNumber`, `draggingLocation` in
+  screen coordinates).
+- The items are written to the drag pasteboard (`NSPasteboardNameDrag`)
+  with `writeObjects:`, which now keeps every object it wrote: the first
+  of each type answers `stringForType:`/`dataForType:`, and
+  `readObjectsForClasses:options:` answers all of them in order until
+  the next clear or until the program sets data itself.
+- Until the left button goes up the session takes the mouse's drags and
+  its up (Escape cancels). The destination is the frontmost view under
+  the pointer that registered a type on the pasteboard (or a superview
+  that did): in any window of the application with the offscreen backend
+  (their frames are known), in the window the drag is in with GTK. The
+  source gets `draggingSession:willBeginAtPoint:`, `movedToPoint:`,
+  `endedAtPoint:operation:` and is asked
+  `sourceOperationMaskForDraggingContext:` (within the application); the
+  destination gets `draggingEntered:`, `draggingUpdated:`,
+  `draggingExited:`, `prepareForDragOperation:` (YES when not
+  implemented), `performDragOperation:` (NO when not implemented),
+  `concludeDragOperation:` and `draggingEnded:` with an
+  `NSDraggingInfo` (`draggingPasteboard`, `draggingLocation` in its
+  window, `draggingSource`, `draggingSourceOperationMask`,
+  `draggingDestinationWindow`, `draggingSequenceNumber`,
+  `numberOfValidItemsForDrop`). The operation is the destination's
+  answer within the source's mask (the first of Copy, Link, Generic,
+  Private, Move, Delete); None when a step said NO.
+- Not done (planned): drags between applications and between an
+  application's windows on the desktop (GTK's drag and drop); the
+  dragging image; `NSWindow` as a destination; dragging formations,
+  enumerating dragging items, spring-loading, file promises, the
+  deprecated `dragImage:...`; drops into text fields and text views.
+
 ## 8. Headers
 
 `quasar/emulator/include/` holds C headers for exactly the functions

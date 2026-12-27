@@ -163,7 +163,7 @@ for f in run/threads run/threads-chained run/signals run/files run/syscalls run/
     cd "$W" || exit 1
 done
 # The AppKit programs driven by their scripts (APPKIT.md A4, A6, AD-10).
-for p in events controls fields menus scroll tables layout containers textview modal panels; do
+for p in events controls fields menus scroll tables layout containers textview modal panels dragdrop; do
     [ -x "$OUT/appkit/$p-11" ] || continue
     mkdir -p "$W/snap"
     cd "$OUT/appkit" || exit 1

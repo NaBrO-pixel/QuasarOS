@@ -1,0 +1,44 @@
+# The AD-10 script for dragdrop.m. Points are in window A's content
+# (window B's content starts 400 points to the right of A's).
+#
+# 1. Into "copy" (an update there, then the drop): Copy.
+down 50 50
+drag 60 50
+drag 200 50
+drag 210 60
+up 210 60
+# 2. Through "copy" and "urls" (not a destination: file URLs only) to
+#    "refuses" (None): no drop.
+down 50 50
+drag 60 50
+drag 200 50
+drag 200 150
+drag 50 150
+up 50 150
+# 3. Into B's "fails" (Copy, but performDragOperation: says NO), then
+#    B's "plain" (no methods: None), then B's "move": Move.
+down 50 50
+drag 60 50
+drag 550 50
+up 550 50
+down 50 50
+drag 60 50
+drag 650 50
+up 650 50
+down 50 50
+drag 60 50
+drag 450 50
+up 450 50
+# 4. Escape cancels a drag over "copy" (the up afterwards goes to no
+#    view: the session ended the mouse down's tracking).
+down 50 50
+drag 60 50
+drag 200 50
+key escape
+up 200 50
+# 5. A drop outside every window.
+down 50 50
+drag 60 50
+drag 1400 800
+up 1400 800
+quit

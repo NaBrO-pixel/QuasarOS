@@ -1,0 +1,79 @@
+copy's types: public.utf8-plain-text,org.quasaros.test
+a new view's types: 0
+after unregister: 0
+nil pasteboard writer: NSInvalidArgumentException
+no items: NSInvalidArgumentException
+nil source: NSInvalidArgumentException
+a view without a window: NSInvalidArgumentException
+source: mouse down
+source: will begin at (160 150)
+source: began, sequence 1, location (160 150), pasteboard "hello", item frame (10 10 40 20), item "hello"
+source: moved to (300 150)
+copy: entered at (200 50) in window A, sequence 1, mask 17, items 2, source is a Source 1
+source: moved to (310 160)
+copy: updated at (210 60)
+source: moved to (310 160)
+copy: updated at (210 60)
+copy: prepare
+copy: perform: "hello" (2 strings); YES
+copy: conclude
+copy: ended
+source: ended at (310 160), Copy
+source: mouse down
+source: will begin at (160 150)
+source: began, sequence 2, location (160 150), pasteboard "hello", item frame (10 10 40 20), item "hello"
+source: moved to (300 150)
+copy: entered at (200 50) in window A, sequence 2, mask 17, items 2, source is a Source 1
+source: moved to (300 250)
+copy: exited
+source: moved to (150 250)
+refuses: entered at (50 150) in window A, sequence 2, mask 17, items 2, source is a Source 1
+source: moved to (150 250)
+refuses: updated at (50 150)
+refuses: exited
+refuses: ended
+source: ended at (150 250), None
+source: mouse down
+source: will begin at (160 150)
+source: began, sequence 3, location (160 150), pasteboard "hello", item frame (10 10 40 20), item "hello"
+source: moved to (650 150)
+fails: entered at (150 50) in window B, sequence 3, mask 17, items 2, source is a Source 1
+source: moved to (650 150)
+fails: updated at (150 50)
+fails: prepare
+fails: perform: "hello" (2 strings); NO
+fails: ended
+source: ended at (650 150), None
+source: mouse down
+source: will begin at (160 150)
+source: began, sequence 4, location (160 150), pasteboard "hello", item frame (10 10 40 20), item "hello"
+source: moved to (750 150)
+source: moved to (750 150)
+source: ended at (750 150), None
+source: mouse down
+source: will begin at (160 150)
+source: began, sequence 5, location (160 150), pasteboard "hello", item frame (10 10 40 20), item "hello"
+source: moved to (550 150)
+move: entered at (50 50) in window B, sequence 5, mask 17, items 2, source is a Source 1
+source: moved to (550 150)
+move: updated at (50 50)
+move: prepare
+move: perform: "hello" (2 strings); YES
+move: conclude
+move: ended
+source: ended at (550 150), Move
+source: mouse down
+source: will begin at (160 150)
+source: began, sequence 6, location (160 150), pasteboard "", item frame (10 10 40 20), item ""
+source: moved to (300 150)
+copy: entered at (200 50) in window A, sequence 6, mask 17, items 2, source is a Source 1
+copy: exited
+copy: ended
+source: ended at (300 150), None
+source: mouse down
+source: will begin at (160 150)
+source: began, sequence 7, location (160 150), pasteboard "", item frame (10 10 40 20), item ""
+source: moved to (1500 900)
+source: moved to (1500 900)
+source: ended at (1500 900), None
+source text at the end "", mask asked 17 times

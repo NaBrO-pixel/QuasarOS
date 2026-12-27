@@ -369,12 +369,18 @@ public extern "C" u64 quasar_NSWindow_nextEventLong(u64 w, u64 cmd, u64 mask, u6
 // stands in the way).
 static u64 FILTER = 0;
 public void set_filter(u64 f) { unsafe { FILTER = f; } }
+// The dragging session (cocoa/drag.nc): called with the event and its
+// window, it answers 1 when the session took the event.
+static u64 DRAG = 0;
+public void set_drag_hook(u64 f) { unsafe { DRAG = f; } }
 public extern "C" void quasar_NSApplication_sendEvent(u64 a, u64 cmd, u64 e) {
     if (e == 0) return;
     u64 t = event.type_of(e);
     u64 w = base.load64(e + event.E_WINDOW);
     if (w == 0 && (t == event.KEY_DOWN || t == event.KEY_UP || t == event.FLAGS_CHANGED)) w = window.key_window();
     u64 f = 0;
+    unsafe { f = DRAG; }
+    if (f != 0 && base.call2(f, e, w) != 0) return;
     unsafe { f = FILTER; }
     if (f != 0 && base.call2(f, e, w) == 0) return;
     if (t == event.FLAGS_CHANGED) event.set_current_flags(base.load64(e + event.E_FLAGS));
