@@ -1,0 +1,71 @@
+# The AD-10 script for documents.m (Notes.app). Commands go to the key
+# window: a document's window (probes: edit 30 30, undo 90 30, save
+# 150 30, close 210 30, control 270 30, revert 30 90, save as 90 90,
+# save to 150 90, report 210 90) or the control window (new 30 30, open 90 30, report
+# 150 30, checks 210 30). Panels start in $HOME (the test's directory).
+#
+# The untitled document made at launch: edit, undo, edit, save as
+# "first" (the type's first extension is appended).
+click 210 90
+click 30 30
+click 210 90
+click 90 30
+click 30 30
+click 150 30
+choose first
+click 210 90
+# Edited again; close: Cancel, then Don't Save (Command-D).
+click 30 30
+click 210 30
+key escape
+click 210 90
+click 210 30
+key cmd+d
+# The control window: open first.note; edit and revert (Return).
+click 150 30
+click 90 30
+choose first.note
+click 210 90
+click 30 30
+click 30 90
+key return
+click 210 90
+# Edit, close and Save: saved to its file, then closed.
+click 30 30
+click 210 30
+key return
+click 150 30
+# New (Untitled 2): edit, close, Save: the save panel, "second.txt".
+click 30 30
+click 210 90
+click 30 30
+click 210 30
+key return
+choose second.txt
+click 150 30
+# Open two at once, then one of them again (already open).
+click 90 30
+choose first.note second.txt
+click 270 30
+click 150 30
+click 90 30
+choose first.note
+click 150 30
+# In first.note's window (shown again): save as "third", save to
+# "copy.note".
+click 90 90
+choose third
+click 150 90
+choose copy.note
+click 210 90
+# Errors: a note the document cannot read, a file of no known type.
+click 270 30
+click 90 30
+choose bad.note
+key return
+click 90 30
+choose pic.png
+key return
+click 150 30
+click 210 30
+quit

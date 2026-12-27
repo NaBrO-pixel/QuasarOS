@@ -75,6 +75,8 @@ CF_EXTERN_C_END
 #include <AppKit/NSSavePanel.h>
 #include <AppKit/NSOpenPanel.h>
 #include <AppKit/NSWorkspace.h>
+#include <AppKit/NSDocument.h>
+#include <AppKit/NSDocumentController.h>
 #endif
 
 #endif

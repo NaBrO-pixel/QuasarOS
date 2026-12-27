@@ -29,8 +29,9 @@
 //
 // sendAction:to:from: with no target looks for the first that answers
 // the action along: the key window's first responder and its chain, the
-// key window's delegate, the same for the main window when it differs,
-// NSApp, NSApp's delegate.
+// key window's delegate, its window controller and the controller's
+// document (A8c), the same for the main window when it differs, NSApp,
+// NSApp's delegate, the shared NSDocumentController when there is one.
 //
 // The test script (QUASAR_APPKIT_SCRIPT, read only when set): one command
 // a line, for the key window (or the frontmost one), with points in its
@@ -381,6 +382,13 @@ public extern "C" void quasar_NSApplication_sendEvent(u64 a, u64 cmd, u64 e) {
         u64 x = msg.send1(w, fbase.sel("sendEvent:"), e);
     }
 }
+// Documents (cocoa/document.nc): the shared NSDocumentController (not
+// retained), and launched(a) after applicationDidFinishLaunching: (an
+// untitled document for a document-based application).
+static u64 DOCUMENTS = 0;
+static u64 LAUNCHED = 0;
+public void set_documents(u64 dc) { unsafe { DOCUMENTS = dc; } }
+public void set_launched_hook(u64 f) { unsafe { LAUNCHED = f; } }
 // The first object along the action chain that answers action.
 u64 chain_target(u64 a, u64 action) {
     u64 k = window.key_window();
@@ -400,10 +408,19 @@ u64 chain_target(u64 a, u64 action) {
         if (msg.responds(w, action)) return w;
         u64 d = base.load64(w + view.W_DELEGATE);
         if (d != 0 && msg.responds(d, action)) return d;
+        u64 wc = msg.send0(w, fbase.sel("windowController"));
+        if (wc != 0) {
+            if (wc != d && msg.responds(wc, action)) return wc;
+            u64 doc = msg.send0(wc, fbase.sel("document"));
+            if (doc != 0 && msg.responds(doc, action)) return doc;
+        }
     }
     if (msg.responds(a, action)) return a;
     u64 d = base.load64(a + A_DELEGATE);
     if (d != 0 && msg.responds(d, action)) return d;
+    u64 dc = 0;
+    unsafe { dc = DOCUMENTS; }
+    if (dc != 0 && msg.responds(dc, action)) return dc;
     return 0;
 }
 public extern "C" u64 quasar_NSApplication_targetForAction(u64 a, u64 cmd, u64 action) { return action == 0 ? 0 : chain_target(a, action); }
@@ -475,6 +492,9 @@ public extern "C" void quasar_NSApplication_finishLaunching(u64 a, u64 cmd) {
     base.store64(a + A_LAUNCHED, 1);
     notify(a, 0);
     notify(a, 1);
+    u64 f = 0;
+    unsafe { f = LAUNCHED; }
+    if (f != 0) u64 x = base.call1(f, a);
     activate(a);
 }
 void activate(u64 a) {

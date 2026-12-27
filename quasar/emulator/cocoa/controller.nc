@@ -26,8 +26,13 @@
 // NSWindowController: the window's next responder and its windowController
 // (not retained by the window); showWindow: makes the window key and
 // orders it in; close closes it; windowDidLoad and windowWillLoad are sent
-// only around a nib load (so never, without nibs). The document is kept
-// (no NSDocument: planned with A9).
+// only around a nib load (so never, without nibs). document (an
+// NSDocument, A8c: cocoa/document.nc) is not retained; setting it, or the
+// window, titles the window windowTitleForDocumentDisplayName: of the
+// document's displayName (when the document answers displayName and
+// isDocumentEdited) (synchronizeWindowTitleWithDocumentName) and
+// gives it the document's edited state; shouldCloseDocument (NO) makes
+// closing the window close the document.
 //
 // NSWindow: setting contentViewController makes the controller's view the
 // content view and sizes the window's content to the view's frame;
@@ -318,7 +323,8 @@ constexpr u64 WC_OWNER = 32;
 constexpr u64 WC_DOCUMENT = 40;
 constexpr u64 WC_TRIED = 48;
 constexpr u64 WC_AUTOSAVE = 56;   // windowFrameAutosaveName (copied)
-constexpr u32 WC_SIZE = 64;
+constexpr u64 WC_CLOSES_DOCUMENT = 64;
+constexpr u32 WC_SIZE = 72;
 
 public extern "C" u64 quasar_NSWindowController_initWithWindow(u64 c, u64 cmd, u64 w) {
     quasar_NSWindowController_setWindow(c, 0, w);
@@ -353,6 +359,7 @@ public extern "C" void quasar_NSWindowController_setWindow(u64 c, u64 cmd, u64 w
     if (w != 0) {
         arc.quasar_objc_setAssociatedObject(w, wc_key(), c, 0);
         base.store64(w + view.R_NEXT, c);
+        if (base.load64(c + WC_DOCUMENT) != 0) u64 y = msg.send0(c, sel("synchronizeWindowTitleWithDocumentName"));
         u64 n = base.load64(c + WC_AUTOSAVE);
         if (n != 0) {
             u64 x = msg.send1(w, sel("setFrameAutosaveName:"), n);
@@ -398,7 +405,24 @@ public extern "C" void quasar_NSWindowController_close(u64 c, u64 cmd) {
 public extern "C" u64 quasar_NSWindowController_windowNibName(u64 c, u64 cmd) { return base.load64(c + WC_NIB); }
 public extern "C" u64 quasar_NSWindowController_owner(u64 c, u64 cmd) { return base.load64(c + WC_OWNER); }
 public extern "C" u64 quasar_NSWindowController_document(u64 c, u64 cmd) { return base.load64(c + WC_DOCUMENT); }
-public extern "C" void quasar_NSWindowController_setDocument(u64 c, u64 cmd, u64 d) { base.store64(c + WC_DOCUMENT, d); }
+public extern "C" void quasar_NSWindowController_setDocument(u64 c, u64 cmd, u64 d) {
+    base.store64(c + WC_DOCUMENT, d);
+    if (d != 0) u64 x = msg.send0(c, sel("synchronizeWindowTitleWithDocumentName"));
+}
+public extern "C" void quasar_NSWindowController_synchronizeTitle(u64 c, u64 cmd) {
+    u64 d = base.load64(c + WC_DOCUMENT);
+    u64 w = base.load64(c + WC_WINDOW);
+    if (d == 0 || w == 0 || !msg.responds(d, sel("displayName")) || !msg.responds(d, sel("isDocumentEdited"))) return;
+    u64 t = msg.send1(c, sel("windowTitleForDocumentDisplayName:"), msg.send0(d, sel("displayName")));
+    if (t != 0) u64 x = msg.send1(w, sel("setTitle:"), t);
+    u64 y = msg.send1(w, sel("setDocumentEdited:"), msg.send0_bool(d, sel("isDocumentEdited")) ? 1 : 0);
+}
+public extern "C" void quasar_NSWindowController_setDocumentEdited(u64 c, u64 cmd, u8 b) {
+    u64 w = base.load64(c + WC_WINDOW);
+    if (w != 0) u64 x = msg.send1(w, sel("setDocumentEdited:"), u64(b));
+}
+public extern "C" u8 quasar_NSWindowController_shouldCloseDocument(u64 c, u64 cmd) { return u8(base.load64(c + WC_CLOSES_DOCUMENT)); }
+public extern "C" void quasar_NSWindowController_setShouldCloseDocument(u64 c, u64 cmd, u8 b) { base.store64(c + WC_CLOSES_DOCUMENT, b != 0 ? 1 : 0); }
 public extern "C" u64 quasar_NSWindowController_titleForDocument(u64 c, u64 cmd, u64 name) { return name; }
 public extern "C" u64 quasar_NSWindowController_contentViewController(u64 c, u64 cmd) {
     u64 w = msg.send0(c, sel("window"));
@@ -540,6 +564,10 @@ public void install() {
            base.fn_addr(quasar_NSWindowController_setAutosaveName));
     getset(wc, "document", "setDocument:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSWindowController_document), base.fn_addr(quasar_NSWindowController_setDocument));
     fbase.im(wc, "windowTitleForDocumentDisplayName:", "@24@0:8@16", base.fn_addr(quasar_NSWindowController_titleForDocument));
+    fbase.im(wc, "synchronizeWindowTitleWithDocumentName", "v16@0:8", base.fn_addr(quasar_NSWindowController_synchronizeTitle));
+    fbase.im(wc, "setDocumentEdited:", "v20@0:8c16", base.fn_addr(quasar_NSWindowController_setDocumentEdited));
+    getset(wc, "shouldCloseDocument", "setShouldCloseDocument:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSWindowController_shouldCloseDocument),
+           base.fn_addr(quasar_NSWindowController_setShouldCloseDocument));
     getset(wc, "contentViewController", "setContentViewController:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSWindowController_contentViewController),
            base.fn_addr(quasar_NSWindowController_setContentViewController));
 

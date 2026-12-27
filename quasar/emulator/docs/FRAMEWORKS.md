@@ -1531,6 +1531,60 @@ A8b adds the file panels, NSWorkspace and frame autosave
   directories in one GTK dialog, NSWorkspace's notifications, running
   applications, icons and `openURLs:withApplicationAtURL:...`.
 
+A8c adds documents (`cocoa/document.nc`):
+
+- **`NSDocumentController`**: the document types come from the main
+  bundle's `CFBundleDocumentTypes` (`CFBundleTypeName`,
+  `CFBundleTypeExtensions`, `CFBundleTypeRole`, `NSDocumentClass`); a
+  subclass may answer them itself. The first instance made is the shared
+  one. `documents`, `addDocument:`, `removeDocument:`, `currentDocument`
+  (the main window's), `documentForWindow:`, `documentForURL:`,
+  `hasEditedDocuments`, `documentClassNames`, `defaultType` (the first
+  Editor type), `documentClassForType:`, `displayNameForType:`,
+  `fileExtensionsFromType:`, `typeForContentsOfURL:error:` (by extension,
+  any case), `makeUntitledDocumentOfType:error:`,
+  `makeDocumentWithContentsOfURL:ofType:error:`,
+  `openUntitledDocumentAndDisplay:error:`,
+  `openDocumentWithContentsOfURL:display:completionHandler:` (a document
+  already open is shown again), `URLsFromRunningOpenPanel`,
+  `newDocument:` and `openDocument:`. A document-based application (its
+  Info.plist names a document class) gets an untitled document after
+  `applicationDidFinishLaunching:` unless the delegate's
+  `applicationShouldOpenUntitledFile:` says NO (its
+  `applicationOpenUntitledFile:` is used when it has one).
+- **`NSDocument`**: `fileURL`, `fileType`, `displayName` (the file's
+  name, or "Untitled", "Untitled 2", ... numbered as documents are first
+  named; Quasar shows the extension), the change count
+  (`updateChangeCount:`, `isDocumentEdited`; done and redone add one,
+  undone takes one, cleared clears), the undo manager (its closed
+  top-level groups, undos and redos count as changes), window
+  controllers (`addWindowController:`, `makeWindowControllers`: without
+  nibs a subclass overrides it, `showWindows`, `windowForSheet`), reading
+  and writing (`readFromURL:`/`writeToURL:` go through
+  `readFromData:ofType:error:`/`dataOfType:error:`, whose defaults raise
+  `NSInternalInconsistencyException`), `saveToURL:ofType:
+  forSaveOperation:` (`error:` and `completionHandler:` forms),
+  `revertToContentsOfURL:ofType:error:`, `prepareSavePanel:`, the actions
+  `saveDocument:`, `saveDocumentAs:`, `saveDocumentTo:` (the save panel as
+  a sheet of the document's window, else modal) and
+  `revertDocumentToSaved:` (asks "Revert"/"Cancel"),
+  `canCloseDocumentWithDelegate:shouldCloseSelector:contextInfo:` and
+  `close`. Closing the document's last window (or one whose controller
+  `shouldCloseDocument`) while it is edited asks with a sheet: "Save",
+  "Cancel", "Don't Save". Errors are shown with an alert.
+- **`NSWindowController`** keeps the window's title
+  (`windowTitleForDocumentDisplayName:`, `synchronizeWindowTitleWithDocumentName`)
+  and edited state (`setDocumentEdited:`, `NSWindow`'s `documentEdited`)
+  in step with its document. The responder chain reaches a window's
+  controller and its document after the window's delegate, and the shared
+  document controller after NSApp's delegate.
+- Not done: autosaving and versions, file coordination, the recent
+  documents list and Open Recent, printing, `NSFileWrapper`,
+  `fileModificationDate`, the selector forms of saving and of running
+  panels, `closeAllDocuments...` and reviewing unsaved documents when the
+  application terminates, duplicate/move/rename/lock, UTIs
+  (`LSItemContentTypes`), the document's own `readableTypes`.
+
 ## 8. Headers
 
 `quasar/emulator/include/` holds C headers for exactly the functions

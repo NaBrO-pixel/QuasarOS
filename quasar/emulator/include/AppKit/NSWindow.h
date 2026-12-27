@@ -211,6 +211,7 @@ extern NSNotificationName const NSWindowDidEndSheetNotification;
 @property (copy) NSString *identifier;
 @property NSWindowCollectionBehavior collectionBehavior;
 @property (copy) NSURL *representedURL;
+@property (getter=isDocumentEdited) BOOL documentEdited;
 @property (readonly, strong) NSWindowController *windowController;
 @property (readonly, strong) NSToolbar *toolbar;
 /* Sheets (§7i): one at a time; a second waits for the first to end. */

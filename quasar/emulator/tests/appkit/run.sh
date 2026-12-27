@@ -15,6 +15,9 @@
 # text/plain and qtest: URLs by a private mimeapps.list; its program
 # appends its argument to a file) and the file panels, answered by the
 # script; the negative runs check the answers a panel refuses.
+# documents.m (A8): a document-based application, built into Notes.app
+# with documents.plist as its Info.plist (the document types) and run
+# with HOME set to a fresh directory.
 # Needs clang and ld64.lld (LLVM 18 names first) on an x86_64 host.
 # Without them the script prints SKIP and exits 0.
 set -u
@@ -174,6 +177,31 @@ if [ -x panels-11 ]; then
     env $(handler_env) QUASAR_APPKIT_SCRIPT=neg.script "$Q" run ./panels-11 >/dev/null 2>err.txt
     got=$?
     if [ $got -eq 2 ] && grep -q "line 1: no file panel is waiting" err.txt; then ok; else bad "panels: no panel waiting: status $got"; fi
+fi
+
+# The document-based application (Notes.app), for macOS 11 at -O2 and -O0.
+for v in O2 O0; do
+    app=Notes-$v.app
+    rm -rf "$app" "home-$v"
+    mkdir -p "$app/Contents/MacOS" "home-$v"
+    build "$app/Contents/MacOS/Notes" -target x86_64-apple-macos11 "-$v" $ARC "$P/documents.m"
+    cp "$P/documents.plist" "$app/Contents/Info.plist"
+    [ -x "$app/Contents/MacOS/Notes" ] || continue
+    expect "documents-$v" 0 "$E/documents.txt" -- env HOME="$W/home-$v" QUASAR_APPKIT_SCRIPT="$P/documents.script" "$Q" run "./$app/Contents/MacOS/Notes"
+    if [ -s err.txt ]; then bad "documents-$v: stderr"; sed 's/^/  | /' err.txt | head -5; else ok; fi
+done
+# Without the Info.plist's types the program is not document-based: no
+# untitled document at launch, and newDocument: has no type to make (the
+# error is shown with an alert the script answers).
+if [ -x Notes-O2.app/Contents/MacOS/Notes ]; then
+    mkdir -p bare home-bare
+    cp Notes-O2.app/Contents/MacOS/Notes bare/Notes
+    printf 'click 30 30\nkey return\nclick 150 30\nquit\n' > bare.script
+    out=$(HOME="$W/home-bare" QUASAR_APPKIT_SCRIPT=bare.script "$Q" run ./bare/Notes 2>err.txt)
+    if [ "$out" = "launched: 0 documents
+report: 0 documents, current nil, edited 0; files first.note (none), second.txt (none), third.note (none), copy.note (none)" ]; then ok; else
+        bad "documents without types: '$out'"
+    fi
 fi
 
 # Drawing without a current context warns.

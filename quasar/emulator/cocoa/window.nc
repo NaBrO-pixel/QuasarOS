@@ -785,10 +785,25 @@ public extern "C" void quasar_NSWindow_orderOut(u64 w, u64 cmd, u64 sender) {
     }
     fbase.release(w);
 }
+// Documents (cocoa/document.nc): CLOSING(w) after the delegate let
+// performClose: go on answers 1 when the document takes over (it closes
+// the window itself, or not); CLOSED(w) when a window closes (its
+// controller leaves the document).
+static u64 CLOSING = 0;
+static u64 CLOSED = 0;
+public void set_document_hooks(u64 closing, u64 closed) {
+    unsafe {
+        CLOSING = closing;
+        CLOSED = closed;
+    }
+}
 public extern "C" void quasar_NSWindow_close(u64 w, u64 cmd) {
     if (base.load64(w + view.W_CLOSED) != 0 && base.load64(w + view.W_VISIBLE) == 0) return;
     fbase.retain(w);
     notify(w, N_WILL_CLOSE);
+    u64 hook = 0;
+    unsafe { hook = CLOSED; }
+    if (hook != 0) u64 y = base.call1(hook, w);
     base.store64(w + view.W_CLOSED, 1);
     set_miniaturized(w, false);
     quasar_NSWindow_orderOut(w, cmd, 0);
@@ -804,6 +819,9 @@ public extern "C" void quasar_NSWindow_performClose(u64 w, u64 cmd, u64 sender) 
         return;
     }
     if (d != 0 && msg.responds(d, s) && !msg.send1_bool(d, s, w)) return;
+    u64 hook = 0;
+    unsafe { hook = CLOSING; }
+    if (hook != 0 && base.call1(hook, w) != 0) return;
     quasar_NSWindow_close(w, cmd);
 }
 extern "C" { void quasar_NSBeep(); }
@@ -1000,6 +1018,8 @@ public extern "C" u64 quasar_NSWindow_identifier(u64 w, u64 cmd) { return base.l
 public extern "C" void quasar_NSWindow_setIdentifier(u64 w, u64 cmd, u64 s) { u64 x = swap(w, view.W_IDENTIFIER, s, true); }
 public extern "C" u64 quasar_NSWindow_collectionBehavior(u64 w, u64 cmd) { return base.load64(w + view.W_COLLECTION); }
 public extern "C" void quasar_NSWindow_setCollectionBehavior(u64 w, u64 cmd, u64 b) { base.store64(w + view.W_COLLECTION, b); }
+public extern "C" u8 quasar_NSWindow_isDocumentEdited(u64 w, u64 cmd) { return base.load64(w + view.W_EDITED) != 0 ? 1 : 0; }
+public extern "C" void quasar_NSWindow_setDocumentEdited(u64 w, u64 cmd, u8 b) { base.store64(w + view.W_EDITED, b != 0 ? 1 : 0); }
 public extern "C" u64 quasar_NSWindow_representedURL(u64 w, u64 cmd) { return base.load64(w + view.W_REPRESENTED); }
 public extern "C" void quasar_NSWindow_setRepresentedURL(u64 w, u64 cmd, u64 u) { u64 x = swap(w, view.W_REPRESENTED, u, true); }
 public extern "C" u64 quasar_NSWindow_nil(u64 w, u64 cmd) { return 0; }
@@ -1356,6 +1376,8 @@ public void install() {
     fbase.im(w, "collectionBehavior", "Q16@0:8", base.fn_addr(quasar_NSWindow_collectionBehavior));
     fbase.im(w, "setCollectionBehavior:", "v24@0:8Q16", base.fn_addr(quasar_NSWindow_setCollectionBehavior));
     fbase.im(w, "representedURL", "@16@0:8", base.fn_addr(quasar_NSWindow_representedURL));
+    fbase.im(w, "isDocumentEdited", "c16@0:8", base.fn_addr(quasar_NSWindow_isDocumentEdited));
+    fbase.im(w, "setDocumentEdited:", "v20@0:8c16", base.fn_addr(quasar_NSWindow_setDocumentEdited));
     fbase.im(w, "setRepresentedURL:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_setRepresentedURL));
     fbase.im(w, "windowController", "@16@0:8", base.fn_addr(quasar_NSWindow_nil));
     fbase.im(w, "toolbar", "@16@0:8", base.fn_addr(quasar_NSWindow_nil));

@@ -129,6 +129,27 @@ public extern "C" u64 quasar_Block_copy(u64 b) {
     return r;
 }
 
+// A heap block (+1) for the frameworks' own completion handlers: its
+// invoke is f (called with the block and the handler's arguments) and
+// the word at +32 is ctx (read with native_context). No copy or dispose
+// helpers: ctx is not retained or released by the block.
+static u64[2] NATIVE_DESCRIPTOR = {0, 40};
+public u64 native_block(u64 f, u64 ctx) {
+    u64 r = 0;
+    unsafe {
+        r = u64(addr(malloc(40)));
+        if (r == 0) return 0;
+        *flags_ptr(r + 8) = NEEDS_FREE | 2;
+        *flags_ptr(r + 12) = 0;
+        wr(r + 24, u64(addr(&NATIVE_DESCRIPTOR)));
+    }
+    wr(r, malloc_class());
+    wr(r + 16, f);
+    wr(r + 32, ctx);
+    return r;
+}
+public u64 native_context(u64 b) { return rd(b + 32); }
+
 public extern "C" void quasar_Block_release(u64 b) {
     if (b == 0) return;
     u32 f = load_flags(b + 8);

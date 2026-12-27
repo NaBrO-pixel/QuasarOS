@@ -1,0 +1,57 @@
+launched: 0 documents
+report:
+  Untitled: text "", edited 0, file nil, type Note, window "Untitled" edited 0, current 1
+edit: " one"
+report:
+  Untitled: text " one", edited 1, file nil, type Note, window "Untitled" edited 1, current 1
+undo: "", edited 0
+edit: " one"
+report:
+  first.note: text " one", edited 0, file first.note, type Note, window "first.note" edited 0, current 1
+edit: " one one"
+report:
+  first.note: text " one one", edited 1, file first.note, type Note, window "first.note" edited 1, current 1
+report: 0 documents, current nil, edited 0; files first.note " one", second.txt (none), third.note (none), copy.note (none)
+report:
+  first.note: text " one", edited 0, file first.note, type Note, window "first.note" edited 0, current 1
+edit: " one one"
+report:
+  first.note: text " one", edited 0, file first.note, type Note, window "first.note" edited 0, current 1
+edit: " one one"
+report: 0 documents, current nil, edited 0; files first.note " one one", second.txt (none), third.note (none), copy.note (none)
+report:
+  Untitled 2: text "", edited 0, file nil, type Note, window "Untitled 2" edited 0, current 1
+edit: " one"
+report: 0 documents, current nil, edited 0; files first.note " one one", second.txt " one", third.note (none), copy.note (none)
+report: 2 documents, current nil, edited 0; files first.note " one one", second.txt " one", third.note (none), copy.note (none)
+  first.note: text " one one", edited 0, file first.note, type Note, window "first.note" edited 0, current 0
+  second.txt: text " one", edited 0, file second.txt, type Note, window "second.txt" edited 0, current 0
+report:
+  third.note: text " one one", edited 0, file third.note, type Note, window "third.note" edited 0, current 1
+report: 2 documents, current nil, edited 0; files first.note " one one", second.txt " one", third.note " one one", copy.note " one one"
+  third.note: text " one one", edited 0, file third.note, type Note, window "third.note" edited 0, current 0
+  second.txt: text " one", edited 0, file second.txt, type Note, window "second.txt" edited 0, current 0
+checks:
+shared: NSDocumentController, the same 1, a new one is not shared 1
+class names NoteDocument,NoSuchDocumentClass; default type Note
+class for Note NoteDocument, Viewer nil, Nothing nil
+extensions of Note note,txt, of Nothing 0
+type for X.NOTE Note, a.nview Viewer, a.png nil (error NSCocoaErrorDomain 256)
+untitled of Nothing 1 (error 256), of Viewer 1
+an untitled Note: NoteDocument, type Note, in the documents 0, controllers 0
+done, done, undone: edited 1; undone: 0; undone again: 1; cleared: 0; discardable done: 1
+no undo manager: 1; again: 1
+a nested group closed: edited 0; the outer group: 1; undo: 0 ""; redo: 1 "b"
+save into a missing directory: error 1, file still nil, edited 1
+save: error nil 1, file direct.note, edited 0, content "b"
+save to: 1, file still direct.note, content "other"
+save with dataOfType: failing: 0, error "This note cannot be saved."
+revert: 1 "b" edited 0
+  shouldClose 1, context unedited
+read a bad note: 0 "Not a note."
+init with a missing file: 1, error 1
+open a bad note: 1 0 "Not a note."
+open one already open: the same 1, already 1, error nil 1
+NSDocument's dataOfType:: NSInternalInconsistencyException
+NSDocument's readFromData:: NSInternalInconsistencyException
+readFromURL: nil: 0 1; window for sheet nil 1; display name of a document with a name set: Named

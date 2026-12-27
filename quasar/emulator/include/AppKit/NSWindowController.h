@@ -1,7 +1,7 @@
 /* Quasar SDK: NSWindowController (docs/FRAMEWORKS.md §7g). Written for
  * Quasar from Apple's public documentation; not an Apple header. Window
- * nibs are not provided (AD-11): use initWithWindow:. Documents
- * (NSDocument), cascading and frame autosaving are not provided. */
+ * nibs are not provided (AD-11): use initWithWindow:. Cascading is not
+ * provided. */
 #ifndef QUASAR_NSWINDOWCONTROLLER_H
 #define QUASAR_NSWINDOWCONTROLLER_H
 
@@ -26,6 +26,9 @@
 /* Given to the window (setFrameAutosaveName:) now or when it is set. */
 @property (copy) NSString *windowFrameAutosaveName;
 - (NSString *)windowTitleForDocumentDisplayName:(NSString *)displayName;
+- (void)synchronizeWindowTitleWithDocumentName;
+- (void)setDocumentEdited:(BOOL)dirtyFlag;
+@property BOOL shouldCloseDocument;
 @property (nullable, strong) NSViewController *contentViewController;
 @end
 
