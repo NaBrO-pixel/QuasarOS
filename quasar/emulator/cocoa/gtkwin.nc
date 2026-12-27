@@ -15,7 +15,10 @@
 // the views, AD-10's code); the title bar is GTK's. The GtkWindow is
 // made the first time the window is shown and destroyed with the
 // NSWindow. Its title is the window's; the application ID (Wayland's
-// app_id) is the main bundle's identifier, or the program's file name.
+// app_id) is the one QuasarOS gives a macOS application's windows
+// (DESKTOP.md DD-11, DD-12): "quasar." and the main bundle's identifier,
+// or "quasar.app-" and the program's file name, with every byte outside
+// [A-Za-z0-9._-] replaced by '_'.
 //
 // AD-5: the main run loop polls GLib's main context with its own
 // descriptors (runloop.set_host_poll), so GTK runs whenever the main
@@ -225,26 +228,38 @@ void refuse(str why) {
     }
 }
 
-// The application ID: the main bundle's identifier, or the program's
-// file name, or "quasar".
+bool id_byte(u8 c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_';
+}
+
+// The application ID (the file comment): "quasar." and the main bundle's
+// identifier, or "quasar.app-" and the program's file name.
 void set_app_id() {
-    buf.Buf b = buf.make();
+    buf.Buf raw = buf.make();
     u64 mb = bundle.quasar_CFBundleGetMainBundle();
     u64 id = mb != 0 ? bundle.quasar_CFBundleGetIdentifier(mb) : 0;
+    buf.Buf b = buf.make();
+    buf.text(&mut b, "quasar.");
     if (id != 0) {
-        string.utf8(id, &mut b);
-    } else {
+        string.utf8(id, &mut raw);
+    }
+    if (raw.len == 0) {
+        buf.text(&mut b, "app-");
         u64 n = sysinfo.progname();
         for (u64 i = 0; n != 0 && i < 255; i++) {
             u8 c = u8(base.load32(n + i) & 0xff);
             if (c == 0) break;
-            buf.byte(&mut b, c);
+            buf.byte(&mut raw, c);
         }
     }
-    if (b.len == 0) buf.text(&mut b, "quasar");
+    for (usize i = 0; i < raw.len; i++) {
+        u8 c = u8(base.load32(raw.p + u64(i)) & 0xff);
+        buf.byte(&mut b, id_byte(c) ? c : '_');
+    }
     buf.byte(&mut b, 0);
     u64 r = c0(29, b.p);
     buf.release(&mut b);
+    buf.release(&mut raw);
 }
 
 // Called by -[NSApplication init] with NSApp's post function. Chooses the

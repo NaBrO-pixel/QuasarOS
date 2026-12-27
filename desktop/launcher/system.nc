@@ -8,10 +8,11 @@
 //   - usage counts from $XDG_STATE_HOME/quasaros/launcher-uses (default
 //     ~/.local/state/quasaros/launcher-uses).
 // A native application is started with g_app_info_launch. A macOS
-// application, with or without an entry, runs in foot with `quasar run
-// BUNDLE` under its own app ID, as Files starts bundles
+// application, with or without an entry, runs with `quasar run BUNDLE`, a
+// command-line one in foot under its own app ID, as Files starts bundles
 // (desktop.files.system.bundle_command): through its entry it would get
-// whatever app ID the terminal GIO picks gives it.
+// whatever app ID the terminal GIO picks gives it. A graphical one (DD-12)
+// runs on its own; AppKit gives its windows the same app ID.
 // Every unsafe call of this module is a GIO call or reads GIO's data.
 @mode(controlled) module desktop.launcher.system;
 import core.ffi;
@@ -178,7 +179,7 @@ public void all(Vec<model.App, Heap>& out, String<Heap>& warning) {
     if (st != 0 && st != 127) {
         warning->push_str("'quasar list --tsv' failed; macOS applications are not shown");
     } else if (bad > 0) {
-        warning->push_str("'quasar list --tsv' printed lines that are not six tab-separated fields; they are skipped");
+        warning->push_str("'quasar list --tsv' printed lines that are not six or seven tab-separated fields; they are skipped");
     }
     model.join(out, &rows);
     Vec<model.Use, Heap> u = Vec::<model.Use, Heap>.with(Heap.new());
@@ -194,7 +195,7 @@ public i32 launch(const model.App& a, String<Heap>& message) {
         return 1;
     }
     str id = a->id.as_str();
-    if (model.macos(a)) return files.run_bundle_as(a->bundle.as_str(), a->identifier.as_str(), message);
+    if (model.macos(a)) return files.run_bundle_as(a->bundle.as_str(), a->identifier.as_str(), a->graphical, message);
     u8[TEXT_MAX] b = {};
     unsafe {
         c_void* info = g_desktop_app_info_new(cstr(id, &mut b));

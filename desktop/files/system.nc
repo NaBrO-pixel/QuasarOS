@@ -251,33 +251,46 @@ c_void* spawn(const Vec<String<Heap>, Heap>& argv, str cwd, c_int flags, String<
     return sp;
 }
 
-// The command that runs the bundle at path in a terminal that stays open
-// after the program ends, so that its output can be read, under the app ID
-// of the bundle's identifier (desktop.entries.entry.terminal).
-public Vec<String<Heap>, Heap> bundle_command(str path, str identifier) {
+// The command that runs the bundle at path: a graphical application
+// (DD-12) on its own (AppKit gives its windows the app ID of its
+// identifier); a command-line one in a terminal that stays open after the
+// program ends, so that its output can be read, under the app ID of the
+// bundle's identifier (desktop.entries.entry.terminal).
+public Vec<String<Heap>, Heap> bundle_command(str path, str identifier, bool graphical) {
     Vec<String<Heap>, Heap> a = Vec::<String<Heap>, Heap>.with(Heap.new());
-    entry.terminal(identifier, model.app_title(model.base(path)), &mut a);
+    if (!graphical) entry.terminal(identifier, model.app_title(model.base(path)), &mut a);
     a.push(owned("quasar"));
     a.push(owned("run"));
     a.push(owned(path));
     return a;
 }
 
-// The identifier `quasar list --tsv` gives the bundle at path, or "" when
-// Quasar does not list it (a bundle outside its applications folders) or
-// has none.
-public String<Heap> identifier_of(str path) {
+// The row `quasar list --tsv` gives the bundle at path into out: false
+// when Quasar does not list it (a bundle outside its applications
+// folders).
+public bool row_of(str path, entry.Row& out) {
     String<Heap> t = owned("");
-    if (sys.run("quasar list --tsv 2>/dev/null", &mut t) != 0) return owned("");
+    if (sys.run("quasar list --tsv 2>/dev/null", &mut t) != 0) return false;
     str all = t.as_str();
     usize start = 0;
     for (usize i = 0; i <= all.len; i++) {
         if (i < all.len && all[i] != '\n') continue;
         entry.Row r = entry.empty_row();
-        if (entry.parse_row(all.sub(start, i), &mut r) && r.bundle.as_str() == path) return owned(r.id.as_str());
+        if (entry.parse_row(all.sub(start, i), &mut r) && r.bundle.as_str() == path) {
+            *out = r;
+            return true;
+        }
         start = i + 1;
     }
-    return owned("");
+    return false;
+}
+
+// The identifier `quasar list --tsv` gives the bundle at path, or "" when
+// Quasar does not list it or it has none.
+public String<Heap> identifier_of(str path) {
+    entry.Row r = entry.empty_row();
+    if (!row_of(path, &mut r)) return owned("");
+    return owned(r.id.as_str());
 }
 
 // Starts the macOS application at path with Quasar. 0, or 1 (message
@@ -288,22 +301,23 @@ public i32 run_bundle(str path, String<Heap>& message) {
         message->push_str("Quasar is not installed (package quasar-emulator).");
         return 1;
     }
-    String<Heap> id = identifier_of(path);
-    return run_bundle_as(path, id.as_str(), message);
+    entry.Row r = entry.empty_row();
+    bool listed = row_of(path, &mut r);
+    return run_bundle_as(path, listed ? r.id.as_str() : "", listed && r.graphical, message);
 }
 
-// run_bundle, when the bundle's identifier is known already.
-public i32 run_bundle_as(str path, str identifier, String<Heap>& message) {
+// run_bundle, when the bundle's identifier and kind are known already.
+public i32 run_bundle_as(str path, str identifier, bool graphical, String<Heap>& message) {
     message->clear();
     if (!installed("quasar")) {
         message->push_str("Quasar is not installed (package quasar-emulator).");
         return 1;
     }
-    if (!installed("foot")) {
+    if (!graphical && !installed("foot")) {
         message->push_str("The terminal, foot, is not installed.");
         return 1;
     }
-    Vec<String<Heap>, Heap> a = bundle_command(path, identifier);
+    Vec<String<Heap>, Heap> a = bundle_command(path, identifier, graphical);
     String<Heap> why = start(&a, model.parent(path));
     if (why.len() > 0) {
         message->push_str("Quasar could not be started: ");

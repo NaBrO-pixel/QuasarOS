@@ -289,13 +289,47 @@ bundle "$W/nu" Gnu org.example.gnu 1.0
 n WAYLAND_DISPLAY=wayland-1 -- --quasar "$W/qn" --dir "$W/n" -q
 [ ! -e "$W/busctl.log" ] && ok || bad "no notification without --notify"
 
+# ---- a graphical application (DD-12) ----------------------------------------------------------
+
+# A Mach-O header with one LC_LOAD_DYLIB of AppKit: Quasar lists the bundle
+# as graphical, and its entry runs without a terminal.
+G=$W/gui
+mkdir -p "$G/Paint.app/Contents/MacOS"
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>main</string><key>CFBundleIdentifier</key><string>org.example.paint</string></dict></plist>\n' > "$G/Paint.app/Contents/Info.plist"
+{
+    printf '\317\372\355\376\007\000\000\001\003\000\000\000\002\000\000\000\001\000\000\000\130\000\000\000\000\000\000\000\000\000\000\000'
+    printf '\014\000\000\000\130\000\000\000\030\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000'
+    printf '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit\000\000\000'
+} > "$G/Paint.app/Contents/MacOS/main"
+printf '#!/bin/sh\nexec "%s" --config "%s" "$@"\n' "$Q" "$W/qg.conf" > "$W/qg"
+chmod +x "$W/qg"
+printf 'applications = %s\n' "$G" > "$W/qg.conf"
+if "$W/qg" list --tsv | grep -q '	graphical$'; then ok; else bad "Quasar lists Paint as graphical"; "$W/qg" list --tsv; fi
+expect "graphical entry" 0 out "1 application in $W/g (1 added" -- --quasar "$W/qg" --dir "$W/g"
+cat > want-paint <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Paint
+Comment=macOS application, run by Quasar
+Exec="$W/qg" open "org.example.paint"
+TryExec=$W/qg
+Terminal=false
+Icon=application-x-executable
+StartupWMClass=quasar.org.example.paint
+Categories=Utility;X-Quasar;
+X-Quasar-Bundle=$G/Paint.app
+X-Quasar-Generated=true
+EOF
+same "Paint entry" "$W/g/quasar-org.example.paint.desktop" want-paint
+
 # ---- quasar failures and usage --------------------------------------------------------------
 
 expect "quasar missing" 3 err "cannot run $W/none (not found)" -- --quasar "$W/none" --dir "$W/t"
 printf '#!/bin/sh\necho broken >&2\nexit 5\n' > "$W/fails"; chmod +x "$W/fails"
 expect "quasar fails" 3 err "'$W/fails list --tsv' failed with status 5" -- --quasar "$W/fails" --dir "$W/t"
 printf '#!/bin/sh\necho "not a row"\n' > "$W/garbage"; chmod +x "$W/garbage"
-expect "quasar garbage" 3 err "not six tab-separated fields" -- --quasar "$W/garbage" --dir "$W/t"
+expect "quasar garbage" 3 err "not six or seven tab-separated fields" -- --quasar "$W/garbage" --dir "$W/t"
 printf '#!/bin/sh\nexit 0\n' > "$W/empty"; chmod +x "$W/empty"
 expect "no applications" 0 out "0 applications in $W/t" -- --quasar "$W/empty" --dir "$W/t"
 expect "help" 0 out "usage: quasar-app-entries" -- --help

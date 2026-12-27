@@ -71,9 +71,17 @@ every function it imports is checked by `quasar deps`, which loads the
 program into the guest address space. `list` does not do that, because one
 process can load only one program.
 
-`--tsv` prints one line per bundle with six tab-separated fields: name,
-identifier, version, status (or `shadowed`), bundle path, executable path.
-Missing values are empty fields. Bundles whose names contain a control
+`--tsv` prints one line per bundle with seven tab-separated fields: name,
+identifier, version, status (or `shadowed`), bundle path, executable path,
+and kind: `graphical` when the status is `x86_64` and the executable
+loads AppKit or Cocoa (an `LC_LOAD_DYLIB` or `LC_LOAD_WEAK_DYLIB` whose
+install name has `/AppKit.framework/` or `/Cocoa.framework/`), else
+`command-line`. The desktop starts graphical applications without a
+terminal (DESKTOP.md DD-12 in the QuasarOS repository). The kind is read
+from the load commands only; a damaged list of load commands gives
+`command-line`, and `quasar run` reports the damage. Missing values are
+empty fields. (Before A10 the format had six fields; readers accept
+both.) Bundles whose names contain a control
 character (a byte below 0x20, or 0x7f: tabs and newlines would break this
 format, and no launcher can show them) are skipped by every command, with
 a warning. `quasar-app-entries` (`desktop/README.md` in the QuasarOS
@@ -115,7 +123,9 @@ like options, and the exit status is the program's, as for `quasar run`.
 - `tests/unit/test_config.nc`: the `applications` key, accepted and
   rejected (relative, empty entry, leading or trailing `:`, duplicate).
 - `tests/apps/run.sh`: builds bundles around x86_64 Mach-O programs made
-  with clang and ld64.lld, checks `list` and `list --tsv` exactly, and
+  with clang and ld64.lld, checks `list` and `list --tsv` exactly (with
+  programs loading stub dylibs named AppKit and, weakly, Cocoa, listed
+  graphical, and one with a damaged load command, listed command-line), and
   checks that `open` runs the right program with its arguments and exit
   status. The negative cases cover every status above, shadowing by name
   and by identifier, search order, entries that are not bundles, a search

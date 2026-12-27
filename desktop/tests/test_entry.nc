@@ -59,7 +59,15 @@ int main(void) {
     that(!entry.runnable(&near), "status must be exactly x86_64");
     rejects("", "empty line");
     rejects("Hello\torg\t1\tx86_64\t/a", "five fields");
-    rejects("Hello\torg\t1\tx86_64\t/a\t/b\textra", "seven fields");
+    rejects("Hello\torg\t1\tx86_64\t/a\t/b\textra", "a seventh field that is not a kind");
+    rejects("Hello\torg\t1\tx86_64\t/a\t/b\tgraphical\tx", "eight fields");
+    rejects("Hello\torg\t1\tx86_64\t/a\t/b\t", "an empty kind");
+    that(!r.graphical, "six fields: command-line");
+    entry.Row cl = row("Tool\torg.example.tool\t1\tx86_64\t/a/Tool.app\t/a/t\tcommand-line");
+    that(!cl.graphical && entry.runnable(&cl), "command-line kind");
+    entry.Row gui = row("Checklist\torg.example.checklist\t1.0\tx86_64\t/a/Checklist.app\t/a/c\tgraphical");
+    that(gui.graphical, "graphical kind");
+    str_eq(gui.exe.as_str(), "/a/c", "the executable before the kind");
     rejects("\torg\t1\tx86_64\t/a\t/b", "no name");
     rejects("Hello\torg\t1\tx86_64\t\t/b", "no bundle path");
 
@@ -120,6 +128,10 @@ int main(void) {
            "[Desktop Entry]\nType=Application\nVersion=1.5\nName=\\sLead\\\\ing\nComment=macOS command-line application, run by Quasar\nExec=\"quasar\" open \" Lead\\\\\\\\ing\"\nTryExec=quasar\nTerminal=true\nIcon=application-x-executable\nStartupWMClass=quasar.app-_Lead_ing\nCategories=Utility;X-Quasar;\nX-Quasar-Bundle=/a/ Lead\\\\ing.app\nX-Quasar-Generated=true\n",
            "escaping, no identifier, no version");
     that(entry.generated(text.as_str()), "a rendered entry is generated");
+    String<Heap> t3 = entry.render(&gui, "/usr/bin/quasar");
+    str_eq(t3.as_str(),
+           "[Desktop Entry]\nType=Application\nVersion=1.5\nName=Checklist\nComment=macOS application, run by Quasar\nExec=\"/usr/bin/quasar\" open \"org.example.checklist\"\nTryExec=/usr/bin/quasar\nTerminal=false\nIcon=application-x-executable\nStartupWMClass=quasar.org.example.checklist\nCategories=Utility;X-Quasar;\nX-Quasar-Bundle=/a/Checklist.app\nX-Quasar-Version=1.0\nX-Quasar-Generated=true\n",
+           "a graphical application's entry: no terminal");
 
     // generated
     that(entry.generated("X-Quasar-Generated=true"), "marker alone");

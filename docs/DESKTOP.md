@@ -100,7 +100,9 @@ They are done in order. Each one ends with tests and a verification record.
 
 **DD-4. What an entry runs.**
 - An entry runs `quasar open <identifier>` with `Terminal=true`, because
-  every program Quasar can run is a command-line program.
+  every program Quasar could run was a command-line program. Since AppKit
+  (Quasar's APPKIT.md A4–A8), graphical applications run without a
+  terminal: DD-12.
 - **Why the identifier:** it survives renaming the bundle.
 - **Why not the executable path:** going through `quasar open` keeps
   Quasar's checks and error messages.
@@ -684,6 +686,41 @@ They are done in order. Each one ends with tests and a verification record.
 - **Not planned:** a menu of categories (search replaces it), window
   previews in the dock (screencopy), workspaces, notifications or a
   clock in the dock (the panel keeps them).
+
+**DD-12. Graphical macOS applications (Quasar's APPKIT.md A10). Done.**
+- **Why:** DD-4 started every bundle in foot. A program that uses AppKit
+  opens its own windows on the desktop (GTK 4, Quasar's AD-3); a terminal
+  beside it would be empty and closing it would kill the program.
+- **How a bundle is known to be graphical — options:**
+  1. Info.plist keys (`NSPrincipalClass`, `NSMainNibFile`): optional, and
+     programs that build their interfaces in code often have neither.
+  2. The executable's load commands: a graphical macOS program loads
+     AppKit (or Cocoa, which re-exports it). Quasar reads them without
+     loading the program.
+  3. Ask Quasar to start the program and see whether a window appears:
+     slow and racy.
+- **Chosen: (2).** `quasar list --tsv` prints a seventh field, `graphical`
+  or `command-line` (APPLICATIONS.md in the Quasar tree); readers accept
+  the six-field format of older Quasar versions as command-line.
+- **What changes:**
+  - entries of graphical bundles say `Terminal=false` and "macOS
+    application, run by Quasar";
+  - the launcher, Files and Settings start them with `quasar run BUNDLE`
+    (or `quasar open`) without foot, and do not ask for foot;
+  - AppKit gives its windows DD-11's app ID (`quasar.` and the bundle
+    identifier, or `quasar.app-` and the program's file name), so the
+    dock matches them to the entry as it matches the terminals of
+    command-line applications. For a bundle without an identifier, the
+    entry's app ID uses the bundle's name and AppKit's the executable's
+    name; they agree when the two names are the same.
+- **Limits:** a graphical program's standard output and error go where
+  the starting program's go (the user's journal for the launcher and
+  dock), not to a terminal.
+- **Tests:** `tests/apps` in Quasar (programs loading stub dylibs named
+  AppKit and Cocoa); `desktop/tests` (`test_entry`, `test_launcher`, and
+  `run.sh` with a bundle whose header loads AppKit); the image test
+  starts Quasar's Checklist sample from the launcher and drives it
+  (IMAGE.md).
 
 ## 3. Code
 

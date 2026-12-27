@@ -22,7 +22,9 @@
 # "done REQUEST" on the guest's third serial port (a pipe), which the
 # guest waits for. Afterwards it compares pixels of the "desktop-*",
 # "notification-*", alert ("muted-*", "offline-*"), Settings, Files,
-# Launcher and Dock dumps with the colours in desktop/session/palette.
+# Launcher and Dock dumps with the colours in desktop/session/palette, and
+# checks that the "checklist-*" dumps show the AppKit window in the
+# session's appearance.
 set -u
 [ $# -eq 3 ] || { echo "usage: $0 IMAGE SDKDEB WORKDIR" >&2; exit 2; }
 IMAGE=$1 SDKDEB=$2 W=$3
@@ -81,6 +83,26 @@ cat > "$TD/Notes.app/Contents/Info.plist" <<'EOF'
 </dict>
 </plist>
 EOF
+# Checklist.app: the SDK's AppKit sample (samples/objc/checklist.m) built
+# with the packaged SDK, started from the launcher in the guest and driven
+# with keys and clicks through the compositor (docs/APPKIT.md A10).
+"$S/bin/quasar-cc" -O2 -fobjc-arc -Wall -Wextra -Werror -o "$TD/checklist" "$S/samples/objc/checklist.m" \
+    -framework AppKit -framework Foundation -lobjc >"$W/cc-checklist.log" 2>&1 \
+    || { echo "FAIL: building the AppKit test program"; cat "$W/cc-checklist.log"; exit 1; }
+mkdir -p "$TD/Checklist.app/Contents/MacOS"
+mv "$TD/checklist" "$TD/Checklist.app/Contents/MacOS/checklist"
+cat > "$TD/Checklist.app/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key>
+  <string>checklist</string>
+  <key>CFBundleIdentifier</key>
+  <string>org.quasaros.test.checklist</string>
+</dict>
+</plist>
+EOF
+printf 'quit\n' > "$TD/quit.script"
 cp "$HERE/guest-checks.sh" "$TD/"
 PASSWORD=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
 # The desktop test user's password; hexadecimal, so the host can type it.
@@ -342,6 +364,22 @@ for d in settings network sound applications; do win 2 $d-light light; done
 fwin 2 files-light light
 lwin 2 light
 dock 2 light
+# appkit N VARIANT: dump checklist-VARIANT of boot N shows Checklist's
+# window in the session's appearance: the window's background (left of
+# the table, at content point 5,150) dark or light, and the first row's
+# check box drawn (not the background).
+appkit() {
+    f=$W/shot-$1-checklist-$2.ppm
+    [ -s "$f" ] || { bad "boot $1: no screen dump checklist-$2"; return; }
+    p=$(pixel "$f" 465 408)
+    r=$(printf '%d' "0x$(echo "$p" | cut -c1-2)") g=$(printf '%d' "0x$(echo "$p" | cut -c3-4)") b=$(printf '%d' "0x$(echo "$p" | cut -c5-6)")
+    if [ "$2" = dark ]; then [ $r -lt 90 ] && [ $g -lt 90 ] && [ $b -lt 90 ]; else [ $r -gt 170 ] && [ $g -gt 170 ] && [ $b -gt 170 ]; fi \
+        && ok || bad "boot $1: Checklist's background $p at 465,408 is not $2"
+    q=$(pixel "$f" 491 325)
+    [ "$q" != "$p" ] && ok || bad "boot $1: no check box at 491,325 in checklist-$2"
+}
+appkit 1 dark
+appkit 2 light
 # The serial console showed the boot menu and the login prompt.
 grep -q "quasaros login:" "$W/serial-1.txt" && ok || bad "no login prompt on the serial console"
 

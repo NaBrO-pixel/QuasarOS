@@ -195,6 +195,19 @@ The results come back on the second serial port.
   removed (docs/OBJC_RUNTIME.md, milestone O7); as root, its defaults
   file and its file are under `~/.local/share/quasar/Library`, and in the
   session its file belongs to the user (FOUNDATION.md F8);
+- an AppKit bundle, `Checklist.app` (the SDK's `samples/objc/checklist.m`
+  built with the packaged SDK; APPKIT.md A10): `quasar list` shows it as
+  graphical and its entry has `Terminal=false` (DESKTOP.md DD-12);
+  QuasarOS Launcher starts it with `quasar run` and no terminal; the
+  dock lists its window under its entry, matched by the app ID
+  `quasar.org.quasaros.test.checklist` that AppKit gives it, running and
+  active; the host types
+  three items into it and clicks two check boxes and the Remove Done
+  button, answers the sheet with Return and quits it with Ctrl+Q
+  (Command-Q, APPKIT.md AO-1); started again offscreen, it finds in its
+  defaults (owned by the user) the one item left; the screen dump
+  `checklist-dark` (boot 1) or `checklist-light` (boot 2) shows the
+  window in the session's appearance;
 - desktop entries: root's user manager is started, the packaged
   `quasar-app-entries` units are active, the entry for the bundle appears
   after it is copied in (the directory is created at that point, so the

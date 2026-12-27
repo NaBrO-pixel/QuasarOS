@@ -4,9 +4,11 @@
 # Builds .app bundles around small x86_64 Mach-O programs made with clang
 # and ld64.lld (no Apple SDK, header or binary; see tests/run/run.sh), puts
 # them in two applications directories, and checks what `quasar list`
-# reports and what `quasar open` runs. Negative cases: bundles without an
+# reports and what `quasar open` runs, and which bundles are graphical
+# (their executable loads AppKit or Cocoa). Negative cases: bundles without an
 # Info.plist, with a binary Info.plist, with a missing, arm64, universal or
-# non-Mach-O executable, with an unsafe CFBundleExecutable; a bundle hidden
+# non-Mach-O executable, with an unsafe CFBundleExecutable, with a
+# damaged load command (not graphical); a bundle hidden
 # by an earlier one of the same name; entries that are not bundles; an
 # applications "directory" that is a file; unknown names.
 #
@@ -100,6 +102,19 @@ build "$CLANG" -target arm64-apple-macos11 -c sys.c -o sys-arm64.o
 build "$LD" -arch arm64 -platform_version macos 11.0 11.0 -dylib -install_name /usr/lib/libSystem.B.dylib sys-arm64.o -o libSystem-arm64.dylib
 build "$LD" -arch arm64 -platform_version macos 11.0 11.0 hello-arm64.o libSystem-arm64.dylib -o hello-arm64
 build "$LIPO" -create hello hello-arm64 -output hello-fat
+# Graphical programs: one loading AppKit, one loading Cocoa weakly (stub
+# dylibs with the frameworks' install names; nothing of theirs is called).
+echo 'void NSBeep(void) {}' > ui.c
+build $CC ui.c -o ui.o
+build $LINK -dylib -install_name /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit ui.o -o AppKit.dylib
+build $LINK -dylib -install_name /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa ui.o -o Cocoa.dylib
+build $CC hello.c -o window.o
+build $LINK window.o libSystem.dylib AppKit.dylib -o window
+build $LINK window.o libSystem.dylib -weak_library Cocoa.dylib -o weakcocoa
+# The same program with its first load command's size zeroed: the walk
+# stops there, so it is not graphical (quasar run reports the damage).
+cp window damaged
+printf '\000\000\000\000' | dd of=damaged bs=1 seek=36 conv=notrunc 2>/dev/null
 
 # ---- bundles ----------------------------------------------------------------------
 
@@ -145,6 +160,9 @@ cp tool "$S/Binary.app/Contents/MacOS/tool"
 mkdir -p "$S/Corrupt.app/Contents"
 printf 'bplist00\001\002' > "$S/Corrupt.app/Contents/Info.plist"
 app "$S/Dup.app" tool tool org.example.tool         # same identifier as Tool.app, sorts first
+app "$S/Window.app" window Window org.example.window
+app "$S/Weak.app" weakcocoa Weak org.example.weak
+app "$S/Damaged.app" damaged Damaged org.example.damaged
 app "$S/.Hidden.app" tool tool org.example.hidden   # hidden: ignored
 echo "not a bundle" > "$S/README.txt"
 echo "a file" > "$S/File.app"                       # not a directory: ignored
@@ -157,13 +175,15 @@ conf "$U:$S"
 
 q --config "$W/q.conf" list --tsv >out 2>err
 st=$?
-# row NAME ID VERSION STATUS BUNDLE EXECUTABLE: one line of `list --tsv`.
-row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$@"; }
+# row NAME ID VERSION STATUS BUNDLE EXECUTABLE [KIND]: one line of `list
+# --tsv`; KIND is command-line unless given.
+row() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "${7:-command-line}"; }
 {
     row Hello org.example.hello 1.2 x86_64 "$U/Hello.app" "$U/Hello.app/Contents/MacOS/Hello"
     row Arm org.example.arm "" "arm64 (not supported)" "$S/Arm.app" "$S/Arm.app/Contents/MacOS/Arm"
     row Binary org.example.binary 2.0 x86_64 "$S/Binary.app" "$S/Binary.app/Contents/MacOS/tool"
     row Corrupt "" "" "Info.plist is not a property list" "$S/Corrupt.app" ""
+    row Damaged org.example.damaged "" x86_64 "$S/Damaged.app" "$S/Damaged.app/Contents/MacOS/Damaged"
     row Dup org.example.tool "" x86_64 "$S/Dup.app" "$S/Dup.app/Contents/MacOS/tool"
     row Escape org.example.escape "" "Info.plist has no usable CFBundleExecutable" "$S/Escape.app" ""
     row Fat org.example.fat "" "universal binary (not supported yet)" "$S/Fat.app" "$S/Fat.app/Contents/MacOS/Fat"
@@ -173,6 +193,8 @@ row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$@"; }
     row Plain "" "" x86_64 "$S/Plain.app" "$S/Plain.app/Contents/MacOS/Plain"
     row Script org.example.script "" "not a Mach-O executable" "$S/Script.app" "$S/Script.app/Contents/MacOS/run"
     row Tool org.example.tool 0.1 shadowed "$S/Tool.app" "$S/Tool.app/Contents/MacOS/tool"
+    row Weak org.example.weak "" x86_64 "$S/Weak.app" "$S/Weak.app/Contents/MacOS/Weak" graphical
+    row Window org.example.window "" x86_64 "$S/Window.app" "$S/Window.app/Contents/MacOS/Window" graphical
 } > want
 if [ $st -eq 0 ] && cmp -s want out && [ ! -s err ]; then ok; else
     bad "list --tsv (status $st)"; diff want out | head -20; head -3 err

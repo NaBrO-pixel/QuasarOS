@@ -292,8 +292,9 @@ i32 cmd_list(const config.Config& c, usize first) {
     if (tsv) {
         for (usize i = 0; i < apps.len(); i++) {
             const registry.App& a = apps.at(i);
-            io.println("{}\t{}\t{}\t{}\t{}\t{}", a->name.as_str(), a->id.as_str(), a->version.as_str(),
-                       a->shadowed ? "shadowed" : a->status, a->path.as_str(), a->exe.as_str());
+            io.println("{}\t{}\t{}\t{}\t{}\t{}\t{}", a->name.as_str(), a->id.as_str(), a->version.as_str(),
+                       a->shadowed ? "shadowed" : a->status, a->path.as_str(), a->exe.as_str(),
+                       a->graphical ? "graphical" : "command-line");
         }
         return 0;
     }

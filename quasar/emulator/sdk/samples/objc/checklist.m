@@ -216,6 +216,7 @@ static NSString *const ItemsKey = @"Items";
     [self.window setFrameAutosaveName:@"Checklist"];
     printf("Checklist: %lu items kept from the last time, content %.0f x %.0f\n", (unsigned long)self.items.count,
            content.frame.size.width, content.frame.size.height);
+    for (NSDictionary *item in self.items) printf("  [%s] %s\n", [item[@"done"] boolValue] ? "x" : " ", [item[@"title"] UTF8String]);
     [self.table reloadData];
     [self changed];
     [self.window makeKeyAndOrderFront:nil];

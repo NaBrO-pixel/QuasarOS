@@ -18,32 +18,36 @@ public struct Row {
     public String<Heap> status;
     public String<Heap> bundle;
     public String<Heap> exe;
+    public bool graphical;          // the seventh field is "graphical" (DD-12)
 }
 
 String<Heap> owned(str s) { return String::<Heap>.from(s, Heap.new()); }
 
 public Row empty_row() {
     return Row{.name = owned(""), .id = owned(""), .version = owned(""), .status = owned(""),
-               .bundle = owned(""), .exe = owned("")};
+               .bundle = owned(""), .exe = owned(""), .graphical = false};
 }
 
-// Parses line into out: false unless it has exactly six tab-separated
-// fields with a name and a bundle path.
+// Parses line into out: false unless it has six tab-separated fields (as
+// Quasar printed them before DD-12) or seven, the seventh "graphical" or
+// "command-line", with a name and a bundle path.
 public bool parse_row(str line, Row& out) {
-    usize[7] starts = {};
+    usize[8] starts = {};
     usize fields = 1;
     for (usize i = 0; i < line.len; i++) {
         if (line[i] == '\t') {
-            if (fields == 6) return false;
+            if (fields == 7) return false;
             starts[fields] = i + 1;
             fields++;
         }
     }
-    if (fields != 6) return false;
-    starts[6] = line.len + 1;
-    str[6] f = {"", "", "", "", "", ""};
-    for (usize k = 0; k < 6; k++) f[k] = line.sub(starts[k], starts[k + 1] - 1);
+    if (fields != 6 && fields != 7) return false;
+    starts[fields] = line.len + 1;
+    str[7] f = {"", "", "", "", "", "", "command-line"};
+    for (usize k = 0; k < fields; k++) f[k] = line.sub(starts[k], starts[k + 1] - 1);
     if (f[0].len == 0 || f[4].len == 0) return false;
+    if (f[6] != "graphical" && f[6] != "command-line") return false;
+    out->graphical = f[6] == "graphical";
     out->name = owned(f[0]);
     out->id = owned(f[1]);
     out->version = owned(f[2]);
@@ -100,7 +104,8 @@ public String<Heap> app_id(str identifier, str name) {
     return s;
 }
 
-// How QuasarOS's own programs run a macOS application: in foot, titled
+// How QuasarOS's own programs run a macOS command-line application (a
+// graphical one runs on its own, DD-12): in foot, titled
 // with its name, under its app ID, kept open when it ends. The arguments
 // for quasar follow.
 public void terminal(str identifier, str name, Vec<String<Heap>, Heap>& out) {
@@ -141,13 +146,14 @@ public void push_exec_arg(String<Heap>& out, str a) {
 public String<Heap> render(const Row& r, str quasar) {
     String<Heap> s = owned("[Desktop Entry]\nType=Application\nVersion=1.5\nName=");
     push_value(&mut s, r->name.as_str());
-    s.push_str("\nComment=macOS command-line application, run by Quasar\nExec=");
+    s.push_str(r->graphical ? "\nComment=macOS application, run by Quasar\nExec=" : "\nComment=macOS command-line application, run by Quasar\nExec=");
     push_exec_arg(&mut s, quasar);
     s.push_str(" open ");
     push_exec_arg(&mut s, r->id.len() > 0 ? r->id.as_str() : r->name.as_str());
     s.push_str("\nTryExec=");
     push_value(&mut s, quasar);
-    s.push_str("\nTerminal=true\nIcon=application-x-executable\nStartupWMClass=");
+    s.push_str(r->graphical ? "\nTerminal=false" : "\nTerminal=true");
+    s.push_str("\nIcon=application-x-executable\nStartupWMClass=");
     String<Heap> a = app_id(r->id.as_str(), r->name.as_str());
     push_value(&mut s, a.as_str());
     s.push_str("\nCategories=Utility;X-Quasar;\nX-Quasar-Bundle=");

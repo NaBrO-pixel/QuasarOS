@@ -523,6 +523,81 @@ rm -f "$H/$NOTES_LIB/Preferences/org.quasaros.test.notes.plist"
 check "the Objective-C bundle's entry goes" wait_for 60 test ! -e "$H/.local/share/applications/quasar-org.quasaros.test.notes.desktop"
 nt makoctl dismiss --all >/dev/null 2>&1
 
+# ---- An AppKit application (docs/APPKIT.md A10) -------------------------------------------
+# Checklist.app (the SDK's samples/objc/checklist.m) loads AppKit, so
+# Quasar lists it as graphical, and its entry and the launcher start it
+# without a terminal (DESKTOP.md DD-12). labwc centres its window (360x324
+# with the in-window menu bar, a 34-pixel title bar and 1-pixel borders)
+# between the panel and the dock's exclusive zone, so the point (x, y) of
+# its 300-point content view (y up from the bottom) is at screen
+# (460 + x, 558 - y). Keys and clicks come from the host.
+CL_PREFS="$H/$NOTES_LIB/Preferences/org.quasaros.test.checklist.plist"
+CL_RUN="^quasar run /usr/local/lib/quasar/Applications/Checklist.app\$"
+rm -f "$CL_PREFS"
+cp "$T/quit.script" /tmp/qs-quit.script
+chmod 644 /tmp/qs-quit.script
+cp -R "$T/Checklist.app" /usr/local/lib/quasar/Applications/
+check "quasar lists the AppKit bundle as graphical" wait_for 30 sh -c "quasar list --tsv | grep -q '^Checklist	org.quasaros.test.checklist	.*	graphical\$'"
+check "the AppKit bundle gets an entry without a terminal" wait_for 60 grep -qx "Terminal=false" "$H/.local/share/applications/quasar-org.quasaros.test.checklist.desktop"
+host sleep 3
+nt makoctl dismiss --all >/dev/null 2>&1
+host key meta_l-spc
+check "launcher opens for the AppKit bundle" wait_for 30 pgrep -u "$TU" -x quasaros-launch
+host sleep 3
+host type checklist
+host sleep 2
+host key ret
+check "launcher starts the AppKit application without a terminal" wait_for 60 pgrep -u "$TU" -f "$CL_RUN"
+check "no terminal is started for it" sh -c "! pgrep -u $TU -f 'foot --title Checklist'"
+# The dock lists its window under the entry, matched by the app ID that
+# AppKit gives it (DD-12), running and active.
+CL_ITEM="	quasar-org.quasaros.test.checklist.desktop	quasar.org.quasaros.test.checklist	running,active	"
+for i in $(seq 60); do
+    us quasaros-dock --items > /tmp/qd-items 2>&1
+    grep -q "$CL_ITEM" /tmp/qd-items && break
+    sleep 1
+done
+if grep -q "$CL_ITEM" /tmp/qd-items; then ok "the dock shows its window under its entry, by its app ID, active"; else
+    bad "the dock shows its window under its entry, by its app ID, active" "$(tr '\t\n' ' |' < /tmp/qd-items)"
+fi
+host sleep 3
+# Three items typed into the field (the first responder), each added with
+# Return; the check boxes of bread (content 31,207) and milk (31,233)
+# clicked.
+host type milk
+host key ret
+host type bread
+host key ret
+host type eggs
+host key ret
+host sleep 2
+host click 491 351 left
+host sleep 1
+host click 491 325 left
+host sleep 2
+host screendump checklist-$V
+# Remove Done (content 80,30) asks in a sheet; Return answers Remove.
+host click 540 528 left
+host sleep 3
+host key ret
+host sleep 2
+# Command-Q is Ctrl+Q (APPKIT.md AO-1).
+host key ctrl-q
+check "Ctrl+Q (Command-Q) quits it" wait_for 30 sh -c "! pgrep -u $TU -f '$CL_RUN'"
+# Started again offscreen with a script that quits at once, it finds in its
+# defaults what was typed and clicked: eggs, the two checked items removed.
+runuser -u "$TU" -- env HOME="$H" PATH=/usr/bin:/bin QUASAR_APPKIT_SCRIPT=/tmp/qs-quit.script quasar open org.quasaros.test.checklist > /tmp/qs-cl 2>&1
+if grep -qx 'Checklist: 1 items kept from the last time, content 360 x 300' /tmp/qs-cl && grep -qx '  \[ \] eggs' /tmp/qs-cl; then
+    ok "the typed items were kept, the checked ones removed through the sheet"
+else
+    bad "the typed items were kept, the checked ones removed through the sheet" "$(head -5 /tmp/qs-cl)"
+fi
+check "its defaults belong to the user" test "$(stat -c %U "$CL_PREFS" 2>/dev/null)" = "$TU"
+rm -r /usr/local/lib/quasar/Applications/Checklist.app
+rm -f "$CL_PREFS" /tmp/qs-quit.script
+check "the AppKit bundle's entry goes" wait_for 60 test ! -e "$H/.local/share/applications/quasar-org.quasaros.test.checklist.desktop"
+nt makoctl dismiss --all >/dev/null 2>&1
+
 # About: the system's own description of itself.
 us quasaros-settings --print about > /tmp/qs-about 2>&1
 check "About names the system" grep -qx "system: $(. /etc/os-release && echo "$PRETTY_NAME")" /tmp/qs-about

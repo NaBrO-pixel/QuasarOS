@@ -109,6 +109,19 @@ int main(void) {
     that(rows.len() == 3, "three rows");
     model.join(&mut apps, &rows);
     that(apps.len() == 7, "two bundles without entries added");
+    that(!apps.at(4)->graphical, "six fields: not graphical");
+    {
+        // The kind (DD-12): joined into an entry's application and into a
+        // bundle without one.
+        Vec<model.App, Heap> g = Vec::<model.App, Heap>.with(Heap.new());
+        g.push(model.app("quasar-org.example.checklist.desktop", "Checklist", "", "", "/A/Checklist.app"));
+        Vec<entry.Row, Heap> gr = Vec::<entry.Row, Heap>.with(Heap.new());
+        usize gb = model.parse_rows("Checklist\torg.example.checklist\t1.0\tx86_64\t/A/Checklist.app\t/z\tgraphical\nTool\t\t\tx86_64\t/A/Tool.app\t/t\tcommand-line\nPaint\t\t\tx86_64\t/A/Paint.app\t/p\tgraphical\n", &mut gr);
+        model.join(&mut g, &gr);
+        that(gb == 0 && g.len() == 3, "three applications");
+        that(g.at(0)->graphical, "an entry's application is graphical");
+        that(!g.at(1)->graphical && g.at(2)->graphical, "bundles without entries keep their kind");
+    }
     str_eq(apps.at(4)->status.as_str(), "x86_64", "entry gets the status");
     str_eq(apps.at(4)->identifier.as_str(), "org.example.hello", "entry gets the identifier");
     that(model.macos(apps.at(4)) && model.runnable(apps.at(4)), "runnable macOS application");

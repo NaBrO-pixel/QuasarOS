@@ -1,4 +1,5 @@
 Checklist: 1 items kept from the last time, content 400 x 320
+  [ ] eggs
   1 items, 0 done
 added "tea"
   2 items, 0 done

@@ -862,8 +862,12 @@ APPKIT.md A5; `cocoa/gtkwin.nc` and `cocoa/pasteboard.nc`.
   `QUASAR_APPKIT_BACKEND=offscreen`; another value of
   `QUASAR_APPKIT_BACKEND` warns and uses GTK. Without GTK, or without a
   display, the program stops with status 5 and an error naming
-  `QUASAR_APPKIT_BACKEND=offscreen`. The application ID is the bundle
-  identifier, else the program's name.
+  `QUASAR_APPKIT_BACKEND=offscreen`. The application ID (Wayland's
+  app_id) is the one QuasarOS gives a macOS application's windows
+  (DESKTOP.md DD-11, DD-12): `quasar.` and the bundle identifier, else
+  `quasar.app-` and the program's file name, with bytes outside
+  `[A-Za-z0-9._-]` replaced by `_`, so the dock matches the windows to
+  the application's entry.
 - **The event loop** (AD-5): GLib's main context is polled by the main
   run loop with its own descriptors, in every mode, so timers, sources,
   dispatch's main queue and GTK's events share one wait. GTK's callbacks

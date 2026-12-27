@@ -135,7 +135,7 @@ hasnt "quasar fails: no bundles of its own" "$W/out" "quasar:"
 rm "$W/quasar-fails"
 cp "$W/list" "$W/list.good"
 printf 'not a row\n' >> "$W/list"
-expect "bad line" 0 err "printed lines that are not six tab-separated fields" -- --list
+expect "bad line" 0 err "printed lines that are not six or seven tab-separated fields" -- --list
 has "bad line: the other rows count" "$W/out" "quasar:$W/apps/Tool.app${TAB}Tool"
 cp "$W/list.good" "$W/list"
 BIN=$W/nobin expect "no quasar" 0 out "editor.desktop" -- --list

@@ -30,12 +30,13 @@ public struct App {
     public u32 uses;                 // times started from the launcher
     public String<Heap> icon;        // the entry's icon (g_icon_to_string), or ""
     public String<Heap> wm_class;    // the entry's StartupWMClass, or ""
+    public bool graphical;           // a macOS application that loads AppKit (DD-12)
 }
 
 public App app(str id, str name, str generic, str keywords, str bundle) {
     return App{.id = owned(id), .name = owned(name), .generic = owned(generic), .keywords = owned(keywords),
                .bundle = owned(bundle), .identifier = owned(""), .status = owned(""), .uses = 0,
-               .icon = owned(""), .wm_class = owned("")};
+               .icon = owned(""), .wm_class = owned(""), .graphical = false};
 }
 
 // Whether a is a macOS application.
@@ -120,6 +121,7 @@ public void join(Vec<App, Heap>& apps, const Vec<entry.Row, Heap>& rows) {
             if (a->bundle.len() > 0 && a->bundle.as_str() == row->bundle.as_str()) {
                 a->identifier = owned(row->id.as_str());
                 a->status = owned(row->status.as_str());
+                a->graphical = row->graphical;
                 found = true;
             }
         }
@@ -129,6 +131,7 @@ public void join(Vec<App, Heap>& apps, const Vec<entry.Row, Heap>& rows) {
         App b = app(id.as_str(), row->name.as_str(), "", "", row->bundle.as_str());
         b.identifier = owned(row->id.as_str());
         b.status = owned(row->status.as_str());
+        b.graphical = row->graphical;
         apps->push(b);
     }
 }

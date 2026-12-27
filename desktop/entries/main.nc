@@ -167,7 +167,7 @@ i32 run() {
         pos = end + 1;
         if (line.len == 0) continue;
         entry.Row r = entry.empty_row();
-        if (!entry.parse_row(line, &mut r)) return fail(QUASAR, "'quasar list --tsv' printed a line that is not six tab-separated fields");
+        if (!entry.parse_row(line, &mut r)) return fail(QUASAR, "'quasar list --tsv' printed a line that is not six or seven tab-separated fields (the last a kind)");
         if (!entry.runnable(&r)) continue;
         String<Heap> id = entry.file_id(&r);
         bool dup = false;

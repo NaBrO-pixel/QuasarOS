@@ -9,7 +9,9 @@
 // bytes of the executable. "x86_64" in the status only means the executable
 // is a 64-bit x86 Mach-O program, the one kind `quasar run` loads; whether
 // Quasar provides everything it imports is `quasar deps`' job, which loads
-// the program and so is not done here.
+// the program and so is not done here. A runnable executable is
+// "graphical" when it loads AppKit (or Cocoa, which re-exports it): the
+// desktop starts those without a terminal (DESKTOP.md DD-12).
 @mode(controlled) module emulator.loader.registry;
 import alloc.string.{String};
 import alloc.vec.{Vec};
@@ -33,6 +35,7 @@ public struct App {
     public String<Heap> exe;      // the executable's path, or empty
     public str<'static> status;   // "x86_64", or what is wrong
     public bool runnable;         // status is "x86_64"
+    public bool graphical;        // runnable, and loads AppKit or Cocoa
     public bool shadowed;         // an earlier bundle has the same name or identifier
 }
 
@@ -60,6 +63,49 @@ str<'static> exe_status(str path) {
     if (cpu != 0x01000007) return "not x86_64 (not supported)";
     if (bytes.u32_at(b, 12, false) != 2) return "not a Mach-O executable (MH_EXECUTE)";
     return "x86_64";
+}
+
+// Whether name, a dylib's install name, is AppKit's or Cocoa's
+// ("/System/Library/Frameworks/AppKit.framework/...").
+bool ui_framework(slice<const u8> b, usize at, usize end) {
+    str[2] want = {"/AppKit.framework/", "/Cocoa.framework/"};
+    for (usize w = 0; w < 2; w++) {
+        str t = want[w];
+        for (usize i = at; i + t.len <= end; i++) {
+            if (b[i] == 0) break;
+            bool same = true;
+            for (usize j = 0; j < t.len; j++) {
+                if (b[i + j] != t[j]) { same = false; break; }
+            }
+            if (same) return true;
+        }
+    }
+    return false;
+}
+
+// Whether the x86_64 executable at path loads AppKit or Cocoa
+// (LC_LOAD_DYLIB or LC_LOAD_WEAK_DYLIB). Load commands that run past the
+// file or their own size end the walk (false, not an error: `quasar run`
+// reports damaged files).
+bool loads_appkit(str path) {
+    mapfile.MappedFile m = mapfile.MappedFile.empty();
+    if (mapfile.map(path, &mut m) is err(e)) return false;
+    slice<const u8> b = m.bytes();
+    if (b.len < 32) return false;
+    usize ncmds = usize(bytes.u32_at(b, 16, false));
+    usize at = 32;
+    for (usize c = 0; c < ncmds; c++) {
+        if (at + 8 > b.len) return false;
+        u32 cmd = bytes.u32_at(b, at, false);
+        usize size = usize(bytes.u32_at(b, at + 4, false));
+        if (size < 8 || at + size > b.len) return false;
+        if ((cmd == format.LC_LOAD_DYLIB || cmd == format.LC_LOAD_WEAK_DYLIB) && size >= 24) {
+            usize name = usize(bytes.u32_at(b, at + 8, false));
+            if (name >= 24 && name < size && ui_framework(b, at + name, at + size)) return true;
+        }
+        at += size;
+    }
+    return false;
 }
 
 // An optional key of dictionary d.root: its string value, trimmed, or
@@ -97,6 +143,7 @@ void describe(App& app) {
     app->exe = owned(exe.as_str());
     app->status = exe_status(exe.as_str());
     app->runnable = text.equals(app->status, "x86_64");
+    app->graphical = app->runnable && loads_appkit(exe.as_str());
 }
 
 // Whether s has a byte below 0x20 or 0x7f (tabs and newlines would break
@@ -143,7 +190,7 @@ result<void, error.Error> scan_dir(str dir, Vec<App, Heap>& out) {
         App app = App{
             .name = owned(n.sub(0, n.len - 4)), .path = path,
             .id = owned(""), .version = owned(""), .exe = owned(""),
-            .status = "", .runnable = false, .shadowed = false,
+            .status = "", .runnable = false, .graphical = false, .shadowed = false,
         };
         describe(&mut app);
         for (usize j = 0; j < out->len(); j++) {
