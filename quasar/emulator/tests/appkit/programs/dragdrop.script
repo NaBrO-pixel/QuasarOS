@@ -1,7 +1,8 @@
 # The AD-10 script for dragdrop.m. Points are in window A's content
 # (window B's content starts 400 points to the right of A's).
 #
-# 1. Into "copy" (an update there, then the drop): Copy.
+# 1. Into "copy" (an update there, then the drop on its unregistered
+#    subview): Copy (of Copy and Move).
 down 50 50
 drag 60 50
 drag 200 50
@@ -36,7 +37,12 @@ drag 60 50
 drag 200 50
 key escape
 up 200 50
-# 5. A drop outside every window.
+# 5. A drop on window C, in front of B's "move": no destination.
+down 50 50
+drag 60 50
+drag 420 10
+up 420 10
+# 6. A drop outside every window.
 down 50 50
 drag 60 50
 drag 1400 800

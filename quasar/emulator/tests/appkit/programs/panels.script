@@ -3,9 +3,10 @@
 # answer the panel that waits (relative paths are in the panel's
 # directory, the program's temporary directory).
 #
-# Save 1: "notes" gets the first allowed extension.
+# Save 1: "sub/notes" gets the first allowed extension; the panel's
+# directory becomes sub.
 click 50 50
-choose notes
+choose sub/notes
 # Save 2 keeps an allowed extension; save 3 is cancelled.
 click 50 50
 choose letter.text

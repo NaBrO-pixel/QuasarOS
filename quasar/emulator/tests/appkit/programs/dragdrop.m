@@ -3,12 +3,18 @@
  *
  * Window A (content 300x200 at screen 100,100): the source (0..100 x
  * 0..100) begins a session at its first drag with two strings; "copy"
- * (150..250 x 0..100) takes strings and asks for Copy; "urls" (150..250
+ * (150..250 x 0..100) takes strings and asks for Copy or Move (Copy
+ * comes first), and has an unregistered subview at 50..90 x 50..90 (a
+ * drop there goes to "copy"); "urls" (150..250
  * x 100..200) takes only file URLs; "refuses" (0..100 x 100..200)
  * takes strings and answers None. Window B (content 300x200 at screen
- * 500,100): "move" (0..100 x 0..100) asks for Move, "fails" (100..200 x
+ * 500,100): "move" (0..100 x 0..100) asks for Move and implements only
+ * draggingEntered: and performDragOperation: (the defaults: the entered
+ * operation stays, prepare says YES), "fails" (100..200 x
  * 0..100) asks for Copy and fails in performDragOperation:, "plain"
- * (200..300 x 0..100) implements no destination method. The source
+ * (200..300 x 0..100) implements no destination method. Window C (content
+ * 40x30 at screen 500,100, in front of B) takes nothing: a drop on it,
+ * over B's "move", finds no destination. The source
  * allows Copy and Move within the application; after a Move it clears
  * its text. */
 #include <AppKit/AppKit.h>
@@ -105,6 +111,20 @@ static void raises(const char *what, void (^b)(void)) {
 - (void)draggingEnded:(id<NSDraggingInfo>)info { printf("%s: ended\n", S(self.name)); }
 @end
 
+/* A destination with only the two methods it needs. */
+@interface Bare : NSView
+@end
+@implementation Bare
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info {
+    printf("move: entered at (%g %g) in window %s\n", info.draggingLocation.x, info.draggingLocation.y, S(info.draggingDestinationWindow.title));
+    return NSDragOperationMove | NSDragOperationLink;
+}
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info {
+    printf("move: perform: \"%s\"\n", S([info.draggingPasteboard stringForType:NSPasteboardTypeString]));
+    return YES;
+}
+@end
+
 static Target *target(NSWindow *w, NSString *name, NSRect r, NSDragOperation answer, BOOL performs, NSArray *types) {
     Target *t = [[Target alloc] initWithFrame:r];
     t.name = name;
@@ -121,7 +141,7 @@ static NSWindow *window(NSRect r, NSString *title) {
 }
 
 @interface App : NSObject <NSApplicationDelegate>
-@property (strong) NSWindow *a, *b;
+@property (strong) NSWindow *a, *b, *c;
 @property (strong) Source *source;
 @end
 @implementation App
@@ -131,15 +151,20 @@ static NSWindow *window(NSRect r, NSString *title) {
     self.source = [[Source alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
     self.source.text = @"hello";
     [self.a.contentView addSubview:self.source];
-    Target *copy = target(self.a, @"copy", NSMakeRect(150, 0, 100, 100), NSDragOperationCopy, YES, @[ NSPasteboardTypeString ]);
+    Target *copy = target(self.a, @"copy", NSMakeRect(150, 0, 100, 100), NSDragOperationCopy | NSDragOperationMove, YES, @[ NSPasteboardTypeString ]);
+    [copy addSubview:[[NSView alloc] initWithFrame:NSMakeRect(50, 50, 40, 40)]];
     target(self.a, @"urls", NSMakeRect(150, 100, 100, 100), NSDragOperationCopy, YES, @[ NSPasteboardTypeFileURL ]);
     target(self.a, @"refuses", NSMakeRect(0, 100, 100, 100), NSDragOperationNone, YES, @[ NSPasteboardTypeString ]);
-    target(self.b, @"move", NSMakeRect(0, 0, 100, 100), NSDragOperationMove | NSDragOperationLink, YES, @[ NSPasteboardTypeString ]);
+    Bare *move = [[Bare alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    [move registerForDraggedTypes:@[ NSPasteboardTypeString ]];
+    [self.b.contentView addSubview:move];
     target(self.b, @"fails", NSMakeRect(100, 0, 100, 100), NSDragOperationCopy, NO, @[ NSPasteboardTypeString ]);
     NSView *plain = [[NSView alloc] initWithFrame:NSMakeRect(200, 0, 100, 100)];
     [plain registerForDraggedTypes:@[ NSPasteboardTypeString ]];
     [self.b.contentView addSubview:plain];
     [self.b orderFront:nil];
+    self.c = window(NSMakeRect(500, 100, 40, 30), @"C");
+    [self.c orderFront:nil];
     [self.a makeKeyAndOrderFront:nil];
 
     [copy registerForDraggedTypes:@[ NSPasteboardTypeString, @"org.quasaros.test" ]];

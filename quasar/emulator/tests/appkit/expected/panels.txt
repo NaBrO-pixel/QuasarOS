@@ -26,7 +26,7 @@ openFile: 1
   the handler got it: 1
 openURL: of a scheme nothing handles: 0
 save panel: prompt "Save", message "", name "", directory the home 1, can create directories 1, hidden files 0, URL nil 1
-save 1: 1, URL /notes.txt, name "notes.txt", directory (the directory)
+save 1: 1, URL /sub/notes.txt, name "notes.txt", directory /sub
 save 2: 1, URL /letter.text (a name with an allowed extension keeps it)
 save 3 (cancelled): 0, URL nil 1
 open panel: prompt "Open", files 1, directories 0, multiple 0, can create directories 0, URLs 0

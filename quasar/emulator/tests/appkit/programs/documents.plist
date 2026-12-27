@@ -14,6 +14,18 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>Viewer</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>nview</string>
+			</array>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>NSDocumentClass</key>
+			<string>NoSuchDocumentClass</string>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>Note</string>
 			<key>CFBundleTypeExtensions</key>
 			<array>
@@ -24,18 +36,6 @@
 			<string>Editor</string>
 			<key>NSDocumentClass</key>
 			<string>NoteDocument</string>
-		</dict>
-		<dict>
-			<key>CFBundleTypeName</key>
-			<string>Viewer</string>
-			<key>CFBundleTypeExtensions</key>
-			<array>
-				<string>nview</string>
-			</array>
-			<key>CFBundleTypeRole</key>
-			<string>Viewer</string>
-			<key>NSDocumentClass</key>
-			<string>NoSuchDocumentClass</string>
 		</dict>
 	</array>
 </dict>

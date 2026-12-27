@@ -1,7 +1,8 @@
 /* AppKit A8c: a document-based application (docs/FRAMEWORKS.md §7i).
  * tests/appkit/run.sh builds it into Notes.app, whose Info.plist names
- * the document types (Note: .note and .txt, NoteDocument; Viewer: .nview,
- * a class that does not exist), and runs it with HOME set to a fresh
+ * the document types (first Viewer: .nview, a class that does not
+ * exist, in the Viewer role; then Note: .note and .txt, NoteDocument, an
+ * Editor), and runs it with HOME set to a fresh
  * directory (the file panels start there). The script creates, edits,
  * saves, closes (answering the "save changes" sheet each way), reopens,
  * reverts and saves as; the "checks" probe tests the API directly,

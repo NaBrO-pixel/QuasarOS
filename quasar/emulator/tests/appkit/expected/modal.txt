@@ -47,6 +47,7 @@ third loop: -1001
 sheets: attached the first 1, sheets 1, its parent the window 1, isSheet 1, the second waiting (isSheet 0)
   the sheet's frame (160 212 200 128) (centred at the top of the content (100 100 320 240)); key the sheet 1, main the window 1
   a click on the window under its sheet: probe downs 0 (dropped)
+  a key equivalent for the window under its sheet: taken 1 (keys pass)
   beginSheet: of a sheet already shown: NSInvalidArgumentException
   sheet clicked: ending with 5
   delegate: windowDidEndSheet

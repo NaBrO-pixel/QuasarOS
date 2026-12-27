@@ -43,6 +43,7 @@ static const char *K(NSButton *b) {
 @property (strong) NSColor *color;
 @property int downs, ups;
 @end
+static int KEYS;   // key equivalents taken by any probe
 @implementation Probe
 - (void)drawRect:(NSRect)r {
     [self.color setFill];
@@ -54,6 +55,11 @@ static const char *K(NSButton *b) {
 }
 - (void)mouseUp:(NSEvent *)e { self.ups++; }
 - (BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
+- (BOOL)performKeyEquivalent:(NSEvent *)e {
+    if (![e.charactersIgnoringModifiers isEqualToString:@"k"]) return NO;
+    KEYS++;
+    return YES;
+}
 @end
 static Probe *probe(NSRect f, NSColor *c, void (^clicked)(void)) {
     Probe *p = [[Probe alloc] initWithFrame:f];
@@ -291,6 +297,10 @@ static void classes(void) {
            NSApp.keyWindow == s1, NSApp.mainWindow == self.window);
     [NSApp sendEvent:[self downAt:NSMakePoint(250, 15) in:self.window type:NSEventTypeLeftMouseDown]];
     printf("  a click on the window under its sheet: probe downs %d (dropped)\n", self.target.downs);
+    NSEvent *k = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:0
+                              windowNumber:self.window.windowNumber context:nil characters:@"k" charactersIgnoringModifiers:@"k" isARepeat:NO keyCode:40];
+    [NSApp sendEvent:k];
+    printf("  a key equivalent for the window under its sheet: taken %d (keys pass)\n", KEYS);
     raises("  beginSheet: of a sheet already shown", ^{ [me.window beginSheet:s1 completionHandler:nil]; });
 }
 - (void)afterSheets {

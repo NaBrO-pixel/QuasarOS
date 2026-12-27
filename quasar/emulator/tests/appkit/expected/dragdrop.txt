@@ -54,13 +54,9 @@ source: mouse down
 source: will begin at (160 150)
 source: began, sequence 5, location (160 150), pasteboard "hello", item frame (10 10 40 20), item "hello"
 source: moved to (550 150)
-move: entered at (50 50) in window B, sequence 5, mask 17, items 2, source is a Source 1
+move: entered at (50 50) in window B
 source: moved to (550 150)
-move: updated at (50 50)
-move: prepare
-move: perform: "hello" (2 strings); YES
-move: conclude
-move: ended
+move: perform: "hello"
 source: ended at (550 150), Move
 source: mouse down
 source: will begin at (160 150)
@@ -73,7 +69,13 @@ source: ended at (300 150), None
 source: mouse down
 source: will begin at (160 150)
 source: began, sequence 7, location (160 150), pasteboard "", item frame (10 10 40 20), item ""
+source: moved to (520 110)
+source: moved to (520 110)
+source: ended at (520 110), None
+source: mouse down
+source: will begin at (160 150)
+source: began, sequence 8, location (160 150), pasteboard "", item frame (10 10 40 20), item ""
 source: moved to (1500 900)
 source: moved to (1500 900)
 source: ended at (1500 900), None
-source text at the end "", mask asked 17 times
+source text at the end "", mask asked 15 times

@@ -33,7 +33,7 @@ report: 2 documents, current nil, edited 0; files first.note " one one", second.
   second.txt: text " one", edited 0, file second.txt, type Note, window "second.txt" edited 0, current 0
 checks:
 shared: NSDocumentController, the same 1, a new one is not shared 1
-class names NoteDocument,NoSuchDocumentClass; default type Note
+class names NoSuchDocumentClass,NoteDocument; default type Note
 class for Note NoteDocument, Viewer nil, Nothing nil
 extensions of Note note,txt, of Nothing 0
 type for X.NOTE Note, a.nview Viewer, a.png nil (error NSCocoaErrorDomain 256)

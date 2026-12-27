@@ -16,8 +16,11 @@ sliders, steppers, segmented controls, menus, key equivalents, menu
 validation, context menus, pop-up buttons and the in-window menu bar);
 **A7 done** (2026-12-27: scroll views, tables and outlines, Auto Layout
 with Quasar's solver, stack, split and tab views, view and window
-controllers, TextKit 1 and `NSTextView`); A8 (panels, sheets and
-documents) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+controllers, TextKit 1 and `NSTextView`); **A8 done** (2026-12-27:
+panels, alerts, modal sessions and sheets, file panels, `NSWorkspace`,
+frame autosave, documents, drag and drop within an application); A9
+(interface files) waits for owner decision AO-3 (§5); A10 (validation)
+next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -889,4 +892,91 @@ A4 tests commit after it).**
 - Counts: AppKit 225 (+66: 50 in A7a–c, 8 in textstore, 8 in textview),
   1728 symbols in all.
 - Docs: FRAMEWORKS.md §7f, §7g, §7h (new); SDK.md; the matrix;
+  COMPATIBILITY_REPORT.md; ARCHITECTURE.md.
+
+**A8, panels, sheets and documents (2026-12-27).**
+- `cocoa/modal.nc` and `cocoa/alert.nc` (A8a): `NSPanel`, modal loops
+  and sessions (`runModalForWindow:`, `stopModal`,
+  `stopModalWithCode:`, `abortModal`, `beginModalSession:`,
+  `runModalSession:`, `endModalSession:`), the filter that drops input
+  for windows behind a modal window or a sheet (with a beep; panels that
+  `worksWhenModal` excepted; key downs pass to a window with a sheet, so
+  its key equivalents work), sheets (`beginSheet:completionHandler:`,
+  one at a time with the others queued, `endSheet:returnCode:`, the
+  delegate messages and notifications) and `NSAlert` (laid out and drawn
+  by Quasar, Return, Escape and Command-D, the suppression check box,
+  `runModal`, as a sheet, `alertWithError:`). On the desktop a sheet's
+  and a modal window's `GtkWindow` is modal and transient for its parent.
+- `cocoa/filepanel.nc`, `cocoa/workspace.nc` and frame autosave in
+  `cocoa/window.nc` (A8b): `NSSavePanel` and `NSOpenPanel` over GTK's
+  `GtkFileDialog` (GTK 4.10 or later, looked up when first used) or, with
+  the offscreen backend, the AD-10 script's new `choose PATH...` and
+  `cancel`, checked as the dialog would; `NSWorkspace`'s `openURL:`,
+  `openFile:` and `URLForApplicationToOpenURL:` over GIO and the
+  desktop's MIME associations; `setFrameAutosaveName:` and the frame
+  strings, kept in the user defaults, and `NSWindowController`'s
+  `windowFrameAutosaveName`.
+- `cocoa/document.nc` (A8c): `NSDocumentController` (types from the main
+  bundle's `CFBundleDocumentTypes`, an untitled document at launch for a
+  document-based application, new and open) and `NSDocument` (reading
+  and writing, the change count fed by the undo manager, save, save as,
+  save to, revert, closing an edited document with the "save changes"
+  sheet); window controllers keep their window's title and edited state;
+  the responder chain reaches the window controller, its document and the
+  shared document controller.
+- `cocoa/drag.nc` (A8d): dragging sessions between the views of an
+  application (any window offscreen, the drag's own window on the
+  desktop), `NSDraggingItem`, `NSDraggingSession`, the source and
+  destination protocols and NSView's registration;
+  `NSPasteboard writeObjects:` keeps every object it wrote.
+- Added on the way: `blocks.native_block` (the frameworks' own completion
+  handlers), window close hooks for documents, the drag hook ahead of the
+  modal filter in `sendEvent:`.
+- Quasar's choices: the defaults key `NSWindow Frame NAME`; one file
+  panel waits at a time; a document shows its file name with the
+  extension; Viewer types are not the default type.
+- Not done: see FRAMEWORKS.md §7i (critical alerts and sheets of sheets,
+  `allowedContentTypes`, the panels' delegates and accessory views,
+  NSWorkspace's other services, autosaving and versions, the recent
+  documents list, reviewing unsaved documents at termination, drags
+  between applications and between an application's windows on the
+  desktop: GTK's drag and drop is planned, the dragging image).
+- Tests: `tests/appkit` gains `modal.m` (snapshots in both appearances),
+  `panels.m` (frame autosave, NSWorkspace with a test handler installed
+  in a private `XDG_DATA_HOME` and `mimeapps.list`, panels answered by
+  the script) and its negative runs, `documents.m` built into Notes.app
+  with document types and run with a private `HOME` (create, edit, undo,
+  save through the panel, close answered Cancel, Don't Save and Save,
+  reopen and find the content, revert, save as, save to, errors shown,
+  the API checked directly; and a run without document types), and
+  `dragdrop.m` (accepted, refused, failing, method-less, cancelled,
+  covered and outside drops, a Move between windows); `pasteboard.m`
+  checks several objects of a type. `tests/window` answers a sheet and a
+  modal alert with keys, and GTK's file dialogs by typing a path and a
+  name, under headless labwc. A drag on the desktop is not tested there
+  (`wlrctl` cannot hold a button down); the session code is the same, the
+  search for a destination is limited to the drag's window.
+- Full `make test` on the A8 tree: test_frameworks 589, cli 94, objc 246,
+  foundation 447, appkit 279, window 101, run 60, application 37,
+  framework 31, sdk 327, install 25, and the other unit suites; none
+  failed. VALIDATION.md's stability runs (67 programs, now with modal,
+  panels and dragdrop) and robustness runs (23520 mutated inputs)
+  passed.
+- Mutants: 29 in the A8 code (document 7, drag 6, filepanel 5, modal 4,
+  window 3, alert 2, pasteboard 2), each run against `test_frameworks`
+  and the A8 programs. 22 caught at first. Each of the 7 that survived was
+  answered by a test and then caught: a key equivalent for a window under
+  its sheet (modal.m sends one: it passes), the panel's directory after
+  a choice in another directory (panels.m saves into `sub`), a Viewer
+  type listed first taken as the default type (documents.plist lists it
+  first), the order of operations when a destination allows several
+  (dragdrop.m's "copy" answers Copy or Move: Copy), a drop on a
+  destination's unregistered subview, a destination without
+  `prepareForDragOperation:` (YES by default), and a window in front of
+  a destination (dragdrop.m's window C). 29 of 29 caught.
+- Counts: AppKit 245 (+20: NSPanel, NSAlert, NSSavePanel, NSOpenPanel,
+  NSWorkspace, NSDocument, NSDocumentController, NSDraggingItem,
+  NSDraggingSession and their metaclasses, the sheet notifications),
+  1748 symbols in all.
+- Docs: FRAMEWORKS.md §7i (new); SDK.md; the matrix;
   COMPATIBILITY_REPORT.md; ARCHITECTURE.md.
