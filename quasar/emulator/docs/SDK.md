@@ -41,9 +41,9 @@ build/out/sdk/
 │   └── System/Library/Frameworks/<F>.framework/<F>.tbd and Versions/<V>/<F>.tbd
 ├── novac/quasar/         NovaC binding modules (module root: novac/)
 │   └── corefoundation.nc foundation.nc coregraphics.nc imageio.nc coretext.nc appkit.nc libsystem.nc
-├── samples/c/            hello.c wordfreq.c draw.c
+├── samples/c/            hello.c wordfreq.c draw.c poster.c
 ├── samples/novac/        hello.nc shapes.nc
-├── samples/objc/         zoo.m shelter.m library.m glossary.m tasks.m journal.m workshop.m toolbox.m
+├── samples/objc/         zoo.m shelter.m library.m glossary.m tasks.m journal.m workshop.m toolbox.m checklist.m (and checklist.script)
 └── share/doc/            SDK.md, FRAMEWORKS.md
 ```
 
@@ -214,6 +214,7 @@ only when built with `-fobjc-arc-exceptions`, as on macOS.
 | `samples/c/hello.c` | CFString creation, formatting with `%@`, mutation, `NSLog` |
 | `samples/c/wordfreq.c` | splitting a string, counting in a CFDictionary of CFNumbers, sorting a CFArray with a C comparator |
 | `samples/c/draw.c` | a gray CoreGraphics bitmap context: rectangles, an ellipse, an inset hole, printed as text |
+| `samples/c/poster.c` | A1–A3: a heading measured and drawn with `CTLine`, a paragraph wrapped by `CTFramesetter`, in an RGBA bitmap context; encoded as PNG with `CGImageDestination`, sent through a pipe by a `CFRunLoopTimer` and read by a `CFFileDescriptor` callback in the run loop, decoded with `CGImageSource` and compared; a cut-off PNG gives no image (`quasar-cc poster.c -framework CoreText -framework ImageIO -framework CoreGraphics -framework CoreFoundation`; needs Pango) |
 | `samples/novac/hello.nc` | CoreFoundation from NovaC: `CFSTR`, splitting, sorting with an `extern "C"` comparator, joining, CFNumber descriptions |
 | `samples/novac/shapes.nc` | CoreGraphics from NovaC: a rotated CTM, transforms, a bitmap context, rectangle intersection |
 | `samples/objc/shelter.m` | Objective-C with NSObject and ARC: strong and weak properties, a weak variable cleared when its object goes, `@autoreleasepool`, `dealloc`, `isKindOfClass:`, a block with a `__block` variable (`quasar-cc -fobjc-arc shelter.m -lobjc`) |
@@ -223,6 +224,7 @@ only when built with `-fobjc-arc-exceptions`, as on macOS.
 | `samples/objc/journal.m` | F2–F4: `NSCalendar` and `NSDateComponents`, `NSDateFormatter` and `NSISO8601DateFormatter`, a directory made with `NSURL` and `NSFileManager`, the entries stored as JSON, as a binary property list and as an `NSKeyedArchiver` archive of `NSSecureCoding` objects, an `NSError` for a missing file (`quasar-cc -fobjc-arc journal.m -framework Foundation -lobjc`) |
 | `samples/objc/workshop.m` | F5–F6: key-value coding with collection operators, `NSPredicate`, an `NSOperationQueue` with dependencies, a dispatch group, key-value observing, `NSNotificationCenter`, a repeating `NSTimer` in the run loop, `NSUndoManager` with `prepareWithInvocationTarget:` (`quasar-cc -fobjc-arc workshop.m -framework Foundation -lobjc`) |
 | `samples/objc/toolbox.m` | F7: `NSRegularExpression` with groups and a template, `NSNumberFormatter` (currency, spell-out), `NSByteCountFormatter`, `NSMutableAttributedString` with attributes from matches, `NSTask` running the host's `/usr/bin/sort` through two `NSPipe`s (`quasar-cc -fobjc-arc toolbox.m -framework Foundation -lobjc`) |
+| `samples/objc/checklist.m` | A4–A8: an AppKit application built in code (no nib): `NSApplicationMain` with a delegate, a main menu with key equivalents and validation, a window with a text field, buttons and a view-based `NSTableView` of check boxes in an `NSScrollView`, an `NSAlert` sheet, `NSSavePanel`, the items in `NSUserDefaults` and the window's frame autosaved. On the desktop it opens a window; `checklist.script` drives it offscreen (`QUASAR_APPKIT_SCRIPT`) (`quasar-cc -fobjc-arc checklist.m -framework AppKit -framework Foundation -lobjc`) |
 | `samples/objc/zoo.m` | Objective-C: a root class of its own, inheritance, a protocol, a category, a method added with `class_addMethod` and sent with `objc_msgSend` (`quasar-cc zoo.m -lobjc`) |
 
 ## 6. What the SDK found in Quasar
@@ -274,6 +276,10 @@ loader, and they are now fixed:
       object and a double; `NSRange` returned by value; search paths;
       `kCFBooleanTrue`.
     - `quasar deps` on a sample shows its frameworks.
+    - `checklist.m` runs offscreen from its script with a fresh `HOME`;
+      the list it saved through the panel is checked, and a second start
+      finds the items and the larger window kept in the defaults.
+      `poster.c` is skipped without Pango.
   - **Negative cases:**
     - an API outside the subset is undeclared, so compilation fails;
     - an unsupported encoding constant is undeclared;

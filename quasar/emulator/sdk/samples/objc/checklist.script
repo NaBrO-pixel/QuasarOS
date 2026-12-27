@@ -1,0 +1,29 @@
+# The offscreen script for checklist.m (docs/FRAMEWORKS.md §7c). Points are
+# in the window's content (360x300, y from the bottom); the rows of the
+# table are 26 points apart from y 233, their check boxes at x 31.
+# Three items, typed into the field (first responder) and added with Return.
+type milk
+key return
+type bread
+key return
+type eggs
+key return
+# Check bread and eggs, uncheck eggs, check milk: 2 done.
+click 31 207
+click 31 181
+click 31 181
+click 31 233
+# Add with an empty field: nothing is added.
+click 300 270
+# Save the list as text through the save panel (answered by the script).
+key cmd+s
+choose checklist
+# Remove Done: the sheet answered Cancel (Escape), then Remove (Return).
+click 80 30
+key escape
+click 80 30
+key return
+snapshot checklist
+# A larger window, which the next start finds again.
+resize 400 320
+quit

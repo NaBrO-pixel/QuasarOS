@@ -1,0 +1,8 @@
+heading: 1 glyph runs, measured, centred in the band
+body: 1 line in a wide frame: yes; wraps in the poster's width: yes
+body: all of the text fits under the band
+ink: in the band yes, under it yes, in the margin no
+PNG written: yes, signature PNG
+through the pipe: all bytes, one write a chunk, read as they came
+decoded: 240 x 160, pixels identical
+a cut-off PNG: no image

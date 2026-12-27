@@ -242,6 +242,29 @@ for o in -O0 -O2; do
     builds "toolbox.m $o" "$CC" $o -fobjc-arc -Wall -Wextra -Werror -o "toolbox$o" "$S/objc/toolbox.m" -framework Foundation -lobjc
     expect "toolbox.m $o runs" 0 "$E/toolbox.txt" -- "$Q" run "./toolbox$o"
 done
+# A1–A8 (APPKIT.md A10). poster.c sets text, so it needs Pango (quasar
+# doctor's text line). checklist.m is driven by its script with a fresh
+# HOME: the list it saves through the panel, and a second start that
+# finds the items and the frame kept in the defaults.
+text=yes
+"$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
+printf 'type tea\nkey return\nquit\n' > again.script
+for o in -O0 -O2; do
+    builds "poster.c $o" "$CC" $o -Wall -Wextra -Werror -o "poster$o" "$S/c/poster.c" \
+        -framework CoreText -framework ImageIO -framework CoreGraphics -framework CoreFoundation
+    if [ $text = yes ]; then
+        expect "poster.c $o runs" 0 "$E/poster-c.txt" -- "$Q" run "./poster$o"
+    else
+        echo "SKIP: poster.c $o (Pango is not available: quasar doctor)"
+    fi
+    builds "checklist.m $o" "$CC" $o -fobjc-arc -Wall -Wextra -Werror -o "checklist$o" "$S/objc/checklist.m" \
+        -framework AppKit -framework Foundation -lobjc
+    rm -rf "home$o"
+    mkdir "home$o"
+    expect "checklist.m $o runs" 0 "$E/checklist.txt" -- env HOME="$W/home$o" QUASAR_APPKIT_SCRIPT="$S/objc/checklist.script" "$Q" run "./checklist$o"
+    if cmp -s "$E/checklist-saved.txt" "home$o/checklist.txt"; then ok; else bad "checklist.m $o: the saved list"; fi
+    expect "checklist.m $o again" 0 "$E/checklist-again.txt" -- env HOME="$W/home$o" QUASAR_APPKIT_SCRIPT=again.script "$Q" run "./checklist$o"
+done
 # `quasar deps` agrees with what the linker recorded.
 expect "deps of a sample" 0 "$E/deps-hello.txt" -- "$Q" deps ./hello-O2
 

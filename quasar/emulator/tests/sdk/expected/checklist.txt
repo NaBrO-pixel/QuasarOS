@@ -1,0 +1,24 @@
+Checklist: 0 items kept from the last time, content 360 x 300
+  0 items, 0 done
+added "milk"
+  1 items, 0 done
+added "bread"
+  2 items, 0 done
+added "eggs"
+  3 items, 0 done
+"bread" done
+  3 items, 1 done
+"eggs" done
+  3 items, 2 done
+"eggs" not done
+  3 items, 1 done
+"milk" done
+  3 items, 2 done
+nothing to add
+saved checklist.txt
+asking: Remove 2 done items?
+kept them
+asking: Remove 2 done items?
+removed
+  1 items, 0 done
+quitting with 1 items
