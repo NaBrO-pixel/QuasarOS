@@ -78,7 +78,7 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard controls fields; do
+for prog in text drawing views events pasteboard controls fields menus; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -103,7 +103,7 @@ for prog in text drawing views events pasteboard controls fields; do
             fi
             continue
         fi
-        if [ "$prog" = controls ] || [ "$prog" = fields ]; then
+        if [ "$prog" = controls ] || [ "$prog" = fields ] || [ "$prog" = menus ]; then
             # Driven by their scripts; the snapshots (light, then dark)
             # have no text, so they are compared exactly.
             rm -f "$prog-light.png" "$prog-dark.png"

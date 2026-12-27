@@ -542,6 +542,7 @@ public extern "C" u8 quasar_NSWindow_performKeyEquivalent(u64 w, u64 cmd, u64 e)
     return msg.send1_bool(cv, cmd, e) ? 1 : 0;
 }
 void mouse_down(u64 w, u64 e, str sel) {
+    if (view.bar_mouse(w, e)) return;
     geometry.Point p = location(e);
     u64 v = hit(w, p);
     bool was_key = window.key_window() == w;
@@ -611,6 +612,8 @@ public extern "C" void quasar_NSWindow_sendEvent(u64 w, u64 cmd, u64 e) {
     } else if (t == KEY_DOWN) {
         bool handled = false;
         if ((flags & COMMAND) != 0) handled = msg.send1_bool(w, fbase.sel("performKeyEquivalent:"), e);
+        // Then the main menu (AppKit asks the key window first).
+        if (!handled && (flags & (COMMAND | CONTROL)) != 0) handled = view.menu_key(e);
         if (!handled) {
             u64 x = msg.send1(base.load64(w + view.W_FIRST), fbase.sel("keyDown:"), e);
         }
@@ -639,6 +642,9 @@ public extern "C" void quasar_NSWindow_keyDown(u64 w, u64 cmd, u64 e) {
         return;
     }
     if ((flags & COMMAND) == 0 && msg.send1_bool(w, fbase.sel("performKeyEquivalent:"), e)) return;
+    // Keys without Command or Control (function keys, Escape) may be the
+    // main menu's key equivalents too.
+    if ((flags & (COMMAND | CONTROL)) == 0 && view.menu_key(e)) return;
     u64 x = msg.send1(w, fbase.sel("noResponderFor:"), msg.get(msg.KEY_DOWN));
 }
 

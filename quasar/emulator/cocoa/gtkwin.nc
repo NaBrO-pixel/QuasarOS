@@ -389,10 +389,10 @@ public extern "C" void quasar_gtk_actions(u64 info) {
 // The compositor's size for w's content: the frame follows, its top left
 // kept.
 void apply_size(u64 w, f64 cw, f64 ch) {
-    geometry.Size cs = view.content_size(w);
+    geometry.Size cs = view.area_size(w);
     if (cs.width == cw && cs.height == ch) return;
     geometry.Rect f = window.frame(w);
-    geometry.Rect nf = window.frame_for_content(geometry.Rect{f.origin, geometry.Size{cw, ch}}, base.load64(w + view.W_STYLE));
+    geometry.Rect nf = window.frame_for(w, geometry.Rect{f.origin, geometry.Size{cw, ch - view.bar_height(w)}});
     nf.origin.y = f.origin.y + f.size.height - nf.size.height;
     unsafe { FROM_HOST = true; }
     window.set_frame(w, nf, true);
@@ -447,8 +447,8 @@ void set_title(u64 w) {
     buf.release(&mut b);
 }
 void set_limits(u64 w) {
-    u64 st = base.load64(w + view.W_STYLE);
-    geometry.Rect m = window.content_for_frame(geometry.Rect{geometry.Point{0.0, 0.0}, window.quasar_NSWindow_minSize(w, 0)}, st);
+    geometry.Rect m = window.content_for(w, geometry.Rect{geometry.Point{0.0, 0.0}, window.quasar_NSWindow_minSize(w, 0)});
+    if (m.size.height >= 1.0) m.size.height = m.size.height + view.bar_height(w);
     i64 mw = m.size.width >= 1.0 ? i64(m.size.width) : -1;
     i64 mh = m.size.height >= 1.0 ? i64(m.size.height) : -1;
     u64 r = c2(33, area_of(w), bitcast::<u64>(mw) & 0xffffffff, bitcast::<u64>(mh) & 0xffffffff);
@@ -470,7 +470,7 @@ void make(u64 w) {
     base.store64(rec + 8, area);
     base.store64(w + view.W_HOST, rec);
     u64 r = c3(7, area, base.fn_addr(quasar_gtk_draw), w, 0);
-    geometry.Size cs = view.content_size(w);
+    geometry.Size cs = view.area_size(w);
     r = c2(5, gw, u64(cs.width < 1.0 ? 1.0 : cs.width), u64(cs.height < 1.0 ? 1.0 : cs.height));
     r = c1(31, gw, (st & window.RESIZABLE) != 0 ? 1 : 0);
     r = c1(32, gw, (st & window.TITLED) != 0 ? 1 : 0);
@@ -506,7 +506,7 @@ public extern "C" u64 quasar_gtk_host(u64 op, u64 w, u64 arg) {
         bool from_host = false;
         unsafe { from_host = FROM_HOST; }
         if (!from_host) {
-            geometry.Size cs = view.content_size(w);
+            geometry.Size cs = view.area_size(w);
             u64 r = c2(5, gw, u64(cs.width < 1.0 ? 1.0 : cs.width), u64(cs.height < 1.0 ? 1.0 : cs.height));
         }
     } else if (op == view.H_DRAWN) {
@@ -571,7 +571,7 @@ static u8[256] COMMIT = {};      // the input method's last commit (UTF-8)
 static usize NCOMMIT = 0;
 static i32 COMMAND_MODE = -1;    // 0: Ctrl is Command (default), 1: Super is Command
 
-bool super_is_command() {
+public bool super_is_command() {
     unsafe {
         if (COMMAND_MODE < 0) {
             COMMAND_MODE = 0;
@@ -598,7 +598,7 @@ public u64 flags_of(u64 st) {
     return f;
 }
 
-geometry.Point to_window(u64 w, f64 x, f64 y) { return geometry.Point{x, view.content_size(w).height - y}; }
+geometry.Point to_window(u64 w, f64 x, f64 y) { return geometry.Point{x, view.area_size(w).height - y}; }
 
 void post(u64 e) {
     unsafe { u64 r = base.call2(POST, e, 0); }
@@ -639,7 +639,7 @@ public extern "C" void quasar_gtk_motion(u64 ctrl, f64 x, f64 y, u64 w) {
 public extern "C" void quasar_gtk_leave(u64 ctrl, u64 w) {
     u64 t = pool_push();
     unsafe { LAST_WINDOW = 0; }
-    geometry.Size cs = view.content_size(w);
+    geometry.Size cs = view.area_size(w);
     mouse(w, event.MOVED, 0.0 - 1.0e6, 0.0 - 1.0e6, c0(46, ctrl) & 0xffffffff, 0, 0);
     pool_pop(t);
 }

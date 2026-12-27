@@ -862,32 +862,36 @@ public extern "C" void quasar_NSButton_keyDown(u64 v, u64 cmd, u64 e) {
 public extern "C" u8 quasar_NSButton_performKeyEquivalent(u64 v, u64 cmd, u64 e) {
     u64 c = cell_of(v);
     if (c != 0 && is_button_cell(c) && enabled(v) && !view.hidden(v)) {
-        u64 k = base.load64(c + L_KEY);
-        if (k != 0 && string.quasar_CFStringGetLength(k) > 0) {
-            u64 s = event.quasar_NSEvent_charactersIgnoringModifiers(e, 0);
-            u64 mods = event.COMMAND | event.SHIFT | event.CONTROL | event.OPTION;
-            u64 flags = base.load64(e + event.E_FLAGS) & mods;
-            u64 want = base.load64(c + L_KEY_MASK) & mods;
-            // A capital letter as key equivalent implies Shift.
-            bool shifted_key = false;
-            u16 k0 = string.quasar_CFStringGetCharacterAtIndex(k, 0);
-            if (k0 >= 65 && k0 <= 90) shifted_key = true;
-            if (shifted_key) flags = flags & ~event.SHIFT;
-            if (s != 0 && flags == want && object.equal(s, k)) {
-                perform_click(v);
-                return 1;
-            }
-            // Letters typed with Shift come as capitals; compare unshifted too.
-            if (s != 0 && flags == want && string.quasar_CFStringGetLength(s) == 1 && string.quasar_CFStringGetLength(k) == 1) {
-                u16 a = string.quasar_CFStringGetCharacterAtIndex(s, 0);
-                if (a >= 65 && a <= 90 && a + 32 == k0) {
-                    perform_click(v);
-                    return 1;
-                }
-            }
+        if (key_matches(base.load64(c + L_KEY), base.load64(c + L_KEY_MASK), e)) {
+            perform_click(v);
+            return 1;
         }
     }
     return event.quasar_NSView_performKeyEquivalent(v, cmd, e);
+}
+// Whether key event e is the key equivalent k with modifier mask: the
+// characters ignoring modifiers are k, and the event's Shift, Control,
+// Option and Command are exactly the mask's (a capital letter as k
+// implies Shift; a letter typed with Shift may come as a capital).
+public bool key_matches(u64 k, u64 mask, u64 e) {
+    if (k == 0 || string.quasar_CFStringGetLength(k) == 0) return false;
+    u64 s = event.quasar_NSEvent_charactersIgnoringModifiers(e, 0);
+    if (s == 0) return false;
+    u64 mods = event.COMMAND | event.SHIFT | event.CONTROL | event.OPTION;
+    u64 flags = base.load64(e + event.E_FLAGS) & mods;
+    u64 want = mask & mods;
+    u16 k0 = string.quasar_CFStringGetCharacterAtIndex(k, 0);
+    bool one = string.quasar_CFStringGetLength(k) == 1;
+    if (one && k0 >= 65 && k0 <= 90) want = want | event.SHIFT;
+    if (flags != want) return false;
+    if (object.equal(s, k)) return true;
+    if (one && string.quasar_CFStringGetLength(s) == 1) {
+        u16 a = string.quasar_CFStringGetCharacterAtIndex(s, 0);
+        // The same letter in the other case (Shift decided above).
+        if (a >= 65 && a <= 90 && a + 32 == k0) return true;
+        if (a >= 97 && a <= 122 && a - 32 == k0) return true;
+    }
+    return false;
 }
 // +buttonWithTitle:target:action: and the others (macOS 10.12): sized to fit.
 u64 make_button(u64 c, u64 title, u64 img, u64 target, u64 action, u64 type) {

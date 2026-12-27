@@ -559,7 +559,17 @@ u64 swap(u64 a, u64 off, u64 v) {
     return v;
 }
 public extern "C" u64 quasar_NSApplication_mainMenu(u64 a, u64 cmd) { return base.load64(a + A_MENU); }
-public extern "C" void quasar_NSApplication_setMainMenu(u64 a, u64 cmd, u64 m) { u64 x = swap(a, A_MENU, m); }
+// A new main menu: windows gain (or lose) the menu bar (AD-8 (a)).
+public extern "C" void quasar_NSApplication_setMainMenu(u64 a, u64 cmd, u64 m) {
+    u64 old = base.load64(a + A_MENU);
+    u64 x = swap(a, A_MENU, m);
+    if ((old == 0) != (m == 0)) window.decor_changed();
+    for (u64 i = 0; i < window.window_count(); i++) {
+        u64 w = window.window_at(i);
+        geometry.Size z = view.area_size(w);
+        view.dirty(w, geometry.Rect{geometry.Point{0.0, 0.0}, z});
+    }
+}
 public extern "C" u64 quasar_NSApplication_icon(u64 a, u64 cmd) { return base.load64(a + A_ICON); }
 public extern "C" void quasar_NSApplication_setIcon(u64 a, u64 cmd, u64 i) { u64 x = swap(a, A_ICON, i); }
 public extern "C" u8 quasar_NSApplication_isHidden(u64 a, u64 cmd) { return u8(base.load64(a + A_HIDDEN)); }
@@ -1012,7 +1022,7 @@ void do_resize(u64 w, Words& wd) {
     geometry.Point s = point_arg(wd, 1);
     if (s.x < 0.0 || s.y < 0.0) script_error("negative size");
     geometry.Rect f = window.frame(w);
-    geometry.Rect target = window.frame_for_content(geometry.Rect{f.origin, geometry.Size{s.x, s.y}}, base.load64(w + view.W_STYLE));
+    geometry.Rect target = window.frame_for(w, geometry.Rect{f.origin, geometry.Size{s.x, s.y}});
     geometry.Size z = target.size;
     geometry.Size mn = geometry.Size{getf(w, view.W_MIN), getf(w, view.W_MIN + 8)};
     geometry.Size mx = window.quasar_NSWindow_maxSize(w, 0);

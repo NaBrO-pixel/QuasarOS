@@ -1,0 +1,37 @@
+/* Quasar SDK: NSMenuItem (docs/FRAMEWORKS.md §7e). Written for Quasar
+ * from Apple's public documentation; not an Apple header. */
+#ifndef QUASAR_NSMENUITEM_H
+#define QUASAR_NSMENUITEM_H
+
+#include <AppKit/NSEvent.h>
+#include <AppKit/NSCell.h>
+#include <AppKit/NSUserInterfaceValidation.h>
+
+@class NSMenu, NSImage;
+
+@interface NSMenuItem : NSObject <NSValidatedUserInterfaceItem>
++ (NSMenuItem *)separatorItem;
+- (instancetype)initWithTitle:(NSString *)string action:(SEL)selector keyEquivalent:(NSString *)charCode;
+@property (readonly, getter=isSeparatorItem) BOOL separatorItem;
+@property (copy) NSString *title;
+@property SEL action;
+@property (weak) id target;
+@property NSInteger tag;
+@property (copy) NSString *keyEquivalent;
+@property NSEventModifierFlags keyEquivalentModifierMask;
+@property NSControlStateValue state;
+@property (strong) NSImage *image;
+@property (strong) NSMenu *submenu;
+@property (readonly) BOOL hasSubmenu;
+@property (readonly, weak) NSMenu *menu;
+@property (readonly, weak) NSMenuItem *parentItem;
+@property (getter=isEnabled) BOOL enabled;
+@property (getter=isHidden) BOOL hidden;
+@property (strong) id representedObject;
+@end
+
+@interface NSObject (NSMenuValidation)
+- (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
+@end
+
+#endif

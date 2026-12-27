@@ -11,7 +11,7 @@
 #include <AppKit/NSResponder.h>
 #include <AppKit/NSGraphics.h>
 
-@class NSWindow, NSAppearance, NSBitmapImageRep, NSScrollView, NSTrackingArea, NSCursor;
+@class NSMenu, NSWindow, NSAppearance, NSBitmapImageRep, NSScrollView, NSTrackingArea, NSCursor;
 
 typedef NS_OPTIONS(NSUInteger, NSAutoresizingMaskOptions) {
     NSViewNotSizable = 0,
@@ -132,6 +132,11 @@ typedef NS_OPTIONS(unsigned long long, NSAlignmentOptions) {
 - (void)discardCursorRects;
 - (void)resetCursorRects;
 - (BOOL)performKeyEquivalent:(NSEvent *)event;
+
+/* The context menu: menuForEvent: returns menu; a right mouse down
+ * shows it (docs/FRAMEWORKS.md §7e). */
+@property (strong) NSMenu *menu;
+- (NSMenu *)menuForEvent:(NSEvent *)event;
 
 /* The key view loop: set links, else by position (docs/FRAMEWORKS.md §7e). */
 @property (assign) NSView *nextKeyView;

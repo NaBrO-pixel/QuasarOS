@@ -46,6 +46,7 @@ import emulator.cocoa.pasteboard;
 import emulator.cocoa.event;
 import emulator.cocoa.control;
 import emulator.cocoa.fields;
+import emulator.cocoa.menu;
 
 void test_tables() {
     frameworks.init();
@@ -53,7 +54,7 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 273, "Foundation: 273 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 153, "AppKit: 153 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 159, "AppKit: 159 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     u32 unresolved = 0;
     u32 misnamed = 0;
@@ -90,7 +91,9 @@ void test_tables() {
     check.that(frameworks.is_data("_NSZeroRect"), "data: NSZeroRect (Foundation)");
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSView").is_some(), "AppKit exports NSView's class");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSAffineTransform").is_some(), "Foundation exports NSAffineTransform's class");
-    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSMenu").is_none(), "unimplemented: NSMenu (A6)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSMenu").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSPopUpButton").is_some(), "AppKit exports NSMenu and NSPopUpButton (A6)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTableView").is_none(), "unimplemented: NSTableView (A7)");
     // A5: the pasteboard and the full-screen notifications.
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSPasteboard").is_some() &&
                frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSPasteboard").is_some(), "AppKit exports NSPasteboard");
@@ -2083,6 +2086,31 @@ void test_fields() {
     object.release(s);
 }
 
+// A key equivalent's label (APPKIT.md AD-9) is s.
+bool label_is(str key, u64 mask, str want) {
+    u64 k = string.from_str(key);
+    u64 l = menu.key_label(k, mask);
+    u64 w = string.from_str(want);
+    bool r = l != 0 && object.equal(l, w);
+    if (l != 0) object.release(l);
+    object.release(w);
+    object.release(k);
+    return r;
+}
+void test_menus() {
+    bool sup = gtkwin.super_is_command();
+    check.that(label_is("n", event.COMMAND, sup ? "Super+N" : "Ctrl+N"), "key labels: Command is Ctrl (Super in super mode)");
+    check.that(label_is("D", event.COMMAND, sup ? "Super+Shift+D" : "Ctrl+Shift+D"), "key labels: a capital implies Shift");
+    check.that(label_is("z", event.COMMAND | event.SHIFT | event.OPTION, sup ? "Super+Alt+Shift+Z" : "Ctrl+Alt+Shift+Z"),
+               "key labels: modifier order Ctrl, Alt, Shift");
+    check.that(label_is("\r", 0, "Return") && label_is("\u{F701}", event.CONTROL, "Ctrl+Down") && label_is("\u{F70F}", 0, "F12") &&
+                   label_is("\u{F704}", 0, "F1") && label_is(" ", event.OPTION, "Alt+Space"),
+               "key labels: named keys");
+    u64 nokey = string.from_str("");
+    check.that(menu.key_label(nokey, event.COMMAND) == 0 && menu.key_label(0, 0) == 0, "key labels: none without a key");
+    object.release(nokey);
+}
+
 void test_desktop_input() {
     check.that(gtkwin.mac_code(30) == 0x00 && gtkwin.mac_code(31) == 0x01 && gtkwin.mac_code(44) == 0x06,
                "key codes: A S Z are kVK_ANSI_A S Z (0 1 6)");
@@ -2145,5 +2173,6 @@ i32 main() {
     test_desktop_input();
     test_controls();
     test_fields();
+    test_menus();
     return check.finish("test_frameworks");
 }

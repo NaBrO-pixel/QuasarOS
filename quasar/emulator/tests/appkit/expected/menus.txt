@@ -1,0 +1,62 @@
+item: "", key "", mask 0x100000, enabled 1, state 0, tag 0, separator 0, menu nil 1
+separator: 1, enabled 0
+state 5 -> 1
+menu: "File", 6 items, Go at 0, tag 2 "Blocked", item's menu 1, title "More" at 5, submenu's supermenu 1, parent "More"
+validation: go 1, blocked 0, separator 0, no action 0, nobody answers 0, submenu 1
+not autoenabling: blocked keeps 1
+an item in two menus: NSInternalInconsistencyException
+insertItem:atIndex: 99: NSRangeException
+itemAtIndex: -1: NSRangeException
+go: from "Go"
+Cmd-G 1
+Cmd-B 0; G alone 0; Cmd-Opt-G 0
+go: from "Deep"
+Cmd-Shift-D 1
+Cmd-D 0
+hidden: Cmd-Shift-D 0
+go: from "Go"
+removed: 5 items, its menu nil 1, Go at -1
+all removed: 0, submenu's supermenu nil 1
+pop-up: pulls down 0, items 0, selected -1, title ""
+3 items: selected 0 "Red", states 1 0
+Blue: 2, states 0 1, title "Blue"
+Red again moves it last: Green Blue Red, selected "Blue"
+tag 9 1 -> "Green", tag 4 0, selectedTag 9
+selected removed: 0 "Blue"
+pull-down: title "Blue"
+none: 0, selected item nil 1, tag -1
+window before the main menu: frame {{100, 100}, {300, 228}}
+main menu set, window ordered out: frame {{100, 100}, {300, 228}}, content {300, 200}
+ordered in: frame {{100, 76}, {300, 252}}, content {300, 200}
+delegate: File will open
+delegate: File did close
+action: newDocument: from "New"
+delegate: File will open
+delegate: File did close
+action: newDocument: from "New"
+canvas: key down "o" (no menu took it), passed on
+canvas: key down "b" (no menu took it), passed on
+canvas: copy: from a menu item
+canvas: key down "a" (no menu took it), passed on
+canvas: a function key, passed on
+action: reload: from "Reload" (F5, no modifier)
+canvas: a function key, passed on
+delegate: View will open
+delegate: More will open
+delegate: More did close
+delegate: View did close
+delegate: View will open
+delegate: View did close
+action: picked tag 2
+delegate: File will open
+delegate: File did close
+delegate: View will open
+delegate: View did close
+delegate: File will open
+delegate: File did close
+action: pop-up selected 1
+delegate: Context will open
+delegate: Context did close
+action: dark appearance
+delegate: Context will open
+delegate: Context did close

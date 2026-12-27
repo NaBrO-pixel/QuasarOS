@@ -136,6 +136,44 @@ public u64 host(u64 op, u64 w, u64 arg) {
 }
 
 public u64 window_backing(u64 w) { return w == 0 ? 0 : base.load64(w + W_BACKING); }
+// The menu bar (cocoa/menu.nc, APPKIT.md AD-8 (a)): its height above a
+// window's content (0: none), what is drawn over the window after its
+// views (the bar and open menus), and the mouse-down it takes.
+static u64 BAR_HEIGHT = 0;
+static u64 OVERLAY = 0;
+static u64 BAR_MOUSE = 0;
+static u64 MENU_KEY = 0;
+public void set_menu_hooks(u64 height, u64 overlay, u64 mouse, u64 key) {
+    unsafe {
+        BAR_HEIGHT = height;
+        OVERLAY = overlay;
+        BAR_MOUSE = mouse;
+        MENU_KEY = key;
+    }
+}
+// Whether the main menu took key event e as a key equivalent.
+public bool menu_key(u64 e) {
+    u64 f = 0;
+    unsafe { f = MENU_KEY; }
+    return f != 0 && base.call1(f, e) != 0;
+}
+public f64 bar_height(u64 w) {
+    u64 f = 0;
+    unsafe { f = BAR_HEIGHT; }
+    if (f == 0 || w == 0) return 0.0;
+    return f64(base.call1(f, w));
+}
+// Whether the menu bar took a mouse-down at p (window coordinates).
+public bool bar_mouse(u64 w, u64 e) {
+    u64 f = 0;
+    unsafe { f = BAR_MOUSE; }
+    return f != 0 && base.call2(f, w, e) != 0;
+}
+// The window's drawn area: the content and, above it, the menu bar.
+public geometry.Size area_size(u64 w) {
+    geometry.Size c = content_size(w);
+    return geometry.Size{c.width, c.height + bar_height(w)};
+}
 public geometry.Size content_size(u64 w) {
     u64 cv = base.load64(w + W_CONTENT);
     if (cv != 0) return get_rect(cv, V_FRAME).size;
@@ -712,7 +750,7 @@ void draw_tree(u64 v, u64 cg, geometry.Rect region, geometry.Rect clip, u32 dept
 public void redraw(u64 w, geometry.Rect region) {
     u64 cg = window_backing(w);
     if (cg == 0) return;
-    geometry.Size cs = content_size(w);
+    geometry.Size cs = area_size(w);
     geometry.Rect all = geometry.Rect{geometry.Point{0.0, 0.0}, cs};
     geometry.Rect r = fgeometry.intersection(region, all);
     if (fgeometry.empty(r)) return;
@@ -731,6 +769,25 @@ public void redraw(u64 w, geometry.Rect region) {
     nscolor.set_current_appearance(keep_appearance);
     bitmap.quasar_CGContextRestoreGState(cg);
     if (cv != 0) draw_tree(cv, cg, r, all, 0);
+    u64 ov = 0;
+    unsafe { ov = OVERLAY; }
+    if (ov != 0) {
+        // In window coordinates, with the content's appearance.
+        bitmap.quasar_CGContextSaveGState(cg);
+        bitmap.quasar_CGContextClipToRect(cg, r);
+        u64 keep = textkit.current();
+        if (keep != 0) fbase.retain(keep);
+        u64 gc = textkit.quasar_NSGraphicsContext_withCGContext(textkit.context_class(), 0, cg, 0);
+        textkit.set_drawing_to_screen(gc, true);
+        textkit.quasar_NSGraphicsContext_setCurrentContext(0, 0, gc);
+        u64 keep_appearance = nscolor.current_appearance();
+        if (cv != 0) nscolor.set_current_appearance(quasar_NSView_effectiveAppearance(cv, 0));
+        u64 y = base.call2(ov, w, cg);
+        nscolor.set_current_appearance(keep_appearance);
+        textkit.quasar_NSGraphicsContext_setCurrentContext(0, 0, keep);
+        if (keep != 0) fbase.release(keep);
+        bitmap.quasar_CGContextRestoreGState(cg);
+    }
     u64 x = host(H_DRAWN, w, 0);
 }
 // Redraws what is dirty in w, and clears its dirty region.

@@ -1,0 +1,49 @@
+# The AD-10 script for menus.m: window coordinates (content 300x200 from
+# the bottom left; the menu bar is above it, from y 200 to 224). The bar
+# shows File (x 6-24) and View (24-42); the application menu is hidden.
+# File: a click opens it below its title; a click on New chooses it.
+click 15 212
+click 60 185
+# File again: Open is disabled (a click does nothing); Escape closes.
+click 15 212
+click 60 163
+key escape
+# Key equivalents through the main menu: New; Open is disabled and About
+# hidden, so those keys go on to the first responder (the canvas); Copy
+# reaches the canvas through the responder chain; Select All has no
+# target and is disabled. F5 (no modifier) reaches the main menu once
+# the first responder has passed it on; F6 has no item.
+key cmd+n
+key cmd+o
+key cmd+b
+key cmd+c
+key cmd+a
+key f5
+key f6
+# View: the pointer opens the submenu; the snapshot shows both.
+click 33 212
+move 60 132
+move 150 136
+snapshot menus-light
+key escape
+# The keyboard: down twice (the green item), Return chooses it.
+click 33 212
+key down
+key down
+key return
+# Left and right move between the bar's menus; a click outside closes.
+click 15 212
+key right
+key left
+click 250 50
+# The pop-up button: the menu opens over it; the second item is chosen.
+click 200 173
+click 200 153
+# The context menu: a right click on the canvas; its first item switches
+# to the dark appearance.
+rightclick 60 60
+click 70 45
+rightclick 60 60
+snapshot menus-dark
+key escape
+quit

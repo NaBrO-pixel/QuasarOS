@@ -162,14 +162,15 @@ for f in run/threads run/threads-chained run/signals run/files run/syscalls run/
     stable=1
     cd "$W" || exit 1
 done
-# The AppKit events program, driven by its script (APPKIT.md A4, AD-10).
-if [ -x "$OUT/appkit/events-11" ]; then
+# The AppKit programs driven by their scripts (APPKIT.md A4, A6, AD-10).
+for p in events controls fields menus; do
+    [ -x "$OUT/appkit/$p-11" ] || continue
     mkdir -p "$W/snap"
     cd "$OUT/appkit" || exit 1
-    repeat appkit/events-11 "$RUNS" env QUASAR_APPKIT_SCRIPT="$HERE/../appkit/programs/events.script" QUASAR_SNAPSHOT_DIR="$W/snap" "$Q" run ./events-11
+    repeat "appkit/$p-11" "$RUNS" env QUASAR_APPKIT_SCRIPT="$HERE/../appkit/programs/$p.script" QUASAR_SNAPSHOT_DIR="$W/snap" "$Q" run "./$p-11"
     stable=1
     cd "$W" || exit 1
-fi
+done
 fi
 if ! want stability; then
     :

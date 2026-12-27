@@ -47,6 +47,10 @@ CF_EXTERN_C_END
 #include <AppKit/NSSlider.h>
 #include <AppKit/NSStepper.h>
 #include <AppKit/NSSegmentedControl.h>
+#include <AppKit/NSUserInterfaceValidation.h>
+#include <AppKit/NSMenuItem.h>
+#include <AppKit/NSMenu.h>
+#include <AppKit/NSPopUpButton.h>
 #endif
 
 #endif

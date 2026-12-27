@@ -215,6 +215,7 @@ void put_in(u64 w, i64 place, u64 other) {
         LIST[usize(at)] = w;
         NLIST++;
     }
+    if (!was) fit_decor(w);
     base.store64(w + view.W_VISIBLE, 1);
     u64 x = view.host(view.H_SHOW, w, 0);
 }
@@ -313,13 +314,36 @@ public geometry.Rect content_for_frame(geometry.Rect f, u64 style) {
 }
 public geometry.Rect frame(u64 w) { return view.get_rect(w, view.W_FRAME); }
 u64 style(u64 w) { return base.load64(w + view.W_STYLE); }
-public geometry.Rect content_rect(u64 w) { return content_for_frame(frame(w), style(w)); }
+// A window's own decoration: the title bar and the menu bar (AD-8 (a),
+// above the content, which keeps its size).
+f64 decor(u64 w) { return title_height(style(w)) + view.bar_height(w); }
+public geometry.Rect frame_for(u64 w, geometry.Rect c) { return rect(c.origin.x, c.origin.y, c.size.width, c.size.height + decor(w)); }
+public geometry.Rect content_for(u64 w, geometry.Rect f) {
+    f64 h = f.size.height - decor(w);
+    return rect(f.origin.x, f.origin.y, f.size.width, h < 0.0 ? 0.0 : h);
+}
+public geometry.Rect content_rect(u64 w) { return content_for(w, frame(w)); }
+// The menu bar came or went: each window's frame follows, its content
+// size and top left kept.
+public void decor_changed() {
+    for (u64 i = 0; i < window_count(); i++) fit_decor(window_at(i));
+}
+// The frame for the content size with the current decorations (windows
+// ordered out when the menu bar came or went are fitted when ordered in).
+void fit_decor(u64 w) {
+    geometry.Size c = view.content_size(w);
+    geometry.Rect f = frame(w);
+    geometry.Rect n = frame_for(w, rect(f.origin.x, 0.0, c.width, c.height));
+    if (n.size.height == f.size.height) return;
+    set_frame(w, rect(f.origin.x, f.origin.y + f.size.height - n.size.height, n.size.width, n.size.height), true);
+}
 
 // A new backing store for the content size (the old one released); the
 // whole content is dirty.
 void new_backing(u64 w) {
     u64 old = base.load64(w + view.W_BACKING);
     geometry.Size s = content_rect(w).size;
+    s.height = s.height + view.bar_height(w);
     u64 pw = u64(s.width + 0.999999);
     u64 ph = u64(s.height + 0.999999);
     u64 c = nsimage.new_context(pw, ph);
@@ -352,7 +376,7 @@ public void set_frame(u64 w, geometry.Rect r, bool display) {
 
 public extern "C" u64 quasar_NSWindow_initWithContentRect(u64 w, u64 cmd, geometry.Rect r, u64 st, u64 backing, u8 deferred) {
     base.store64(w + view.W_STYLE, st);
-    view.put_rect(w, view.W_FRAME, frame_for_content(r, st));
+    view.put_rect(w, view.W_FRAME, frame_for(w, r));
     unsafe {
         base.store64(w + view.W_NUMBER, NEXT_NUMBER);
         NEXT_NUMBER++;
@@ -445,7 +469,7 @@ public extern "C" geometry.Point quasar_NSWindow_cascadeTopLeftFromPoint(u64 w, 
 // The content size: the frame grows or shrinks from its top left.
 public extern "C" void quasar_NSWindow_setContentSize(u64 w, u64 cmd, geometry.Size s) {
     geometry.Rect f = frame(w);
-    geometry.Rect n = frame_for_content(rect(f.origin.x, 0.0, s.width, s.height), style(w));
+    geometry.Rect n = frame_for(w, rect(f.origin.x, 0.0, s.width, s.height));
     set_frame(w, rect(f.origin.x, f.origin.y + f.size.height - n.size.height, n.size.width, n.size.height), false);
 }
 public extern "C" void quasar_NSWindow_center(u64 w, u64 cmd) {
@@ -455,8 +479,8 @@ public extern "C" void quasar_NSWindow_center(u64 w, u64 cmd) {
     f64 y = v.origin.y + (v.size.height - f.size.height) * 2.0 / 3.0;
     set_frame(w, rect(f64(i64(x)), f64(i64(y)), f.size.width, f.size.height), false);
 }
-public extern "C" void quasar_NSWindow_contentRectForFrameRect(u64 out, u64 w, u64 cmd, geometry.Rect r) { out_rect(out, content_for_frame(r, style(w))); }
-public extern "C" void quasar_NSWindow_frameRectForContentRect(u64 out, u64 w, u64 cmd, geometry.Rect r) { out_rect(out, frame_for_content(r, style(w))); }
+public extern "C" void quasar_NSWindow_contentRectForFrameRect(u64 out, u64 w, u64 cmd, geometry.Rect r) { out_rect(out, content_for(w, r)); }
+public extern "C" void quasar_NSWindow_frameRectForContentRect(u64 out, u64 w, u64 cmd, geometry.Rect r) { out_rect(out, frame_for(w, r)); }
 public extern "C" void quasar_NSWindow_classContentRect(u64 out, u64 c, u64 cmd, geometry.Rect r, u64 st) { out_rect(out, content_for_frame(r, st)); }
 public extern "C" void quasar_NSWindow_classFrameRect(u64 out, u64 c, u64 cmd, geometry.Rect r, u64 st) { out_rect(out, frame_for_content(r, st)); }
 public extern "C" void quasar_NSWindow_contentLayoutRect(u64 out, u64 w, u64 cmd) {
@@ -468,7 +492,7 @@ public extern "C" void quasar_NSWindow_setStyleMask(u64 w, u64 cmd, u64 st) {
     // The content keeps its place on the screen; the frame follows.
     geometry.Rect c = content_rect(w);
     base.store64(w + view.W_STYLE, st);
-    set_frame(w, frame_for_content(c, st), false);
+    set_frame(w, frame_for(w, c), false);
 }
 
 // Screen and window coordinates: the content's origin is the frame's.
@@ -685,7 +709,7 @@ public extern "C" void quasar_NSWindow_display(u64 w, u64 cmd) {
     view.display_if_needed(w);
 }
 void put_dirty_all(u64 w) {
-    geometry.Size s = content_rect(w).size;
+    geometry.Size s = view.area_size(w);
     view.dirty(w, rect(0.0, 0.0, s.width, s.height));
 }
 public extern "C" void quasar_NSWindow_displayIfNeeded(u64 w, u64 cmd) { view.display_if_needed(w); }
@@ -784,11 +808,11 @@ public extern "C" void quasar_NSWindow_setMaxSize(u64 w, u64 cmd, geometry.Size 
 }
 public extern "C" geometry.Size quasar_NSWindow_contentMinSize(u64 w, u64 cmd) {
     geometry.Size m = quasar_NSWindow_minSize(w, cmd);
-    f64 h = m.height - title_height(style(w));
+    f64 h = m.height - decor(w);
     return geometry.Size{m.width, h < 0.0 ? 0.0 : h};
 }
 public extern "C" void quasar_NSWindow_setContentMinSize(u64 w, u64 cmd, geometry.Size s) {
-    quasar_NSWindow_setMinSize(w, cmd, geometry.Size{s.width, s.height + title_height(style(w))});
+    quasar_NSWindow_setMinSize(w, cmd, geometry.Size{s.width, s.height + decor(w)});
 }
 public extern "C" u8 quasar_NSWindow_acceptsMouseMoved(u64 w, u64 cmd) { return u8(base.load64(w + view.W_MOVED_EVENTS)); }
 public extern "C" void quasar_NSWindow_setAcceptsMouseMoved(u64 w, u64 cmd, u8 b) { base.store64(w + view.W_MOVED_EVENTS, b != 0 ? 1 : 0); }

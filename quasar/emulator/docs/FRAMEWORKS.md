@@ -619,8 +619,8 @@ classes of A4 (§7b); and A4's application core, offscreen (§7c):
 `NSTrackingArea`, `NSScreen`, `NSCursor`; and A5's window system
 (§7d): windows on the desktop through GTK 4, input, cursors, full
 screen, `NSPasteboard` over the desktop's clipboard, the appearance from
-the session. Controls, menus, text views, nibs and the rest are planned
-in APPKIT.md (A6–A10). Programs that import any other AppKit
+the session; and A6's controls and menus (§7e). Text views, tables,
+nibs and the rest are planned in APPKIT.md (A7–A10). Programs that import any other AppKit
 symbol are refused with the list of missing symbols.
 
 ## 7a. AppKit's text
@@ -924,7 +924,123 @@ APPKIT.md A5; `cocoa/gtkwin.nc` and `cocoa/pasteboard.nc`.
   the link (not a QuasarOS session) it stays light.
 - Not done: scale factors above 1, more than one screen, window
   positions, window levels and ordering between windows on the desktop
-  (the compositor decides), drag and drop (A8), `NSMenu` (A6).
+  (the compositor decides), drag and drop (A8).
+
+## 7e. AppKit's controls and menus
+
+APPKIT.md A6; `cocoa/control.nc`, `cocoa/fields.nc` and `cocoa/menu.nc`.
+All of them are drawn in QuasarOS's look (DESKTOP.md DD-6), not Aqua,
+in the view's effective appearance (light or dark): rounded bezels in
+the palette's control and border colours, the accent colour for
+default buttons, selections and progress, and a focus ring in
+`keyboardFocusIndicatorColor` round the key window's first responder.
+
+- **Cells and controls.** `NSCell`, `NSActionCell`, `NSControl`: a
+  control keeps its value, state and settings in its cell (`+cellClass`
+  makes the one `initWithFrame:` creates); `objectValue`,
+  `stringValue`, `intValue`, `integerValue`, `doubleValue`,
+  `floatValue`, `enabled`, `font`, `alignment`, `continuous` are the
+  cell's. An `NSActionCell` keeps the target, action and tag (a plain
+  `NSCell`'s tag is -1). `sendAction:to:` goes through `NSApp`'s
+  `sendAction:to:from:` (a nil target: the responder chain), or
+  straight to the target without an `NSApplication`. Cells do not draw
+  (`drawWithFrame:inView:` is not provided): controls draw themselves.
+- **The key view loop.** `nextKeyView`, `previousKeyView`,
+  `nextValidKeyView`, `canBecomeKeyView`, `focusRingType`; the window's
+  `selectNextKeyView:`, `selectPreviousKeyView:`,
+  `selectKeyViewFollowingView:`, `selectKeyViewPrecedingView:`, and Tab
+  and Shift-Tab in a window. Buttons and other controls that are not
+  edited join the loop but are not made first responder by a click
+  (macOS without full keyboard access); `refusesFirstResponder` keeps
+  them out.
+- **`NSButton`, `NSButtonCell`**: the button types as documented
+  (momentary, push on/push off, toggle, switch (check box, with
+  `allowsMixedState` mixed), radio (turning off the radio buttons with
+  the same superview and action)); title, image and image position;
+  `performClick:` and the space bar; `keyEquivalent` with
+  `keyEquivalentModifierMask` (Return for a default button, Escape for
+  a cancel button); `+buttonWithTitle:target:action:` and the other
+  factories. `NSBox` (primary, separator, custom), `NSImageView`
+  (scaling and alignment), `NSProgressIndicator` (bar, determinate or
+  not, and spinning; `startAnimation:` sets `isAnimating` but no
+  animation frames are drawn).
+- **`NSTextField`, `NSSecureTextField`** with their cells: labels
+  (`labelWithString:`) and editable fields (`textFieldWithString:`),
+  placeholder strings. An editable or selectable field is edited by its
+  own field editor once it is first responder (a click or Tab): typing,
+  deleting, the arrows with and without Shift, Home and End, Command-A,
+  -C, -X, -V with the general pasteboard (and `selectAll:`, `copy:`,
+  `cut:`, `paste:`, `delete:` through the responder chain), clicks and
+  drags selecting, double clicks a word, triple clicks everything.
+  Return ends the editing and sends the action; Tab and Shift-Tab end it
+  and move along the key view loop. The delegate's
+  `control:textShouldBeginEditing:` and `control:textShouldEndEditing:`
+  are asked, and `controlTextDidBeginEditing:`, `controlTextDidChange:`
+  and `controlTextDidEndEditing:` sent (with `NSTextMovementUserInfoKey`)
+  and posted. A secure field draws bullets and does not copy. One line;
+  no `NSText` object (`currentEditor` and `fieldEditor:forObject:` are
+  not provided), no undo in the field, no preedit drawn.
+- **`NSSlider`** (horizontal or vertical, tick marks,
+  `allowsTickMarkValuesOnly`, continuous, the arrow keys),
+  **`NSStepper`** (increment, wrapping, the arrow keys),
+  **`NSSegmentedControl`** (labels, images, widths, tags, enabled
+  segments; select one, select any, momentary; the arrows and space).
+  Their state is the control's: there is no `NSSliderCell`,
+  `NSStepperCell` or `NSSegmentedCell`.
+- **`NSMenu`, `NSMenuItem`**: items with title, action, target, tag, key
+  equivalent and modifier mask (Command by default; a capital letter
+  implies Shift), state (on, off, mixed: a check or a dash), image,
+  submenu, enabled, hidden, represented object; separators. An item is
+  in at most one menu (`NSInternalInconsistencyException` otherwise); a
+  bad index raises `NSRangeException`. Validation with
+  `autoenablesItems` (the default): an item is enabled when it has a
+  submenu, or its action's target (its own, or the responder chain's
+  through `targetForAction:to:from:`) answers the action and its
+  `validateMenuItem:` (else `validateUserInterfaceItem:`) says YES. The
+  delegate gets `menuNeedsUpdate:`, `menuWillOpen:` and `menuDidClose:`.
+  Choosing an item sends its action through `sendAction:to:from:`.
+- **Key equivalents**: a key with Command or Control goes to the key
+  window's `performKeyEquivalent:`, then to the main menu's
+  (`performKeyEquivalent:` searches submenus; a disabled or hidden item
+  does not take the key, which goes on to the first responder). Keys
+  without those modifiers that no responder took are offered to the
+  main menu last.
+- **Showing menus.** Menus are drawn over their window's content (a
+  menu stays inside its window, moved to fit), since Wayland does not
+  let a program place windows. `popUpMenuPositioningItem:atLocation:inView:`,
+  `popUpContextMenu:withEvent:forView:`, the menu bar and pop-up buttons
+  track the pointer and keys until an item is chosen or the menu
+  dismissed: hovering highlights enabled items and opens submenus;
+  releasing over an item after a drag, or clicking one, chooses it (the
+  release of the opening click does not); a click elsewhere or Escape
+  dismisses; the arrows move, open and close submenus and step through
+  the menu bar; Return or space choose.
+- **The menu bar** (APPKIT.md AD-8 (a)): while `NSApp` has a
+  `mainMenu`, each titled window shows the main menu's item titles in a
+  bar above its content view; the frame grows by the bar's 24 points
+  and the content keeps its size (windows ordered out at the time are
+  fitted when ordered in). The first item's empty title is shown as the
+  process name. Key equivalents are labelled with the keys a PC keyboard
+  types (AD-9): `Ctrl+` for Command (`Super+` with
+  `QUASAR_COMMAND_KEY=super`), `Alt+`, `Shift+`.
+- **Context menus**: `NSView`'s `menu`, `menuForEvent:` (the menu by
+  default) and `rightMouseDown:`, which shows it at the pointer or
+  passes the event up the responder chain.
+- **`NSPopUpButton`**: pop-up (the selected item shown with its image
+  and title, its state on, the menu opened over the button with that
+  item under the pointer) or pull-down (the first item is the title;
+  the menu opens below without it). The item methods
+  (`addItemWithTitle:`, which moves an existing title to the end,
+  `insertItemWithTitle:atIndex:`, `removeItem...`, `selectItem...`,
+  `indexOf...`, `itemTitles`, `selectedTag`, `title`, `setTitle:`,
+  `sizeToFit`); choosing an item selects it and sends its action, or
+  the button's. Items without an action are validated against the
+  button's action and target. The cell is an `NSButtonCell`.
+- Not done: menus in windows of their own, menus taller than their
+  window (not scrolled), alternate items, attributed titles, typing to
+  select an item, `NSMenuItem` views, the services and windows menus,
+  a global menu (AO-4); `NSMatrix`, `NSColorWell`, the small and mini
+  control sizes (kept, drawn as regular), the bezel styles' own shapes.
 
 ## 8. Headers
 
