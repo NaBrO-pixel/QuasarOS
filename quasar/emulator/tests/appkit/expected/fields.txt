@@ -49,9 +49,12 @@ delegate: changed 2 "pw"
 delegate: should end 2? yes
 delegate: ended editing 2, movement 0x10
 action: field 2 "pw"
+pasteboard after the secure field's copy and cut: "helLo!"
 delegate: should end 2? yes
 delegate: ended editing 2, movement 0x12
 delegate: began editing 1
+delegate: changed 1 "a b c"
+delegate: changed 1 "a b c	"
 delegate: changed 1 ""
 delegate: should end 1? yes
 delegate: ended editing 1, movement 0x11

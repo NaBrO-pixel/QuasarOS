@@ -26,10 +26,13 @@ move 60 132
 move 150 136
 snapshot menus-light
 key escape
-# The keyboard: down twice (the green item), Return chooses it.
+# The keyboard: down three times (to the last item), then up (the green
+# item); Return chooses it.
 click 33 212
 key down
 key down
+key down
+key up
 key return
 # Left and right move between the bar's menus; a click outside closes.
 click 15 212

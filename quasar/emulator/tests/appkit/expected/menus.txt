@@ -27,6 +27,7 @@ pull-down: title "Blue"
 none: 0, selected item nil 1, tag -1
 window before the main menu: frame {{100, 100}, {300, 228}}
 main menu set, window ordered out: frame {{100, 100}, {300, 228}}, content {300, 200}
+borderless window ordered in: frame {{0, 0}, {120, 80}}
 ordered in: frame {{100, 76}, {300, 252}}, content {300, 200}
 delegate: File will open
 delegate: File did close

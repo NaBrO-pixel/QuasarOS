@@ -24,11 +24,18 @@ key tab
 type ?
 key tab
 type pw
+# All of it selected: copy and cut refuse (a secure field).
+key cmd+a
 key cmd+c
 key cmd+x
 key return
 key shift+tab
-# Field 1 again, all selected: cut it (empty).
+# Field 1 again, all selected: paste a line feed and a return (both become
+# spaces); Option-Tab inserts a tab (field 1 stays); then select all and
+# cut it (empty).
+key cmd+v
+key option+tab
+key cmd+a
 key cmd+x
 # The secure field: empty it.
 key tab

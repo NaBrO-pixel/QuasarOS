@@ -973,7 +973,8 @@ default buttons, selections and progress, and a focus ring in
   `cut:`, `paste:`, `delete:` through the responder chain), clicks and
   drags selecting, double clicks a word, triple clicks everything.
   Return ends the editing and sends the action; Tab and Shift-Tab end it
-  and move along the key view loop. The delegate's
+  and move along the key view loop; Option-Tab inserts a tab (the
+  standard `insertTabIgnoringFieldEditor:` binding). The delegate's
   `control:textShouldBeginEditing:` and `control:textShouldEndEditing:`
   are asked, and `controlTextDidBeginEditing:`, `controlTextDidChange:`
   and `controlTextDidEndEditing:` sent (with `NSTextMovementUserInfoKey`)

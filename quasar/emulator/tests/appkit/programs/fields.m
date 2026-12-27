@@ -130,6 +130,14 @@ static NSImage *square(CGFloat r, CGFloat g, CGFloat b) {
 @implementation AppDelegate
 - (void)field:(NSTextField *)f {
     printf("action: field %ld \"%s\"\n", (long)f.tag, s(f.stringValue));
+    if (f.tag == 2) {
+        /* The secure field copies nothing: the pasteboard still holds field
+         * 1's text. Then a text with a line feed and a return to paste. */
+        NSPasteboard *pb = NSPasteboard.generalPasteboard;
+        printf("pasteboard after the secure field's copy and cut: \"%s\"\n", s([pb stringForType:NSPasteboardTypeString]));
+        [pb clearContents];
+        [pb setString:@"a\nb\rc" forType:NSPasteboardTypeString];
+    }
     /* The first Tab after field 1's Return is refused once. */
     static BOOL once;
     if (f.tag == 1 && !once) self.refuseEnd = once = YES;

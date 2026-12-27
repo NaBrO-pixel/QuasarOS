@@ -634,6 +634,13 @@ public extern "C" void quasar_NSTextField_keyDown(u64 v, u64 cmd, u64 e) {
         }
         return;
     }
+    // Option-Tab inserts a tab (insertTabIgnoringFieldEditor:, the
+    // standard binding), without moving along the key view loop.
+    if (k == 9 && (flags & event.OPTION) != 0 && !shift) {
+        replace_selection(v, fbase.ar(string.from_str("\t")));
+        scroll_to_caret(v, sel_loc(v));
+        return;
+    }
     if (k == 9 || k == 0x19) {
         u64 w = view.window_of(v);
         if (w == 0) return;

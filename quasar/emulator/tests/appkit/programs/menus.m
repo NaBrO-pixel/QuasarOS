@@ -257,6 +257,14 @@ static NSMenuItem *pic(NSImage *img, SEL action, NSInteger tag) {
     p.target = self;
     p.action = @selector(popped:);
     [WIN.contentView addSubview:p];
+    /* A window without a title bar shows no menu bar: its frame stays. */
+    static NSWindow *plain;
+    plain = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 120, 80) styleMask:NSWindowStyleMaskBorderless
+                                          backing:NSBackingStoreBuffered defer:NO];
+    plain.releasedWhenClosed = NO;
+    [plain orderBack:nil];
+    printf("borderless window ordered in: frame %s\n", NSStringFromRect(plain.frame).UTF8String);
+    [plain orderOut:nil];
     [WIN makeKeyAndOrderFront:nil];
     [WIN makeFirstResponder:canvas];
     printf("ordered in: frame %s, content %s\n", NSStringFromRect(WIN.frame).UTF8String,

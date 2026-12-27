@@ -17,6 +17,8 @@ key tab
 key tab
 key space
 key shift+tab
+# Option-Tab is not a key view move: the focus stays (the next line shows it).
+key option+tab
 # Return and Escape are the key equivalents of 5 and 6.
 key return
 key escape

@@ -10,8 +10,11 @@ HarfBuzz and fontconfig; `NSFont`, `NSFontDescriptor`,
 the application core, offscreen: views, windows, events, the
 application, drawing classes); **A5 done** (2026-12-26: windows on the
 desktop through GTK 4, input, cursors, full screen, the pasteboard over
-the clipboard, the appearance from the session); A6 (controls and
-menus) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+the clipboard, the appearance from the session); **A6 done**
+(2026-12-27: cells and controls, text fields with a field editor,
+sliders, steppers, segmented controls, menus, key equivalents, menu
+validation, context menus, pop-up buttons and the in-window menu bar);
+A7 (containers, layout and text views) next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -749,3 +752,63 @@ A4 tests commit after it).**
 - Docs: FRAMEWORKS.md §7, §7d (new), §10; SDK.md; VALIDATION.md §5;
   the matrix; ARCHITECTURE.md; COMPATIBILITY_REPORT.md; `debian/control`
   (labwc, wtype, wlrctl, grim, wl-clipboard as test Build-Depends).
+
+**A6, controls and menus (2026-12-27).**
+- `cocoa/control.nc` (A6a): `NSCell`, `NSActionCell`, `NSButtonCell`,
+  `NSControl`, `NSButton`, `NSBox`, `NSImageView`,
+  `NSProgressIndicator`; target and action through `NSApp`; the button
+  types and their states; key equivalents on buttons; the key view loop
+  (`cocoa/view.nc`, `cocoa/window.nc`: Tab and Shift-Tab) and focus
+  rings. `cocoa/fields.nc` (A6b): `NSTextField`, `NSSecureTextField` and
+  their cells with the field's own field editor and the delegate's
+  editing messages and notifications; `NSSlider`, `NSStepper`,
+  `NSSegmentedControl`. `cocoa/menu.nc` (A6c): `NSMenu`, `NSMenuItem`,
+  validation, key equivalents through the key window and then the main
+  menu, menus drawn over the window and tracked by `NSApp`'s
+  `nextEventMatchingMask:` in the tracking mode, AD-8 (a)'s menu bar,
+  context menus, `NSPopUpButton`. FRAMEWORKS.md §7e describes them.
+- The window's area: with a main menu, a titled window's frame is its
+  content, the title bar and the 24-point menu bar; the backing store,
+  the GTK drawing area and the script's coordinates cover the content
+  and the bar (`view.area_size`), and the menu module draws the bar and
+  open menus after the views (`view.set_menu_hooks`). Windows ordered
+  out when the main menu is set are fitted when ordered in.
+- Quasar's choices: the QuasarOS look rather than Aqua (AD-6/DD-6); the
+  field editor is the text field's own (no `NSText` until A7); menus are
+  drawn inside their window (Wayland places no popups for a client);
+  the release of the click that opened a menu does not choose; plain
+  keys (function keys, Escape) reach the main menu only after the
+  responder chain passed them on; key-equivalent labels follow AD-9.
+- Not done: see FRAMEWORKS.md §7e (menus in windows of their own,
+  scrolling menus, alternate items, `NSMatrix`, `NSColorWell`, small
+  control sizes, cell drawing methods, undo in fields).
+- Tests: `tests/appkit` gains `controls.m`, `fields.m` and `menus.m`,
+  each driven by its AD-10 script in five builds, with snapshots in the
+  light and dark appearances compared exactly (no text in them); the
+  menus program also checks the menu model, validation, key equivalents
+  and pop-up buttons directly, with `NSInternalInconsistencyException`
+  and `NSRangeException` as negative cases. `test_frameworks` checks the
+  pure parts (slider and stepper values, tick marks, segment widths,
+  word boundaries with surrogates, progress fractions, image
+  placement, key-equivalent labels).
+- Full `make test` (on the A6 tree alone): test_frameworks 565, cli 94,
+  objc 246, foundation 447, appkit 124, window 88, run 60, application
+  37, framework 31, sdk 296, install 25; none failed. VALIDATION.md's
+  stability runs (59 programs, now with the controls, fields and menus
+  programs) and robustness runs (23520 mutated inputs) passed.
+- Mutants: 32 in the A6 code (menu 16, control 6, fields 6, event 2,
+  window 2). 27 caught at first; the other 5 were each answered by a
+  test and then caught: a pasted line feed kept in a field (the fields
+  script pastes a line feed and a return), the secure field copying its
+  selection (the script selects the secure field's text before Copy and
+  Cut; added after the full run, the fields program checked again with it
+  gives the same output and snapshots), Option-Tab moving along the key view loop (the controls and
+  fields scripts press it), Down acting as Up in an open menu (the menus
+  script goes down three items, then up one), and the menu bar given to
+  a window without a title bar (menus.m orders in a borderless window
+  and checks its frame). 32 of 32 caught.
+- Counts: AppKit 159, 1662 symbols in all.
+- Counts: AppKit 159 (+40: 16 in control, 18 in fields, 6 in menu),
+  1662 symbols in all.
+- Docs: FRAMEWORKS.md §7, §7e (new); SDK.md; the matrix;
+  COMPATIBILITY_REPORT.md; ARCHITECTURE.md.
