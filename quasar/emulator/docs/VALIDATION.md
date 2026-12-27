@@ -135,10 +135,14 @@ unmasked by the guest.
   - the framework programs (with `text`, since APPKIT.md A3) and the
     macOS 11 builds of `tests/appkit`'s `text`, `drawing`, `views` and
     `events` (since A4; `events` driven by its script) and `pasteboard`
-    (since A5);
+    (since A5), and the scripted programs of A6–A8 (`controls`,
+    `fields`, `menus`, `scroll`, `tables`, `layout`, `containers`,
+    `textview`, `modal`, `panels`, `dragdrop`);
   - the Foundation programs of `tests/foundation` (since FOUNDATION.md
     F8; the macOS 11 build of each);
-  - the SDK samples in C, NovaC and (at -O2) Objective-C.
+  - the SDK samples in C, NovaC and (at -O2) Objective-C, with
+    `poster.c` and `checklist.m` since APPKIT.md A10 (`checklist` driven
+    by its script from a fresh `HOME` each run, since it keeps its items).
 
   Foundation programs have no native Linux build to compare with, so
   the differential tests do not cover them; `tests/foundation` instead

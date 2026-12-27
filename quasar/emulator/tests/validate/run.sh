@@ -154,7 +154,7 @@ for f in run/threads run/threads-chained run/signals run/files run/syscalls run/
     frameworks/cf-collections frameworks/cf-strings frameworks/foundation frameworks/graphics frameworks/text appkit/text-11 appkit/drawing-11 appkit/views-11 appkit/pasteboard-11 \
     sdk-test/hello-O2 sdk-test/wordfreq-O2 sdk-test/draw-O2 sdk-test/hello-nc sdk-test/shapes-nc \
     sdk-test/zoo-O2 sdk-test/shelter-O2 sdk-test/library-O2 sdk-test/tasks-O2 sdk-test/glossary-O2 \
-    sdk-test/journal-O2 sdk-test/workshop-O2 sdk-test/toolbox-O2 \
+    sdk-test/journal-O2 sdk-test/workshop-O2 sdk-test/toolbox-O2 sdk-test/poster-O2 \
     $(for p in $FOUNDATION_PROGRAMS; do echo "foundation/$p-11"; done); do
     [ -x "$OUT/$f" ] || continue
     cd "$OUT/$(dirname "$f")" || continue
@@ -171,6 +171,15 @@ for p in events controls fields menus scroll tables layout containers textview m
     stable=1
     cd "$W" || exit 1
 done
+# The SDK's AppKit sample (APPKIT.md A10), from a fresh HOME each run: it
+# keeps its items and its frame in the defaults.
+if [ -x "$OUT/sdk-test/checklist-O2" ]; then
+    cd "$OUT/sdk-test" || exit 1
+    repeat sdk-test/checklist-O2 "$RUNS" sh -c 'rm -rf "$1" && mkdir "$1" && HOME="$1" QUASAR_APPKIT_SCRIPT="$2" exec "$3" run ./checklist-O2' \
+        sh "$W/checklist-home" "$HERE/../../sdk/samples/objc/checklist.script" "$Q"
+    stable=1
+    cd "$W" || exit 1
+fi
 fi
 if ! want stability; then
     :

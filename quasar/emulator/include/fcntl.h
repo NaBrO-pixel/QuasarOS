@@ -20,6 +20,10 @@ QUASAR_BEGIN
 #define O_DIRECTORY 0x100000
 #define O_CLOEXEC 0x1000000
 
+/* fcntl commands: the file status flags (O_APPEND, O_NONBLOCK). */
+#define F_GETFL 3
+#define F_SETFL 4
+
 int open(const char *path, int flags, ...);
 int openat(int fd, const char *path, int flags, ...);
 int creat(const char *path, mode_t mode);

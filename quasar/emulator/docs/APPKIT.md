@@ -18,9 +18,11 @@ validation, context menus, pop-up buttons and the in-window menu bar);
 with Quasar's solver, stack, split and tab views, view and window
 controllers, TextKit 1 and `NSTextView`); **A8 done** (2026-12-27:
 panels, alerts, modal sessions and sheets, file panels, `NSWorkspace`,
-frame autosave, documents, drag and drop within an application); A9
-(interface files) waits for owner decision AO-3 (§5); A10 (validation)
-next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+frame autosave, documents, drag and drop within an application);
+**A10 done** (2026-12-27: SDK samples, the class-by-class report, an
+AppKit application on the QuasarOS desktop in the image test, the
+validation runs); A9 (interface files) waits for owner decision AO-3
+(§5) and stays planned. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -980,3 +982,63 @@ A4 tests commit after it).**
   1748 symbols in all.
 - Docs: FRAMEWORKS.md §7i (new); SDK.md; the matrix;
   COMPATIBILITY_REPORT.md; ARCHITECTURE.md.
+
+**A10, validation (2026-12-27).**
+- SDK samples (A10a): `samples/c/poster.c` lays out text with
+  `CTLine` and `CTFramesetter` into a bitmap context, writes a PNG with
+  ImageIO, reads it back with `CGImageSource` and compares the pixels,
+  and refuses a cut-off PNG; a `CFRunLoopTimer` writes a pipe that a
+  `CFFileDescriptor` reads. `samples/objc/checklist.m` is an AppKit
+  application built in code: a menu with key equivalents, a text field,
+  a view-based table of check boxes, an `NSAlert` sheet, `NSSavePanel`,
+  its items in `NSUserDefaults` and its frame autosaved. `tests/sdk`
+  builds both at -O0 and -O2 and runs the checklist by script with a
+  private `HOME` twice, the second run finding what the first kept;
+  poster is skipped, with a message, where Pango is missing.
+- The report (A10b): COMPATIBILITY_REPORT.md §2c lists every class of §2
+  as working, partial (with what is missing) or missing, each with its
+  test; the matrix is updated. `tests/appkit` checks that a bundle whose
+  Info.plist names `NSMainNibFile` is refused with status 5 and the
+  message, not started without its interface (A9).
+- The image test (A10c): graphical applications needed a change in the
+  desktop first, DESKTOP.md DD-12. `quasar list --tsv` gains a seventh
+  field, graphical when the executable loads AppKit or Cocoa (read from
+  its load commands, with bounds checks); entries for those say
+  `Terminal=false`, and the launcher, Files and Settings start them
+  without foot. AppKit's Wayland app ID follows DD-11 (`quasar.` and
+  the bundle identifier), so the dock matches the window to its entry.
+  `Checklist.app`, built from the sample with the packaged SDK, is then
+  listed, started from the launcher, typed into and clicked through the
+  compositor by the host (three items, two check boxes, Remove Done and
+  its sheet answered with Return), quit with Ctrl+Q and found again with
+  its items by an offscreen run; the dumps `checklist-dark` and
+  `checklist-light` show it in both themes, and the host checks their
+  colours. Image test: boot 1 174 and boot 2 178 guest checks, 53 host
+  checks, none failed; the image built twice the same.
+- An SDK gap found by the sample: `fcntl.h` declared `fcntl` without
+  its commands; `F_GETFL` and `F_SETFL` (Darwin's values, translated by
+  the runtime and tested by `tests/run`'s files.c) are now declared and
+  checked at compile time by `tests/sdk`'s layout.c. Lightweight
+  generics (`NSArray<NSString *> *`) are not in the headers; the report
+  lists them as missing.
+- Package build on the A10 tree: test_frameworks 589, cli 94, macho 51,
+  objc 246, ObjC runtime 66, foundation 447, appkit 280, window 101,
+  run 60, application 37, framework 31, sdk 339, install 25,
+  integration 27, the desktop's unit and command suites and the package
+  tests (128) and repository tests (29); none failed. The first build
+  stopped on a segmentation fault in `tests/foundation`'s repeated
+  `threads.m` runs that about 10,600 further runs did not reproduce;
+  COMPATIBILITY_REPORT.md §5 keeps it as an open defect with what was
+  tried.
+- VALIDATION.md's runs: stability 69 programs (now with poster and the
+  checklist, the checklist with a fresh `HOME` each time), none failed;
+  robustness 24000 mutated inputs, and the plist, JSON and image
+  checkers' mutants, none failed.
+- Counts: AppKit 245, unchanged (A10 added no AppKit interface).
+- Docs: SDK.md, COMPATIBILITY_REPORT.md (§2c, §3, §5, §6), the matrix,
+  VALIDATION.md, APPLICATIONS.md, FRAMEWORKS.md §7d, DESKTOP.md DD-4 and
+  DD-12, IMAGE.md.
+- What this does not show: Quasar runs AppKit programs written for its
+  SDK, built from source with it. It still runs no general macOS
+  application: applications built by Xcode load nibs or storyboards (A9,
+  AO-3), and use frameworks and classes §2 leaves out.

@@ -134,6 +134,7 @@ tests that show it; the programs are built with clang 18 and ld64.lld
 | Binaries for macOS 10.13, 11 and 14, with and without chained fixups; classes whose superclass is in another image and grew (non-fragile ivars) | `runtime.sh` (the -10.13, -14 and -chained variants, slide-v1, slide-v2) |
 | Foundation's other classes (F1–F7): see §2b, class by class | `tests/foundation`, SDK samples `glossary.m`, `journal.m`, `workshop.m`, `toolbox.m` |
 | An application bundle, `Notes.app`, built with the packaged SDK, installed in the image, listed by `quasar list`, run by `quasar open` and started from QuasarOS Launcher in the desktop session; it keeps a default in, and writes a file to, FD-4's library and runs a timer (F8) | image test (docs/IMAGE.md §5) |
+| An AppKit application, `Checklist.app` (SDK sample `checklist.m`), built with the packaged SDK and installed in the image: listed as graphical, given an entry without a terminal (DESKTOP.md DD-12), started from QuasarOS Launcher, shown in the dock under its entry by its app ID, driven with keys and clicks through the compositor (typing, check boxes, a sheet answered with Return, Ctrl+Q), its items kept in the user defaults; screen dumps in the dark and light themes (A10) | image test (docs/IMAGE.md §5) |
 
 **Stopped as on macOS** (exit status 134, macOS's message): an unknown
 selector without Foundation, an exception no `@catch` takes, a weak
@@ -265,7 +266,7 @@ images, not against a Mac.
 | `CTLine`, `CTRun`, `CTFramesetter`, `CTFrame`, `CTParagraphStyle` | partial | truncation, typesetters, vertical text, tab stops, drawing modes other than fill | frameworks (text), text.m, poster.c |
 | `NSFont`, `NSFontDescriptor`, `NSParagraphStyle`, string drawing and measuring | working | — | text.m |
 | `NSFontManager` | missing | (planned, with the font panel) | — |
-| `NSApplication`, `NSApplicationMain`, `NSResponder` | partial | nibs (`NSMainNibFile` is refused with status 5), global event monitors (return nil) | views.m, events.m, controls.m, checklist.m |
+| `NSApplication`, `NSApplicationMain`, `NSResponder` | partial | nibs (`NSMainNibFile` is refused with status 5), global event monitors (return nil) | views.m, events.m, controls.m, checklist.m, the image test |
 | `NSEvent` | working | — | events.m, fields.m, tests/window |
 | `NSWindow` | partial | scale factors above 1, more than one screen, window levels and ordering on the desktop | views.m, events.m, modal.m, panels.m, tests/window |
 | `NSView`, `NSTrackingArea`, cursor rectangles | partial | layers (`wantsLayer` is kept and ignored) | views.m, events.m |
@@ -428,6 +429,19 @@ All are fixed, with regression tests.
 `pthread_cond_destroy` had been listed as implemented since Phase 5. No
 test had called it. That is why section 4 does not count code without a
 test as working.
+
+**Open (2026-12-27, APPKIT.md A10):** in one package build,
+`tests/foundation`'s 25 repeated runs of `threads.m` (FOUNDATION.md F5c)
+had one run in which Quasar itself was killed by SIGSEGV: the shell
+reported "Segmentation fault", Quasar's guest-fault report did not
+appear, and standard output was empty (not yet flushed). It has not
+recurred in about 10,600 further runs: 300 in a row, 600 in four
+parallel loops, 960 in sixteen loops on four CPUs, 600 with the package
+build's own binaries and 8,000 in eight loops with core dumps enabled.
+The empty output suggests the end of the process: the guest's `exit` is
+the host C library's `exit`, which runs the host's exit handlers while
+guest threads may still be running. That is a hypothesis, not a
+finding; no fix is made without a reproduction.
 
 ## 6. Status of the project
 

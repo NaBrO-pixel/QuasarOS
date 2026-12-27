@@ -4,7 +4,9 @@
 #include <Foundation/Foundation.h>
 #include <CoreGraphics/CoreGraphics.h>
 #include <stdio.h>
+#include <fcntl.h>
 
+_Static_assert(F_GETFL == 3 && F_SETFL == 4 && O_NONBLOCK == 0x4, "fcntl: Darwin's values");
 _Static_assert(sizeof(CFRange) == 16, "CFRange");
 _Static_assert(offsetof(CFRange, length) == 8, "CFRange.length");
 _Static_assert(sizeof(NSRange) == 16, "NSRange");
