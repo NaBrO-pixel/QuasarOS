@@ -14,8 +14,10 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
   §7.5, FOUNDATION.md); AppKit's text, drawing and application-core
   classes run (APPKIT.md A3, A4), offscreen under a test script or on
   the desktop through GTK 4 (A5: windows, keys, pointer, the clipboard,
-  tested under a headless compositor); there are no controls, menus or
-  nibs yet.
+  tested under a headless compositor), and so do the controls, menus,
+  tables, text views, alerts, panels and documents of A6–A8, class by
+  class as §2c lists them. Interfaces are built in code: nibs are not
+  loaded (A9 waits for owner decision AO-3).
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
   or NovaC, built with clang and ld64.lld, either:
   - against Quasar's SDK;
@@ -149,8 +151,8 @@ weak-refused).
 | superclass that is not an Objective-C class Quasar knows | 5 | `runtime.sh` (fake-base) |
 | damaged class list | 7 | `runtime.sh` (bad-classlist) |
 
-**Does not run, not tested:** AppKit's panels, documents and nibs
-(APPKIT.md A8–A9); AppKit at scale factors above 1 and on more than one screen; AppKit
+**Does not run, not tested:** AppKit's nibs (APPKIT.md A9) and the
+classes §2c lists as missing; AppKit at scale factors above 1 and on more than one screen; AppKit
 on a GPU-rendered or X11 desktop (tested only under labwc with pixman
 and GTK's cairo renderer) (FRAMEWORKS.md §7), Objective-C++ and C++
 (no libc++), arm64 code, programs built by Apple's toolchain against
@@ -236,6 +238,62 @@ XPC, AppleScript, Spotlight, iCloud, `NSXMLDocument`,
   between deployment targets, optimisation levels and link modes, not
   differences from macOS.
 
+## 2c. AppKit classes (2026-12-27, APPKIT.md A10)
+
+Every area and class of APPKIT.md §2, after milestones A1–A8 (A9, nibs,
+waits for owner decision AO-3). "Working", "partial" and "missing" mean
+what they mean in §2b; what is missing is recorded as planned in the
+milestone's record (APPKIT.md §7) and in FRAMEWORKS.md §7–§7i. The tests
+are `test_frameworks` (`tests/frameworks`, the C layer), the
+`tests/appkit` programs (each built five ways, driven offscreen by its
+AD-10 script, most with snapshots in both appearances compared exactly),
+`tests/window` (on the desktop through GTK 4 under a headless labwc) and
+the SDK samples (`tests/sdk`). Output and pictures are checked against
+what Apple's documentation describes and against Quasar's own reviewed
+images, not against a Mac.
+
+| Class or group | Status | What is missing | Tests |
+|---|---|---|---|
+| `CFRunLoop` waits on descriptors, `CFFileDescriptor`, dispatch read and write sources | working | kqueue, dispatch's signal, process, vnode and memory-pressure sources, dispatch I/O | frameworks (runloop), poster.c |
+| `CGPath`, `CGMutablePath`, stroking, fill rules, clipping | partial | `CGPathCreateCopyByStrokingPath` and `...ByDashingPath` | frameworks (drawing) |
+| `CGColor`, `CGColorSpace`, `CGGradient` | partial | colour management (spaces are tags; no conversion between profiles) | frameworks (drawing) |
+| `CGImage`, data providers, bitmap contexts | partial | image masks, patterns | frameworks (images), poster.c |
+| `CGImageSource`, `CGImageDestination` (ImageIO) | partial | formats other than PNG and JPEG | frameworks (images, images-nopixbuf), poster.c |
+| Blend modes, shadows, transparency layers | working | — | frameworks (effects) |
+| `CGLayer`, PDF contexts | missing | (planned) | — |
+| `CTFont`, `CTFontDescriptor` | partial | glyph and path drawing (`CTFontDrawGlyphs`, `CTFontCreatePathForGlyph`), font collections, descriptor matching | frameworks (text), text.m |
+| `CTLine`, `CTRun`, `CTFramesetter`, `CTFrame`, `CTParagraphStyle` | partial | truncation, typesetters, vertical text, tab stops, drawing modes other than fill | frameworks (text), text.m, poster.c |
+| `NSFont`, `NSFontDescriptor`, `NSParagraphStyle`, string drawing and measuring | working | — | text.m |
+| `NSFontManager` | missing | (planned, with the font panel) | — |
+| `NSApplication`, `NSApplicationMain`, `NSResponder` | partial | nibs (`NSMainNibFile` is refused with status 5), global event monitors (return nil) | views.m, events.m, controls.m, checklist.m |
+| `NSEvent` | working | — | events.m, fields.m, tests/window |
+| `NSWindow` | partial | scale factors above 1, more than one screen, window levels and ordering on the desktop | views.m, events.m, modal.m, panels.m, tests/window |
+| `NSView`, `NSTrackingArea`, cursor rectangles | partial | layers (`wantsLayer` is kept and ignored) | views.m, events.m |
+| `NSGraphicsContext`, `NSColor`, `NSBezierPath`, `NSAffineTransform` | working | — | drawing.m |
+| `NSImage`, `NSBitmapImageRep` | partial | TIFF, PDF and EPS representations, several representations an image, template tinting, cap insets | drawing.m, pasteboard.m |
+| `NSScreen`, `NSCursor`, `NSAppearance` | partial | more than one screen; scale factors above 1 | views.m, events.m, tests/window |
+| `NSPasteboard` | partial | `NSPasteboardItem`, property lists, promised data, RTF | pasteboard.m, tests/window |
+| `NSControl`, `NSCell`, `NSButton`, `NSBox`, `NSImageView`, `NSProgressIndicator` | partial | `NSMatrix`, small and mini control sizes (drawn as regular), the bezel styles' own shapes, cell drawing methods | controls.m, checklist.m |
+| `NSTextField`, `NSSecureTextField` | partial | undo in fields (each keeps its own field editor) | fields.m, checklist.m |
+| `NSSlider`, `NSStepper`, `NSSegmentedControl`, `NSPopUpButton` | working | — | controls.m, fields.m, menus.m |
+| `NSColorWell` | missing | (planned, with the colour panel) | — |
+| `NSMenu`, `NSMenuItem`, validation, key equivalents, context menus | partial | menus in windows of their own and taller than their window, alternate items, item views, the services and windows menus, a global menu (AO-4) | menus.m, checklist.m, tests/window |
+| `NSScrollView`, `NSClipView`, `NSScroller` | partial | rulers, magnification, elastic scrolling, the live-scroll notifications | scroll.m |
+| `NSTableView` and its column, header, row and cell views | partial | cell-based tables, column resizing and moving by the user, editing in place, drag and drop, type select, group rows, animations | tables.m, checklist.m |
+| `NSOutlineView` | partial | autosaving expanded items, `NSTreeController` | tables.m |
+| Auto Layout (`NSLayoutConstraint`, anchors) | partial | the visual format language, layout guides and margins, baselines, right-to-left | layout.m |
+| `NSStackView`, `NSSplitView`, `NSTabView` | partial | gravity areas other than leading, holding priorities, autosaving, tab images and keyboard navigation | layout.m, containers.m |
+| `NSViewController`, `NSWindowController` | partial | nibs, presentations, segues, storyboards | containers.m, documents.m |
+| `NSTextView`, `NSTextStorage`, `NSLayoutManager`, `NSTextContainer` | partial | find, spelling, marked text and input methods' composition, links and attachments, rich pasteboard types, several containers | textview.m |
+| `NSPanel`, `NSAlert`, modal sessions, sheets | partial | critical alerts, sheets of sheets, the legacy sheet method, the alert's help button | modal.m, checklist.m, tests/window |
+| `NSSavePanel`, `NSOpenPanel` | partial | `allowedContentTypes`, the delegate, accessory views | panels.m, checklist.m, tests/window |
+| `NSWorkspace` | partial | icons for files, running applications, notifications | panels.m |
+| Window frame autosave | working | — | panels.m, checklist.m |
+| `NSDocument`, `NSDocumentController` | partial | autosaving and versions, the recent documents list, reviewing unsaved documents at termination, `NSFileWrapper` | documents.m |
+| Drag and drop (`NSDraggingSource`, `NSDraggingDestination`, sessions and items) | partial | drags between applications and between an application's windows on the desktop, the dragging image, file promises | dragdrop.m |
+| `NSSound` | missing | (planned) | — |
+| Interface files (`NSNib`, `loadNibNamed:owner:topLevelObjects:`, `NSMainNibFile`) | missing | owner decision AO-3 (A9) | `tests/appkit` (an Info.plist naming `NSMainNibFile` is refused with status 5) |
+
 ## 3. What does not work
 
 **Applications and languages:**
@@ -250,8 +308,9 @@ XPC, AppleScript, Spotlight, iCloud, `NSXMLDocument`,
   Foundation class or function Quasar does not have (§2b's missing row
   and FOUNDATION.md §6: networking, `NSXMLDocument` and the rest) are
   refused at load (status 5, naming the missing symbols).
-- AppKit beyond FRAMEWORKS.md §7–§7h: panels, sheets, documents,
-  nibs; Metal, OpenGL, Core Animation, audio and video frameworks.
+- AppKit beyond FRAMEWORKS.md §7–§7i (§2c: nibs, the font and colour
+  panels, `NSSound`, drags between applications and the rest it lists);
+  Metal, OpenGL, Core Animation, audio and video frameworks.
   CoreText beyond FRAMEWORKS.md §6b's subset.
 - Swift: no runtime. Programs are refused.
 - C++: no libc++. Linking fails with "library not found for -lc++".
@@ -384,10 +443,11 @@ test as working.
   1. the planned parts of Foundation (§2b; FOUNDATION.md F1–F8 are
      done, OBJC_RUNTIME.md O5 and O6 before them), and locale data
      beyond en_US_POSIX;
-  2. AppKit's classes (planned: APPKIT.md, A1–A10);
+  2. AppKit's nibs (APPKIT.md A9, owner decision AO-3) and the parts
+     §2c lists as partial or missing;
   3. thread-local variables;
   4. libc++;
   5. arm64 code, which needs binary translation on x86_64 hosts or an
      arm64 host;
-  6. AppKit's controls, menus and the rest above the window system
-     (APPKIT.md A6–A10; the window system bridge is A5, done).
+  6. lightweight generics in the SDK's headers (`NSArray<NSString *>`
+     does not compile against them; the classes are not generic).

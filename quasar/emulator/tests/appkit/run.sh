@@ -209,6 +209,20 @@ report: 0 documents, current nil, edited 0; files first.note (none), second.txt 
         bad "documents without types: '$out'"
     fi
 fi
+# A bundle whose Info.plist names NSMainNibFile is refused (status 5): nib
+# files are not loaded (APPKIT.md AD-11, A9 waits for AO-3).
+if [ -x Notes-O2.app/Contents/MacOS/Notes ]; then
+    rm -rf Nib.app
+    mkdir -p Nib.app/Contents/MacOS
+    cp Notes-O2.app/Contents/MacOS/Notes Nib.app/Contents/MacOS/Notes
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Notes</string><key>NSMainNibFile</key><string>MainMenu</string></dict></plist>\n' > Nib.app/Contents/Info.plist
+    HOME="$W/home-bare" QUASAR_APPKIT_BACKEND=offscreen "$Q" run ./Nib.app/Contents/MacOS/Notes >out.txt 2>err.txt
+    got=$?
+    if [ $got -eq 5 ] && [ ! -s out.txt ] && grep -q "Info.plist names NSMainNibFile, and loading nib files is not available" err.txt; then ok; else
+        bad "NSMainNibFile: status $got"
+        sed 's/^/  | /' err.txt | head -4
+    fi
+fi
 
 # Drawing without a current context warns.
 if [ -x text-11 ] && [ $text = yes ]; then
