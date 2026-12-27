@@ -112,7 +112,16 @@ public constexpr u64 W_REPRESENTED = 400;
 public constexpr u64 W_HOST = 408;          // the window system's record of the window (cocoa/gtkwin.nc), or 0
 public constexpr u64 W_SAVED_FRAME = 416;   // 4 doubles: the frame before full screen
 public constexpr u64 W_UNDO = 448;          // the window's NSUndoManager (cocoa/textview.nc), retained, or 0
-public constexpr u32 WINDOW_SIZE = 456;
+// Sheets and modality (cocoa/modal.nc): the parent of a sheet (not
+// retained), the attached sheet (retained), the sheets waiting for it
+// (NSMutableArray of [sheet, handler or NSNull]), the sheet's completion
+// handler (copied), 1 while the window runs an application-modal loop.
+public constexpr u64 W_SHEET_PARENT = 456;
+public constexpr u64 W_SHEET = 464;
+public constexpr u64 W_SHEET_QUEUE = 472;
+public constexpr u64 W_SHEET_HANDLER = 480;
+public constexpr u64 W_MODAL = 488;
+public constexpr u32 WINDOW_SIZE = 496;
 
 // The window system (APPKIT.md A5): cocoa/gtkwin.nc installs host(op,
 // window, arg) when NSApplication connects to a display; without it
@@ -126,6 +135,7 @@ public constexpr u64 H_GONE = 6;          // the window is being deallocated
 public constexpr u64 H_FULL_SCREEN = 7;   // arg 1: entered, 0: left
 public constexpr u64 H_LIMITS = 8;        // the minimum or maximum size changed
 public constexpr u64 H_CURSOR = 9;        // arg: the NSCursor to show (application-wide)
+public constexpr u64 H_MODAL = 10;        // arg 1: the window became modal (a sheet, or a modal loop's), 0: no longer
 static u64 HOST = 0;
 public void set_host(u64 f) { unsafe { HOST = f; } }
 public bool hosted() { unsafe { return HOST != 0; } }

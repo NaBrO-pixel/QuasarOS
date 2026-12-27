@@ -2,7 +2,7 @@
  * NSApplicationMain (NSPrincipalClass; NSMainNibFile is refused, AD-11),
  * launching and activation notifications, run, stop:, terminate:, the
  * event queue and nextEventMatchingMask:, sendEvent:, actions along the
- * responder chain.
+ * responder chain; modal loops and sessions (§7i).
  * Written for Quasar from Apple's public documentation; not an Apple
  * header. */
 #ifndef QUASAR_NSAPPLICATION_H
@@ -10,6 +10,7 @@
 
 #include <AppKit/NSResponder.h>
 #include <AppKit/NSEvent.h>
+#include <AppKit/NSWindow.h>
 
 @class NSWindow, NSImage, NSMenu, NSDate;
 
@@ -27,6 +28,8 @@ typedef NS_ENUM(NSUInteger, NSRequestUserAttentionType) {
     NSCriticalRequest = 0,
     NSInformationalRequest = 10
 };
+
+typedef struct _NSModalSession *NSModalSession;
 
 extern NSRunLoopMode const NSEventTrackingRunLoopMode;
 extern NSRunLoopMode const NSModalPanelRunLoopMode;
@@ -93,6 +96,16 @@ extern NSNotificationName const NSApplicationDidHideNotification;
 - (void)hide:(id)sender;
 - (void)unhide:(id)sender;
 - (NSInteger)requestUserAttention:(NSRequestUserAttentionType)requestType;
+/* Modal loops (§7i): events for other windows are dropped until the loop
+ * is stopped; the window is left where it is. */
+- (NSModalResponse)runModalForWindow:(NSWindow *)window;
+- (void)stopModal;
+- (void)stopModalWithCode:(NSModalResponse)returnCode;
+- (void)abortModal;
+@property (readonly, strong) NSWindow *modalWindow;
+- (NSModalSession)beginModalSessionForWindow:(NSWindow *)window;
+- (NSModalResponse)runModalSession:(NSModalSession)session;
+- (void)endModalSession:(NSModalSession)session;
 @end
 
 extern __kindof NSApplication *NSApp;

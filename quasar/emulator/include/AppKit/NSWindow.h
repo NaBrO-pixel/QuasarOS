@@ -41,6 +41,13 @@ typedef NS_ENUM(NSUInteger, NSBackingStoreType) {
     NSBackingStoreBuffered = 2
 };
 
+typedef NSInteger NSModalResponse;
+static const NSModalResponse NSModalResponseOK = 1;
+static const NSModalResponse NSModalResponseCancel = 0;
+static const NSModalResponse NSModalResponseStop = -1000;
+static const NSModalResponse NSModalResponseAbort = -1001;
+static const NSModalResponse NSModalResponseContinue = -1002;
+
 typedef NSInteger NSWindowLevel;
 #define NSNormalWindowLevel 0
 #define NSFloatingWindowLevel 3
@@ -76,6 +83,8 @@ extern NSNotificationName const NSWindowWillEnterFullScreenNotification;
 extern NSNotificationName const NSWindowDidEnterFullScreenNotification;
 extern NSNotificationName const NSWindowWillExitFullScreenNotification;
 extern NSNotificationName const NSWindowDidExitFullScreenNotification;
+extern NSNotificationName const NSWindowWillBeginSheetNotification;
+extern NSNotificationName const NSWindowDidEndSheetNotification;
 
 @class NSWindow;
 @protocol NSWindowDelegate <NSObject>
@@ -96,6 +105,8 @@ extern NSNotificationName const NSWindowDidExitFullScreenNotification;
 - (void)windowDidEnterFullScreen:(NSNotification *)notification;
 - (void)windowWillExitFullScreen:(NSNotification *)notification;
 - (void)windowDidExitFullScreen:(NSNotification *)notification;
+- (void)windowWillBeginSheet:(NSNotification *)notification;
+- (void)windowDidEndSheet:(NSNotification *)notification;
 @end
 
 @interface NSWindow : NSResponder
@@ -193,8 +204,15 @@ extern NSNotificationName const NSWindowDidExitFullScreenNotification;
 @property (copy) NSURL *representedURL;
 @property (readonly, strong) NSWindowController *windowController;
 @property (readonly, strong) NSToolbar *toolbar;
+/* Sheets (§7i): one at a time; a second waits for the first to end. */
+- (void)beginSheet:(NSWindow *)sheetWindow completionHandler:(void (^)(NSModalResponse returnCode))handler;
+- (void)endSheet:(NSWindow *)sheetWindow;
+- (void)endSheet:(NSWindow *)sheetWindow returnCode:(NSModalResponse)returnCode;
 @property (readonly, strong) NSWindow *attachedSheet;
+@property (readonly, copy) NSArray *sheets;
+@property (readonly, strong) NSWindow *sheetParent;
 @property (readonly, getter=isSheet) BOOL sheet;
+@property (readonly) BOOL worksWhenModal;
 @property (readonly, getter=isOnActiveSpace) BOOL onActiveSpace;
 
 - (void)sendEvent:(NSEvent *)event;

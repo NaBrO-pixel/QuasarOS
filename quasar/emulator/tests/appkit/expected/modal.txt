@@ -1,0 +1,63 @@
+panel: can become key 1, main 0 (a window: 1); floating 0 level 0, worksWhenModal 0 (window 0), becomesKeyOnlyIfNeeded 0
+floating: level 3; not floating again: 0
+no modal window 1; stopModal and abortModal with no loop do nothing
+runModalForWindow: nil: NSInvalidArgumentException
+beginModalSessionForWindow: nil: NSInvalidArgumentException
+runModalSession: with no session: NSInvalidArgumentException
+endModalSession: with no session: NSInvalidArgumentException
+beginSheet: nil: NSInvalidArgumentException
+beginSheet: the window itself: NSInvalidArgumentException
+no sheet: attached 1, sheets 0, parent 1, isSheet 0; endSheet: of a window that is not one does nothing
+alert: message "" informative "" style 0 icon 1 buttons 0 suppression shown 0 accessory 1
+buttons: OK 1000 return, Cancel 1001 escape, Don't Save 1002 cmd+d, More 1003 none; buttons 4
+suppression button: "Do not show this message again", a check box 1, the same each time 1
+the alert's window is a panel 1, titled 1, the same each time 1
+alertWithError: "The file could not be saved." "Try another name.", buttons 1: OK (1000)
+an alert laid out with no buttons gets OK: 1 "OK" return
+beginSheetModalForWindow: nil: NSInvalidArgumentException
+during a modal session: the main window's probe downs 0 (dropped) ups 0 (passed), the modal panel's 1, a panel's 0
+a panel that worksWhenModal: 1
+nested: modal window the second 1
+endModalSession: of the outer session first: NSInvalidArgumentException
+runModalSession: of the outer session: NSInvalidArgumentException
+  the main window's probe clicked
+after the sessions: the main window's probe downs 1; modal window nil 1
+alert 1: content width 420, buttons right to left x 320 228 113.081 (y 20), first button rightmost 1
+alert 1: response 1001; ordered out 1, key window the main window 1, modal window nil 1
+alert 2: content width 420, buttons right to left x 320 228 113.081 (y 20), first button rightmost 1
+alert 2: response 1002; ordered out 1, key window the main window 1, modal window nil 1
+alert 3: content width 420, buttons right to left x 320 228 113.081 (y 20), first button rightmost 1
+alert 3: response 1000; ordered out 1, key window the main window 1, modal window nil 1
+alert 4: content width 420, buttons right to left x 320 228 113.081 (y 20), first button rightmost 1, suppression button at y 68 in the window 1
+alert 4: response 1001; ordered out 1, key window the main window 1, modal window nil 1, suppression state 1
+plain alert: content (0 -68 420 188), accessory (88 68 200 40), buttons (320 20 80 28) (228 20 80 28)
+plain alert 5: 1000
+plain alert: content (0 -68 420 188), accessory (88 68 200 40), buttons (320 20 80 28) (228 20 80 28)
+plain alert 6: 1000
+session: key window the panel 1, modal window the panel 1
+  session panel clicked: stopModalWithCode:7
+session: continued 2 times, then 7; again: 7
+endModalSession: twice: NSInvalidArgumentException
+stopModal from a timer: -1000 after the next event (the script's move), fired 1
+abortModal from a timer: -1001 at once, fired 2
+  in the modal loop (the default-mode timer has not fired)
+third loop: -1001
+  a default-mode timer fired (after the modal loop)
+  delegate: windowWillBeginSheet
+sheets: attached the first 1, sheets 1, its parent the window 1, isSheet 1, the second waiting (isSheet 0)
+  the sheet's frame (160 212 200 128) (centred at the top of the content (100 100 320 240)); key the sheet 1, main the window 1
+  a click on the window under its sheet: probe downs 0 (dropped)
+  beginSheet: of a sheet already shown: NSInvalidArgumentException
+  sheet clicked: ending with 5
+  delegate: windowDidEndSheet
+  first sheet's handler: 5; no sheet attached yet 1 (the second is shown after the handler)
+  delegate: windowWillBeginSheet
+  sheet clicked: ending with -1000
+  delegate: windowDidEndSheet
+  second sheet's handler: -1000; attached now none 1
+after the sheets: attached none 1, key the window 1, the sheets ordered out 1
+  delegate: windowWillBeginSheet
+alert as a sheet: attached the alert's window 1, key it 1
+  delegate: windowDidEndSheet
+  alert sheet's handler: 1000; attached none 1
+  the main window's probe clicked

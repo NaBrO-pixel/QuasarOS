@@ -45,7 +45,7 @@ rm -rf "$W"
 mkdir -p "$W"
 cd "$W" || exit 1
 CC="$SDK/bin/quasar-cc"
-for prog in window input clip; do
+for prog in window input clip sheet; do
     if "$CC" -fobjc-arc -fobjc-exceptions -framework AppKit -framework CoreText -framework CoreGraphics -framework Foundation \
         -framework CoreFoundation -lobjc "$P/$prog.m" -o "$prog" 2>build.err; then ok; else
         bad "build $prog"
@@ -325,6 +325,26 @@ has "Ctrl is Control" input2.txt "key down [0003] ignoring [0063]"
 has "Ctrl is Control (flags)" input2.txt "mods 0x4 repeat 0"
 kill "$APP"
 wait "$APP" 2>/dev/null
+
+# -- a sheet answered with Escape, then a modal alert with Return (A8)
+"$Q" run ./sheet >sheet.txt 2>sheet.err &
+APP=$!
+wait_toplevel "Quasar sheet test"
+wait_toplevel "Quasar sheet"
+wait_line sheet.txt "sheet shown"
+has "the sheet is key, the window main" sheet.txt "sheet shown: key it 1, main the window 1"
+wlrctl toplevel focus title:"Quasar sheet"
+sleep 0.3
+wtype -d 60 x -k Escape
+wait_line sheet.txt "sheet ended"
+has "the sheet's Cancel (Escape)" sheet.txt "sheet ended 1001, key the window 1"
+wait_toplevel "Quasar alert"
+wlrctl toplevel focus title:"Quasar alert"
+sleep 0.3
+wtype -d 60 x -k Return
+wait_line sheet.txt "terminating"
+has "the modal alert's OK (Return)" sheet.txt "modal ended 1000"
+wait_exit "$APP" sheet
 
 # -- the clipboard: Quasar to another program and to Quasar, and back
 "$Q" run ./clip copy "Grüße from Quasar" >copy.txt 2>copy.err &

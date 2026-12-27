@@ -1,0 +1,47 @@
+# The AD-10 script for modal.m. The main window's content is 320x240 (y
+# from the bottom); its probes: alert (10..90, 190..230), session
+# (100..180), timers (190..270); sheets (10..90, 140..180), after the
+# sheets (100..180), alert sheet (190..270). While a modal window or a
+# sheet is key the commands go to it.
+#
+# Alert 1 answered with Escape (Cancel), 2 with Command-D (Don't Save),
+# 3 with Return (Save), 4 by a click on its second button (Cancel, the
+# suppression check box clicked first).
+click 50 210
+key escape
+click 50 210
+key cmd+d
+click 50 210
+key return
+click 50 210
+click 26 76
+click 280 32
+# The plain alerts: light, then dark.
+click 50 210
+snapshot modal-light
+key return
+click 50 210
+snapshot modal-dark
+key escape
+key return
+# The modal session polls: each poll that finds nothing takes a line;
+# these two comments are such lines; then a click in the panel stops it.
+click 140 210
+# (the first poll)
+# (the second poll)
+click 100 50
+# stopModal from a timer ends the loop after this move; abortModal does
+# not wait (the click after is the next line the application takes).
+click 230 210
+move 5 5
+# The sheets: the first ends with 5, the second (shown then) with
+# endSheet: (NSModalResponseStop).
+click 50 160
+click 100 50
+click 100 50
+click 140 160
+# The alert as a sheet, answered with Return.
+click 230 160
+key return
+click 250 20
+quit

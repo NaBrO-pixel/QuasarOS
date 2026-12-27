@@ -1412,6 +1412,76 @@ paragraph styles), drawn in QuasarOS's look (DESKTOP.md DD-6).
   right-to-left caret movement, autoscrolling while dragging, a blinking
   insertion point, `insertBacktab:` (a beep).
 
+## 7i. AppKit's panels, alerts and sheets
+
+APPKIT.md A8; `cocoa/modal.nc` and `cocoa/alert.nc`.
+
+- **Modal loops**: `runModalForWindow:` makes the window key, orders it
+  in and sends the events it takes in `NSModalPanelRunLoopMode` (timers
+  and sources of the default mode wait) until it is stopped; it returns
+  the stop's response and leaves the window in place. `stopModal`
+  (`NSModalResponseStop`) and `stopModalWithCode:` take effect when the
+  event being handled is done (from a timer: after the next event, as
+  AppKit documents); `abortModal` (`NSModalResponseAbort`) wakes the loop
+  at once. With no loop they do nothing. Loops nest. `modalWindow`.
+  A nil window, or not a window, raises `NSInvalidArgumentException`.
+- **Modal sessions**: `beginModalSessionForWindow:`, then
+  `runModalSession:` sends the events already queued (without waiting)
+  and answers `NSModalResponseContinue` until the session is stopped
+  (then the stop's response), `endModalSession:`. Sessions end innermost
+  first: running or ending another raises `NSInvalidArgumentException`
+  (Quasar's choice). With the AD-10 script, a `runModalSession:` that
+  finds no event takes the script's next line (a user acting while the
+  program polls; a comment line is such a user doing nothing).
+- **What a modal window blocks**: while a loop or a session runs, a mouse
+  down, key down or scroll for another window is dropped (with a beep
+  but for scrolls) unless that window is a panel that `worksWhenModal`
+  or a sheet of the modal window; mouse ups and moves, key ups and other
+  events pass.
+- **Sheets**: `beginSheet:completionHandler:` places the sheet centred at
+  the top of the window's content, orders it in and makes it key (the
+  window stays main); the window then drops mouse downs and scrolls. One
+  sheet at a time: a second waits and is shown after the first ends.
+  `endSheet:` (`NSModalResponseStop`) and `endSheet:returnCode:` order
+  the sheet out, make the window key, send the delegate's
+  `windowDidEndSheet:` and post `NSWindowDidEndSheetNotification`, then
+  call the handler with the code (`windowWillBeginSheet:` and
+  `NSWindowWillBeginSheetNotification` come before a sheet is shown).
+  A waiting sheet that is ended is taken out and its handler called.
+  `attachedSheet`, `sheets`, `sheetParent`, `isSheet`. A nil sheet, the
+  window itself, a sheet already shown or a sheet's own sheet raise
+  `NSInvalidArgumentException`.
+- **`NSPanel`**: cannot become main; `floatingPanel` (the level
+  `NSFloatingWindowLevel`, else normal), `worksWhenModal`,
+  `becomesKeyOnlyIfNeeded` (a click makes it key only on a view that
+  `needsPanelToBecomeKey`: text fields and text views, Quasar's choice).
+  `NSWindow`'s `worksWhenModal` is NO.
+- **`NSAlert`**: `messageText` and `informativeText` (empty when new,
+  Quasar's choice), `alertStyle` (kept; the drawing does not change),
+  `icon` (else the application's icon), `accessoryView`,
+  `showsSuppressionButton` and `suppressionButton` (a check box titled
+  "Do not show this message again"), `buttons` and `addButtonWithTitle:`
+  (tags 1000 up: `NSAlertFirstButtonReturn`...; the first button has
+  Return, "Cancel" Escape, "Don't Save" Command-D), `window` (a titled
+  `NSPanel`), `layout`, `runModal` (centred, run modally, ordered out;
+  with no buttons an "OK" is added), `beginSheetModalForWindow:
+  completionHandler:` (the alert is kept until a button ends the sheet),
+  `alertWithError:` (the localized description and recovery suggestion).
+  The layout: 420 points wide (wider for wide buttons or a wide accessory
+  view), 20-point margins, the 48-point icon at the top left, the bold
+  13-point message and the 11-point informative text wrapped beside it,
+  then the accessory view and the suppression check box, and the buttons
+  at the bottom right, the first rightmost, at least 80 points wide.
+- **The window system** (§7d): a sheet's `GtkWindow` is transient for its
+  parent's and modal; a window running a modal loop is modal (and
+  transient for the main window).
+- Not done: critical sheets, sheets of sheets, the legacy
+  `beginSheet:modalForWindow:modalDelegate:didEndSelector:contextInfo:`,
+  `window:willPositionSheet:usingRect:`, `hidesOnDeactivate`, modal
+  sessions from other threads, the alert's help button, delegate and the
+  error's recovery options and attempter, a caution badge for critical
+  alerts.
+
 ## 8. Headers
 
 `quasar/emulator/include/` holds C headers for exactly the functions

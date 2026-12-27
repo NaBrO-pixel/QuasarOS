@@ -158,6 +158,7 @@ void init_strings() {
     }
 }
 public u64 tracking_mode() { init_strings(); unsafe { return MODES[0]; } }
+public u64 modal_mode() { init_strings(); unsafe { return MODES[1]; } }
 void notify(u64 a, u32 i) {
     init_strings();
     u64 name = 0;
@@ -302,6 +303,29 @@ public extern "C" u64 quasar_NSApplication_nextEvent(u64 a, u64 cmd, u64 mask, u
     }
     return 0;
 }
+// For a modal session (runModalSession:): the first queued event, without
+// waiting. The run loop runs once in mode first (sources and timers that
+// are due); with the script, when nothing is queued its next line is
+// taken, as a user acting while the program polls.
+public u64 next_without_waiting(u64 a, u64 mode) {
+    setup_queue();
+    u64 rl = runloop.quasar_CFRunLoopGetMain();
+    update_windows();
+    i32 r = runloop.run_in(rl, mode, 0.0, true);
+    u64 e = take(0xffffffffffffffff, true);
+    if (e == 0 && script_active()) {
+        script_step(a, mode);
+        e = take(0xffffffffffffffff, true);
+    }
+    if (e == 0) return 0;
+    u64 m = monitored(e);
+    if (m != 0) {
+        fbase.retain(m);
+        set_current(a, m);
+    }
+    fbase.release(e);
+    return m == 0 ? 0 : fbase.ar(m);
+}
 public extern "C" void quasar_NSApplication_postEvent(u64 a, u64 cmd, u64 e, u8 front) {
     if (e == 0) fbase.raise(fbase.INVALID_ARGUMENT, "-[NSApplication postEvent:atStart:]: nil event");
     post(e, front != 0);
@@ -338,11 +362,19 @@ public extern "C" u64 quasar_NSWindow_nextEventLong(u64 w, u64 cmd, u64 mask, u6
 
 // ---- sending -----------------------------------------------------------------------------
 
+// The modal filter (cocoa/modal.nc): called with the event and its
+// window, it answers 0 to drop the event (a modal window or a sheet
+// stands in the way).
+static u64 FILTER = 0;
+public void set_filter(u64 f) { unsafe { FILTER = f; } }
 public extern "C" void quasar_NSApplication_sendEvent(u64 a, u64 cmd, u64 e) {
     if (e == 0) return;
     u64 t = event.type_of(e);
     u64 w = base.load64(e + event.E_WINDOW);
     if (w == 0 && (t == event.KEY_DOWN || t == event.KEY_UP || t == event.FLAGS_CHANGED)) w = window.key_window();
+    u64 f = 0;
+    unsafe { f = FILTER; }
+    if (f != 0 && base.call2(f, e, w) == 0) return;
     if (t == event.FLAGS_CHANGED) event.set_current_flags(base.load64(e + event.E_FLAGS));
     if (w != 0) {
         u64 x = msg.send1(w, fbase.sel("sendEvent:"), e);

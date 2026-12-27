@@ -43,7 +43,9 @@
 // compositor's sizes (the program's are clamped as before). The
 // delegate's windowWillResize:toSize: is not asked about the
 // compositor's sizes. Closing with the title bar's button is
-// performClose: (windowShouldClose:), so a program can refuse.
+// performClose: (windowShouldClose:), so a program can refuse. A sheet's
+// GtkWindow is transient for its parent's and modal; a window running a
+// modal loop is modal and transient for the main window (cocoa/modal.nc).
 @mode(controlled) module emulator.cocoa.gtkwin;
 import emulator.cocoa.event;
 import emulator.cocoa.msg;
@@ -74,7 +76,7 @@ extern "C" {
     void exit(c_int status);
 }
 
-constexpr u32 NFN = 77;
+constexpr u32 NFN = 79;
 str<'static> fn_name(u32 i) {
     switch (i) {
         case 0: return "gtk_get_major_version";
@@ -154,10 +156,12 @@ str<'static> fn_name(u32 i) {
         case 74: return "g_error_free";
         case 75: return "g_bytes_get_size";
         case 76: return "gdk_content_provider_new_for_bytes";
+        case 77: return "gtk_window_set_transient_for";
+        case 78: return "gtk_window_set_modal";
         default: return "";
     }
 }
-static u64[77] FNS = {};
+static u64[79] FNS = {};   // NFN
 static bool LOADED = false;
 static u64 VERSION = 0;   // major * 10000 + minor * 100 + micro
 static u64 CONTEXT = 0;   // GLib's default main context
@@ -485,6 +489,18 @@ void make(u64 w) {
     apply_cursor(w);
 }
 
+// A sheet is transient for its parent and modal; a window running a
+// modal loop is modal (transient for the main window when there is one).
+void set_modal(u64 w) {
+    u64 gw = gtk_window(w);
+    u64 parent = base.load64(w + view.W_SHEET_PARENT);
+    bool modal = parent != 0 || base.load64(w + view.W_MODAL) != 0;
+    if (parent == 0 && modal) parent = window.main_window();
+    if (parent == w) parent = 0;
+    u64 pg = parent != 0 && base.load64(parent + view.W_HOST) != 0 ? gtk_window(parent) : 0;
+    u64 r = c1(77, gw, modal ? pg : 0);
+    r = c1(78, gw, modal ? 1 : 0);
+}
 public extern "C" u64 quasar_gtk_host(u64 op, u64 w, u64 arg) {
     if (op == view.H_CURSOR) {
         for (u64 i = 0; i < window.window_count(); i++) apply_cursor(window.window_at(i));
@@ -493,6 +509,7 @@ public extern "C" u64 quasar_gtk_host(u64 op, u64 w, u64 arg) {
     if (w == 0) return 0;
     if (op == view.H_SHOW) {
         if (base.load64(w + view.W_HOST) == 0) make(w);
+        set_modal(w);
         u64 r = c0(9, gtk_window(w));
         return 0;
     }
@@ -515,6 +532,8 @@ public extern "C" u64 quasar_gtk_host(u64 op, u64 w, u64 arg) {
         u64 r = c0(arg != 0 ? 20 : 21, gw);
     } else if (op == view.H_LIMITS) {
         set_limits(w);
+    } else if (op == view.H_MODAL) {
+        set_modal(w);
     } else if (op == view.H_GONE) {
         u64 rec = base.load64(w + view.W_HOST);
         base.store64(w + view.W_HOST, 0);

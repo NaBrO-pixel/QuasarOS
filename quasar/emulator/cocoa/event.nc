@@ -547,8 +547,15 @@ void mouse_down(u64 w, u64 e, str sel) {
     u64 v = hit(w, p);
     bool was_key = window.key_window() == w;
     if (type_of(e) == LEFT_DOWN && !was_key) {
-        window.quasar_NSWindow_makeKeyAndOrderFront(w, 0, 0);
-        if (v != 0 && !msg.send1_bool(v, fbase.sel("acceptsFirstMouse:"), e)) return;
+        // A panel that becomes key only if needed takes the click without
+        // becoming key, unless the view needs it (a text field).
+        u64 only = fbase.sel("becomesKeyOnlyIfNeeded");
+        if (msg.responds(w, only) && msg.send0_bool(w, only) && (v == 0 || !msg.send0_bool(v, fbase.sel("needsPanelToBecomeKey")))) {
+            window.quasar_NSWindow_orderFront(w, 0, 0);
+        } else {
+            window.quasar_NSWindow_makeKeyAndOrderFront(w, 0, 0);
+            if (v != 0 && !msg.send1_bool(v, fbase.sel("acceptsFirstMouse:"), e)) return;
+        }
     }
     if (v == 0) return;
     if (view.focuses_on_click(v) && msg.send0_bool(v, fbase.sel("acceptsFirstResponder"))) window.quasar_NSWindow_makeFirstResponder(w, 0, v);

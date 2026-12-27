@@ -43,6 +43,7 @@ import emulator.libraries.cf.base;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.objc.arc;
+import emulator.objc.blocks;
 import emulator.objc.classes;
 import emulator.objc.fbase;
 import emulator.objc.fgeometry;
@@ -424,12 +425,14 @@ public extern "C" void quasar_NSWindow_dealloc(u64 w, u64 cmd) {
         base.store64(cv + view.R_NEXT, 0);
         fbase.release(cv);
     }
-    u64[7] offs = {view.W_TITLE, view.W_BACKGROUND, view.W_APPEARANCE, view.W_IDENTIFIER, view.W_REPRESENTED, view.W_ENTERED, view.W_UNDO};
-    for (usize i = 0; i < 7; i++) {
+    u64[9] offs = {view.W_TITLE, view.W_BACKGROUND, view.W_APPEARANCE, view.W_IDENTIFIER, view.W_REPRESENTED, view.W_ENTERED, view.W_UNDO,
+                   view.W_SHEET, view.W_SHEET_QUEUE};
+    for (usize i = 0; i < 9; i++) {
         u64 v = base.load64(w + offs[i]);
         if (v != 0) fbase.release(v);
     }
     if (base.load64(w + view.W_CURSOR_RECTS) != 0) fbase.release(base.load64(w + view.W_CURSOR_RECTS));
+    if (base.load64(w + view.W_SHEET_HANDLER) != 0) blocks.quasar_Block_release(base.load64(w + view.W_SHEET_HANDLER));
     if (base.load64(w + view.W_BACKING) != 0) object.release(base.load64(w + view.W_BACKING));
     arc.quasar_objc_destroyWeak(w + view.W_DELEGATE);
     unsafe {
@@ -1209,8 +1212,6 @@ public void install() {
     fbase.im(w, "setRepresentedURL:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_setRepresentedURL));
     fbase.im(w, "windowController", "@16@0:8", base.fn_addr(quasar_NSWindow_nil));
     fbase.im(w, "toolbar", "@16@0:8", base.fn_addr(quasar_NSWindow_nil));
-    fbase.im(w, "attachedSheet", "@16@0:8", base.fn_addr(quasar_NSWindow_nil));
-    fbase.im(w, "isSheet", "c16@0:8", base.fn_addr(quasar_NSWindow_no));
     fbase.im(w, "isOnActiveSpace", "c16@0:8", base.fn_addr(quasar_NSWindow_yes));
     fbase.cm(w, "windowNumbersWithOptions:", "@24@0:8Q16", base.fn_addr(quasar_NSWindow_windowNumbers));
     fbase.cm(w, "windowNumberAtPoint:belowWindowWithWindowNumber:", "q40@0:8{CGPoint=dd}16q32", base.fn_addr(quasar_NSWindow_windowNumberAtPoint));

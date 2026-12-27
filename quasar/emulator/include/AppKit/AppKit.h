@@ -70,6 +70,8 @@ CF_EXTERN_C_END
 #include <AppKit/NSLayoutManager.h>
 #include <AppKit/NSText.h>
 #include <AppKit/NSTextView.h>
+#include <AppKit/NSPanel.h>
+#include <AppKit/NSAlert.h>
 #endif
 
 #endif

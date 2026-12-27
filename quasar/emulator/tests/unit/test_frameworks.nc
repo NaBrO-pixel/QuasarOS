@@ -56,7 +56,7 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 273, "Foundation: 273 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 225, "AppKit: 225 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 231, "AppKit: 231 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     u32 unresolved = 0;
     u32 misnamed = 0;
@@ -120,6 +120,12 @@ void test_tables() {
                    frameworks.is_data("_NSTextStorageDidProcessEditingNotification"),
                "AppKit exports TextKit 1, NSText and NSTextView and their notifications (A7d)");
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSTextLayoutManager").is_none(), "unimplemented: TextKit 2's NSTextLayoutManager");
+    // A8a: panels, alerts and the sheet notifications.
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSPanel").is_some() && frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSAlert").is_some() &&
+               frameworks.is_data("_NSWindowWillBeginSheetNotification") && frameworks.is_data("_NSWindowDidEndSheetNotification") &&
+               frameworks.is_data("_OBJC_CLASS_$_NSAlert"),
+               "AppKit exports NSPanel, NSAlert and the sheet notifications (A8a)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$__QuasarAlertView").is_none(), "the alert's private view class is not exported");
     // A5: the pasteboard and the full-screen notifications.
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSPasteboard").is_some() &&
                frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSPasteboard").is_some(), "AppKit exports NSPasteboard");
