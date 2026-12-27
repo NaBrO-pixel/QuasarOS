@@ -44,6 +44,8 @@ import emulator.tests.support.check;
 import emulator.cocoa.gtkwin;
 import emulator.cocoa.pasteboard;
 import emulator.cocoa.event;
+import emulator.cocoa.control;
+import emulator.cocoa.fields;
 
 void test_tables() {
     frameworks.init();
@@ -51,7 +53,7 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 273, "Foundation: 273 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 119, "AppKit: 119 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 153, "AppKit: 153 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     u32 unresolved = 0;
     u32 misnamed = 0;
@@ -2023,6 +2025,64 @@ void test_runloop() {
 // A5: what the GTK backend makes of keys and modifiers (wtype's keyboard
 // has its own key codes, so tests/window cannot check these), and the
 // pasteboard's MIME types.
+bool rect_is(geometry.Rect r, f64 x, f64 y, f64 w, f64 h) {
+    return r.origin.x == x && r.origin.y == y && r.size.width == w && r.size.height == h;
+}
+void test_controls() {
+    check.that(control.progress_fraction(25.0, 0.0, 100.0) == 0.25 && control.progress_fraction(15.0, 10.0, 30.0) == 0.25,
+               "progress: (value - min) / (max - min)");
+    check.that(control.progress_fraction(-5.0, 0.0, 100.0) == 0.0 && control.progress_fraction(150.0, 0.0, 100.0) == 1.0,
+               "progress: within 0..1");
+    check.that(control.progress_fraction(5.0, 10.0, 10.0) == 0.0 && control.progress_fraction(5.0, 10.0, 0.0) == 0.0,
+               "progress: an empty or inverted range is 0");
+    geometry.Rect b = geometry.Rect{geometry.Point{0.0, 0.0}, geometry.Size{100.0, 50.0}};
+    geometry.Size big = geometry.Size{200.0, 50.0};
+    geometry.Size small = geometry.Size{20.0, 10.0};
+    check.that(rect_is(control.image_rect(b, big, 0, 0, false), 0.0, 12.5, 100.0, 25.0),
+               "image view: proportionally down shrinks a large image, centred");
+    check.that(rect_is(control.image_rect(b, small, 0, 0, false), 40.0, 20.0, 20.0, 10.0),
+               "image view: proportionally down leaves a small image");
+    check.that(rect_is(control.image_rect(b, small, 3, 0, false), 0.0, 0.0, 100.0, 50.0),
+               "image view: proportionally up or down fills the limiting axis");
+    check.that(rect_is(control.image_rect(b, small, 1, 0, false), 0.0, 0.0, 100.0, 50.0), "image view: axes independently");
+    check.that(rect_is(control.image_rect(b, big, 2, 0, false), -50.0, 0.0, 200.0, 50.0), "image view: no scaling");
+    check.that(rect_is(control.image_rect(b, small, 2, 2, false), 0.0, 40.0, 20.0, 10.0) &&
+               rect_is(control.image_rect(b, small, 2, 2, true), 0.0, 0.0, 20.0, 10.0),
+               "image view: top left, unflipped and flipped");
+    check.that(rect_is(control.image_rect(b, small, 2, 7, false), 80.0, 0.0, 20.0, 10.0) &&
+               rect_is(control.image_rect(b, small, 2, 8, false), 80.0, 20.0, 20.0, 10.0),
+               "image view: bottom right, right");
+}
+
+void test_fields() {
+    check.that(fields.slider_value(0.5, 0.0, 100.0, 0, false) == 50.0 && fields.slider_value(1.5, 0.0, 100.0, 0, false) == 100.0 &&
+               fields.slider_value(-1.0, 10.0, 20.0, 0, false) == 10.0, "slider: a position's value, within min and max");
+    check.that(fields.slider_value(0.3, 0.0, 100.0, 5, true) == 25.0 && fields.slider_value(0.3, 0.0, 100.0, 5, false) == 30.0,
+               "slider: tick mark values only snap to the nearest");
+    check.that(fields.tick_value(2, 0.0, 100.0, 5) == 50.0 && fields.tick_value(0, 3.0, 9.0, 1) == 3.0, "slider: tick mark values");
+    check.that(fields.closest_tick(37.0, 0.0, 100.0, 5) == 25.0 && fields.closest_tick(38.0, 0.0, 100.0, 5) == 50.0 &&
+               fields.closest_tick(500.0, 0.0, 100.0, 5) == 100.0 && fields.closest_tick(-3.0, 0.0, 100.0, 5) == 0.0,
+               "slider: the closest tick mark, ends clamped");
+    check.that(fields.slider_step(50.0, 0.0, 100.0, 0, true) == 55.0 && fields.slider_step(2.0, 0.0, 100.0, 0, false) == 0.0,
+               "slider keys: a twentieth of the range, clamped");
+    check.that(fields.slider_step(25.0, 0.0, 100.0, 5, true) == 50.0 && fields.slider_step(30.0, 0.0, 100.0, 5, false) == 25.0 &&
+               fields.slider_step(30.0, 0.0, 100.0, 5, true) == 50.0, "slider keys: to the next tick mark");
+    check.that(fields.stepper_next(5.0, 1.0, 0.0, 6.0, false, true) == 6.0 && fields.stepper_next(6.0, 1.0, 0.0, 6.0, false, true) == 6.0,
+               "stepper: steps up and stops at the maximum");
+    check.that(fields.stepper_next(6.0, 1.0, 0.0, 6.0, true, true) == 0.0 && fields.stepper_next(0.0, 1.0, 0.0, 6.0, true, false) == 6.0,
+               "stepper: wraps with valueWraps");
+    check.that(fields.stepper_next(0.5, 1.0, 0.0, 6.0, false, false) == 0.0, "stepper: stops at the minimum");
+    check.that(fields.segment_extra(100.0, 2, 160.0) == 30.0 && fields.segment_extra(100.0, 0, 160.0) == 0.0 &&
+               fields.segment_extra(100.0, 2, 80.0) == 0.0, "segments: the room left, shared among the free segments");
+    u64 s = string.from_str("ab \u{1F600}c_d9 e");
+    check.that(fields.step_index(s, 3, true) == 5 && fields.step_index(s, 5, false) == 3 && fields.step_index(s, 0, false) == 0 &&
+               fields.step_index(s, 11, true) == 11, "field editor: a step keeps surrogate pairs together");
+    check.that(fields.word_start(s, 7) == 5 && fields.word_end(s, 7) == 9 && fields.word_start(s, 1) == 0 && fields.word_end(s, 1) == 2,
+               "field editor: words for a double click");
+    check.that(fields.word_start(s, 3) == 3 && fields.word_end(s, 3) == 3, "field editor: no word at a space");
+    object.release(s);
+}
+
 void test_desktop_input() {
     check.that(gtkwin.mac_code(30) == 0x00 && gtkwin.mac_code(31) == 0x01 && gtkwin.mac_code(44) == 0x06,
                "key codes: A S Z are kVK_ANSI_A S Z (0 1 6)");
@@ -2083,5 +2143,7 @@ i32 main() {
     test_file_descriptors();
     test_paths();
     test_desktop_input();
+    test_controls();
+    test_fields();
     return check.finish("test_frameworks");
 }

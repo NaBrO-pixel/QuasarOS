@@ -1,0 +1,64 @@
+cell: tag -1, type 1, string "", enabled 1, state 0, target (nil), action NULL
+cell: setTag: and setTarget: are ignored: tag -1, target nil 1
+cell: "12.75": double 12.75, int 12, integer 12, float 12.75
+cell: setIntegerValue: 42 -> string "42", object a number
+cell: setDoubleValue: 0.5 -> "0.5"
+cell: objectValue nil -> string "", double 0.0
+text cell: type 1, "changed"; its copy keeps "hello"
+state: set 7 -> 1; mixed not allowed -> 1; allowed -> -1
+cycle with mixed: 1(next 0) 0(next -1) -1(next 1) 1(next 0); without: 0 1 0
+action cell: tag 9, target set 1, action hit:
+button cell: title "Button", tag 0, alignment 2, bezel 1, alt "", key ""
+button cell: title "Go", stringValue "1" (its state), objectValue 1
+cell classes: NSControl NSActionCell, NSButton NSButtonCell, NSImageView NSActionCell
+control: cell NSActionCell whose controlView is it 1; tag -1, accepts first responder 1
+control: values from the cell: double 3.5, int 3, cell's tag 11
+control: disabled, cell enabled 0, accepts first responder 0
+control: refuses first responder, accepts 0
+control: setCell: new controlView 1, old controlView nil 1, string "x"
+sendAction: to a target 1, count 1, sender 1; NULL action 0; no such method 0
+button: title "Button", state 0, bezel 1, frame {{0, 0}, {0, 0}}
+switch: click -> state 1, actions 2; again -> 0; mixed allowed, on -> 0; -> -1
+disabled: click sends nothing 1, state -1
+push: state stays 0 after a click
+push on push off: 1, 0
+radios: 0 0 1 1 (the fourth has another action)
+radio: clicking the selected one keeps it on 1
+constructors: checkbox alignment 4, radio alignment 4, push key ""
+button: title "Default" (cell's 1), key equivalent return 1
+box: title "Title", position 2, type 0, width 1, radius 5, margins {5, 5}, transparent 0
+box: content view a subview 1, autoresizing 18
+box without a title: border {{0, 0}, {200, 100}}, content {{6, 6}, {188, 88}}, title rect {{0, 0}, {0, 0}}
+margins 10x0: content {{11, 1}, {178, 98}}
+resized 300x150: content {{11, 1}, {278, 148}}
+setContentView: old removed 1, new {{11, 1}, {278, 148}}
+custom, border 3: content {{13, 3}, {274, 144}}
+progress: value 0, min 0, max 100, indeterminate 1, style 0, shown when stopped 1
+progress: after incrementBy: 12.5 and 10, 22.5
+spinning, sizeToFit: {32, 32}
+image view: image set 1, frame {{0, 0}, {8, 4}}, scaling 0, alignment 0, editable 0, first responder 0
+editable image view accepts first responder 1
+key views from the content view: 1 0 2 4 3 1
+backwards from 1: 3 4 2 0 1
+hidden 2, disabled 4: can become key 0 0; 1 0 3 1
+links: 3 -> 1: next of 3 1, previous of 1 3, next valid of 3 1
+selectNextKeyView: from 0 -> 2; following 3 -> 1; preceding 0 -> 1
+focus ring types: 0 1
+removed 1: links kept 1; deallocated: next of 3 nil 1
+action: tag 1, state 1
+action: tag 1, state 0
+radio: tag 2; group 2=1 3=0
+radio: tag 3; group 2=0 3=1
+action: tag 4, state 0
+key tab: first responder -100
+key tab: first responder 1
+key space: first responder 2
+radio: tag 2; group 2=1 3=0
+key tab: first responder 2
+key return: first responder 1
+action: tag 5, state 0
+key escape: first responder 1
+action: tag 6, state 0
+key a: first responder 1
+action: tag 7, state 1: dark appearance
+will terminate: first responder 1

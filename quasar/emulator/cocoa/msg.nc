@@ -30,6 +30,7 @@ extern "C" geometry.Size quasar_msg_stub_id_size_size(u64 o, u64 s, u64 a, geome
 extern "C" u8 quasar_msg_stub_point_bool(u64 o, u64 s, geometry.Point p) { return 0; }
 extern "C" void quasar_msg_stub_double(u64 o, u64 s, f64 d) {}
 extern "C" f64 quasar_msg_stub_ret_double(u64 o, u64 s) { return 0.0; }
+extern "C" geometry.Size quasar_msg_stub_ret_size(u64 o, u64 s) { return geometry.Size{0.0, 0.0}; }
 extern "C" void quasar_msg_stub_rect_ret(u64 out, u64 o, u64 s) {}
 
 // [o s:rect] (void).
@@ -99,6 +100,15 @@ public void send_double(u64 o, u64 s, f64 d) {
 public f64 send_ret_double(u64 o, u64 s) {
     if (o == 0) return 0.0;
     @callconv(c) f64 fn(u64, u64) f = quasar_msg_stub_ret_double;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
+        return f(o, s);
+    }
+}
+// [o s] returning a size (two doubles, in registers).
+public geometry.Size send_ret_size(u64 o, u64 s) {
+    if (o == 0) return geometry.Size{0.0, 0.0};
+    @callconv(c) geometry.Size fn(u64, u64) f = quasar_msg_stub_ret_size;
     unsafe {
         *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
         return f(o, s);

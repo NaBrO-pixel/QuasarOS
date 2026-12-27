@@ -650,14 +650,31 @@ public extern "C" u8 quasar_NSWindow_makeFirstResponder(u64 w, u64 cmd, u64 r) {
     if (cur == r && r != 0) return 1;
     if (cur != 0 && cur != w) {
         if (!msg.send0_bool(cur, fbase.sel("resignFirstResponder"))) return 0;
+        // Its focus ring goes.
+        if (view.is_view(cur)) view.quasar_NSView_setNeedsDisplay(cur, 0, 1);
     }
     base.store64(w + view.W_FIRST, w);
     if (r == 0 || r == w) return 1;
     if (!msg.send0_bool(r, fbase.sel("acceptsFirstResponder"))) return 0;
     if (!msg.send0_bool(r, fbase.sel("becomeFirstResponder"))) return 0;
     base.store64(w + view.W_FIRST, r);
+    if (view.is_view(r)) view.quasar_NSView_setNeedsDisplay(r, 0, 1);
     return 1;
 }
+// The key view loop (cocoa/view.nc): the next (previous) valid key view
+// after the first responder, or the loop's first (last) view.
+void select_key_view(u64 w, u64 from, bool forward) {
+    u64 next = 0;
+    if (from != 0 && from != w && view.is_view(from) && view.window_of(from) == w) next = view.valid_key_view(from, forward);
+    else next = view.first_key_view(w, forward);
+    if (next != 0) {
+        u8 x = quasar_NSWindow_makeFirstResponder(w, 0, next);
+    }
+}
+public extern "C" void quasar_NSWindow_selectNextKeyView(u64 w, u64 cmd, u64 sender) { select_key_view(w, base.load64(w + view.W_FIRST), true); }
+public extern "C" void quasar_NSWindow_selectPreviousKeyView(u64 w, u64 cmd, u64 sender) { select_key_view(w, base.load64(w + view.W_FIRST), false); }
+public extern "C" void quasar_NSWindow_selectKeyViewFollowingView(u64 w, u64 cmd, u64 v) { select_key_view(w, v, true); }
+public extern "C" void quasar_NSWindow_selectKeyViewPrecedingView(u64 w, u64 cmd, u64 v) { select_key_view(w, v, false); }
 public extern "C" u64 quasar_NSWindow_initialFirstResponder(u64 w, u64 cmd) { return base.load64(w + view.W_INITIAL); }
 public extern "C" void quasar_NSWindow_setInitialFirstResponder(u64 w, u64 cmd, u64 v) { base.store64(w + view.W_INITIAL, v); }
 
@@ -1090,6 +1107,10 @@ public void install() {
     fbase.im(w, "isZoomed", "c16@0:8", base.fn_addr(quasar_NSWindow_isZoomed));
     fbase.im(w, "firstResponder", "@16@0:8", base.fn_addr(quasar_NSWindow_firstResponder));
     fbase.im(w, "makeFirstResponder:", "c24@0:8@16", base.fn_addr(quasar_NSWindow_makeFirstResponder));
+    fbase.im(w, "selectNextKeyView:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_selectNextKeyView));
+    fbase.im(w, "selectPreviousKeyView:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_selectPreviousKeyView));
+    fbase.im(w, "selectKeyViewFollowingView:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_selectKeyViewFollowingView));
+    fbase.im(w, "selectKeyViewPrecedingView:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_selectKeyViewPrecedingView));
     fbase.im(w, "initialFirstResponder", "@16@0:8", base.fn_addr(quasar_NSWindow_initialFirstResponder));
     fbase.im(w, "setInitialFirstResponder:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_setInitialFirstResponder));
     fbase.im(w, "acceptsFirstResponder", "c16@0:8", base.fn_addr(quasar_NSWindow_yes));

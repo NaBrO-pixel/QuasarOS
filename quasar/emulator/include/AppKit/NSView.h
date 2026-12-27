@@ -29,6 +29,12 @@ typedef NS_ENUM(NSInteger, NSWindowOrderingMode) {
     NSWindowOut = 0
 };
 
+typedef NS_ENUM(NSUInteger, NSFocusRingType) {
+    NSFocusRingTypeDefault = 0,
+    NSFocusRingTypeNone = 1,
+    NSFocusRingTypeExterior = 2
+};
+
 typedef NS_OPTIONS(unsigned long long, NSAlignmentOptions) {
     NSAlignAllEdgesInward = 0x0f,
     NSAlignAllEdgesOutward = 0x0f00,
@@ -126,6 +132,14 @@ typedef NS_OPTIONS(unsigned long long, NSAlignmentOptions) {
 - (void)discardCursorRects;
 - (void)resetCursorRects;
 - (BOOL)performKeyEquivalent:(NSEvent *)event;
+
+/* The key view loop: set links, else by position (docs/FRAMEWORKS.md §7e). */
+@property (assign) NSView *nextKeyView;
+@property (readonly, assign) NSView *previousKeyView;
+@property (readonly, assign) NSView *nextValidKeyView;
+@property (readonly, assign) NSView *previousValidKeyView;
+@property (readonly) BOOL canBecomeKeyView;
+@property NSFocusRingType focusRingType;
 @end
 
 #endif

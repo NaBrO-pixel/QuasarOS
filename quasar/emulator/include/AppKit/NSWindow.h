@@ -162,6 +162,10 @@ extern NSNotificationName const NSWindowDidExitFullScreenNotification;
 
 @property (readonly, weak) NSResponder *firstResponder;
 - (BOOL)makeFirstResponder:(NSResponder *)responder;
+- (void)selectNextKeyView:(id)sender;
+- (void)selectPreviousKeyView:(id)sender;
+- (void)selectKeyViewFollowingView:(NSView *)view;
+- (void)selectKeyViewPrecedingView:(NSView *)view;
 @property (weak) NSView *initialFirstResponder;
 
 - (void)display;

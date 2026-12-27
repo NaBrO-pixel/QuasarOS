@@ -35,6 +35,18 @@ CF_EXTERN_C_END
 #include <AppKit/NSWindow.h>
 #include <AppKit/NSApplication.h>
 #include <AppKit/NSPasteboard.h>
+#include <AppKit/NSCell.h>
+#include <AppKit/NSControl.h>
+#include <AppKit/NSButtonCell.h>
+#include <AppKit/NSButton.h>
+#include <AppKit/NSBox.h>
+#include <AppKit/NSImageView.h>
+#include <AppKit/NSProgressIndicator.h>
+#include <AppKit/NSTextFieldCell.h>
+#include <AppKit/NSTextField.h>
+#include <AppKit/NSSlider.h>
+#include <AppKit/NSStepper.h>
+#include <AppKit/NSSegmentedControl.h>
 #endif
 
 #endif

@@ -1,0 +1,28 @@
+# The AD-10 script for controls.m: window coordinates of the content
+# (300x160, origin at the bottom left).
+# The check box (tag 1): on, then off; the disabled one (8) does nothing.
+click 30 130
+click 30 130
+click 70 130
+# The radio buttons (2 and 3, 3 on): 2 turns 3 off; then 3 again.
+click 30 100
+click 70 100
+# The push button (4): a click, then a press released outside it.
+click 40 55
+down 40 55
+drag 150 150
+up 150 150
+# Clicks do not focus buttons; Tab goes round the key views.
+key tab
+key tab
+key space
+key shift+tab
+# Return and Escape are the key equivalents of 5 and 6.
+key return
+key escape
+key a
+snapshot controls-light
+# The toggle (7) switches the window to the dark appearance.
+click 150 55
+snapshot controls-dark
+quit

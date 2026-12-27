@@ -68,7 +68,7 @@ public void put_rect(u64 o, u64 off, geometry.Rect r) {
 }
 geometry.Rect zero() { return geometry.Rect{geometry.Point{0.0, 0.0}, geometry.Size{0.0, 0.0}}; }
 u64 sel(u32 i) { return msg.get(i); }
-void beep() { unsafe { quasar_NSBeep(); } }
+public void beep() { unsafe { quasar_NSBeep(); } }
 
 // ---- the window's layout (cocoa/window.nc uses these) ----------------------------------------
 
@@ -194,7 +194,9 @@ public extern "C" void quasar_NSResponder_doCommandBySelector(u64 o, u64 cmd, u6
 // +144 the tracking areas (an NSMutableArray, or 0), +152 wantsLayer,
 // +160 1 - alphaValue, +168 the identifier, +176 the tool tip, +184 the
 // appearance (each retained), +192 1 when it does not clip,
-// +200 1 after initWithFrame:, +208 the cursor rectangles (cocoa/event.nc).
+// +200 1 after initWithFrame:, +208 the cursor rectangles (cocoa/event.nc),
+// +216 the next key view and +224 the previous one (set explicitly; not
+// retained), +232 the focus ring type.
 public constexpr u64 V_FRAME = 16;
 public constexpr u64 V_BOUNDS = 48;
 public constexpr u64 V_SUPER = 80;
@@ -214,7 +216,10 @@ public constexpr u64 V_APPEARANCE = 184;
 public constexpr u64 V_NO_CLIP = 192;
 public constexpr u64 V_READY = 200;
 public constexpr u64 V_CURSOR_RECTS = 208;
-public constexpr u32 VIEW_SIZE = 216;
+public constexpr u64 V_NEXT_KEY = 216;
+public constexpr u64 V_PREV_KEY = 224;
+public constexpr u64 V_FOCUS_RING = 232;
+public constexpr u32 VIEW_SIZE = 240;
 
 public bool is_view(u64 o) { return o != 0 && view_class() != 0 && fbase.kind_of(o, view_class()); }
 public u64 superview(u64 v) { return base.load64(v + V_SUPER); }
@@ -265,6 +270,11 @@ public extern "C" void quasar_NSView_dealloc(u64 v, u64 cmd) {
         if (base.load64(v + off) != 0) fbase.release(base.load64(v + off));
     }
     if (base.load64(v + V_CURSOR_RECTS) != 0) fbase.release(base.load64(v + V_CURSOR_RECTS));
+    // Out of the key view loop: the views linked to it forget it.
+    u64 nk = base.load64(v + V_NEXT_KEY);
+    if (nk != 0 && base.load64(nk + V_PREV_KEY) == v) base.store64(nk + V_PREV_KEY, 0);
+    u64 pk = base.load64(v + V_PREV_KEY);
+    if (pk != 0 && base.load64(pk + V_NEXT_KEY) == v) base.store64(pk + V_NEXT_KEY, 0);
     nsobject.dispose(v);
 }
 
@@ -563,7 +573,7 @@ public extern "C" u64 quasar_NSView_ancestorShared(u64 v, u64 cmd, u64 other) {
 public extern "C" i64 quasar_NSView_tag(u64 v, u64 cmd) { return -1; }
 // The first view (this one, then a depth-first search) whose tag is t.
 public extern "C" u64 quasar_NSView_viewWithTag(u64 v, u64 cmd, i64 t) {
-    if (i64(msg.send0(v, sel(msg.TAG))) == t) return v;
+    if (bitcast::<i64>(msg.send0(v, sel(msg.TAG))) == t) return v;
     u64 n = subview_count(v);
     for (u64 i = 0; i < n; i++) {
         u64 r = quasar_NSView_viewWithTag(subview(v, i), cmd, t);
@@ -682,7 +692,12 @@ void draw_tree(u64 v, u64 cg, geometry.Rect region, geometry.Rect clip, u32 dept
     u64 gc = textkit.quasar_NSGraphicsContext_withCGContext(textkit.context_class(), 0, cg, flipped(v) ? 1 : 0);
     textkit.set_drawing_to_screen(gc, true);
     textkit.quasar_NSGraphicsContext_setCurrentContext(0, 0, gc);
+    // The view's effective appearance is the current one while it draws,
+    // so system colours resolve for it.
+    u64 keep_appearance = nscolor.current_appearance();
+    nscolor.set_current_appearance(quasar_NSView_effectiveAppearance(v, 0));
     msg.send_rect(v, sel(msg.DRAW_RECT), local);
+    nscolor.set_current_appearance(keep_appearance);
     textkit.quasar_NSGraphicsContext_setCurrentContext(0, 0, keep);
     if (keep != 0) fbase.release(keep);
     bitmap.quasar_CGContextRestoreGState(cg);
@@ -704,12 +719,17 @@ public void redraw(u64 w, geometry.Rect region) {
     bitmap.quasar_CGContextSaveGState(cg);
     bitmap.quasar_CGContextClipToRect(cg, r);
     bitmap.quasar_CGContextSetBlendMode(cg, 17);
+    // The background resolves in the window's appearance (its content
+    // view's effective one), not the application's.
+    u64 cv = base.load64(w + W_CONTENT);
+    u64 keep_appearance = nscolor.current_appearance();
+    if (cv != 0) nscolor.set_current_appearance(quasar_NSView_effectiveAppearance(cv, 0));
     u64 bg = base.load64(w + W_BACKGROUND);
     u64 color = bg != 0 ? bg : nscolor.system_color(9);
     bitmap.quasar_CGContextSetFillColorWithColor(cg, nscolor.cg_color(color));
     bitmap.quasar_CGContextFillRect(cg, r);
+    nscolor.set_current_appearance(keep_appearance);
     bitmap.quasar_CGContextRestoreGState(cg);
-    u64 cv = base.load64(w + W_CONTENT);
     if (cv != 0) draw_tree(cv, cg, r, all, 0);
     u64 x = host(H_DRAWN, w, 0);
 }
@@ -875,6 +895,148 @@ public optional<u64> lookup(str n) {
 }
 public bool is_data(str n) { return base.same(n, name(0)) || base.same(n, name(1)) || base.same(n, name(2)) || base.same(n, name(3)); }
 
+// ---- the key view loop (APPKIT.md A6) -----------------------------------------------------------
+//
+// Tab and Shift-Tab move the first responder along the window's key view
+// loop. A view's nextKeyView is what was set (setNextKeyView: also sets
+// the other view's previousKeyView); nextValidKeyView follows those links
+// to the first view that canBecomeKeyView (accepts first responder, is not
+// hidden and is in a window). Where nothing was set, the loop is the
+// window's views that can become key views ordered by position: top to
+// bottom, then left to right (their frames' top left corners in the
+// window), as recalculateKeyViewLoop does on macOS.
+
+public extern "C" u64 quasar_NSView_nextKeyView(u64 v, u64 cmd) { return base.load64(v + V_NEXT_KEY); }
+public extern "C" u64 quasar_NSView_previousKeyView(u64 v, u64 cmd) { return base.load64(v + V_PREV_KEY); }
+public extern "C" void quasar_NSView_setNextKeyView(u64 v, u64 cmd, u64 n) {
+    u64 old = base.load64(v + V_NEXT_KEY);
+    if (old != 0 && base.load64(old + V_PREV_KEY) == v) base.store64(old + V_PREV_KEY, 0);
+    base.store64(v + V_NEXT_KEY, n);
+    if (n != 0 && is_view(n)) base.store64(n + V_PREV_KEY, v);
+}
+public extern "C" u8 quasar_NSView_canBecomeKeyView(u64 v, u64 cmd) {
+    if (window_of(v) == 0 || quasar_NSView_isHiddenOrHasHiddenAncestor(v, 0) != 0) return 0;
+    return msg.send0_bool(v, fbase.sel("acceptsFirstResponder")) ? 1 : 0;
+}
+public extern "C" u64 quasar_NSView_focusRingType(u64 v, u64 cmd) { return base.load64(v + V_FOCUS_RING); }
+public extern "C" void quasar_NSView_setFocusRingType(u64 v, u64 cmd, u64 t) { base.store64(v + V_FOCUS_RING, t); }
+bool key_view_ok(u64 v) { return v != 0 && is_view(v) && msg.send0_bool(v, fbase.sel("canBecomeKeyView")); }
+// The window's views in key view order (computed); n set to their number.
+// The caller frees the list.
+static u64 KEY_LIST = 0;
+static u64 KEY_COUNT = 0;
+void collect_key_views(u64 v, u32 depth) {
+    if (depth > 200 || hidden(v)) return;
+    if (key_view_ok(v)) {
+        unsafe {
+            if (KEY_COUNT % 64 == 0) {
+                u64 bigger = base.mem_alloc(usize((KEY_COUNT + 64) * 8));
+                if (KEY_LIST != 0) {
+                    base.copy(bigger, KEY_LIST, usize(KEY_COUNT * 8));
+                    base.mem_free(KEY_LIST);
+                }
+                KEY_LIST = bigger;
+            }
+            base.store64(KEY_LIST + KEY_COUNT * 8, v);
+            KEY_COUNT++;
+        }
+    }
+    u64 n = subview_count(v);
+    for (u64 i = 0; i < n; i++) collect_key_views(subview(v, i), depth + 1);
+}
+// Whether a comes before b: higher top edge first, then the left edge.
+bool key_before(u64 a, u64 b) {
+    geometry.Rect ra = rect_in_window(a, bounds(a));
+    geometry.Rect rb = rect_in_window(b, bounds(b));
+    f64 ta = ra.origin.y + ra.size.height;
+    f64 tb = rb.origin.y + rb.size.height;
+    if (ta > tb + 0.5) return true;
+    if (tb > ta + 0.5) return false;
+    return ra.origin.x < rb.origin.x;
+}
+// The computed loop's view after (step 1) or before (step -1) v, or the
+// first (last) when v is not in it; 0 when there is none.
+u64 computed_neighbour(u64 v, i64 step) {
+    u64 w = window_of(v);
+    if (w == 0) return 0;
+    u64 cv = base.load64(w + W_CONTENT);
+    if (cv == 0) return 0;
+    unsafe {
+        KEY_LIST = 0;
+        KEY_COUNT = 0;
+    }
+    collect_key_views(cv, 0);
+    u64 list = 0;
+    u64 n = 0;
+    unsafe {
+        list = KEY_LIST;
+        n = KEY_COUNT;
+        KEY_LIST = 0;
+        KEY_COUNT = 0;
+    }
+    if (n == 0) return 0;
+    // Insertion sort (stable: the hierarchy's order breaks ties).
+    for (u64 i = 1; i < n; i++) {
+        u64 x = base.load64(list + i * 8);
+        u64 j = i;
+        while (j > 0 && key_before(x, base.load64(list + (j - 1) * 8))) {
+            base.store64(list + j * 8, base.load64(list + (j - 1) * 8));
+            j--;
+        }
+        base.store64(list + j * 8, x);
+    }
+    u64 found = n;
+    for (u64 i = 0; i < n; i++) {
+        if (base.load64(list + i * 8) == v) found = i;
+    }
+    u64 r = 0;
+    if (found == n) r = base.load64(list + (step > 0 ? 0 : n - 1) * 8);
+    else if (n > 1 || found != 0) {
+        u64 k = step > 0 ? (found + 1) % n : (found + n - 1) % n;
+        r = base.load64(list + k * 8);
+        if (r == v) r = 0;
+    }
+    base.mem_free(list);
+    return r;
+}
+// Whether any view in v's window has an explicit key view link.
+bool has_links(u64 v) { return base.load64(v + V_NEXT_KEY) != 0 || base.load64(v + V_PREV_KEY) != 0; }
+public u64 valid_key_view(u64 v, bool forward) {
+    u64 off = forward ? V_NEXT_KEY : V_PREV_KEY;
+    if (has_links(v)) {
+        u64 x = base.load64(v + off);
+        u32 guard = 0;
+        while (x != 0 && x != v && guard < 10000) {
+            if (key_view_ok(x)) return x;
+            x = base.load64(x + off);
+            guard++;
+        }
+        if (x == v || base.load64(v + off) != 0) return 0;
+    }
+    return computed_neighbour(v, forward ? 1 : -1);
+}
+public extern "C" u64 quasar_NSView_nextValidKeyView(u64 v, u64 cmd) { return valid_key_view(v, true); }
+public extern "C" u64 quasar_NSView_previousValidKeyView(u64 v, u64 cmd) { return valid_key_view(v, false); }
+// The first view of w's computed loop (forward) or its last.
+public u64 first_key_view(u64 w, bool forward) {
+    u64 cv = base.load64(w + W_CONTENT);
+    if (cv == 0) return 0;
+    if (key_view_ok(cv)) return cv;
+    return computed_neighbour(cv, forward ? 1 : -1);
+}
+
+// Whether a click makes a view first responder (cocoa/control.nc: not
+// for buttons and other controls that are not edited, as on macOS
+// without full keyboard access; they still join the key view loop).
+static u64 CLICK_FOCUS = 0;
+public void set_click_focus(u64 f) { unsafe { CLICK_FOCUS = f; } }
+public bool focuses_on_click(u64 v) {
+    u64 f = 0;
+    unsafe { f = CLICK_FOCUS; }
+    if (f == 0) return true;
+    return base.call1(f, v) != 0;
+}
+
 // ---- installing ----------------------------------------------------------------------------
 
 public void install() {
@@ -988,4 +1150,12 @@ public void install() {
     fbase.im(v, "clipsToBounds", "c16@0:8", base.fn_addr(quasar_NSView_clipsToBounds));
     fbase.im(v, "setClipsToBounds:", "v20@0:8c16", base.fn_addr(quasar_NSView_setClipsToBounds));
     fbase.im(v, "enclosingScrollView", "@16@0:8", base.fn_addr(quasar_NSView_nil));
+    fbase.im(v, "nextKeyView", "@16@0:8", base.fn_addr(quasar_NSView_nextKeyView));
+    fbase.im(v, "setNextKeyView:", "v24@0:8@16", base.fn_addr(quasar_NSView_setNextKeyView));
+    fbase.im(v, "previousKeyView", "@16@0:8", base.fn_addr(quasar_NSView_previousKeyView));
+    fbase.im(v, "nextValidKeyView", "@16@0:8", base.fn_addr(quasar_NSView_nextValidKeyView));
+    fbase.im(v, "previousValidKeyView", "@16@0:8", base.fn_addr(quasar_NSView_previousValidKeyView));
+    fbase.im(v, "canBecomeKeyView", "c16@0:8", base.fn_addr(quasar_NSView_canBecomeKeyView));
+    fbase.im(v, "focusRingType", "Q16@0:8", base.fn_addr(quasar_NSView_focusRingType));
+    fbase.im(v, "setFocusRingType:", "v24@0:8Q16", base.fn_addr(quasar_NSView_setFocusRingType));
 }

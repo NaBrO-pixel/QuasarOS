@@ -1,0 +1,58 @@
+# The AD-10 script for fields.m: window coordinates of the content
+# (300x200, origin at the bottom left).
+# Field 1 (tag 1): a click makes it first responder; typing edits it.
+click 30 162
+type hello
+key left
+key shift+left
+type L
+key end
+type !
+# Select all, copy, paste twice at the end.
+key cmd+a
+key cmd+c
+key right
+key cmd+v
+key backspace
+key home
+key forwarddelete
+# Return ends the editing, sends the action, selects the text again.
+key return
+# Tab: refused once by the delegate (field 1 goes on); then field 1
+# ends (movement Tab) and the secure field (2) starts.
+key tab
+type ?
+key tab
+type pw
+key cmd+c
+key cmd+x
+key return
+key shift+tab
+# Field 1 again, all selected: cut it (empty).
+key cmd+x
+# The secure field: empty it.
+key tab
+key cmd+a
+key backspace
+# The slider (tag 3, 0..100 on 20..220): a click, a drag, keys.
+click 120 91
+down 120 91
+drag 60 91
+drag 400 91
+up 400 91
+# The stepper (tag 4, 5 of 0..6): up twice (clamped at 6), down once.
+click 249 98
+click 249 98
+click 249 82
+# The disabled stepper (tag 6) does nothing.
+click 279 98
+# The segments (tag 5): 0 then 1; a press released elsewhere does nothing.
+click 35 42
+click 70 42
+down 35 42
+up 150 150
+snapshot fields-light
+# Segment 2 switches the window to the dark appearance.
+click 110 42
+snapshot fields-dark
+quit

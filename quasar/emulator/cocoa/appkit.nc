@@ -13,6 +13,8 @@ import emulator.cocoa.window;
 import emulator.cocoa.event;
 import emulator.cocoa.application;
 import emulator.cocoa.pasteboard;
+import emulator.cocoa.control;
+import emulator.cocoa.fields;
 import emulator.libraries.cf.base;
 
 extern "C" {
@@ -31,7 +33,7 @@ extern "C" void quasar_NSBeep() {
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
 // The parts of AppKit, each a module with its own exported symbols.
-constexpr u32 PARTS = 9;
+constexpr u32 PARTS = 11;
 u32 part_count(u32 j) {
     switch (j) {
         case 0: return textkit.COUNT;
@@ -43,6 +45,8 @@ u32 part_count(u32 j) {
         case 6: return event.COUNT;
         case 7: return application.COUNT;
         case 8: return pasteboard.COUNT;
+        case 9: return control.COUNT;
+        case 10: return fields.COUNT;
         default: return 0;
     }
 }
@@ -57,6 +61,8 @@ str<'static> part_name(u32 j, u32 k) {
         case 6: return event.name(k);
         case 7: return application.name(k);
         case 8: return pasteboard.name(k);
+        case 9: return control.name(k);
+        case 10: return fields.name(k);
         default: return "";
     }
 }
@@ -71,11 +77,13 @@ u64 part_address(u32 j, u32 k) {
         case 6: return event.address(k);
         case 7: return application.address(k);
         case 8: return pasteboard.address(k);
+        case 9: return control.address(k);
+        case 10: return fields.address(k);
         default: return 0;
     }
 }
 
-public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT;
+public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT + control.COUNT + fields.COUNT;
 
 public str<'static> name(u32 i) {
     if (i == 0) return "_NSBeep";
@@ -108,10 +116,12 @@ public optional<u64> lookup(str n) {
     if (event.lookup(n) is some(a)) return some(a);
     if (application.lookup(n) is some(a)) return some(a);
     if (pasteboard.lookup(n) is some(a)) return some(a);
+    if (control.lookup(n) is some(a)) return some(a);
+    if (fields.lookup(n) is some(a)) return some(a);
     return none;
 }
 
-public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n); }
+public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n) || control.is_data(n) || fields.is_data(n); }
 
 public void install() {
     textkit.install();
@@ -123,4 +133,6 @@ public void install() {
     event.install();
     application.install();
     pasteboard.install();
+    control.install();
+    fields.install();
 }

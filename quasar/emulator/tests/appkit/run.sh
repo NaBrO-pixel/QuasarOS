@@ -78,7 +78,7 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard; do
+for prog in text drawing views events pasteboard controls fields; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -101,6 +101,20 @@ for prog in text drawing views events pasteboard; do
                 bad "$prog-$v: snapshot differs"
                 sed 's/^/  | /' snap.txt
             fi
+            continue
+        fi
+        if [ "$prog" = controls ] || [ "$prog" = fields ]; then
+            # Driven by their scripts; the snapshots (light, then dark)
+            # have no text, so they are compared exactly.
+            rm -f "$prog-light.png" "$prog-dark.png"
+            expect "$prog-$v" 0 "$E/$prog.txt" -- env QUASAR_APPKIT_SCRIPT="$P/$prog.script" QUASAR_SNAPSHOT_DIR="$W" "$Q" run "./$prog-$v"
+            [ -n "$SNAPCMP" ] || continue
+            for a in light dark; do
+                if "$SNAPCMP" "$E/$prog-$a.png" "$prog-$a.png" 2>snap.txt; then ok; else
+                    bad "$prog-$v: $a snapshot differs"
+                    sed 's/^/  | /' snap.txt
+                fi
+            done
             continue
         fi
         expect "$prog-$v" 0 "$E/$prog.txt" -- "$Q" run "./$prog-$v"

@@ -550,7 +550,7 @@ void mouse_down(u64 w, u64 e, str sel) {
         if (v != 0 && !msg.send1_bool(v, fbase.sel("acceptsFirstMouse:"), e)) return;
     }
     if (v == 0) return;
-    if (msg.send0_bool(v, fbase.sel("acceptsFirstResponder"))) window.quasar_NSWindow_makeFirstResponder(w, 0, v);
+    if (view.focuses_on_click(v) && msg.send0_bool(v, fbase.sel("acceptsFirstResponder"))) window.quasar_NSWindow_makeFirstResponder(w, 0, v);
     u64 old = base.load64(w + view.W_MOUSE_VIEW);
     base.store64(w + view.W_MOUSE_VIEW, fbase.retain(v));
     if (old != 0) fbase.release(old);
@@ -621,8 +621,24 @@ public extern "C" void quasar_NSWindow_sendEvent(u64 w, u64 cmd, u64 e) {
     }
     fbase.release(w);
 }
-// -[NSWindow keyDown:]: the end of the chain for keys (a beep).
+// -[NSWindow keyDown:]: the end of the chain for keys. Tab and Shift-Tab
+// (or backtab) move along the key view loop; other keys are offered to
+// performKeyEquivalent: (a default button's Return, a cancel button's
+// Escape: APPKIT.md A6); what nothing takes beeps.
 public extern "C" void quasar_NSWindow_keyDown(u64 w, u64 cmd, u64 e) {
+    u64 chars = base.load64(e + E_CHARS);
+    u32 c = 0;
+    if (chars != 0 && string.quasar_CFStringGetLength(chars) == 1) c = u32(string.quasar_CFStringGetCharacterAtIndex(chars, 0));
+    u64 flags = base.load64(e + E_FLAGS);
+    if (c == 9 && (flags & (COMMAND | CONTROL | OPTION)) == 0) {
+        u64 x = msg.send1(w, fbase.sel((flags & SHIFT) != 0 ? "selectPreviousKeyView:" : "selectNextKeyView:"), 0);
+        return;
+    }
+    if (c == 0x19) {
+        u64 x = msg.send1(w, fbase.sel("selectPreviousKeyView:"), 0);
+        return;
+    }
+    if ((flags & COMMAND) == 0 && msg.send1_bool(w, fbase.sel("performKeyEquivalent:"), e)) return;
     u64 x = msg.send1(w, fbase.sel("noResponderFor:"), msg.get(msg.KEY_DOWN));
 }
 
