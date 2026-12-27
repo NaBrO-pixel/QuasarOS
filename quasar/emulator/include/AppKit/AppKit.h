@@ -72,6 +72,9 @@ CF_EXTERN_C_END
 #include <AppKit/NSTextView.h>
 #include <AppKit/NSPanel.h>
 #include <AppKit/NSAlert.h>
+#include <AppKit/NSSavePanel.h>
+#include <AppKit/NSOpenPanel.h>
+#include <AppKit/NSWorkspace.h>
 #endif
 
 #endif

@@ -121,7 +121,8 @@ public constexpr u64 W_SHEET = 464;
 public constexpr u64 W_SHEET_QUEUE = 472;
 public constexpr u64 W_SHEET_HANDLER = 480;
 public constexpr u64 W_MODAL = 488;
-public constexpr u32 WINDOW_SIZE = 496;
+public constexpr u64 W_AUTOSAVE = 496;      // the frame autosave name (copied), or 0
+public constexpr u32 WINDOW_SIZE = 504;
 
 // The window system (APPKIT.md A5): cocoa/gtkwin.nc installs host(op,
 // window, arg) when NSApplication connects to a display; without it

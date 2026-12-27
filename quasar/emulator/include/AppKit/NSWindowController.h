@@ -23,6 +23,8 @@
 @property (nullable, readonly, copy) NSString *windowNibName;
 @property (readonly, weak) id owner;
 @property (nullable, assign) id document;
+/* Given to the window (setFrameAutosaveName:) now or when it is set. */
+@property (copy) NSString *windowFrameAutosaveName;
 - (NSString *)windowTitleForDocumentDisplayName:(NSString *)displayName;
 @property (nullable, strong) NSViewController *contentViewController;
 @end

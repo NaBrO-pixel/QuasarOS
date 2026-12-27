@@ -1,0 +1,23 @@
+# The AD-10 script for panels.m. Each click on the window's probe (it
+# fills the 200x100 content) shows the next panel; choose and cancel
+# answer the panel that waits (relative paths are in the panel's
+# directory, the program's temporary directory).
+#
+# Save 1: "notes" gets the first allowed extension.
+click 50 50
+choose notes
+# Save 2 keeps an allowed extension; save 3 is cancelled.
+click 50 50
+choose letter.text
+cancel
+# Open 1: two files; open 2: a directory.
+click 50 50
+choose a.txt b.txt
+click 50 50
+choose sub
+# Open 3 begun as a sheet, save 4 begun with a handler.
+click 50 50
+choose b.txt
+click 50 50
+cancel
+quit

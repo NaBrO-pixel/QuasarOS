@@ -1482,6 +1482,55 @@ APPKIT.md A8; `cocoa/modal.nc` and `cocoa/alert.nc`.
   error's recovery options and attempter, a caution badge for critical
   alerts.
 
+A8b adds the file panels, NSWorkspace and frame autosave
+(`cocoa/filepanel.nc`, `cocoa/workspace.nc`, `cocoa/window.nc`):
+
+- **`NSSavePanel` and `NSOpenPanel`**: answered by GTK's
+  `GtkFileDialog` (GTK 4.10 or later, looked up when first used; modal,
+  and transient for the window of a sheet), or with the offscreen backend
+  by the AD-10 script: `choose PATH...` (relative paths in
+  `directoryURL`) or `cancel`. The script's answer is checked as the
+  dialog would: an open panel's paths must exist, a directory needs
+  `canChooseDirectories`, a file `canChooseFiles`, more than one path
+  `allowsMultipleSelection`; a save panel takes one path whose directory
+  exists, and a name without one of `allowedFileTypes` gets the first
+  appended. A refused answer, or an answer when no panel waits, stops the
+  script (status 2). With neither a dialog nor a script the panel is
+  cancelled with a warning. `runModal` waits (input events for the
+  application's windows are dropped) and returns `NSModalResponseOK` or
+  `NSModalResponseCancel`; `beginSheetModalForWindow:completionHandler:`
+  and `beginWithCompletionHandler:` return at once and the handler is
+  called on the main queue (nil raises `NSInvalidArgumentException`). One
+  panel waits at a time (another raises
+  `NSInternalInconsistencyException`, Quasar's choice). After OK: `URL`,
+  `URLs`, `directoryURL` (the chosen path's directory) and a save panel's
+  `nameFieldStringValue`. Defaults (Quasar's choices): the home
+  directory, an empty name and message, the prompt "Save" or "Open",
+  `canCreateDirectories` YES for a save panel; `canChooseFiles` YES.
+  The panel is not drawn by Quasar, so `attachedSheet` stays nil.
+- **`NSWorkspace`**: `sharedWorkspace`, `openURL:`, `openFile:` and
+  `URLForApplicationToOpenURL:` over GIO (`libgio-2.0.so.0`, loaded with
+  `dlopen`): the default handler of the file's content type or the URL's
+  scheme, from the desktop's MIME associations (`mimeapps.list`); the
+  application's URL is its desktop entry's file URL. nil raises
+  `NSInvalidArgumentException`; no handler answers NO or nil.
+- **Frame autosave**: `setFrameAutosaveName:` (NO when another window
+  has the name; restores a saved frame, else saves the current one),
+  `frameAutosaveName`, `saveFrameUsingName:`, `setFrameUsingName:` and
+  `setFrameUsingName:force:`, `+removeFrameUsingName:`,
+  `stringWithSavedFrame` and `setFrameFromString:` (the frame and the
+  screen's visible frame, 8 numbers; other strings change nothing). The
+  frame is saved in the user defaults under `NSWindow Frame NAME`
+  (Quasar's choice of key) whenever a named window moves or is resized. A
+  window that is not resizable keeps its size (its top left is placed)
+  unless forced. `NSWindowController`'s `windowFrameAutosaveName` is given
+  to its window.
+- Not done: `allowedContentTypes` (no `UTType`), the panels' delegate,
+  accessory views and tag names, `showsHiddenFiles` and
+  `canCreateDirectories` reaching GTK's dialog (kept only), files and
+  directories in one GTK dialog, NSWorkspace's notifications, running
+  applications, icons and `openURLs:withApplicationAtURL:...`.
+
 ## 8. Headers
 
 `quasar/emulator/include/` holds C headers for exactly the functions

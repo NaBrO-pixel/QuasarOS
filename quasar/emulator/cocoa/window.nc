@@ -40,6 +40,7 @@ import emulator.core.log;
 import emulator.graphics.bitmap;
 import emulator.graphics.geometry;
 import emulator.libraries.cf.base;
+import emulator.libraries.cf.buf;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.objc.arc;
@@ -387,7 +388,144 @@ public void set_frame(u64 w, geometry.Rect r, bool display) {
         notify(w, N_RESIZE);
     }
     if (moved) notify(w, N_MOVE);
+    if ((resized || moved) && base.load64(w + view.W_AUTOSAVE) != 0) save_frame(w, base.load64(w + view.W_AUTOSAVE));
     if (display) view.display_if_needed(w);
+}
+
+// ---- frame autosave -------------------------------------------------------------------------
+//
+// A window's frame is kept in the user defaults under "NSWindow Frame
+// NAME" (Quasar's choice of key) as stringWithSavedFrame: the frame and
+// the screen's visible frame, eight whole numbers ("x y w h sx sy sw sh",
+// rounded). setFrameFromString: takes the first four (fewer than four
+// numbers: nothing changes). A window with an autosave name saves its
+// frame whenever it moves or is resized; setting the name restores a
+// frame saved under it (or saves the current one). A name is one
+// window's at a time: setFrameAutosaveName: answers NO for a name another
+// window has.
+
+static u64[256] AUTOSAVED = {};   // the windows that have a name
+u64 defaults() { return msg.send0(fbase.cls(fbase.NSUSERDEFAULTS), fbase.sel("standardUserDefaults")); }
+u64 frame_key(u64 name) {
+    u64 p = string.from_str("NSWindow Frame ");
+    u64 k = msg.send1(p, fbase.sel("stringByAppendingString:"), name);
+    fbase.release(p);
+    return k;
+}
+void num(buf.Buf& b, f64 v) {
+    f64 r = v < 0.0 ? v - 0.5 : v + 0.5;
+    buf.signed(b, i64(r));
+}
+public extern "C" u64 quasar_NSWindow_stringWithSavedFrame(u64 w, u64 cmd) {
+    geometry.Rect f = frame(w);
+    geometry.Rect s = screen_visible();
+    f64[8] v = {f.origin.x, f.origin.y, f.size.width, f.size.height, s.origin.x, s.origin.y, s.size.width, s.size.height};
+    buf.Buf b = buf.make();
+    for (usize i = 0; i < 8; i++) {
+        if (i > 0) buf.byte(&mut b, 32);
+        num(&mut b, v[i]);
+    }
+    u64 r = string.from_bytes(b.p, b.len, string.ENC_UTF8);
+    buf.release(&mut b);
+    return fbase.ar(r);
+}
+// The numbers of a saved frame string (at most 8); their count.
+u64 parse_frame(u64 s, f64[8]& out) {
+    if (s == 0 || !string.is_string(s)) return 0;
+    u64 sep = string.from_str(" ");
+    u64 parts = msg.send1(s, fbase.sel("componentsSeparatedByString:"), sep);
+    fbase.release(sep);
+    u64 n = msg.send0(parts, msg.get(msg.COUNT));
+    u64 k = 0;
+    for (u64 i = 0; i < n && k < 8; i++) {
+        u64 p = msg.send1(parts, msg.get(msg.OBJECT_AT_INDEX), i);
+        if (string.quasar_CFStringGetLength(p) == 0) continue;
+        (*out)[usize(k)] = msg.send_ret_double(p, fbase.sel("doubleValue"));
+        k++;
+    }
+    return k;
+}
+// Sets the frame from a saved string; a window that is not resizable
+// keeps its size unless forced. NO when the string has no frame.
+bool apply_frame(u64 w, u64 s, bool force) {
+    f64[8] v = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+    if (parse_frame(s, &mut v) < 4 || v[2] < 0.0 || v[3] < 0.0) return false;
+    geometry.Rect f = frame(w);
+    geometry.Rect r = rect(v[0], v[1], v[2], v[3]);
+    if ((style(w) & RESIZABLE) == 0 && !force) r = rect(v[0], v[1] + v[3] - f.size.height, f.size.width, f.size.height);
+    u64 name = base.load64(w + view.W_AUTOSAVE);
+    base.store64(w + view.W_AUTOSAVE, 0);   // not saved back while it is set
+    set_frame(w, r, true);
+    base.store64(w + view.W_AUTOSAVE, name);
+    return true;
+}
+public extern "C" void quasar_NSWindow_setFrameFromString(u64 w, u64 cmd, u64 s) { bool b = apply_frame(w, s, false); }
+void save_frame(u64 w, u64 name) {
+    u64 k = frame_key(name);
+    u64 x = msg.send2(defaults(), fbase.sel("setObject:forKey:"), quasar_NSWindow_stringWithSavedFrame(w, 0), k);
+    fbase.release(k);
+}
+public extern "C" void quasar_NSWindow_saveFrameUsingName(u64 w, u64 cmd, u64 name) {
+    if (name == 0 || string.quasar_CFStringGetLength(name) == 0) return;
+    save_frame(w, name);
+}
+public extern "C" u8 quasar_NSWindow_setFrameUsingNameForce(u64 w, u64 cmd, u64 name, u8 force) {
+    if (name == 0 || string.quasar_CFStringGetLength(name) == 0) return 0;
+    u64 k = frame_key(name);
+    u64 s = msg.send1(defaults(), fbase.sel("stringForKey:"), k);
+    fbase.release(k);
+    return apply_frame(w, s, force != 0) ? 1 : 0;
+}
+public extern "C" u8 quasar_NSWindow_setFrameUsingName(u64 w, u64 cmd, u64 name) { return quasar_NSWindow_setFrameUsingNameForce(w, cmd, name, 0); }
+public extern "C" void quasar_NSWindow_removeFrameUsingName(u64 c, u64 cmd, u64 name) {
+    if (name == 0 || string.quasar_CFStringGetLength(name) == 0) return;
+    u64 k = frame_key(name);
+    u64 x = msg.send1(defaults(), fbase.sel("removeObjectForKey:"), k);
+    fbase.release(k);
+}
+public extern "C" u64 quasar_NSWindow_frameAutosaveName(u64 w, u64 cmd) {
+    u64 n = base.load64(w + view.W_AUTOSAVE);
+    return n != 0 ? n : fbase.ar(string.from_str(""));
+}
+void forget_autosave(u64 w) {
+    unsafe {
+        for (usize i = 0; i < 256; i++) {
+            if (AUTOSAVED[i] == w) AUTOSAVED[i] = 0;
+        }
+    }
+    u64 old = base.load64(w + view.W_AUTOSAVE);
+    base.store64(w + view.W_AUTOSAVE, 0);
+    if (old != 0) fbase.release(old);
+}
+public extern "C" u8 quasar_NSWindow_setFrameAutosaveName(u64 w, u64 cmd, u64 name) {
+    bool empty = name == 0 || string.quasar_CFStringGetLength(name) == 0;
+    if (!empty) {
+        unsafe {
+            for (usize i = 0; i < 256; i++) {
+                u64 o = AUTOSAVED[i];
+                if (o != 0 && o != w && msg.send1_bool(base.load64(o + view.W_AUTOSAVE), fbase.sel("isEqualToString:"), name)) return 0;
+            }
+        }
+    }
+    forget_autosave(w);
+    if (empty) return 1;
+    bool placed = false;
+    unsafe {
+        for (usize i = 0; i < 256 && !placed; i++) {
+            if (AUTOSAVED[i] == 0) {
+                AUTOSAVED[i] = w;
+                placed = true;
+            }
+        }
+    }
+    if (!placed) {
+        log.warn("NSWindow: more than 256 windows with frame autosave names; this one is not saved");
+        return 0;
+    }
+    u64 n = msg.send0(name, msg.get(msg.COPY));
+    if (quasar_NSWindow_setFrameUsingName(w, 0, n) == 0) save_frame(w, n);
+    base.store64(w + view.W_AUTOSAVE, n);
+    return 1;
 }
 
 // ---- NSWindow ------------------------------------------------------------------------------
@@ -433,6 +571,7 @@ public extern "C" void quasar_NSWindow_dealloc(u64 w, u64 cmd) {
     }
     if (base.load64(w + view.W_CURSOR_RECTS) != 0) fbase.release(base.load64(w + view.W_CURSOR_RECTS));
     if (base.load64(w + view.W_SHEET_HANDLER) != 0) blocks.quasar_Block_release(base.load64(w + view.W_SHEET_HANDLER));
+    forget_autosave(w);
     if (base.load64(w + view.W_BACKING) != 0) object.release(base.load64(w + view.W_BACKING));
     arc.quasar_objc_destroyWeak(w + view.W_DELEGATE);
     unsafe {
@@ -1182,6 +1321,14 @@ public void install() {
     fbase.im(w, "windowNumber", "q16@0:8", base.fn_addr(quasar_NSWindow_windowNumber));
     fbase.im(w, "level", "q16@0:8", base.fn_addr(quasar_NSWindow_level));
     fbase.im(w, "setLevel:", "v24@0:8q16", base.fn_addr(quasar_NSWindow_setLevel));
+    fbase.im(w, "frameAutosaveName", "@16@0:8", base.fn_addr(quasar_NSWindow_frameAutosaveName));
+    fbase.im(w, "setFrameAutosaveName:", "c24@0:8@16", base.fn_addr(quasar_NSWindow_setFrameAutosaveName));
+    fbase.im(w, "saveFrameUsingName:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_saveFrameUsingName));
+    fbase.im(w, "setFrameUsingName:", "c24@0:8@16", base.fn_addr(quasar_NSWindow_setFrameUsingName));
+    fbase.im(w, "setFrameUsingName:force:", "c28@0:8@16c24", base.fn_addr(quasar_NSWindow_setFrameUsingNameForce));
+    fbase.cm(w, "removeFrameUsingName:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_removeFrameUsingName));
+    fbase.im(w, "stringWithSavedFrame", "@16@0:8", base.fn_addr(quasar_NSWindow_stringWithSavedFrame));
+    fbase.im(w, "setFrameFromString:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_setFrameFromString));
     fbase.im(w, "backgroundColor", "@16@0:8", base.fn_addr(quasar_NSWindow_backgroundColor));
     fbase.im(w, "setBackgroundColor:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_setBackgroundColor));
     fbase.im(w, "isOpaque", "c16@0:8", base.fn_addr(quasar_NSWindow_isOpaque));

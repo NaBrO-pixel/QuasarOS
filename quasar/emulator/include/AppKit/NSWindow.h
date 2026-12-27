@@ -128,6 +128,15 @@ extern NSNotificationName const NSWindowDidEndSheetNotification;
 - (NSPoint)cascadeTopLeftFromPoint:(NSPoint)topLeftPoint;
 - (void)setContentSize:(NSSize)size;
 - (void)center;
+/* Frame autosave (§7i): the user defaults' "NSWindow Frame NAME". */
+@property (readonly, copy) NSString *frameAutosaveName;
+- (BOOL)setFrameAutosaveName:(NSString *)name;
+- (void)saveFrameUsingName:(NSString *)name;
+- (BOOL)setFrameUsingName:(NSString *)name;
+- (BOOL)setFrameUsingName:(NSString *)name force:(BOOL)force;
++ (void)removeFrameUsingName:(NSString *)name;
+@property (readonly, copy) NSString *stringWithSavedFrame;
+- (void)setFrameFromString:(NSString *)string;
 @property NSWindowStyleMask styleMask;
 @property NSSize minSize;
 @property NSSize maxSize;

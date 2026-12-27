@@ -1,0 +1,40 @@
+autosave name at first ""; saved frame string: 100 100 300 228 0 0 1440 876
+set the name: 1; saved now 100 100 300 228 0 0 1440 876
+moved: saved 150 120 300 228 0 0 1440 876
+resized: saved 150 110 320 238 0 0 1440 876
+another window takes the same name: 0 (name "")
+the first gives it up: 1; the second takes it: 1 and its frame becomes the saved one: (150 110 320 238)
+the first moves (no name): saved still 150 110 320 238 0 0 1440 876
+setFrameUsingName: on the first: 1, frame (150 110 320 238); an unknown name: 0
+setFrameFromString: with garbage and 3 numbers changes nothing: 1
+with spaces around: (5 6 200 150)
+a window that is not resizable keeps its size (its top left placed): (40 242 100 108)
+forced: 1 (40 242 100 108)
+forced with another size: 1 (20 30 400 300)
+removed: 1; setFrameUsingName: then 0
+a window controller's name given to its window: "QuasarTestController", frame (60 70 250 180)
+shared workspace the same each time 1
+openURL: nil: NSInvalidArgumentException
+URLForApplicationToOpenURL: nil: NSInvalidArgumentException
+the handler for the file: quasar-test-handler.desktop; for qtest: URLs: quasar-test-handler.desktop
+a scheme nothing handles: 1; a file that does not exist: 1
+openURL: of the file: 1
+  the handler got: the file
+openURL: qtest://hello: 1
+  the handler got: qtest://hello
+openFile: 1
+  the handler got it: 1
+openURL: of a scheme nothing handles: 0
+save panel: prompt "Save", message "", name "", directory the home 1, can create directories 1, hidden files 0, URL nil 1
+save 1: 1, URL /notes.txt, name "notes.txt", directory (the directory)
+save 2: 1, URL /letter.text (a name with an allowed extension keeps it)
+save 3 (cancelled): 0, URL nil 1
+open panel: prompt "Open", files 1, directories 0, multiple 0, can create directories 0, URLs 0
+open 1: 1, URLs 2: /a.txt /b.txt; URL /a.txt
+open 2 (a directory): 1, URL /sub, directory (the directory)
+open 3 begun as a sheet: returned at once; attached sheet nil 1
+another panel while one waits: NSInternalInconsistencyException
+open 3's handler: 1, URL /b.txt; attached sheet nil 1
+beginWithCompletionHandler: nil: NSInvalidArgumentException
+beginSheetModalForWindow: nil: NSInvalidArgumentException
+save 4's handler: 0

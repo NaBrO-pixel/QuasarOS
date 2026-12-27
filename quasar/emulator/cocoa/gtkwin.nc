@@ -163,6 +163,7 @@ str<'static> fn_name(u32 i) {
 }
 static u64[79] FNS = {};   // NFN
 static bool LOADED = false;
+static u64 HANDLE = 0;    // the library (for the optional functions)
 static u64 VERSION = 0;   // major * 10000 + minor * 100 + micro
 static u64 CONTEXT = 0;   // GLib's default main context
 static i32 PRIORITY = 0;  // from the last prepare
@@ -199,6 +200,7 @@ u32 load() {
         const c_char* other = getenv(cname("QUASAR_GTK_LIBRARY", &mut b));
         c_void* h = other != null ? dlopen(other, 2) : dlopen(cname("libgtk-4.so.1", &mut b), 2);
         if (h == null) return 1;
+        HANDLE = u64(addr(h));
         for (u32 i = 0; i < NFN; i++) {
             c_void* p = dlsym(h, cname(fn_name(i), &mut b));
             if (p == null) return 2;
@@ -542,6 +544,159 @@ public extern "C" u64 quasar_gtk_host(u64 op, u64 w, u64 arg) {
         base.mem_free(rec);
     }
     return 0;
+}
+
+// ---- the file dialog (A8: cocoa/filepanel.nc) ------------------------------------------------
+//
+// GtkFileDialog (GTK 4.10): looked up when first used, so an older GTK
+// still runs windows; without it file_dialog answers false. The dialog is
+// modal and transient for the parent window when there is one. Its
+// result comes in GLib's dispatch: the paths chosen (an NSMutableArray of
+// strings, empty when cancelled) go to done(paths), which must only
+// record them (the program's code does not run there).
+
+constexpr u32 NFD = 22;
+str<'static> fd_name(u32 i) {
+    switch (i) {
+        case 0: return "gtk_file_dialog_new";
+        case 1: return "gtk_file_dialog_set_title";
+        case 2: return "gtk_file_dialog_set_accept_label";
+        case 3: return "gtk_file_dialog_set_modal";
+        case 4: return "gtk_file_dialog_set_initial_folder";
+        case 5: return "gtk_file_dialog_set_initial_name";
+        case 6: return "gtk_file_dialog_set_default_filter";
+        case 7: return "gtk_file_dialog_open";
+        case 8: return "gtk_file_dialog_open_finish";
+        case 9: return "gtk_file_dialog_open_multiple";
+        case 10: return "gtk_file_dialog_open_multiple_finish";
+        case 11: return "gtk_file_dialog_select_folder";
+        case 12: return "gtk_file_dialog_select_folder_finish";
+        case 13: return "gtk_file_dialog_select_multiple_folders";
+        case 14: return "gtk_file_dialog_select_multiple_folders_finish";
+        case 15: return "gtk_file_dialog_save";
+        case 16: return "gtk_file_dialog_save_finish";
+        case 17: return "gtk_file_filter_new";
+        case 18: return "gtk_file_filter_add_suffix";
+        case 19: return "g_file_new_for_path";
+        case 20: return "g_file_get_path";
+        case 21: return "g_free";
+        default: return "";
+    }
+}
+static u64[22] FD = {};   // NFD
+static u32 FD_STATE = 0;  // 0 not tried, 1 found, 2 missing
+static u64 FD_DONE = 0;   // void done(u64 paths)
+bool fd_load() {
+    unsafe {
+        if (FD_STATE != 0) return FD_STATE == 1;
+        FD_STATE = 2;
+        if (HANDLE == 0) return false;
+        for (u32 i = 0; i < NFD; i++) {
+            u8[96] b = {};
+            c_void* p = dlsym(ptr_from_addr::<c_void>(usize(HANDLE)), cname(fd_name(i), &mut b));
+            if (p == null) {
+                log.warn("NSSavePanel: GTK {}.{} has no {} (GTK 4.10 or later is needed for file dialogs)", VERSION / 10000, (VERSION / 100) % 100, fd_name(i));
+                return false;
+            }
+            FD[usize(i)] = u64(addr(p));
+        }
+        FD_STATE = 1;
+        return true;
+    }
+}
+u64 fd(u32 i, u64 a, u64 b, u64 c, u64 d, u64 e) {
+    u64 f = 0;
+    unsafe { f = FD[usize(i)]; }
+    return cairo.call(f, a, b, c, d, e, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+}
+// A NUL-terminated UTF-8 copy of the string s in b (0 when s is 0).
+u64 utf8z(u64 s, buf.Buf& b) {
+    if (s == 0) return 0;
+    string.utf8(s, b);
+    buf.byte(b, 0);
+    return (*b).p;
+}
+u64 path_of(u64 file) {
+    u64 p = fd(20, file, 0, 0, 0, 0);
+    if (p == 0) return 0;
+    usize n = 0;
+    while (base.load8(p + u64(n)) != 0) n++;
+    u64 s = string.from_bytes(p, n, string.ENC_UTF8);
+    u64 x = fd(21, p, 0, 0, 0, 0);
+    return s;
+}
+// kind: 0 a file, 1 files, 2 a folder, 3 folders, 4 save.
+public extern "C" void quasar_gtk_file_done(u64 source, u64 result, u64 kind) {
+    u64 paths = msg.send0(msg.send0(fbase.cls(fbase.NSMUTABLEARRAY), msg.get(msg.ALLOC)), msg.get(msg.INIT));
+    u64 err = 0;
+    u32[5] finish = {8, 10, 12, 14, 16};
+    u64 r = fd(finish[usize(kind)], source, result, u64(addr(&err)), 0, 0);
+    if (err != 0) u64 x = c0(74, err);
+    if (r != 0) {
+        if (kind == 1 || kind == 3) {
+            u64 n = c0(24, r) & 0xffffffff;
+            for (u64 i = 0; i < n; i++) {
+                u64 f = c1(25, r, i);
+                u64 s = path_of(f);
+                if (s != 0) {
+                    u64 x = msg.send1(paths, msg.get(msg.ADD_OBJECT), s);
+                    fbase.release(s);
+                }
+                u64 y = c0(28, f);
+            }
+        } else {
+            u64 s = path_of(r);
+            if (s != 0) {
+                u64 x = msg.send1(paths, msg.get(msg.ADD_OBJECT), s);
+                fbase.release(s);
+            }
+        }
+        u64 z = c0(28, r);
+    }
+    u64 z2 = c0(28, source);
+    u64 done = 0;
+    unsafe { done = FD_DONE; }
+    if (done != 0) u64 x = base.call1(done, paths);
+    fbase.release(paths);
+}
+public bool file_dialog(u64 kind, u64 title, u64 accept, u64 folder, u64 name, u64 suffixes, u64 parent, u64 done) {
+    if (!connected() || !fd_load()) return false;
+    unsafe { FD_DONE = done; }
+    u64 d = fd(0, 0, 0, 0, 0, 0);
+    buf.Buf b = buf.make();
+    if (title != 0) u64 x = fd(1, d, utf8z(title, &mut b), 0, 0, 0);
+    buf.release(&mut b);
+    b = buf.make();
+    if (accept != 0) u64 x = fd(2, d, utf8z(accept, &mut b), 0, 0, 0);
+    buf.release(&mut b);
+    u64 y = fd(3, d, 1, 0, 0, 0);
+    if (folder != 0) {
+        b = buf.make();
+        u64 f = fd(19, utf8z(folder, &mut b), 0, 0, 0, 0);
+        buf.release(&mut b);
+        y = fd(4, d, f, 0, 0, 0);
+        y = c0(28, f);
+    }
+    if (name != 0 && kind == 4) {
+        b = buf.make();
+        y = fd(5, d, utf8z(name, &mut b), 0, 0, 0);
+        buf.release(&mut b);
+    }
+    u64 n = suffixes != 0 ? msg.send0(suffixes, msg.get(msg.COUNT)) : 0;
+    if (n > 0) {
+        u64 filter = fd(17, 0, 0, 0, 0, 0);
+        for (u64 i = 0; i < n; i++) {
+            b = buf.make();
+            y = fd(18, filter, utf8z(msg.send1(suffixes, msg.get(msg.OBJECT_AT_INDEX), i), &mut b), 0, 0, 0);
+            buf.release(&mut b);
+        }
+        y = fd(6, d, filter, 0, 0, 0);
+        y = c0(28, filter);
+    }
+    u64 pg = parent != 0 && base.load64(parent + view.W_HOST) != 0 ? gtk_window(parent) : 0;
+    u32[5] start = {7, 9, 11, 13, 15};
+    y = fd(start[usize(kind)], d, pg, 0, base.fn_addr(quasar_gtk_file_done), kind);
+    return true;
 }
 
 // ---- input (A5b) ---------------------------------------------------------------------------

@@ -10,6 +10,11 @@
 #
 # text.m (A3) needs Pango; without it the program is not run (SKIP).
 # drawing.m (A4): colours, transforms, paths, images, geometry.
+# panels.m (A8): frame autosave, NSWorkspace (with a test handler: a
+# desktop entry in a private XDG_DATA_HOME, made the default for
+# text/plain and qtest: URLs by a private mimeapps.list; its program
+# appends its argument to a file) and the file panels, answered by the
+# script; the negative runs check the answers a panel refuses.
 # Needs clang and ld64.lld (LLVM 18 names first) on an x86_64 host.
 # Without them the script prints SKIP and exits 0.
 set -u
@@ -73,12 +78,26 @@ expect() {
     fi
 }
 
+# The test handler for NSWorkspace (panels.m): handler_env prints the
+# environment for a run with a fresh output file.
+H=$W/handler
+mkdir -p "$H/data/applications" "$H/config"
+printf '#!/bin/sh\necho "$1" >> "$QUASAR_TEST_HANDLER_OUT"\n' > "$H/handler"
+chmod +x "$H/handler"
+printf '[Desktop Entry]\nType=Application\nName=Quasar test handler\nExec=%s %%u\nMimeType=text/plain;x-scheme-handler/qtest;\nNoDisplay=true\n' \
+    "$H/handler" > "$H/data/applications/quasar-test-handler.desktop"
+printf '[Default Applications]\ntext/plain=quasar-test-handler.desktop\nx-scheme-handler/qtest=quasar-test-handler.desktop\n' > "$H/config/mimeapps.list"
+handler_env() {
+    rm -f "$H/out"
+    echo "XDG_DATA_HOME=$H/data XDG_CONFIG_HOME=$H/config QUASAR_TEST_HANDLER_OUT=$H/out"
+}
+
 # Whether text can be set: quasar doctor's text line.
 text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal; do
+for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -103,6 +122,11 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
             fi
             continue
         fi
+        if [ "$prog" = panels ]; then
+            # shellcheck disable=SC2046
+            expect "$prog-$v" 0 "$E/$prog.txt" -- env $(handler_env) QUASAR_APPKIT_SCRIPT="$P/$prog.script" "$Q" run "./$prog-$v"
+            continue
+        fi
         if [ "$prog" = controls ] || [ "$prog" = fields ] || [ "$prog" = menus ] || [ "$prog" = scroll ] || [ "$prog" = tables ] || [ "$prog" = layout ] || [ "$prog" = containers ] || [ "$prog" = textview ] || [ "$prog" = modal ]; then
             # Driven by their scripts; the snapshots (light, then dark)
             # have no text (textview's is drawn in the clear colour), so
@@ -121,6 +145,37 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
         expect "$prog-$v" 0 "$E/$prog.txt" -- "$Q" run "./$prog-$v"
     done
 done
+# The file panels' negative runs: an answer the panel refuses stops the
+# script (status 2) with the reason; without a script (offscreen) the
+# panel is cancelled with a warning; an answer when no panel waits.
+if [ -x panels-11 ]; then
+    neg_panel() {
+        want=$1
+        shift
+        printf '%s\n' "$@" > neg.script
+        QUASAR_TEST_MODE=open QUASAR_APPKIT_SCRIPT=neg.script "$Q" run ./panels-11 >/dev/null 2>err.txt
+        got=$?
+        if [ $got -eq 2 ] && grep -q "line 1: $want" err.txt; then ok; else
+            bad "panels: '$*': status $got, want 2 and '$want'"
+            sed 's/^/  | /' err.txt | head -4
+        fi
+    }
+    neg_panel "choose: a path does not exist" "choose nothing.txt"
+    neg_panel "choose: a directory, and the panel cannot choose directories" "choose sub"
+    neg_panel "choose: more than one path, and the panel does not allow multiple selection" "choose a.txt b.txt"
+    neg_panel "expected choose PATH" "choose"
+    neg_panel "expected cancel" "cancel now"
+    printf 'cancel\n' > neg.script
+    if [ "$(QUASAR_TEST_MODE=open QUASAR_APPKIT_SCRIPT=neg.script "$Q" run ./panels-11 2>/dev/null)" = "open: 0" ]; then ok; else bad "panels: cancel"; fi
+    out=$(QUASAR_APPKIT_BACKEND=offscreen QUASAR_TEST_MODE=open "$Q" run ./panels-11 2>err.txt)
+    if [ "$out" = "open: 0" ] && grep -q "no script to answer; the panel is cancelled" err.txt; then ok; else bad "panels: no script: '$out'"; fi
+    printf 'choose a.txt\n' > neg.script
+    # shellcheck disable=SC2046
+    env $(handler_env) QUASAR_APPKIT_SCRIPT=neg.script "$Q" run ./panels-11 >/dev/null 2>err.txt
+    got=$?
+    if [ $got -eq 2 ] && grep -q "line 1: no file panel is waiting" err.txt; then ok; else bad "panels: no panel waiting: status $got"; fi
+fi
+
 # Drawing without a current context warns.
 if [ -x text-11 ] && [ $text = yes ]; then
     "$Q" run ./text-11 >/dev/null 2>err.txt

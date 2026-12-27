@@ -165,7 +165,7 @@ constexpr i64 WAKE_SUBTYPE = -32001;
 bool is_wake(u64 e) {
     return event.type_of(e) == event.APPLICATION_DEFINED && bitcast::<i64>(base.load64(e + event.E_SUBTYPE)) == WAKE_SUBTYPE;
 }
-void wake() {
+public void wake() {
     u64 e = event.make(event.APPLICATION_DEFINED, geometry.Point{0.0, 0.0}, 0, event.now(), 0);
     base.store64(e + event.E_SUBTYPE, bitcast::<u64>(WAKE_SUBTYPE));
     application.post(e, true);

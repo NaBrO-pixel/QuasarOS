@@ -45,7 +45,7 @@ rm -rf "$W"
 mkdir -p "$W"
 cd "$W" || exit 1
 CC="$SDK/bin/quasar-cc"
-for prog in window input clip sheet; do
+for prog in window input clip sheet filedialog; do
     if "$CC" -fobjc-arc -fobjc-exceptions -framework AppKit -framework CoreText -framework CoreGraphics -framework Foundation \
         -framework CoreFoundation -lobjc "$P/$prog.m" -o "$prog" 2>build.err; then ok; else
         bad "build $prog"
@@ -345,6 +345,34 @@ wtype -d 60 x -k Return
 wait_line sheet.txt "terminating"
 has "the modal alert's OK (Return)" sheet.txt "modal ended 1000"
 wait_exit "$APP" sheet
+
+# -- GTK's file dialogs: an open panel run modally, then a save panel
+# begun as a sheet, answered by typing into them (A8)
+mkdir -p fd/sub && echo x > fd/chosen.txt
+GTK_USE_PORTAL=0 "$Q" run ./filedialog "$W/fd" >fd.txt 2>fd.err &
+APP=$!
+wait_toplevel "Quasar file dialog test"
+wait_line fd.txt "open shown"
+wait_toplevel "Quasar open"
+wlrctl toplevel focus title:"Quasar open"
+sleep 0.5
+wtype -d 40 -M ctrl l -m ctrl
+sleep 0.3
+wtype -d 40 "$W/fd/chosen.txt"
+sleep 0.3
+wtype -k Return
+wait_line fd.txt "open ended"
+has "the open panel's file" fd.txt "open ended 1: chosen.txt"
+wait_toplevel "Quasar save"
+wlrctl toplevel focus title:"Quasar save"
+sleep 0.5
+wtype -M ctrl a -m ctrl
+wtype -d 40 "saved.txt"
+sleep 0.3
+wtype -k Return
+wait_line fd.txt "terminating"
+has "the save panel's name" fd.txt "save ended 1: saved.txt in the directory 1"
+wait_exit "$APP" filedialog
 
 # -- the clipboard: Quasar to another program and to Quasar, and back
 "$Q" run ./clip copy "Grüße from Quasar" >copy.txt 2>copy.err &

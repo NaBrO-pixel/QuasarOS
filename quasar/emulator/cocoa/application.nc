@@ -43,7 +43,8 @@
 //   and maximum sizes, the top left kept), snapshot NAME (the window's
 //   backing as NAME.png in QUASAR_SNAPSHOT_DIR, or the current
 //   directory), wait SECONDS (the run loop runs in the current mode),
-//   quit (terminate:); # starts a comment.
+//   quit (terminate:), choose PATH... and cancel (the answer to the file
+//   panel that is waiting: cocoa/filepanel.nc); # starts a comment.
 // A line is taken only when no queued event matches what the program is
 // waiting for, after the timers and sources due have run, so the script
 // is deterministic. An invalid line stops the application with status 2
@@ -1136,7 +1137,41 @@ void script_step(u64 a, u64 mode) {
         run_command(a, mode, &mut wd, stop);
     }
 }
+// The file panels' answer (cocoa/filepanel.nc): called with 1 and the
+// paths (an NSArray of strings) for choose, 0 and nil for cancel; it
+// returns 0, or why the answer is refused (a message for the error).
+static u64 PANEL_HOOK = 0;
+public void set_panel_hook(u64 f) { unsafe { PANEL_HOOK = f; } }
+void panel_answer(Words& wd, bool choose) {
+    u64 f = 0;
+    unsafe { f = PANEL_HOOK; }
+    if (f == 0) script_error("no file panel is waiting");
+    u64 paths = 0;
+    if (choose) {
+        if ((*wd).n < 2) script_error("expected choose PATH...");
+        paths = msg.send0(fbase.cls(fbase.NSMUTABLEARRAY), fbase.sel("array"));
+        for (u64 k = 1; k < (*wd).n; k++) {
+            u64 s = string.from_bytes(SCRIPT_ADDR() + (*wd).at[usize(k)], usize((*wd).len[usize(k)]), string.ENC_UTF8);
+            u64 x = msg.send1(paths, msg.get(msg.ADD_OBJECT), s);
+            fbase.release(s);
+        }
+    } else if ((*wd).n != 1) {
+        script_error("expected cancel");
+    }
+    u64 why = base.call2(f, choose ? 1 : 0, paths);
+    if (why != 0) {
+        buf.Buf b = buf.make();
+        string.utf8(why, &mut b);
+        script_error(buf.view(&b));
+    }
+}
+u64 SCRIPT_ADDR() { unsafe { return SCRIPT; } }
 void run_command(u64 a, u64 mode, Words& wd, u64 stop) {
+    if (word_is(wd, 0, "choose") || word_is(wd, 0, "cancel")) {
+        bool choose = word_is(wd, 0, "choose");
+        panel_answer(wd, choose);
+        return;
+    }
     if (word_is(wd, 0, "quit")) {
         u64 x = msg.send1(a, fbase.sel("terminate:"), 0);
         return;

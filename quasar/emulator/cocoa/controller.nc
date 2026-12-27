@@ -37,8 +37,8 @@
 //
 // Not done: nibs and storyboards (AD-11), segues, presentations (sheets,
 // popovers, modal windows, transitions), viewWillLayout/viewDidLayout,
-// NSSplitViewController, NSTabViewController, window cascading and frame
-// autosaving.
+// NSSplitViewController, NSTabViewController, window cascading.
+// windowFrameAutosaveName is given to the window (A8: cocoa/window.nc).
 @mode(controlled) module emulator.cocoa.controller;
 import emulator.cocoa.msg;
 import emulator.cocoa.view;
@@ -317,7 +317,8 @@ constexpr u64 WC_NIB = 24;
 constexpr u64 WC_OWNER = 32;
 constexpr u64 WC_DOCUMENT = 40;
 constexpr u64 WC_TRIED = 48;
-constexpr u32 WC_SIZE = 56;
+constexpr u64 WC_AUTOSAVE = 56;   // windowFrameAutosaveName (copied)
+constexpr u32 WC_SIZE = 64;
 
 public extern "C" u64 quasar_NSWindowController_initWithWindow(u64 c, u64 cmd, u64 w) {
     quasar_NSWindowController_setWindow(c, 0, w);
@@ -338,6 +339,7 @@ public extern "C" u64 quasar_NSWindowController_initWithWindowNibNameOwner(u64 c
 public extern "C" void quasar_NSWindowController_dealloc(u64 c, u64 cmd) {
     quasar_NSWindowController_setWindow(c, 0, 0);
     swap_retained(c, WC_NIB, 0);
+    swap_retained(c, WC_AUTOSAVE, 0);
     nsobject.dispose(c);
 }
 public extern "C" void quasar_NSWindowController_setWindow(u64 c, u64 cmd, u64 w) {
@@ -351,6 +353,23 @@ public extern "C" void quasar_NSWindowController_setWindow(u64 c, u64 cmd, u64 w
     if (w != 0) {
         arc.quasar_objc_setAssociatedObject(w, wc_key(), c, 0);
         base.store64(w + view.R_NEXT, c);
+        u64 n = base.load64(c + WC_AUTOSAVE);
+        if (n != 0) {
+            u64 x = msg.send1(w, sel("setFrameAutosaveName:"), n);
+        }
+    }
+}
+// The window's frame autosave name: given to the window now, or when it
+// is set.
+public extern "C" u64 quasar_NSWindowController_autosaveName(u64 c, u64 cmd) {
+    u64 n = base.load64(c + WC_AUTOSAVE);
+    return n != 0 ? n : fbase.ar(string.from_str(""));
+}
+public extern "C" void quasar_NSWindowController_setAutosaveName(u64 c, u64 cmd, u64 n) {
+    swap_copy(c, WC_AUTOSAVE, n);
+    u64 w = base.load64(c + WC_WINDOW);
+    if (w != 0) {
+        u64 x = msg.send1(w, sel("setFrameAutosaveName:"), n != 0 ? n : fbase.ar(string.from_str("")));
     }
 }
 public extern "C" void quasar_NSWindowController_loadWindow(u64 c, u64 cmd) {
@@ -517,6 +536,8 @@ public void install() {
     fbase.im(wc, "close", "v16@0:8", base.fn_addr(quasar_NSWindowController_close));
     fbase.im(wc, "windowNibName", "@16@0:8", base.fn_addr(quasar_NSWindowController_windowNibName));
     fbase.im(wc, "owner", "@16@0:8", base.fn_addr(quasar_NSWindowController_owner));
+    getset(wc, "windowFrameAutosaveName", "setWindowFrameAutosaveName:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSWindowController_autosaveName),
+           base.fn_addr(quasar_NSWindowController_setAutosaveName));
     getset(wc, "document", "setDocument:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSWindowController_document), base.fn_addr(quasar_NSWindowController_setDocument));
     fbase.im(wc, "windowTitleForDocumentDisplayName:", "@24@0:8@16", base.fn_addr(quasar_NSWindowController_titleForDocument));
     getset(wc, "contentViewController", "setContentViewController:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSWindowController_contentViewController),
