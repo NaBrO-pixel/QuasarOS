@@ -26,11 +26,17 @@
 //    ordered front with makeKeyAndOrderFront:.
 //
 // When the owner is the shared application, the menu the nib names
-// _NSMainMenu becomes the main menu (step 2). Before anything is
-// connected, a nib with bindings (NSNibBindingConnector) or help
-// connectors (NSIBHelpConnector) is refused: Quasar has neither (planned
-// with NSUserDefaultsController and NSArrayController, which the nibs
-// that bind use; NIBS.md §15).
+// _NSMainMenu becomes the main menu (step 2). A binding
+// (NSNibBindingConnector: source, binding name, destination, key path,
+// options) is made in step 2 in the nib's order with
+// bind:toObject:withKeyPath:options: (bindings.nc), after the binding its
+// NSPreviousConnector names. Before anything is connected, a nib is
+// refused when a binding is one Quasar does not provide (by its name and
+// its source's class), has an option Quasar does not know or a value
+// transformer name with no transformer, or has no source or destination
+// (a binding to File's Owner loaded for no owner); and when it has help
+// connectors (NSIBHelpConnector), which Quasar does not have (NIBS.md
+// §15, §16).
 //
 // The top-level objects (whose parent is File's Owner) are given in the
 // topLevelObjects array (autoreleased) when the caller asks for it, as
@@ -50,6 +56,7 @@
 // from the loading methods. last_failure() keeps the reason for the
 // callers that report it (NSApplicationMain, the controllers, tests).
 @mode(controlled) module emulator.cocoa.nibload;
+import emulator.cocoa.bindings;
 import emulator.cocoa.menu;
 import emulator.cocoa.msg;
 import emulator.cocoa.nibcoder;
@@ -65,6 +72,7 @@ import emulator.libraries.cf.string;
 import emulator.objc.api;
 import emulator.objc.classes;
 import emulator.objc.fbase;
+import emulator.objc.ftransform;
 import emulator.objc.nsobject;
 import emulator.runtime.sysinfo;
 
@@ -77,6 +85,26 @@ void wr(u64 o, u64 off, u64 v) { base.store64(o + off, v); }
 constexpr u32 N_SIZE = 24;
 static u64 NIB_CLASS = 0;
 public u64 nib_class() { unsafe { return NIB_CLASS; } }
+
+// The exported class symbols.
+public constexpr u32 COUNT = 2;
+public str<'static> name(u32 i) { return i == 0 ? "_OBJC_CLASS_$_NSNib" : "_OBJC_METACLASS_$_NSNib"; }
+public u64 address(u32 i) {
+    u64 c = nib_class();
+    if (c == 0 || i >= COUNT) return 0;
+    return i == 0 ? c : classes.isa(c);
+}
+public optional<u64> lookup(str n) {
+    for (u32 i = 0; i < COUNT; i++) {
+        if (base.same(name(i), n)) {
+            u64 a = address(i);
+            if (a == 0) return none;
+            return some(a);
+        }
+    }
+    return none;
+}
+public bool is_data(str n) { return base.same(n, name(0)) || base.same(n, name(1)); }
 
 // ---- failures ---------------------------------------------------------------------------------
 
@@ -229,16 +257,55 @@ void attributes(u64 o, u64 paths, u64 values) {
     }
 }
 
+// Why binding connector c cannot be made (+1), or 0.
+u64 binding_refused(u64 c) {
+    u64 src = nibcoder.connection_source(c);
+    u64 dst = nibcoder.connection_destination(c);
+    u64 b = nibcoder.connection_binding(c);
+    u64 p = nibcoder.connection_key_path(c);
+    u64 opts = nibcoder.connection_options(c);
+    if (b == 0 || base.type_of(b) != base.TYPE_STRING || p == 0 || base.type_of(p) != base.TYPE_STRING) {
+        return string.from_str("a binding without a name or key path (NSNibBindingConnector)");
+    }
+    if (src == 0 || is_null(src) || dst == 0 || is_null(dst)) {
+        return text5("the binding \"", b, "\" to \"", p, "\" has no source or destination (a binding to File's Owner needs an owner)");
+    }
+    u64 why = bindings.unsupported(src, b);
+    if (why != 0) return why;
+    if (opts == 0 || is_null(opts)) return 0;
+    if (!msg.responds(opts, sel("allKeys"))) return text5("the options of the binding \"", b, "\" are not a dictionary", 0, "");
+    u64 keys = msg.send0(opts, sel("allKeys"));
+    for (u64 i = 0; i < ns_count(keys); i++) {
+        u64 key = msg.send1(keys, sel("objectAtIndex:"), i);
+        if (!bindings.known_option(key)) {
+            return text5("the binding option ", base.type_of(key) == base.TYPE_STRING ? key : 0, " (of the binding \"", b, "\") is not available");
+        }
+    }
+    u64 tn = msg.send1(opts, sel("objectForKey:"), bindings.option_name(bindings.OPTION_TRANSFORMER_NAME));
+    if (tn != 0 && !is_null(tn) && ftransform.for_name(tn) == 0) {
+        return text5("the value transformer ", base.type_of(tn) == base.TYPE_STRING ? tn : 0, " (of the binding \"", b, "\") is not available");
+    }
+    return 0;
+}
+// Makes binding connector c (after its previous connector), once.
+void bind(u64 c, u64 made, u32 depth) {
+    if (msg.send1_bool(made, sel("containsObject:"), c)) return;
+    u64 prev = nibcoder.connection_previous(c);
+    if (prev != 0 && !is_null(prev) && depth < 64 && nibcoder.connection_kind(prev) == nibcoder.BINDING) bind(prev, made, depth + 1);
+    u64 x = msg.send1(made, sel("addObject:"), c);
+    u64 opts = nibcoder.connection_options(c);
+    bindings.bind(nibcoder.connection_source(c), nibcoder.connection_binding(c), nibcoder.connection_destination(c),
+                  nibcoder.connection_key_path(c), opts == 0 || is_null(opts) ? 0 : opts);
+}
+
 // The first connection Quasar cannot make, as a reason (+1), or 0.
 u64 refused(u64 cs) {
     for (u64 i = 0; i < count(cs); i++) {
         u64 c = item(cs, i);
         u64 k = nibcoder.connection_kind(c);
         if (k == nibcoder.BINDING) {
-            u64 b = nibcoder.connection_binding(c);
-            u64 l = nibcoder.connection_label(c);
-            return text5("the binding \"", l != 0 && base.type_of(l) == base.TYPE_STRING ? l : b,
-                         "\" (NSNibBindingConnector): bindings are not available", 0, "");
+            u64 why = binding_refused(c);
+            if (why != 0) return why;
         }
         if (k == nibcoder.HELP) return string.from_str("a help connector (NSIBHelpConnector): help anchors are not available");
     }
@@ -273,9 +340,11 @@ public bool instantiate(u64 data, u64 owner, u64 top) {
     u64 parents = nibcoder.data_parents(r);
     u64 root = nibcoder.data_root(r);
     // 2. Connections.
+    u64 made = msg.send0(fbase.cls(fbase.NSMUTABLEARRAY), sel("array"));
     for (u64 i = 0; i < count(cs); i++) {
         u64 c = item(cs, i);
         u64 k = nibcoder.connection_kind(c);
+        if (k == nibcoder.BINDING) bind(c, made, 0);
         if (k == nibcoder.OUTLET) outlet(nibcoder.connection_source(c), nibcoder.connection_destination(c), nibcoder.connection_label(c));
         if (k == nibcoder.ACTION) action(nibcoder.connection_source(c), nibcoder.connection_destination(c), nibcoder.connection_label(c));
         if (k == nibcoder.RUNTIME_ATTRIBUTES) {

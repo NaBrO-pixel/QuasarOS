@@ -619,8 +619,10 @@ classes of A4 (§7b); and A4's application core, offscreen (§7c):
 `NSTrackingArea`, `NSScreen`, `NSCursor`; and A5's window system
 (§7d): windows on the desktop through GTK 4, input, cursors, full
 screen, `NSPasteboard` over the desktop's clipboard, the appearance from
-the session; and A6's controls and menus (§7e). Text views, tables,
-nib bindings and the rest are planned in APPKIT.md (nibs: A9, NIBS.md). Programs that import any other AppKit
+the session; and A6's controls and menus (§7e); A7–A9's containers,
+text, panels, documents and nibs (§7f–§7i, NIBS.md); and A11a's Cocoa
+bindings (§7j). The binding controllers and the rest are planned in
+APPKIT.md. Programs that import any other AppKit
 symbol are refused with the list of missing symbols.
 
 ## 7a. AppKit's text
@@ -1633,6 +1635,55 @@ A8d adds drag and drop between the views of an application
   dragging image; `NSWindow` as a destination; dragging formations,
   enumerating dragging items, spring-loading, file promises, the
   deprecated `dragImage:...`; drops into text fields and text views.
+
+## 7j. Cocoa bindings (APPKIT.md A11a, AD-14)
+
+`cocoa/bindings.nc` and `objc/ftransform.nc`; headers
+`AppKit/NSKeyValueBinding.h` and `Foundation/NSValueTransformer.h`.
+
+- `-[NSObject bind:toObject:withKeyPath:options:]` observes the key
+  path (F6b's key-value observing) and sets the bound object from it at
+  once and at every change; `unbind:`; `infoForBinding:`
+  (`NSObservedObjectKey`, `NSObservedKeyPathKey`, `NSOptionsKey`, the
+  options as given); `exposedBindings` (Quasar's bindings that apply to
+  the object, and those `+exposeBinding:` adds for its class and
+  superclasses); `valueClassForBinding:`. A nil name, object or key path,
+  or an `NSValueTransformerName` with no transformer, raises
+  `NSInvalidArgumentException`; an undefined key raises
+  `NSUndefinedKeyException` from key-value coding.
+- What each binding sets: `value` (a text field's object value, a
+  button's state, a slider's, stepper's or progress indicator's double
+  value, an image view's image, a text view's string), `hidden`
+  (`hidden2` ... ORed), `enabled` and `editable` (`enabled2` ... ANDed),
+  `title`, `toolTip`, `maxValue`, `minValue`; any other name is
+  NSObject's default, `setValue:forKey:`. The value of a text field or
+  text view is set back with `setValue:forKeyPath:` when editing ends
+  (at each change with `NSContinuouslyUpdatesValue`), of a button,
+  slider or stepper when it sends its action.
+- The options: `NSValueTransformer` and `NSValueTransformerName`
+  (reversed when set back, if the transformer allows it),
+  `NSNullPlaceholder` (a text field shows it as its placeholder), the
+  placeholders for `NSNoSelectionMarker`, `NSMultipleValuesMarker` and
+  `NSNotApplicableMarker`, `NSConditionallySetsEditable` and
+  `NSConditionallySetsEnabled`, `NSAllowsEditingMultipleValuesSelection`,
+  `NSValidatesImmediately` (`validateValue:forKeyPath:error:` first; a
+  refused value is logged and the view shows the model again),
+  `NSRaisesForNotApplicableKeys` (kept, for A11c's controllers).
+- `NSValueTransformer`: `+setValueTransformer:forName:`,
+  `+valueTransformerForName:` (a registered one, else an instance of the
+  subclass of that name, registered), `+valueTransformerNames`,
+  `+transformedValueClass`, `+allowsReverseTransformation`,
+  `transformedValue:`, `reverseTransformedValue:`; `NSNegateBoolean`,
+  `NSIsNil`, `NSIsNotNil`, `NSKeyedUnarchiveFromData`.
+- Key-value validation (Foundation): `validateValue:forKey:error:`
+  (`validate<Key>:error:` when the object has it, else YES),
+  `validateValue:forKeyPath:error:`.
+- Not done (planned): `NSUserDefaultsController` (A11b),
+  `NSObjectController` and `NSArrayController` with the tables' and cell
+  views' bindings (A11c); the bindings of pop-up buttons, segmented
+  controls and search fields; `textColor`, `font`;
+  `optionDescriptionsForBinding:`; `NSUnarchiveFromData`,
+  `NSSecureUnarchiveFromData`.
 
 ## 8. Headers
 

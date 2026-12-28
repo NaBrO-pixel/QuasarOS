@@ -20,6 +20,9 @@
 # with HOME set to a fresh directory.
 # dragdrop.m (A8): drag sessions between views and windows, driven by its
 # script: drops accepted, refused, failing, cancelled and outside.
+# bindings.m (A11a): Sparkle's SUStatus.nib loaded for an owner whose
+# properties its bindings show; value transformers, validation and
+# bindings; then controls bound to a model, driven by its script.
 # nibapp.m (A9d): an application started from its main nib, built into
 # NibApp.app with nibapp.plist and a MainMenu.nib that mainnib (the fifth
 # argument) writes.
@@ -105,7 +108,7 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop; do
+for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop bindings; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -132,6 +135,10 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
         fi
         if [ "$prog" = dragdrop ]; then
             expect "$prog-$v" 0 "$E/$prog.txt" -- env QUASAR_APPKIT_SCRIPT="$P/$prog.script" "$Q" run "./$prog-$v"
+            continue
+        fi
+        if [ "$prog" = bindings ]; then
+            expect "$prog-$v" 0 "$E/$prog.txt" -- env QUASAR_APPKIT_SCRIPT="$P/$prog.script" "$Q" run "./$prog-$v" "$HERE/nibs/sparkle-1.16.0/SUStatus.nib"
             continue
         fi
         if [ "$prog" = panels ]; then

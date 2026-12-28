@@ -2799,6 +2799,7 @@ Vec<u8, Heap> load_nib(u32 v) {
     u32 kb = key(&mut f.w, "NS.bytes");
     u32 c_NSButton = class(&mut f.w, "NSButton");
     u32 c_NSButtonCell = class(&mut f.w, "NSButtonCell");
+    u32 c_NSDictionary = class(&mut f.w, "NSDictionary");
     u32 c_NSIBHelpConnector = class(&mut f.w, "NSIBHelpConnector");
     u32 c_NSIBUserDefinedRuntimeAttributesConnector = class(&mut f.w, "NSIBUserDefinedRuntimeAttributesConnector");
     u32 c_NSMenu = class(&mut f.w, "NSMenu");
@@ -2827,6 +2828,8 @@ Vec<u8, Heap> load_nib(u32 v) {
     u32 k_NSName = key(&mut f.w, "NSName");
     u32 k_NSNibBindingConnectorVersion = key(&mut f.w, "NSNibBindingConnectorVersion");
     u32 k_NSObject = key(&mut f.w, "NSObject");
+    u32 k_NSOptions = key(&mut f.w, "NSOptions");
+    u32 k_NSPreviousConnector = key(&mut f.w, "NSPreviousConnector");
     u32 k_NSScreenRect = key(&mut f.w, "NSScreenRect");
     u32 k_NSSource = key(&mut f.w, "NSSource");
     u32 k_NSSubviews = key(&mut f.w, "NSSubviews");
@@ -2842,7 +2845,7 @@ Vec<u8, Heap> load_nib(u32 v) {
     u32 k_NSWindowView = key(&mut f.w, "NSWindowView");
     head(&mut f, 0);
     nw.object(&mut f.w, f.c_custom, 1);  // #2 owner
-    v_ref(&mut f.w, f.k_name, 30);
+    v_ref(&mut f.w, f.k_name, 37);
     nw.object(&mut f.w, f.c_arr, 9);  // #3 keys
     v_bool(&mut f.w, f.k_inl, true);
     v_ref(&mut f.w, f.k_elem, 7);
@@ -2863,7 +2866,7 @@ Vec<u8, Heap> load_nib(u32 v) {
     v_ref(&mut f.w, f.k_elem, 2);
     v_ref(&mut f.w, f.k_elem, 15);
     v_ref(&mut f.w, f.k_elem, 2);
-    nw.object(&mut f.w, f.c_marr, v == 701 || v == 702 ? 10 : 9);  // #5 conns
+    nw.object(&mut f.w, f.c_marr, v == 701 ? 11 : (v == 702 || v == 705 || v == 706 || v == 707 ? 10 : 9));  // #5 conns
     v_bool(&mut f.w, f.k_inl, true);
     v_ref(&mut f.w, f.k_elem, 18);
     v_ref(&mut f.w, f.k_elem, 19);
@@ -2874,125 +2877,185 @@ Vec<u8, Heap> load_nib(u32 v) {
     v_ref(&mut f.w, f.k_elem, 26);
     v_ref(&mut f.w, f.k_elem, 27);
     if (v == 701) v_ref(&mut f.w, f.k_elem, 28);
-    if (v == 702) v_ref(&mut f.w, f.k_elem, 29);
+    if (v == 701) v_ref(&mut f.w, f.k_elem, 30);
+    if (v == 702) v_ref(&mut f.w, f.k_elem, 36);
+    if (v == 705) v_ref(&mut f.w, f.k_elem, 31);
+    if (v == 706) v_ref(&mut f.w, f.k_elem, 33);
+    if (v == 707) v_ref(&mut f.w, f.k_elem, 34);
     nw.object(&mut f.w, f.c_mset, v == 704 ? 1 : 2);  // #6 vis
     v_bool(&mut f.w, f.k_inl, true);
     if (v != 704) v_ref(&mut f.w, f.k_elem, 7);
     nw.object(&mut f.w, c_NSWindowTemplate, 8);  // #7 win
-    v_ref(&mut f.w, k_NSWindowClass, 31);
-    v_ref(&mut f.w, k_NSWindowRect, 32);
+    v_ref(&mut f.w, k_NSWindowClass, 38);
+    v_ref(&mut f.w, k_NSWindowRect, 39);
     v_int(&mut f.w, k_NSWindowStyleMask, 15);
     v_int(&mut f.w, k_NSWindowBacking, 2);
     v_int(&mut f.w, k_NSWTFlags, 0x60781000);
-    v_ref(&mut f.w, k_NSWindowTitle, 33);
+    v_ref(&mut f.w, k_NSWindowTitle, 40);
     v_ref(&mut f.w, k_NSWindowView, 8);
-    v_ref(&mut f.w, k_NSScreenRect, 34);
+    v_ref(&mut f.w, k_NSScreenRect, 41);
     nw.object(&mut f.w, c_NSView, 2);  // #8 cview
-    v_ref(&mut f.w, k_NSFrameSize, 35);
+    v_ref(&mut f.w, k_NSFrameSize, 42);
     v_ref(&mut f.w, k_NSSubviews, 9);
     nw.object(&mut f.w, f.c_marr, 2);  // #9 csubs
     v_bool(&mut f.w, f.k_inl, true);
     v_ref(&mut f.w, f.k_elem, 10);
     nw.object(&mut f.w, c_NSButton, 3);  // #10 btn
-    v_ref(&mut f.w, k_NSFrame, 36);
+    v_ref(&mut f.w, k_NSFrame, 43);
     v_ref(&mut f.w, k_NSCell, 11);
     v_ref(&mut f.w, k_NSSuperview, 8);
     nw.object(&mut f.w, c_NSButtonCell, 2);  // #11 bcell
-    v_ref(&mut f.w, k_NSContents, 37);
+    v_ref(&mut f.w, k_NSContents, 44);
     v_ref(&mut f.w, k_NSControlView, 10);
-    nw.object(&mut f.w, c_NSMenu, 3);  // #12 mnu
-    v_ref(&mut f.w, k_NSTitle, 38);
+    nw.object(&mut f.w, c_NSMenu, 3);  // #12 menu
+    v_ref(&mut f.w, k_NSTitle, 45);
     v_ref(&mut f.w, k_NSMenuItems, 13);
-    v_ref(&mut f.w, k_NSName, 39);
+    v_ref(&mut f.w, k_NSName, 46);
     nw.object(&mut f.w, f.c_marr, 2);  // #13 items
     v_bool(&mut f.w, f.k_inl, true);
     v_ref(&mut f.w, f.k_elem, 14);
     nw.object(&mut f.w, c_NSMenuItem, 3);  // #14 i_open
-    v_ref(&mut f.w, k_NSTitle, 40);
-    v_ref(&mut f.w, k_NSKeyEquiv, 41);
+    v_ref(&mut f.w, k_NSTitle, 47);
+    v_ref(&mut f.w, k_NSKeyEquiv, 48);
     v_ref(&mut f.w, k_NSMenu, 12);
     nw.object(&mut f.w, f.c_custom, 1);  // #15 qa
-    v_ref(&mut f.w, f.k_name, 42);
+    v_ref(&mut f.w, f.k_name, 49);
     nw.object(&mut f.w, f.c_custom, 1);  // #16 qb
-    v_ref(&mut f.w, f.k_name, 42);
+    v_ref(&mut f.w, f.k_name, 49);
     nw.object(&mut f.w, f.c_custom, 1);  // #17 fr
-    v_ref(&mut f.w, f.k_name, v == 703 ? 43 : 42);
+    v_ref(&mut f.w, f.k_name, v == 703 ? 50 : 49);
     nw.object(&mut f.w, c_NSNibOutletConnector, 3);  // #18 c_win
     v_ref(&mut f.w, k_NSSource, 2);
     v_ref(&mut f.w, k_NSDestination, 7);
-    v_ref(&mut f.w, k_NSLabel, 44);
+    v_ref(&mut f.w, k_NSLabel, 51);
     nw.object(&mut f.w, c_NSNibOutletConnector, 3);  // #19 c_label
     v_ref(&mut f.w, k_NSSource, 2);
     v_ref(&mut f.w, k_NSDestination, 10);
-    v_ref(&mut f.w, k_NSLabel, 45);
+    v_ref(&mut f.w, k_NSLabel, 52);
     nw.object(&mut f.w, c_NSNibOutletConnector, 3);  // #20 c_missing
     v_ref(&mut f.w, k_NSSource, 2);
     v_ref(&mut f.w, k_NSDestination, 10);
-    v_ref(&mut f.w, k_NSLabel, 46);
+    v_ref(&mut f.w, k_NSLabel, 53);
     nw.object(&mut f.w, c_NSNibControlConnector, 3);  // #21 c_act
     v_ref(&mut f.w, k_NSSource, 10);
     v_ref(&mut f.w, k_NSDestination, 2);
-    v_ref(&mut f.w, k_NSLabel, 47);
+    v_ref(&mut f.w, k_NSLabel, 54);
     nw.object(&mut f.w, c_NSNibControlConnector, 3);  // #22 c_first
     v_ref(&mut f.w, k_NSSource, 14);
     v_nil(&mut f.w, k_NSDestination);
-    v_ref(&mut f.w, k_NSLabel, 48);
+    v_ref(&mut f.w, k_NSLabel, 55);
     nw.object(&mut f.w, c_NSIBUserDefinedRuntimeAttributesConnector, 3);  // #23 c_attr
     v_ref(&mut f.w, k_NSObject, 15);
     v_ref(&mut f.w, k_NSKeyPaths, 24);
     v_ref(&mut f.w, k_NSValues, 25);
     nw.object(&mut f.w, f.c_arr, 2);  // #24 apaths
     v_bool(&mut f.w, f.k_inl, true);
-    v_ref(&mut f.w, f.k_elem, 49);
+    v_ref(&mut f.w, f.k_elem, 56);
     nw.object(&mut f.w, f.c_arr, 2);  // #25 avals
     v_bool(&mut f.w, f.k_inl, true);
-    v_ref(&mut f.w, f.k_elem, 50);
+    v_ref(&mut f.w, f.k_elem, 57);
     nw.object(&mut f.w, c_NSNibConnector, 3);  // #26 c_plain
     v_ref(&mut f.w, k_NSSource, 8);
     v_ref(&mut f.w, k_NSDestination, 10);
-    v_ref(&mut f.w, k_NSLabel, 51);
+    v_ref(&mut f.w, k_NSLabel, 58);
     nw.object(&mut f.w, c_NSNibOutletConnector, 3);  // #27 c_delegate
     v_ref(&mut f.w, k_NSSource, 7);
     v_ref(&mut f.w, k_NSDestination, 2);
-    v_ref(&mut f.w, k_NSLabel, 52);
-    nw.object(&mut f.w, c_NSNibBindingConnector, 6);  // #28 c_bind
+    v_ref(&mut f.w, k_NSLabel, 59);
+    nw.object(&mut f.w, c_NSNibBindingConnector, 8);  // #28 c_bind
     v_ref(&mut f.w, k_NSSource, 10);
     v_ref(&mut f.w, k_NSDestination, 2);
-    v_ref(&mut f.w, k_NSLabel, 53);
-    v_ref(&mut f.w, k_NSBinding, 54);
-    v_ref(&mut f.w, k_NSKeyPath, 55);
+    v_ref(&mut f.w, k_NSLabel, 60);
+    v_ref(&mut f.w, k_NSBinding, 61);
+    v_ref(&mut f.w, k_NSKeyPath, 62);
+    v_ref(&mut f.w, k_NSOptions, 29);
+    v_ref(&mut f.w, k_NSPreviousConnector, 30);
     v_int(&mut f.w, k_NSNibBindingConnectorVersion, 2);
-    nw.object(&mut f.w, c_NSIBHelpConnector, 3);  // #29 c_help
+    nw.object(&mut f.w, c_NSDictionary, 3);  // #29 bopts
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 63);
+    v_ref(&mut f.w, f.k_elem, 64);
+    nw.object(&mut f.w, c_NSNibBindingConnector, 6);  // #30 c_bind2
+    v_ref(&mut f.w, k_NSSource, 10);
+    v_ref(&mut f.w, k_NSDestination, 2);
+    v_ref(&mut f.w, k_NSLabel, 65);
+    v_ref(&mut f.w, k_NSBinding, 66);
+    v_ref(&mut f.w, k_NSKeyPath, 67);
+    v_int(&mut f.w, k_NSNibBindingConnectorVersion, 2);
+    nw.object(&mut f.w, c_NSNibBindingConnector, 7);  // #31 c_fancy
+    v_ref(&mut f.w, k_NSSource, 10);
+    v_ref(&mut f.w, k_NSDestination, 2);
+    v_ref(&mut f.w, k_NSLabel, 68);
+    v_ref(&mut f.w, k_NSBinding, 69);
+    v_ref(&mut f.w, k_NSKeyPath, 62);
+    v_ref(&mut f.w, k_NSOptions, 32);
+    v_int(&mut f.w, k_NSNibBindingConnectorVersion, 2);
+    nw.object(&mut f.w, c_NSDictionary, 3);  // #32 fopts
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 70);
+    v_ref(&mut f.w, f.k_elem, 71);
+    nw.object(&mut f.w, c_NSNibBindingConnector, 6);  // #33 c_bad
+    v_ref(&mut f.w, k_NSSource, 10);
+    v_ref(&mut f.w, k_NSDestination, 2);
+    v_ref(&mut f.w, k_NSLabel, 72);
+    v_ref(&mut f.w, k_NSBinding, 73);
+    v_ref(&mut f.w, k_NSKeyPath, 62);
+    v_int(&mut f.w, k_NSNibBindingConnectorVersion, 2);
+    nw.object(&mut f.w, c_NSNibBindingConnector, 7);  // #34 c_nope
+    v_ref(&mut f.w, k_NSSource, 10);
+    v_ref(&mut f.w, k_NSDestination, 2);
+    v_ref(&mut f.w, k_NSLabel, 68);
+    v_ref(&mut f.w, k_NSBinding, 69);
+    v_ref(&mut f.w, k_NSKeyPath, 62);
+    v_ref(&mut f.w, k_NSOptions, 35);
+    v_int(&mut f.w, k_NSNibBindingConnectorVersion, 2);
+    nw.object(&mut f.w, c_NSDictionary, 3);  // #35 nopts
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 63);
+    v_ref(&mut f.w, f.k_elem, 74);
+    nw.object(&mut f.w, c_NSIBHelpConnector, 3);  // #36 c_help
     v_ref(&mut f.w, k_NSDestination, 10);
-    v_ref(&mut f.w, k_NSFile, 56);
-    v_ref(&mut f.w, k_NSMarker, 37);
-    nsstring(&mut f, cs, kb, "QOwner");  // #30
-    nsstring(&mut f, cs, kb, "NSWindow");  // #31
-    nsstring(&mut f, cs, kb, "{{100, 200}, {300, 150}}");  // #32
-    nsstring(&mut f, cs, kb, "Loaded");  // #33
-    nsstring(&mut f, cs, kb, "{{0, 0}, {1280, 800}}");  // #34
-    nsstring(&mut f, cs, kb, "{300, 150}");  // #35
-    nsstring(&mut f, cs, kb, "{{5, 5}, {80, 18}}");  // #36
-    nsstring(&mut f, cs, kb, "Go");  // #37
-    nsstring(&mut f, cs, kb, "Main");  // #38
-    nsstring(&mut f, cs, kb, "_NSMainMenu");  // #39
-    nsstring(&mut f, cs, kb, "Open");  // #40
-    nsstring(&mut f, cs, kb, "o");  // #41
-    nsstring(&mut f, cs, kb, "QAwake");  // #42
-    nsstring(&mut f, cs, kb, "QNope");  // #43
-    nsstring(&mut f, cs, kb, "window");  // #44
-    nsstring(&mut f, cs, kb, "label");  // #45
-    nsstring(&mut f, cs, kb, "missing");  // #46
-    nsstring(&mut f, cs, kb, "doIt:");  // #47
-    nsstring(&mut f, cs, kb, "openIt:");  // #48
-    nsstring(&mut f, cs, kb, "name");  // #49
-    nsstring(&mut f, cs, kb, "Ann");  // #50
-    nsstring(&mut f, cs, kb, "Encoding NSStackView requires being decoded before other connections");  // #51
-    nsstring(&mut f, cs, kb, "delegate");  // #52
-    nsstring(&mut f, cs, kb, "enabled: self.ok");  // #53
-    nsstring(&mut f, cs, kb, "enabled");  // #54
-    nsstring(&mut f, cs, kb, "self.ok");  // #55
-    nsstring(&mut f, cs, kb, "NSToolTipHelpKey");  // #56
+    v_ref(&mut f.w, k_NSFile, 75);
+    v_ref(&mut f.w, k_NSMarker, 44);
+    nsstring(&mut f, cs, kb, "QOwner");  // #37
+    nsstring(&mut f, cs, kb, "NSWindow");  // #38
+    nsstring(&mut f, cs, kb, "{{100, 200}, {300, 150}}");  // #39
+    nsstring(&mut f, cs, kb, "Loaded");  // #40
+    nsstring(&mut f, cs, kb, "{{0, 0}, {1280, 800}}");  // #41
+    nsstring(&mut f, cs, kb, "{300, 150}");  // #42
+    nsstring(&mut f, cs, kb, "{{5, 5}, {80, 18}}");  // #43
+    nsstring(&mut f, cs, kb, "Go");  // #44
+    nsstring(&mut f, cs, kb, "Main");  // #45
+    nsstring(&mut f, cs, kb, "_NSMainMenu");  // #46
+    nsstring(&mut f, cs, kb, "Open");  // #47
+    nsstring(&mut f, cs, kb, "o");  // #48
+    nsstring(&mut f, cs, kb, "QAwake");  // #49
+    nsstring(&mut f, cs, kb, "QNope");  // #50
+    nsstring(&mut f, cs, kb, "window");  // #51
+    nsstring(&mut f, cs, kb, "label");  // #52
+    nsstring(&mut f, cs, kb, "missing");  // #53
+    nsstring(&mut f, cs, kb, "doIt:");  // #54
+    nsstring(&mut f, cs, kb, "openIt:");  // #55
+    nsstring(&mut f, cs, kb, "name");  // #56
+    nsstring(&mut f, cs, kb, "Ann");  // #57
+    nsstring(&mut f, cs, kb, "Encoding NSStackView requires being decoded before other connections");  // #58
+    nsstring(&mut f, cs, kb, "delegate");  // #59
+    nsstring(&mut f, cs, kb, "enabled: self.ok");  // #60
+    nsstring(&mut f, cs, kb, "enabled");  // #61
+    nsstring(&mut f, cs, kb, "self.ok");  // #62
+    nsstring(&mut f, cs, kb, "NSValueTransformerName");  // #63
+    nsstring(&mut f, cs, kb, "NSNegateBoolean");  // #64
+    nsstring(&mut f, cs, kb, "enabled2: self.other");  // #65
+    nsstring(&mut f, cs, kb, "enabled2");  // #66
+    nsstring(&mut f, cs, kb, "self.other");  // #67
+    nsstring(&mut f, cs, kb, "hidden: self.ok");  // #68
+    nsstring(&mut f, cs, kb, "hidden");  // #69
+    nsstring(&mut f, cs, kb, "NSFancy");  // #70
+    nsstring(&mut f, cs, kb, "x");  // #71
+    nsstring(&mut f, cs, kb, "predicate: self.ok");  // #72
+    nsstring(&mut f, cs, kb, "predicate");  // #73
+    nsstring(&mut f, cs, kb, "Nope");  // #74
+    nsstring(&mut f, cs, kb, "NSToolTipHelpKey");  // #75
     return finish(&f.w);
 }
 
@@ -3049,6 +3112,28 @@ extern "C" void t_owner_awake(u64 o, u64 cmd) {
     array.append(order(), o);
 }
 extern "C" void t_awake_awake(u64 o, u64 cmd) { array.append(order(), o); }
+// The owner's ok and other (A11a bindings): NSNumbers; GETS logs the
+// getters' calls (1 ok, 2 other) in order.
+static u64 OK_V = 0;
+static u64 OTHER_V = 0;
+static u64[16] GETS = {};
+static usize NGETS = 0;
+void got(u64 which) {
+    unsafe {
+        if (NGETS < 16) GETS[NGETS] = which;
+        NGETS = NGETS + 1;
+    }
+}
+extern "C" u64 t_owner_ok(u64 o, u64 cmd) {
+    got(1);
+    unsafe { return OK_V; }
+}
+extern "C" void t_owner_setOk(u64 o, u64 cmd, u64 v) { unsafe { OK_V = v; } }
+extern "C" u64 t_owner_other(u64 o, u64 cmd) {
+    got(2);
+    unsafe { return OTHER_V; }
+}
+extern "C" void t_owner_setOther(u64 o, u64 cmd, u64 v) { unsafe { OTHER_V = v; } }
 u64 order() {
     unsafe {
         if (ORDER == 0) ORDER = array.make(object.array_callbacks(), true);
@@ -3074,6 +3159,10 @@ void define_load_classes() {
     u64 a = run_class("QAwake", "_name");
     fbase.im(o, "setWindow:", "v24@0:8@16", base.fn_addr(t_owner_setWindow));
     fbase.im(o, "awakeFromNib", "v16@0:8", base.fn_addr(t_owner_awake));
+    fbase.im(o, "ok", "@16@0:8", base.fn_addr(t_owner_ok));
+    fbase.im(o, "setOk:", "v24@0:8@16", base.fn_addr(t_owner_setOk));
+    fbase.im(o, "other", "@16@0:8", base.fn_addr(t_owner_other));
+    fbase.im(o, "setOther:", "v24@0:8@16", base.fn_addr(t_owner_setOther));
     fbase.im(a, "awakeFromNib", "v16@0:8", base.fn_addr(t_awake_awake));
     unsafe {
         OWNER_CLS = o;
@@ -3106,6 +3195,46 @@ u64 count_kind(u64 a, str cls) {
 }
 bool same_sel(u64 a, str s) { return a == sel(s); }
 bool isk(u64 o, str c) { return o != 0 && (dispatch.send1(o, sel("isKindOfClass:"), cls_named(c)) & 0xff) != 0; }
+
+// 701: bindings from a nib (A11a): the button's enabled (through
+// NSNegateBoolean) and enabled2, bound to File's Owner; enabled names
+// enabled2 as its previous connector, so enabled2 is bound first.
+void binding_load_tests() {
+    reset_load();
+    unsafe {
+        OK_V = number.false_obj();
+        OTHER_V = number.true_obj();
+        NGETS = 0;
+    }
+    Vec<u8, Heap> b = load_nib(701);
+    u64 owner = new_owner();
+    u64 top = 0;
+    check.that(inst(nib_from(&b), owner, u64(usize(addr(&top)))), "a nib with bindings loads");
+    u64 win = 0;
+    for (u64 i = 0; top != 0 && i < m0(top, "count"); i++) {
+        u64 o = m1(top, "objectAtIndex:", i);
+        if (isk(o, "NSWindow")) win = o;
+    }
+    u64 cv = win != 0 ? m0(win, "contentView") : 0;
+    u64 btn = cv != 0 && m0(m0(cv, "subviews"), "count") == 1 ? m1(m0(cv, "subviews"), "objectAtIndex:", 0) : 0;
+    u64 first = 0;
+    unsafe { first = NGETS > 0 ? GETS[0] : 0; }
+    check.that(first == 2, "NSPreviousConnector: the previous binding (enabled2: other) is made first");
+    check.that(btn != 0 && (m0(btn, "isEnabled") & 0xff) != 0, "enabled: NOT ok (NO) AND other (YES)");
+    u64 info = btn != 0 ? m1(btn, "infoForBinding:", cfs("enabled")) : 0;
+    check.that(info != 0 && m1(info, "objectForKey:", cfs("NSObservedObject")) == owner &&
+                   str_is(m1(info, "objectForKey:", cfs("NSObservedKeyPath")), "self.ok") &&
+                   str_is(m1(m1(info, "objectForKey:", cfs("NSOptions")), "objectForKey:", cfs("NSValueTransformerName")), "NSNegateBoolean"),
+               "the binding's info: File's Owner, the key path and the options from the nib");
+    u64 x = dispatch.send2(owner, sel("setValue:forKey:"), number.true_obj(), cfs("ok"));
+    check.that(btn != 0 && (m0(btn, "isEnabled") & 0xff) == 0, "the owner's ok set to YES: the button is disabled");
+    x = dispatch.send2(owner, sel("setValue:forKey:"), number.false_obj(), cfs("ok"));
+    x = dispatch.send2(owner, sel("setValue:forKey:"), number.false_obj(), cfs("other"));
+    check.that(btn != 0 && (m0(btn, "isEnabled") & 0xff) == 0, "other set to NO: disabled (enabled2 ANDed)");
+    x = dispatch.send2(owner, sel("setValue:forKey:"), number.true_obj(), cfs("other"));
+    check.that(btn != 0 && (m0(btn, "isEnabled") & 0xff) != 0, "other set to YES: enabled again");
+    if (win != 0) x = m0(win, "orderOut:");
+}
 
 void load_tests() {
     define_load_classes();
@@ -3169,17 +3298,21 @@ void load_tests() {
     }
     check.that(win4 != 0 && (m0(win4, "isVisible") & 0xff) == 0, "a window not visible at launch stays hidden");
     check.that(m0(app, "mainMenu") == mnu, "the menu named _NSMainMenu becomes the application's main menu");
+    binding_load_tests();
     // Refusals: nothing connected, nothing awakened.
-    u64[3] vs = {701, 702, 703};
-    str<'static>[3] whys = {"the binding \"enabled: self.ok\" (NSNibBindingConnector): bindings are not available",
-                            "a help connector (NSIBHelpConnector): help anchors are not available",
-                            "class QNope (a custom object) is not available"};
-    for (usize i = 0; i < 3; i++) {
+    u64[6] vs = {702, 703, 705, 706, 707, 701};
+    str<'static>[6] whys = {"a help connector (NSIBHelpConnector): help anchors are not available",
+                            "class QNope (a custom object) is not available",
+                            "the binding option NSFancy (of the binding \"hidden\") is not available",
+                            "the binding \"predicate\" of NSButton is not available",
+                            "the value transformer Nope (of the binding \"hidden\") is not available",
+                            "the binding \"enabled\" to \"self.ok\" has no source or destination (a binding to File's Owner needs an owner)"};
+    for (usize i = 0; i < 6; i++) {
         reset_load();
         Vec<u8, Heap> br = load_nib(u32(vs[i]));
         u64 o2 = new_owner();
         top = 1;
-        bool ok = inst(nib_from(&br), o2, u64(usize(addr(&top))));
+        bool ok = inst(nib_from(&br), vs[i] == 701 ? 0 : o2, u64(usize(addr(&top))));
         u64 sw2 = 0;
         unsafe { sw2 = SET_WINDOW; }
         check.that(!ok && top == 0 && failure_is(whys[i]) && sw2 == 0 && array.count(order()) == 0,

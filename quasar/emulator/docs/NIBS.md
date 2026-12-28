@@ -818,7 +818,7 @@ window nib in the main bundle, its owner as File's Owner), and
 | `NSNibControlConnector` (632) | `setTarget:` (nil when the destination is First Responder, which the nib archives as nil) and `setAction:` on the source; a source without them is logged |
 | `NSIBUserDefinedRuntimeAttributesConnector` (34) | `setValue:forKeyPath:` for each key path and value |
 | `NSNibConnector` (27) | Nothing: all 27 are Interface Builder's note that a stack view decodes before other connections ("Encoding NSStackView requires being decoded before other connections") |
-| `NSNibBindingConnector` (48 in 5 nibs) | Refused, the binding named: Quasar has no bindings (`bind:toObject:withKeyPath:options:`); planned with `NSUserDefaultsController` and `NSArrayController`, which the nibs that bind use |
+| `NSNibBindingConnector` (48 in 5 nibs) | Made with `bind:toObject:withKeyPath:options:` (A11a, §16), after the binding its `NSPreviousConnector` names; a binding, option or value transformer Quasar does not have refuses the nib by name |
 | `NSIBHelpConnector` (3) | Refused: Quasar has no help anchors (`NSHelpManager`) |
 
 A refused nib is refused before anything is connected or awakened. The
@@ -854,10 +854,51 @@ keyed (`NSNibFileIsKeyed`) with no images or sounds of its own
 (`NSNibFileImages`, `NSNibFileSounds` nil and their blobs empty, all 5);
 `NSNibFileUseParentBundle` is read and the main bundle used.
 
-Results: of the 19 studied nibs that decode, 17 load for no owner; 2
-are refused for their bindings (Sparkle's `SUStatus` and VLC's
-`TimeSelectionPanel`): `tests/appkit/nibs/expected/loading.txt` and
-`loading-material.txt`. The AppKit suite's `NibApp.app`
+Results (A9d): of the 19 studied nibs that decode, 17 loaded for no
+owner; 2 were refused for their bindings (Sparkle's `SUStatus` and VLC's
+`TimeSelectionPanel`). Since A11a all 19 load (§16):
+`tests/appkit/nibs/expected/loading.txt` and `loading-material.txt`. The AppKit suite's `NibApp.app`
 (`programs/nibapp.m`) starts from a main nib `tests/validate/mainnib.nc`
 writes, with its delegate, window, button action and main menu from the
 nib.
+
+## 16. Bindings (APPKIT.md A11, AD-14)
+
+An `NSNibBindingConnector` holds the bound object (`NSSource`), the
+binding's name (`NSBinding`), the observed object (`NSDestination`),
+the key path (`NSKeyPath`), the options (`NSOptions`, a dictionary, or
+none), Interface Builder's label (`NSLabel`: "value: self.title") and,
+for some, the binding made before it (`NSPreviousConnector`: Sparkle's
+progress bar binds `maxValue` before `value`). The loader makes each
+with `bind:toObject:withKeyPath:options:` (`cocoa/bindings.nc`) in the
+nib's order of its connections, a binding's previous connector first,
+each once.
+
+Before anything is connected, a nib is refused, the binding named, for:
+a binding Quasar does not provide for the bound object's class (the
+material's: the `predicate` binding of `NSSearchField`, and the
+controllers' bindings until A11b and A11c); an option key Quasar does
+not know; an `NSValueTransformerName` with no transformer; a binding
+with no source or destination (a binding to File's Owner in a nib
+loaded for no owner). What each binding sets, and the options, are in
+APPKIT.md's A11a record and `cocoa/bindings.nc`.
+
+The bindings in the material (48 connectors in 5 nibs) and in the
+committed nibs:
+
+| Nibs | Bindings |
+|---|---|
+| VLC `TimeSelectionPanel`, `VideoEffects`, `ConvertAndSave`, `Open` | `value` of `NSStepper` and `NSTextField` pairs to File's Owner (`self.jumpTimeValue` ...); the text fields of `ConvertAndSave` and `Open` with `NSContinuouslyUpdatesValue` |
+| VLC `LogMessageWindow` | `value` of text fields to an `NSArrayController`'s `selection.<key>` (`NSNoSelectionPlaceholder`, `NSAllowsEditingMultipleValuesSelection`) and to table cell views' `objectValue.<key>`; `NSTextView` `value`; `NSSearchField` `predicate`; `NSTableView` `content` and `selectionIndexes`; the controller's `contentArray` (A11c) |
+| Sparkle 1.16.0 `SUStatus` | `value` of an image view, two text fields and a progress bar; `maxValue`; `title` of a button and the window; `hidden` with `NSIsNil` |
+| Sparkle `SUAutomaticUpdateAlert` | `value` to `NSUserDefaultsController` `values.SUAutomaticallyUpdate` (A11b) |
+| Sparkle `SUUpdatePermissionPrompt` (1.16.0, 2.9.4) | `NSArrayController` `arrangedObjects.displayKey`; `hidden` with `NSNegateBoolean`; `NSNullPlaceholder`, `NSValidatesImmediately` (A11c) |
+
+Results (A11a): `SUStatus` and `TimeSelectionPanel` load (the others
+that bind still stop at a class: `NSUserDefaultsController`,
+`NSArrayController`, `WebView`, `NSSearchField`). The AppKit suite's
+`bindings.m` loads `SUStatus.nib` for an owner with the properties its
+bindings name and checks the bound window title, button title, progress
+bar, image, text fields and the status field's `hidden` (through
+`NSIsNil`) as the owner changes.
+

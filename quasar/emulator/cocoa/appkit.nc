@@ -5,6 +5,7 @@
 // with A4 and later (docs/APPKIT.md §4).
 @mode(controlled) module emulator.cocoa.appkit;
 import emulator.cocoa.bezier;
+import emulator.cocoa.bindings;
 import emulator.cocoa.nscolor;
 import emulator.cocoa.nsimage;
 import emulator.cocoa.textkit;
@@ -54,7 +55,7 @@ extern "C" void quasar_NSBeep() {
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
 // The parts of AppKit, each a module with its own exported symbols.
-constexpr u32 PARTS = 25;
+constexpr u32 PARTS = 27;
 u32 part_count(u32 j) {
     switch (j) {
         case 0: return textkit.COUNT;
@@ -82,6 +83,8 @@ u32 part_count(u32 j) {
         case 22: return filepanel.COUNT;
         case 23: return document.COUNT;
         case 24: return drag.COUNT;
+        case 25: return bindings.COUNT;
+        case 26: return nibload.COUNT;
         default: return 0;
     }
 }
@@ -112,6 +115,8 @@ str<'static> part_name(u32 j, u32 k) {
         case 22: return filepanel.name(k);
         case 23: return document.name(k);
         case 24: return drag.name(k);
+        case 25: return bindings.name(k);
+        case 26: return nibload.name(k);
         default: return "";
     }
 }
@@ -142,11 +147,13 @@ u64 part_address(u32 j, u32 k) {
         case 22: return filepanel.address(k);
         case 23: return document.address(k);
         case 24: return drag.address(k);
+        case 25: return bindings.address(k);
+        case 26: return nibload.address(k);
         default: return 0;
     }
 }
 
-public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT + control.COUNT + fields.COUNT + menu.COUNT + scroll.COUNT + table.COUNT + layout.COUNT + container.COUNT + controller.COUNT + textstore.COUNT + textview.COUNT + modal.COUNT + alert.COUNT + workspace.COUNT + filepanel.COUNT + document.COUNT + drag.COUNT;
+public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT + control.COUNT + fields.COUNT + menu.COUNT + scroll.COUNT + table.COUNT + layout.COUNT + container.COUNT + controller.COUNT + textstore.COUNT + textview.COUNT + modal.COUNT + alert.COUNT + workspace.COUNT + filepanel.COUNT + document.COUNT + drag.COUNT + bindings.COUNT + nibload.COUNT;
 
 public str<'static> name(u32 i) {
     if (i == 0) return "_NSBeep";
@@ -195,10 +202,12 @@ public optional<u64> lookup(str n) {
     if (filepanel.lookup(n) is some(a)) return some(a);
     if (document.lookup(n) is some(a)) return some(a);
     if (drag.lookup(n) is some(a)) return some(a);
+    if (bindings.lookup(n) is some(a)) return some(a);
+    if (nibload.lookup(n) is some(a)) return some(a);
     return none;
 }
 
-public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n) || control.is_data(n) || fields.is_data(n) || menu.is_data(n) || scroll.is_data(n) || table.is_data(n) || layout.is_data(n) || container.is_data(n) || controller.is_data(n) || textstore.is_data(n) || textview.is_data(n) || modal.is_data(n) || alert.is_data(n) || workspace.is_data(n) || filepanel.is_data(n) || document.is_data(n) || drag.is_data(n); }
+public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n) || control.is_data(n) || fields.is_data(n) || menu.is_data(n) || scroll.is_data(n) || table.is_data(n) || layout.is_data(n) || container.is_data(n) || controller.is_data(n) || textstore.is_data(n) || textview.is_data(n) || modal.is_data(n) || alert.is_data(n) || workspace.is_data(n) || filepanel.is_data(n) || document.is_data(n) || drag.is_data(n) || bindings.is_data(n) || nibload.is_data(n); }
 
 public void install() {
     textkit.install();
@@ -226,6 +235,7 @@ public void install() {
     filepanel.install();
     document.install();
     drag.install();
+    bindings.install();
     nibcoder.install();
     nibviews.install();
     nibcontrols.install();

@@ -53,11 +53,24 @@ import emulator.cocoa.lsolve;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 442, "CoreFoundation: 442 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 273, "Foundation: 273 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 279, "Foundation: 279 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 245, "AppKit: 245 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 274, "AppKit: 274 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
+    // A11a: NSValueTransformer and its names; the bindings' names, options,
+    // markers and NSIsControllerMarker; NSNib's class (A9d).
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSValueTransformer").is_some() &&
+                   frameworks.resolve(frameworks.FOUNDATION, "_NSKeyedUnarchiveFromDataTransformerName").is_some() &&
+                   frameworks.is_data("_NSNegateBooleanTransformerName"),
+               "Foundation: NSValueTransformer and the transformer names (data)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_NSValueBinding").is_some() && frameworks.is_data("_NSOptionsKey") &&
+                   frameworks.is_data("_NSNoSelectionMarker") && !frameworks.is_data("_NSIsControllerMarker") &&
+                   frameworks.resolve(frameworks.APPKIT, "_NSIsControllerMarker").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_NSValueTransformerBindingOption").is_some(),
+               "AppKit: the binding names, options, markers (data) and NSIsControllerMarker (code)");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSNib").is_some() && frameworks.is_data("_OBJC_METACLASS_$_NSNib"),
+               "AppKit: NSNib's class");
     u32 unresolved = 0;
     u32 misnamed = 0;
     u32 duplicates = 0;

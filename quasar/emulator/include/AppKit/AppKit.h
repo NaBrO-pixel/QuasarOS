@@ -80,6 +80,7 @@ CF_EXTERN_C_END
 #include <AppKit/NSDragging.h>
 #include <AppKit/NSNib.h>
 #include <AppKit/NSNibLoading.h>
+#include <AppKit/NSKeyValueBinding.h>
 #endif
 
 #endif

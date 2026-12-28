@@ -216,6 +216,7 @@ choice, FOUNDATION.md records it (OW-1).
 | Key-value observing | partial | changes of collections (they need the mutable proxies), `observationInfo`, automatic notification of structure setters and of bridged CF objects | kvo, workshop.m |
 | `NSPredicate`, `NSComparisonPredicate`, `NSCompoundPredicate`, `NSExpression` | partial | `FUNCTION()`, aggregate functions, `SUBQUERY`, indexing, `expressionWithFormat:`, NSCoding | predicate, regex (MATCHES), workshop.m |
 | `NSUndoManager` | partial | `undoNestedGroup`, `runLoopModes`, discardable actions | undo, workshop.m |
+| `NSValueTransformer` | partial | `NSUnarchiveFromData`, `NSSecureUnarchiveFromData` | `tests/appkit` (`bindings.m`) |
 | `NSRegularExpression`, `NSTextCheckingResult` | partial | look-behind; set operations, scripts and binary properties in classes; `\G`, `\X`, `\N{...}` | regex, toolbox.m |
 | `NSNumberFormatter` | partial | locale data beyond en_US_POSIX; NSDecimalNumber results; plural and accounting currency styles; padding | numfmt, toolbox.m |
 | `NSDateFormatter` | partial | locale data beyond en_US_POSIX; `dateFormatFromTemplate:options:locale:`; relative formatting | datefmt, journal.m |
@@ -297,7 +298,8 @@ images, not against a Mac.
 | `NSDocument`, `NSDocumentController` | partial | autosaving and versions, the recent documents list, reviewing unsaved documents at termination, `NSFileWrapper` | documents.m |
 | Drag and drop (`NSDraggingSource`, `NSDraggingDestination`, sessions and items) | partial | drags between applications and between an application's windows on the desktop, the dragging image, file promises | dragdrop.m |
 | `NSSound` | missing | (planned) | — |
-| Interface files (`NSNib`, `loadNibNamed:owner:topLevelObjects:`, `NSMainNibFile`) | partial | bindings and help connectors (refused), storyboards, classes outside NIBS.md's list (refused by name) | `test_nibcoder`, `tests/appkit` (`nibapp.m`: NibApp.app started from its main nib; a missing or refused main nib stops with status 5), `tests/appkit/nibs` (the 52 studied nibs decoded, compared with their `.xib`, loaded), VALIDATION.md's robustness runs |
+| Interface files (`NSNib`, `loadNibNamed:owner:topLevelObjects:`, `NSMainNibFile`) | partial | help connectors (refused), the bindings Quasar does not provide (refused by name, NIBS.md §16), storyboards, classes outside NIBS.md's list (refused by name) | `test_nibcoder`, `tests/appkit` (`nibapp.m`: NibApp.app started from its main nib; a missing or refused main nib stops with status 5), `tests/appkit/nibs` (the 52 studied nibs decoded, compared with their `.xib`, loaded), VALIDATION.md's robustness runs |
+| Cocoa bindings (`NSKeyValueBindingCreation`: `bind:toObject:withKeyPath:options:`, `unbind:`, `infoForBinding:`, `exposedBindings`, `+exposeBinding:`, `valueClassForBinding:`; the markers, `NSIsControllerMarker`) | partial | the controllers (`NSUserDefaultsController`, `NSObjectController`, `NSArrayController`: APPKIT.md A11b, A11c), the bindings of pop-up buttons, segmented controls, tables, search fields, `textColor`, `font`; `optionDescriptionsForBinding:` | `tests/appkit` (`bindings.m`: transformers, validation, model to view and back through its script, Sparkle's `SUStatus.nib` with an owner), `test_nibcoder` (nibs with bindings and their refusals) |
 
 ## 3. What does not work
 

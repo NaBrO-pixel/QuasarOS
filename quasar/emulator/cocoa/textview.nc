@@ -75,6 +75,7 @@
 // granularity methods, right-to-left caret movement (moveLeft: is
 // backward), autoscrolling while dragging, a blinking insertion point.
 @mode(controlled) module emulator.cocoa.textview;
+import emulator.cocoa.bindings;
 import emulator.cocoa.control;
 import emulator.cocoa.event;
 import emulator.cocoa.fields;
@@ -250,6 +251,7 @@ u64 str_at(u32 i) {
     }
 }
 void notify(u64 v, u32 i, u64 info) {
+    if (i == N_END || i == N_CHANGE) bindings.edited(v, i == N_END);
     u64 name = str_at(i);
     u64 d = delegate_of(v);
     u64 s = sel(delegate_method(i));

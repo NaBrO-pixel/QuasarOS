@@ -51,6 +51,7 @@ import emulator.objc.fkvc;
 import emulator.objc.fkvo;
 import emulator.objc.fpredicate;
 import emulator.objc.fundo;
+import emulator.objc.ftransform;
 import emulator.objc.fregex;
 import emulator.objc.fnumfmt;
 import emulator.objc.fdatefmt;
@@ -128,6 +129,7 @@ public void init() {
     fkvo.install();
     fpredicate.install(fvarargs.entry(fvarargs.PREDICATE_WITH_FORMAT));
     fundo.install();
+    ftransform.install();
     fregex.install();
     fnumfmt.install();
     fdatefmt.install();

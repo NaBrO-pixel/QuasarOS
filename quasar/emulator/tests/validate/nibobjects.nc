@@ -26,10 +26,13 @@
 // decimals. Exit status 0 when FILE decodes, 1 (with the reason on
 // standard error) when it is refused, 2 on a usage error.
 //
-// With --load, FILE is loaded as NSNib loads it, for no owner (A9d:
-// connections, awakeFromNib, the visible windows), and the number of its
+// With --load, FILE is loaded as NSNib loads it (A9d: connections,
+// bindings, awakeFromNib, the visible windows), and the number of its
 // top-level objects printed ("loaded: N top-level objects"); a nib the
-// loader refuses gives status 1 and the reason, as above.
+// loader refuses gives status 1 and the reason, as above. File's Owner is
+// a stand-in (NibobjectsOwner) that answers nil for every key and ignores
+// values set, so that bindings to File's Owner can be made (A11a); its
+// outlets and actions are logged as not made.
 @mode(controlled) module emulator.tests.validate.nibobjects;
 import std.io;
 import std.env;
@@ -54,6 +57,7 @@ import emulator.objc.api;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
 import emulator.objc.fbase;
+import emulator.objc.nsobject;
 
 extern "C" c_int setenv(const i8* n, const i8* v, c_int o);
 extern "C" {
@@ -333,12 +337,21 @@ int refused(str path, u64 why) {
     unsafe { c_int x = write(2, w.as_slice().as_ptr(), w.len()); }
     return 1;
 }
+extern "C" u64 nibobjects_owner_value(u64 o, u64 cmd, u64 key) { return 0; }
+extern "C" void nibobjects_owner_set(u64 o, u64 cmd, u64 v, u64 key) {}
+u64 stand_in_owner() {
+    u64 c = api.quasar_objc_allocateClassPair(nsobject.class_object(), classes.copy_cstr("NibobjectsOwner"), 0);
+    api.quasar_objc_registerClassPair(c);
+    fbase.im(c, "valueForUndefinedKey:", "@24@0:8@16", base.fn_addr(nibobjects_owner_value));
+    fbase.im(c, "setValue:forUndefinedKey:", "v32@0:8@16@24", base.fn_addr(nibobjects_owner_set));
+    return msg.send0(msg.send0(c, msg.sel("alloc")), msg.sel("init"));
+}
 int load_file(str path) {
     if (fs.read_to_string(path) is ok(t)) {
         u64 d = 0;
         unsafe { d = cfdata.quasar_CFDataCreate(0, u64(usize(addr(t.as_str().as_ptr()))), i64(t.len())); }
         u64 top = 0;
-        if (!nibload.instantiate(d, 0, u64(usize(addr(&top))))) return refused(path, nibload.last_failure());
+        if (!nibload.instantiate(d, stand_in_owner(), u64(usize(addr(&top))))) return refused(path, nibload.last_failure());
         Vec<u8, Heap> w = Vec::<u8, Heap>.with(Heap.new());
         text(&mut w, "loaded: ");
         number(&mut w, f64(count_ns(top)));

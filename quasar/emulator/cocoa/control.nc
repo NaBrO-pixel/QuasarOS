@@ -56,6 +56,7 @@
 // bezel; NSBezelStyleInline and the borderless styles draw none).
 @mode(controlled) module emulator.cocoa.control;
 import emulator.cocoa.application;
+import emulator.cocoa.bindings;
 import emulator.cocoa.event;
 import emulator.cocoa.msg;
 import emulator.cocoa.nscolor;
@@ -779,6 +780,7 @@ public extern "C" u8 quasar_NSControl_sendActionTo(u64 v, u64 cmd, u64 action, u
 public void fire(u64 v) {
     u64 c = cell_of(v);
     if (c == 0) return;
+    bindings.acted(v);
     bool b = send_action(v, msg.send0(c, sel("action")), msg.send0(c, sel("target")));
 }
 public extern "C" void quasar_NSControl_sizeToFit(u64 v, u64 cmd) {

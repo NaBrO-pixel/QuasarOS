@@ -1,0 +1,56 @@
+SUStatus: loaded 1, 1 top-level objects, outlets 1
+SUStatus loaded: window "Updating"; button "Cancel"; progress 0 of 100; status "" hidden 1; icon 1; title field "Downloading update"
+SUStatus changed: window "Ready"; button "Install"; progress 30 of 40; status "3 of 10 MB" hidden 0; icon 1; title field "Extracting"
+SUStatus no status: window "Ready"; button "Install"; progress 30 of 40; status "" hidden 1; icon 1; title field "Extracting"
+names: NSIsNil NSIsNotNil NSKeyedUnarchiveFromData NSNegateBoolean
+negate: YES -> 0, NO -> 1, nil -> 1, reverse YES -> 0, reversible 1, class NSNumber
+is nil: nil -> 1, x -> 0, reversible 0; is not nil: nil -> 0, x -> 1
+is nil reversed: NSInvalidArgumentException
+keyed: data 1, back a,2
+base: same value 1, class NSObject, reversible 1
+by class name: Upper ABC, the same again 1, registered 1
+set: 1; removed: (nil); unknown: (nil); not a transformer class: (nil)
+validate bad: 0, error bad name
+validate lower: 1 -> LOWER; no validator: 1; key path: 0; through nil: 1
+value: "Ann"; model changed: "Bob"
+info: object 1, key path name, options 0, keys NSObservedKeyPath NSObservedObject NSOptions
+no such binding: (nil)
+null placeholder: "", placeholder "None"; options 1
+a transformer instance (wins over a name): "MIXED"
+a transformer name: "MIXED"
+exposed: text field editable enabled hidden toolTip value; button enabled hidden title toolTip value; object 
+exposed by Model: thing; value classes: NSString NSNumber NSImage nil
+hidden (is nil): 1; thing set: 0; hidden2 flag (OR): 1; hidden2 unbound: 0
+enabled AND: 1; thing nil: 0; flag NO: 0
+editable: 0; tool tip: mixed
+titles: button Title, window Title
+checkbox: 1; 0
+progress: 12.5 of 40.0
+stepper: 40; slider min: 12.5
+image view: 1; nil: 1
+text view: first; changed (continuously): model typed
+generic (setValue:forKey:): follow; a key path: nested
+no selection: "" placeholder "(none)", editable 0; a value: "x", editable 1
+multiple values: placeholder "(many)", editable 1; not allowed: editable 0; not conditional: editable 1, placeholder "n/a"
+markers: NSNoSelectionMarker NSMultipleValuesMarker NSNotApplicableMarker; controller markers 1 1 1 0
+unbound: unchanged 1, info (nil); unbinding again: ok
+a freed bound view: model still changes: after
+bind to nil: NSInvalidArgumentException
+nil key path: NSInvalidArgumentException
+unknown transformer name: NSInvalidArgumentException
+after the refused bind: info (nil)
+an undefined key: NSUndefinedKeyException
+window: field 1 "start", field 4 "0"
+model: name = LOWER
+model: name = LOWER
+model: note = a
+model: note = ab
+model: note = ab
+model: count = 1
+model: count = 2
+model: count = 1
+model: flag = 1
+model: flag = 0
+model: flag = 1
+model: level = 50
+will terminate: field 1 "LOWER", field 2 "ab", field 4 "1", stepper 1, checkbox 1; model LOWER ab 1 1 50

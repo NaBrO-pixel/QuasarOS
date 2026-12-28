@@ -29,7 +29,10 @@ progress: **A9c done** (2026-12-28: A9c5 every nib compared with its
 `.xib`; A9c4 constraints, split and stack views, scroll views, tables,
 text views; A9c3 windows and menus; A9c2 views and controls; A9c1 the
 coder); **A9d done** (2026-12-28: nib loading); **A9 done** (2026-12-28,
-A9e the record below). **A1–A10 are done.** Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+A9e the record below). **A1–A10 are done.** A11 (Cocoa bindings,
+AD-14) is in progress: **A11a done** (2026-12-28: the binding core,
+the controls' bindings, value transformers, bindings in nibs).
+Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -386,6 +389,36 @@ added to `NSCoder` for every coder, with the `encode...` forms in
 read by the object that owns them, through the coder's nested reading,
 not made as objects.
 
+**AD-14. How bindings are made (A11).** Cocoa bindings
+(`bind:toObject:withKeyPath:options:`, the `NSNibBindingConnector`s of
+nibs) keep a property of one object in step with a key path of another.
+Options:
+1. *Over key-value observing, on `NSObject`*: each binding is an
+   observer object (`_QuasarBinding`) registered with F6b's
+   `addObserver:forKeyPath:options:context:` on the observed object and
+   kept in an association of the bound object, keyed by the binding's
+   name; when the observed value changes it sets the bound object (what
+   it sets depends on the binding's name and the bound object's class:
+   a control's value, `hidden`, `enabled` ...; any other name is
+   NSObject's default, `setValue:forKey:`). The controls tell the
+   binding when the user changed them (a control's action, the end of
+   editing) and it sets the model with `setValue:forKeyPath:`.
+2. *A binder class per AppKit class*, each overriding `bind:` with its
+   own observation: closer to how Apple describes the bindings of each
+   class, but the observation, options and placeholders would be
+   repeated in every class.
+3. *Bindings made once by the nib loader*: the values copied at load
+   and never again. Not bindings: a change in the model would not show.
+
+*Decided: 1*, with one table (bindings.nc) of what each binding sets.
+The controllers (`NSUserDefaultsController`, `NSObjectController`,
+`NSArrayController`, A11b and A11c) are ordinary key-value coding and
+observing compliant objects that bindings observe like any other; their
+selection answers the markers (`NSNoSelectionMarker` ...) that the
+binding options' placeholders replace. A binding Quasar does not
+provide is refused by name when a nib is loaded (AD-11), and a program
+that calls `bind:` with it gets NSObject's default.
+
 ## 4. Milestones
 
 In order; each ends with code, SDK headers for exactly what it
@@ -409,6 +442,7 @@ the leak check FOUNDATION.md F1e introduced.
 | A8 Panels, sheets and documents | `NSAlert`, sheets, modal sessions, `NSOpenPanel` and `NSSavePanel` (GTK's file dialog; with the offscreen backend, a scripted answer), `NSDocument` and `NSDocumentController` (new, open, save, save as, revert, the dirty state, closing with unsaved changes), frame autosave, `NSWorkspace` (opening files and URLs with the host's handlers through GIO), drag and drop. | A document-based sample: create, edit, save, close with the "save changes" sheet answered each way, reopen and find the content; panels returning chosen paths; modal loops ending with each response; a drag from one view to another delivering the data; `openURL:` of a file handled by the host's handler (checked with a test handler). |
 | A9 Interface files | AO-3 decided (AD-11): (A9a) the material, chosen, fetched and listed with its licences, and Quasar's notes on the format written from it; (A9b) the two containers, keyed archives (F4d) and the binary NIBArchive format, read into one object graph, with bounds checks; (A9c, AD-13) `NSCoding` decoding for §2's classes as the nibs encode them, in five parts: (A9c1) the coder, the nib's own entries (`NSIBObjectData`, custom objects and placeholders: File's Owner, First Responder, the application; class swappers, custom views and resources, connectors kept for A9d), Foundation's values, the key check; (A9c2) views, colours, fonts, images, cells and controls; (A9c3) windows from their templates, menus, tab views; (A9c4) scroll views, tables and outlines, text views, split and stack views, constraints; (A9c5) every studied nib decoded and compared with its `.xib`, the nibs that use classes outside §2 refused with the class named, damaged graphs refused, mutants, docs; (A9d) loading: `NSNib`, `loadNibNamed:owner:topLevelObjects:`, outlet and action connections, `awakeFromNib`, `NSMainNibFile` and the main menu in `NSApplicationMain`, localized nibs in `.lproj`, storyboards' compiled form if the material has them; (A9e) tests, mutants, docs, the record. | Each studied nib loaded and its objects, frames, titles, connections and menus compared with its `.xib` source; the applications whose code Quasar can otherwise run started from their own nibs offscreen and snapshotted; nibs built into `tests/appkit` programs from Quasar's own test material; damaged nibs (truncated, bad counts and offsets, cycles, wrong types, unknown classes) refused with the documented failure, in VALIDATION.md's robustness runs; the status-5 refusal replaced by loading, and kept for a bundle whose nib is missing. |
 | A10 Validation | SDK headers and samples for A1–A8; COMPATIBILITY_REPORT.md and API_COMPATIBILITY_MATRIX.md updated with each class's status and test; an AppKit `.app` in the image test, started from the launcher, driven by keys and clicks through the compositor, checked by screen dumps in both themes; VALIDATION.md's stability and robustness runs over the new programs and image files. | The SDK builds and runs the samples; the image test passes; the report lists every class of §2 as working, partial (with what is missing) or missing, each with its test. |
+| A11 Cocoa bindings | AD-14: (A11a) `NSKeyValueBindingCreation` on `NSObject` (bind, unbind, the binding's info, exposed bindings), the bindings of the controls (`value`, `hidden`, `enabled`, `editable`, `title`, `toolTip`, `maxValue`, `minValue`) with their options (placeholders, value transformers, continuous updates, immediate validation, conditionally set editable and enabled), `NSValueTransformer` and its named transformers, key-value validation, the markers, `NSNibBindingConnector` in nibs; (A11b) `NSUserDefaultsController` (`values`, initial values, applying immediately or on `save:`, `revert:`) and its nib decoding; (A11c) `NSObjectController` and `NSArrayController` (content, `contentArray`, `arrangedObjects`, the selection with its markers, `selectionIndexes`, adding and removing, sorting and filtering) with their nib decoding, the tables' `content` and `selectionIndexes` bindings and the cell views' `objectValue`; (A11d) the material surveyed again, mutants, docs, the record. | Programs binding controls to models through the SDK, driven by scripts (model to view, view to model, placeholders, transformers, validation, unbinding, the exceptions); the unit tests' nibs with bindings (made in the nib's order after their previous connector) and with every refusal (a binding, an option or a transformer Quasar does not have, a binding to no owner); the studied nibs that bind loaded and their bound controls checked against an owner (Sparkle's `SUStatus.nib`); mutants. |
 
 ## 5. Owner decisions
 
@@ -1586,3 +1620,48 @@ for, and what was done:
   with the material) and the validation suite's robustness section
   (24000 Mach-O mutant runs, the format checkers and the nib mutants)
   pass.
+
+**A11a, the binding core (2026-12-28).** Plan: AD-14 and the A11 row in
+§4 (A11a the core and the controls' bindings; A11b
+`NSUserDefaultsController`; A11c `NSObjectController`,
+`NSArrayController` and the tables' bindings; A11d the survey and the
+record).
+- `cocoa/bindings.nc`: `NSKeyValueBindingCreation` on `NSObject` over
+  F6b's key-value observing (a `_QuasarBinding` observer per binding,
+  in an association of the bound object), what each binding sets
+  (FRAMEWORKS.md §7j), the options, the markers and
+  `NSIsControllerMarker`, the exported names (27 symbols). The controls
+  tell it when the user changed them: `control.nc` before a control
+  sends its action, `fields.nc` and `textview.nc` when text changes and
+  when editing ends.
+- Foundation: `objc/ftransform.nc` (`NSValueTransformer`, the named
+  transformers, 6 symbols); `validateValue:forKey:error:` and
+  `validateValue:forKeyPath:error:` in `objc/fkvc.nc`.
+- Nibs: `nibload.nc` makes `NSNibBindingConnector`s (NIBS.md §16) and
+  refuses, by name, a binding, option or transformer Quasar does not
+  have and a binding with no owner; `nibobjects --load` loads for a
+  stand-in owner so bindings to File's Owner can be made. Sparkle's
+  `SUStatus` and VLC's `TimeSelectionPanel` now load (19 of the 19
+  studied nibs that decode).
+- Found on the way: AppKit did not export `NSNib`'s class symbols,
+  though `NSNib.h` declared the class (A9d; `nibapp.m` never named the
+  class). Exported now (`nibload.nc`), with a check in
+  `test_frameworks`.
+- SDK: `AppKit/NSKeyValueBinding.h`, `Foundation/NSValueTransformer.h`,
+  the validation methods in `NSKeyValueCoding.h`.
+- Tests: `tests/appkit/programs/bindings.m` with `bindings.script` in
+  the five builds (Sparkle's `SUStatus.nib` loaded for an owner and its
+  bound controls checked as the owner changes; the transformers;
+  validation; every binding and option from a model to the view; the
+  markers; unbinding; a freed bound view; the exceptions; then typing,
+  Return, Tab, a stepper, a checkbox and a slider setting the model,
+  one value refused by validation); `test_nibcoder` (bindings from a
+  nib made after their previous connector, with their options, kept in
+  step with the owner; the four refusals); `test_frameworks` (the
+  symbols). Suites: unit (`test_nibcoder` 270, `test_frameworks` 593),
+  SDK (341), Foundation (447), AppKit (299), nib (44; 92 with the
+  material) pass.
+- Not done, planned: the controllers (A11b, A11c), the bindings of
+  pop-up buttons, segmented controls, search fields and tables,
+  `textColor`, `font`, `optionDescriptionsForBinding:`,
+  `NSUnarchiveFromData`, `NSSecureUnarchiveFromData`.

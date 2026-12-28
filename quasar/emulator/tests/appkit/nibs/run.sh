@@ -24,7 +24,8 @@
 #   (expected/NAME.objects.txt, written from the .xib by
 #   tools/xibobjects.py; the material's are compared by compare.sh, as
 #   their .xib files are not here); damaged copies are refused;
-# - loading (A9d): each nib loads for no owner (nibobjects --load) with
+# - loading (A9d, A11a): each nib loads for a stand-in owner (nibobjects
+#   --load: bindings to File's Owner can be made) with
 #   the number of top-level objects, or is refused with the reason, as
 #   expected/loading.txt (loading-material.txt) records.
 set -u

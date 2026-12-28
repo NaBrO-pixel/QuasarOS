@@ -55,6 +55,7 @@
 // The look is QuasarOS's, as in emulator.cocoa.control.
 @mode(controlled) module emulator.cocoa.fields;
 
+import emulator.cocoa.bindings;
 import emulator.cocoa.control;
 import emulator.cocoa.event;
 import emulator.cocoa.msg;
@@ -404,6 +405,7 @@ u64 str_at(u32 i) {
     }
 }
 void notify(u64 v, u32 i, u64 info) {
+    if (i != N_BEGIN) bindings.edited(v, i == N_END);
     u64 name = str_at(i);
     u64 d = delegate_of(v);
     u64 s = sel(delegate_method(i));

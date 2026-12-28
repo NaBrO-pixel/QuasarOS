@@ -1,0 +1,26 @@
+# The AD-10 script for bindings.m: window coordinates of the content
+# (300x200, origin at the bottom left).
+# Field 1 (name; validated; set when editing ends): "lower" becomes
+# LOWER; "bad" is refused and the field shows the model's value again.
+click 30 162
+key cmd+a
+type lower
+key return
+key cmd+a
+type bad
+key return
+# Field 2 (note; continuously): each change sets the model. Tab ends it.
+click 30 127
+type ab
+key tab
+# The stepper (count): up twice, down once; field 4 follows.
+click 249 98
+click 249 98
+click 249 82
+# The checkbox (flag), twice.
+click 30 90
+click 30 90
+click 30 90
+# The slider (level): a click at the middle.
+click 120 41
+quit

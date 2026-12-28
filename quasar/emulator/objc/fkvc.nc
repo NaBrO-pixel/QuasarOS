@@ -26,8 +26,13 @@
 // Quasar does not have yet). NSDictionary's valueForKey: is objectForKey:
 // (a key starting with @ goes to NSObject's without it), and
 // NSMutableDictionary's setValue:forKey: sets or, for nil, removes.
+// validateValue:forKey:error: sends validate<Key>:error: (with the same
+// value pointer and error pointer) when the receiver has it and answers
+// its result, else YES; validateValue:forKeyPath:error: validates the
+// last key on the object the rest of the path reaches (YES when that is
+// nil). Neither sets the value.
 // Planned: mutableArrayValueForKey: and the other mutable proxies,
-// validateValue:forKey:error:, NSOrderedSet's collection forms.
+// NSOrderedSet's collection forms.
 @mode(controlled) module emulator.objc.fkvc;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.buf;
@@ -692,8 +697,52 @@ extern "C" void quasar_NSMutableDictionary_setValueForKey(u64 d, u64 cmd, u64 v,
     }
 }
 
+// ---- validation -----------------------------------------------------------------------------
+
+extern "C" u64 quasar_kvc_stub_3(u64 o, u64 s, u64 a, u64 b, u64 c) { return o; }
+u64 send3(u64 o, u64 s, u64 a, u64 b, u64 c) {
+    if (o == 0) return 0;
+    @callconv(c) u64 fn(u64, u64, u64, u64, u64) f = quasar_kvc_stub_3;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
+        return f(o, s, a, b, c);
+    }
+}
+
+public bool validate_key(u64 o, u64 io, u64 key, u64 err) {
+    if (key == 0) return true;
+    buf.Buf b = buf.make();
+    name(&mut b, "validate", key, true, ":error:");
+    u64 m = method_of(o, &mut b);
+    u64 sel = m != 0 ? fbase.sel(view0(&mut b)) : 0;
+    buf.release(&mut b);
+    if (m == 0) return true;
+    return (dispatch.send2(o, sel, io, err) & 0xff) != 0;
+}
+extern "C" u8 quasar_NSObject_validateValueForKey(u64 o, u64 cmd, u64 io, u64 key, u64 err) {
+    return validate_key(o, io, key, err) ? 1 : 0;
+}
+extern "C" u8 quasar_NSObject_validateValueForKeyPath(u64 o, u64 cmd, u64 io, u64 path, u64 err) {
+    if (path == 0) return 1;
+    u64 first = 0;
+    u64 rest = 0;
+    split(path, &mut first, &mut rest);
+    if (rest == 0) {
+        u8 r = u8(send3(o, fbase.sel("validateValue:forKey:error:"), io, first, err) & 0xff);
+        object.release(first);
+        return r;
+    }
+    u64 t = dispatch.send1(o, fbase.sel("valueForKey:"), first);
+    object.release(first);
+    u8 r = t == 0 ? 1 : u8(send3(t, fbase.sel("validateValue:forKeyPath:error:"), io, rest, err) & 0xff);
+    object.release(rest);
+    return r;
+}
+
 public void install() {
     u64 root = nsobject.class_object();
+    fbase.im(root, "validateValue:forKey:error:", "c40@0:8^@16@24^@32", base.fn_addr(quasar_NSObject_validateValueForKey));
+    fbase.im(root, "validateValue:forKeyPath:error:", "c40@0:8^@16@24^@32", base.fn_addr(quasar_NSObject_validateValueForKeyPath));
     fbase.im(root, "valueForKey:", "@24@0:8@16", base.fn_addr(quasar_NSObject_valueForKey));
     fbase.im(root, "setValue:forKey:", "v32@0:8@16@24", base.fn_addr(quasar_NSObject_setValueForKey));
     fbase.im(root, "valueForKeyPath:", "@24@0:8@16", base.fn_addr(quasar_NSObject_valueForKeyPath));

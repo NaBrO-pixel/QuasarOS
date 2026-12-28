@@ -9,6 +9,7 @@
 #include <Foundation/NSArray.h>
 #include <Foundation/NSDictionary.h>
 #include <Foundation/NSException.h>
+#include <Foundation/NSError.h>
 
 extern NSExceptionName const NSUndefinedKeyException;
 
@@ -28,6 +29,9 @@ extern NSExceptionName const NSUndefinedKeyException;
 - (void)setNilValueForKey:(NSString *)key;
 - (NSDictionary *)dictionaryWithValuesForKeys:(NSArray *)keys;
 - (void)setValuesForKeysWithDictionary:(NSDictionary *)keyedValues;
+/* validate<Key>:error: when the object has it, else YES. */
+- (BOOL)validateValue:(inout id *)ioValue forKey:(NSString *)inKey error:(NSError **)outError;
+- (BOOL)validateValue:(inout id *)ioValue forKeyPath:(NSString *)inKeyPath error:(NSError **)outError;
 @end
 
 #endif

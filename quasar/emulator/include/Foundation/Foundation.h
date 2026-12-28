@@ -64,6 +64,7 @@
 #include <Foundation/NSComparisonPredicate.h>
 #include <Foundation/NSCompoundPredicate.h>
 #include <Foundation/NSUndoManager.h>
+#include <Foundation/NSValueTransformer.h>
 #include <Foundation/NSTextCheckingResult.h>
 #include <Foundation/NSRegularExpression.h>
 #include <Foundation/NSAffineTransform.h>
@@ -171,6 +172,12 @@ extern const CFStringRef NSUndoManagerDidRedoChangeNotification;
 extern const CFStringRef NSUndoManagerDidOpenUndoGroupNotification;
 extern const CFStringRef NSUndoManagerWillCloseUndoGroupNotification;
 extern const CFStringRef NSUndoManagerDidCloseUndoGroupNotification;
+/* The value transformer names (NSValueTransformer.h declares them for
+ * Objective-C). */
+extern const CFStringRef NSNegateBooleanTransformerName;
+extern const CFStringRef NSIsNilTransformerName;
+extern const CFStringRef NSIsNotNilTransformerName;
+extern const CFStringRef NSKeyedUnarchiveFromDataTransformerName;
 /* NSTask's notification name (NSTask.h declares it for Objective-C). */
 extern const CFStringRef NSTaskDidTerminateNotification;
 #endif
