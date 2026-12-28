@@ -555,6 +555,17 @@ u64 run_hook(u64 d, u64 o, u64 f) {
     return r;
 }
 
+// A hook's object for the entry it decodes, made before the hook reads the
+// rest of the entry, so that the entry's own objects can refer back to it
+// (a custom view's constraints name the view), as references to an
+// object whose -initWithCoder: is running do.
+public void hook_object(u64 c, u64 v) {
+    if (!is_nib_coder(c) || rd(c, 40) == 0 || v == 0) return;
+    u64 o = rd(c, 40) - 1;
+    set_slot(c, o, v);
+    set_state(c, o, 3);
+}
+
 // Whether c is the nib coder.
 public bool is_nib_coder(u64 c) { return c != 0 && classes.isa(c) == decoder_class(); }
 // Fails the decoding with why when c is the nib coder (an AppKit class

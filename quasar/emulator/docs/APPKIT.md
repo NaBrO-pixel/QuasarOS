@@ -25,9 +25,9 @@ validation runs); A9 (interface files) is in progress after owner
 decision AO-3 (2026-12-28, §5, AD-11): **A9a done** (2026-12-28: the
 material and the format notes, docs/NIBS.md); **A9b done** (2026-12-28:
 both containers read into one graph, `support/nib.nc`); A9c (AD-13) in
-progress: **A9c4a done** (2026-12-28: scroll views, tables, outlines,
-text views; A9c3, windows and menus, A9c2, views and controls, and A9c1,
-the coder, before them), A9c4b (split and stack views, constraints) and
+progress: **A9c4 done** (2026-12-28: A9c4b constraints, split and stack
+views; A9c4a scroll views, tables, outlines, text views; A9c3 windows
+and menus, A9c2 views and controls, and A9c1 the coder before them),
 A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -1424,3 +1424,48 @@ A4 tests commit after it).**
   `NSArrayController`, `NSUserDefaultsController` twice, `WebView`,
   `NSFontManager`). Whether the tables and text views behind those
   decode whole is seen once constraints decode (A9c4b).
+
+**A9c4b, constraints, split views, stack views (2026-12-28).**
+- Learned from the material first (NIBS.md §13): the keys of 3,200
+  constraints, 3 split views and 27 stack views. The standard space
+  (`NSSymbolicConstant` `NSSpace`, 195 constraints) is stored in no nib
+  and documented by Apple without a value; the 201 symbolic constraints
+  of the paired `.xib` files show 20 at a superview's edge and 8 between
+  siblings in 189, which Quasar uses (the 12 others, and the
+  alternatives, in NIBS.md §13).
+- `cocoa/nibstack.nc`: `NSLayoutConstraint` `-initWithCoder:` (the
+  constraint A7c makes; attributes A7c does not provide fail, so the 44
+  `lastBaseline` constraints of 6 VLC nibs are refused by name); the keys
+  of `NSSplitView` and `NSStackView` (its `NSStackViewContainer` an entry
+  it reads, giving the arranged views). `nibviews.nc`: a view's
+  constraints are installed after its class's keys, each checked to lie
+  in the view's subtree (Quasar's `addConstraint:` raises otherwise).
+  `nibcoder.nc`: a hook can make its entry's object known before reading
+  the rest (`hook_object`), which a custom view does: 6 nibs whose root
+  custom view has constraints to itself were refused as a cycle. The SDK
+  declares `-initWithCoder:` on `NSLayoutConstraint`.
+- Tests: `test_nibcoder` 220 (28 new): a custom view with four
+  constraints (the standard space to the edge and between siblings, a
+  width at priority 750 with an identifier, a multiplier and relation,
+  the defaults when absent); a split view (vertical, thin, all subviews
+  arranged; thick when the style is absent); a stack view with two
+  arranged views, its orientation, alignment, distribution, spacing,
+  insets, hugging and a constraint of its own; the records without the
+  container; 15 refusals: a baseline attribute, archived copies that
+  disagree, another symbolic constant, a relation, a priority, an item
+  that is not a view, a constraint outside its view's subtree, a divider
+  style, some subviews arranged, a clipping resistance, a hierarchy that
+  is not flat, custom spacing, a distribution, another stack view's
+  container, a trailing gravity area.
+- Mutants: 27 of `nibstack.nc` and `nibviews.nc`; 24 caught at first;
+  the survivors (the default multiplier and divider style, the
+  constraints' order) needed the three checks above. 27 of 27;
+  A9c4a's 29, A9c3's 18 and A9c2b's 13 still caught.
+- Unit, SDK (339), Foundation (447), AppKit (280) and nib (33) suites
+  pass.
+- The studied nibs: 19 of 52 now decode whole (4 before A9c4). The
+  others stop at a program's class (18: VLC's and Cyberduck's own
+  windows, views, tables, text fields and cells, A9d), classes outside
+  §2 (13: `NSArrayController` and `NSUserDefaultsController` 3 each,
+  `WebView` 2, `NSToolbar`, `NSTokenField`, `NSSearchField`, `NSMatrix`,
+  `NSFontManager`) and baseline constraints (2).

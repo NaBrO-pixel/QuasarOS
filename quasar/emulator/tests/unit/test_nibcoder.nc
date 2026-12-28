@@ -9,6 +9,8 @@
 import std.heap.{Heap};
 import std.io;
 import alloc.vec.{Vec};
+import emulator.cocoa.container;
+import emulator.cocoa.layout;
 import emulator.cocoa.menu;
 import emulator.cocoa.nibcoder;
 import emulator.cocoa.nscolor;
@@ -2389,6 +2391,339 @@ void table_tests() {
     refused_tbl(517, "class NSNib is not available", "a view-based table's cell nibs (A9d)");
 }
 
+// The A9c4b nib: #3 the records' objects [#7, a stack view container read
+// by its stack view], #7 [a custom view (NSView) with a view, a split view
+// and a stack view, and four constraints, two of them on the standard
+// space]; v 600 is whole, 601-616 change one thing each (stack_tests).
+Vec<u8, Heap> stack_nib(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    u32 c_NSCustomView = class(&mut f.w, "NSCustomView");
+    u32 c_NSLayoutConstraint = class(&mut f.w, "NSLayoutConstraint");
+    u32 c_NSMutableDictionary = class(&mut f.w, "NSMutableDictionary");
+    u32 c_NSSplitView = class(&mut f.w, "NSSplitView");
+    u32 c_NSStackView = class(&mut f.w, "NSStackView");
+    u32 c_NSStackViewContainer = class(&mut f.w, "NSStackViewContainer");
+    u32 c_NSView = class(&mut f.w, "NSView");
+    u32 k_NSArrangedSubviews = key(&mut f.w, "NSArrangedSubviews");
+    u32 k_NSAutosaveName = key(&mut f.w, "NSAutosaveName");
+    u32 k_NSConstant = key(&mut f.w, "NSConstant");
+    u32 k_NSConstantV2 = key(&mut f.w, "NSConstantV2");
+    u32 k_NSDividerStyle = key(&mut f.w, "NSDividerStyle");
+    u32 k_NSDoNotTranslateAutoresizingMask = key(&mut f.w, "NSDoNotTranslateAutoresizingMask");
+    u32 k_NSDoesNotArrangeAllSubviews = key(&mut f.w, "NSDoesNotArrangeAllSubviews");
+    u32 k_NSFirstAttribute = key(&mut f.w, "NSFirstAttribute");
+    u32 k_NSFirstAttributeV2 = key(&mut f.w, "NSFirstAttributeV2");
+    u32 k_NSFirstItem = key(&mut f.w, "NSFirstItem");
+    u32 k_NSFrame = key(&mut f.w, "NSFrame");
+    u32 k_NSFrameSize = key(&mut f.w, "NSFrameSize");
+    u32 k_NSHoldingPriorities = key(&mut f.w, "NSHoldingPriorities");
+    u32 k_NSIsVertical = key(&mut f.w, "NSIsVertical");
+    u32 k_NSLayoutIdentifier = key(&mut f.w, "NSLayoutIdentifier");
+    u32 k_NSMultiplier = key(&mut f.w, "NSMultiplier");
+    u32 k_NSPriority = key(&mut f.w, "NSPriority");
+    u32 k_NSRelation = key(&mut f.w, "NSRelation");
+    u32 k_NSSecondAttribute = key(&mut f.w, "NSSecondAttribute");
+    u32 k_NSSecondAttributeV2 = key(&mut f.w, "NSSecondAttributeV2");
+    u32 k_NSSecondItem = key(&mut f.w, "NSSecondItem");
+    u32 k_NSShouldBeArchived = key(&mut f.w, "NSShouldBeArchived");
+    u32 k_NSStackViewAlignment = key(&mut f.w, "NSStackViewAlignment");
+    u32 k_NSStackViewBeginningContainer = key(&mut f.w, "NSStackViewBeginningContainer");
+    u32 k_NSStackViewContainerNonDroppedViews = key(&mut f.w, "NSStackViewContainerNonDroppedViews");
+    u32 k_NSStackViewContainerStackView = key(&mut f.w, "NSStackViewContainerStackView");
+    u32 k_NSStackViewContainerViewToCustomAfterSpaceMap = key(&mut f.w, "NSStackViewContainerViewToCustomAfterSpaceMap");
+    u32 k_NSStackViewContainerVisibilityPriorities = key(&mut f.w, "NSStackViewContainerVisibilityPriorities");
+    u32 k_NSStackViewDetachesHiddenViews = key(&mut f.w, "NSStackViewDetachesHiddenViews");
+    u32 k_NSStackViewEdgeInsets_bottom = key(&mut f.w, "NSStackViewEdgeInsets.bottom");
+    u32 k_NSStackViewEdgeInsets_left = key(&mut f.w, "NSStackViewEdgeInsets.left");
+    u32 k_NSStackViewEdgeInsets_right = key(&mut f.w, "NSStackViewEdgeInsets.right");
+    u32 k_NSStackViewEdgeInsets_top = key(&mut f.w, "NSStackViewEdgeInsets.top");
+    u32 k_NSStackViewEndContainer = key(&mut f.w, "NSStackViewEndContainer");
+    u32 k_NSStackViewHasFlatViewHierarchy = key(&mut f.w, "NSStackViewHasFlatViewHierarchy");
+    u32 k_NSStackViewHorizontalClippingResistance = key(&mut f.w, "NSStackViewHorizontalClippingResistance");
+    u32 k_NSStackViewHorizontalHugging = key(&mut f.w, "NSStackViewHorizontalHugging");
+    u32 k_NSStackViewOrientation = key(&mut f.w, "NSStackViewOrientation");
+    u32 k_NSStackViewSecondaryAlignment = key(&mut f.w, "NSStackViewSecondaryAlignment");
+    u32 k_NSStackViewSpacing = key(&mut f.w, "NSStackViewSpacing");
+    u32 k_NSStackViewVerticalClippingResistance = key(&mut f.w, "NSStackViewVerticalClippingResistance");
+    u32 k_NSStackViewVerticalHugging = key(&mut f.w, "NSStackViewVerticalHugging");
+    u32 k_NSStackViewdistribution = key(&mut f.w, "NSStackViewdistribution");
+    u32 k_NSSubviews = key(&mut f.w, "NSSubviews");
+    u32 k_NSSuperview = key(&mut f.w, "NSSuperview");
+    u32 k_NSSymbolicConstant = key(&mut f.w, "NSSymbolicConstant");
+    u32 k_NSViewConstraints = key(&mut f.w, "NSViewConstraints");
+    head(&mut f, 0);
+    nw.object(&mut f.w, f.c_custom, 1);  // #2 owner
+    v_ref(&mut f.w, f.k_name, 33);
+    nw.object(&mut f.w, f.c_arr, 3);  // #3 keys
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 7);
+    v_ref(&mut f.w, f.k_elem, 29);
+    nw.object(&mut f.w, f.c_arr, 3);  // #4 vals
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 2);
+    v_ref(&mut f.w, f.k_elem, 7);
+    nw.object(&mut f.w, f.c_marr, 1);  // #5 conns
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, f.c_mset, 1);  // #6 vis
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, f.c_arr, 2);  // #7 top
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 8);
+    nw.object(&mut f.w, c_NSCustomView, 4);  // #8 root
+    v_ref(&mut f.w, f.k_name, 34);
+    v_ref(&mut f.w, k_NSFrame, 35);
+    v_ref(&mut f.w, k_NSSubviews, 9);
+    v_ref(&mut f.w, k_NSViewConstraints, 10);
+    nw.object(&mut f.w, f.c_marr, 4);  // #9 rsubs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 16);
+    v_ref(&mut f.w, f.k_elem, 17);
+    v_ref(&mut f.w, f.k_elem, 25);
+    nw.object(&mut f.w, f.c_marr, 5);  // #10 rcons
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 11);
+    v_ref(&mut f.w, f.k_elem, 12);
+    v_ref(&mut f.w, f.k_elem, 13);
+    v_ref(&mut f.w, f.k_elem, 14);
+    nw.object(&mut f.w, c_NSLayoutConstraint, 8);  // #11 c1
+    v_ref(&mut f.w, k_NSFirstItem, 16);
+    v_int(&mut f.w, k_NSFirstAttribute, v == 601 ? 11 : 5);
+    v_int(&mut f.w, k_NSFirstAttributeV2, v == 601 ? 11 : 5);
+    v_ref(&mut f.w, k_NSSecondItem, 8);
+    v_int(&mut f.w, k_NSSecondAttribute, 5);
+    v_int(&mut f.w, k_NSSecondAttributeV2, 5);
+    v_ref(&mut f.w, k_NSSymbolicConstant, v == 603 ? 36 : 37);
+    v_bool(&mut f.w, k_NSShouldBeArchived, true);
+    nw.object(&mut f.w, c_NSLayoutConstraint, 8);  // #12 c2
+    v_ref(&mut f.w, k_NSFirstItem, v == 615 ? 15 : 16);
+    v_int(&mut f.w, k_NSFirstAttribute, 7);
+    v_int(&mut f.w, k_NSFirstAttributeV2, 7);
+    v_double(&mut f.w, k_NSConstant, 100.0);
+    v_double(&mut f.w, k_NSConstantV2, v == 602 ? 99.0 : 100.0);
+    v_int(&mut f.w, k_NSPriority, v == 614 ? 0 : 750);
+    v_ref(&mut f.w, k_NSLayoutIdentifier, 38);
+    v_bool(&mut f.w, k_NSShouldBeArchived, true);
+    nw.object(&mut f.w, c_NSLayoutConstraint, 8);  // #13 c3
+    v_ref(&mut f.w, k_NSFirstItem, 25);
+    v_int(&mut f.w, k_NSFirstAttribute, 3);
+    v_int(&mut f.w, k_NSFirstAttributeV2, 3);
+    v_ref(&mut f.w, k_NSSecondItem, 16);
+    v_int(&mut f.w, k_NSSecondAttribute, 4);
+    v_int(&mut f.w, k_NSSecondAttributeV2, 4);
+    v_ref(&mut f.w, k_NSSymbolicConstant, 37);
+    v_bool(&mut f.w, k_NSShouldBeArchived, true);
+    nw.object(&mut f.w, c_NSLayoutConstraint, 9);  // #14 c4
+    v_ref(&mut f.w, k_NSFirstItem, 17);
+    v_int(&mut f.w, k_NSFirstAttribute, 7);
+    v_int(&mut f.w, k_NSFirstAttributeV2, 7);
+    v_ref(&mut f.w, k_NSSecondItem, 8);
+    v_int(&mut f.w, k_NSSecondAttribute, 7);
+    v_int(&mut f.w, k_NSSecondAttributeV2, 7);
+    v_double(&mut f.w, k_NSMultiplier, 0.5);
+    v_int(&mut f.w, k_NSRelation, v == 604 ? 2 : 1);
+    v_bool(&mut f.w, k_NSShouldBeArchived, true);
+    nw.object(&mut f.w, f.c_custom, 1);  // #15 junk
+    v_ref(&mut f.w, f.k_name, 33);
+    nw.object(&mut f.w, c_NSView, 3);  // #16 lbl
+    v_ref(&mut f.w, k_NSFrame, 39);
+    v_ref(&mut f.w, k_NSSuperview, 8);
+    v_bool(&mut f.w, k_NSDoNotTranslateAutoresizingMask, true);
+    nw.object(&mut f.w, c_NSSplitView, 8 + (v != 616 ? 1 : 0) + (v == 605 ? 1 : 0));  // #17 split
+    v_ref(&mut f.w, k_NSFrame, 40);
+    v_ref(&mut f.w, k_NSSuperview, 8);
+    v_ref(&mut f.w, k_NSSubviews, 18);
+    v_bool(&mut f.w, k_NSIsVertical, true);
+    if (v != 616) v_int(&mut f.w, k_NSDividerStyle, v == 606 ? 4 : 2);
+    v_ref(&mut f.w, k_NSArrangedSubviews, v == 607 ? 19 : 18);
+    v_bool(&mut f.w, k_NSDoesNotArrangeAllSubviews, true);
+    v_ref(&mut f.w, k_NSHoldingPriorities, 22);
+    v_ref(&mut f.w, k_NSAutosaveName, 41);
+    if (v == 605) v_ref(&mut f.w, k_NSViewConstraints, 20);
+    nw.object(&mut f.w, f.c_marr, 3);  // #18 ssubs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 23);
+    v_ref(&mut f.w, f.k_elem, 24);
+    nw.object(&mut f.w, f.c_marr, 2);  // #19 sarr1
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 23);
+    nw.object(&mut f.w, f.c_marr, 2);  // #20 scons
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 21);
+    nw.object(&mut f.w, c_NSLayoutConstraint, 6);  // #21 c5
+    v_ref(&mut f.w, k_NSFirstItem, 16);
+    v_int(&mut f.w, k_NSFirstAttribute, 7);
+    v_int(&mut f.w, k_NSFirstAttributeV2, 7);
+    v_double(&mut f.w, k_NSConstant, 50.0);
+    v_double(&mut f.w, k_NSConstantV2, 50.0);
+    v_bool(&mut f.w, k_NSShouldBeArchived, true);
+    nw.object(&mut f.w, c_NSMutableDictionary, 1);  // #22 hold
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, c_NSView, 2);  // #23 pa
+    v_ref(&mut f.w, k_NSFrame, 42);
+    v_ref(&mut f.w, k_NSSuperview, 17);
+    nw.object(&mut f.w, c_NSView, 2);  // #24 pb
+    v_ref(&mut f.w, k_NSFrame, 43);
+    v_ref(&mut f.w, k_NSSuperview, 17);
+    nw.object(&mut f.w, c_NSStackView, 21 + (v == 613 ? 1 : 0));  // #25 stack
+    v_ref(&mut f.w, k_NSFrame, 44);
+    v_ref(&mut f.w, k_NSSuperview, 8);
+    v_ref(&mut f.w, k_NSSubviews, 28);
+    v_bool(&mut f.w, k_NSDoNotTranslateAutoresizingMask, true);
+    v_int(&mut f.w, k_NSStackViewOrientation, 1);
+    v_int(&mut f.w, k_NSStackViewAlignment, 5);
+    v_int(&mut f.w, k_NSStackViewSecondaryAlignment, 1);
+    v_int(&mut f.w, k_NSStackViewdistribution, v == 611 ? 7 : 2);
+    v_double(&mut f.w, k_NSStackViewSpacing, 6.0);
+    v_double(&mut f.w, k_NSStackViewEdgeInsets_top, 1.0);
+    v_double(&mut f.w, k_NSStackViewEdgeInsets_left, 2.0);
+    v_double(&mut f.w, k_NSStackViewEdgeInsets_bottom, 3.0);
+    v_double(&mut f.w, k_NSStackViewEdgeInsets_right, 4.0);
+    v_bool(&mut f.w, k_NSStackViewDetachesHiddenViews, true);
+    v_bool(&mut f.w, k_NSStackViewHasFlatViewHierarchy, v != 609);
+    v_double(&mut f.w, k_NSStackViewHorizontalHugging, 249.0);
+    v_double(&mut f.w, k_NSStackViewVerticalHugging, 251.0);
+    v_double(&mut f.w, k_NSStackViewHorizontalClippingResistance, v == 608 ? 500.0 : 1000.0);
+    v_double(&mut f.w, k_NSStackViewVerticalClippingResistance, 1000.0);
+    v_ref(&mut f.w, k_NSStackViewBeginningContainer, 29);
+    v_ref(&mut f.w, k_NSViewConstraints, 26);
+    if (v == 613) v_ref(&mut f.w, k_NSStackViewEndContainer, 30);
+    nw.object(&mut f.w, f.c_marr, 2);  // #26 stcons
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 27);
+    nw.object(&mut f.w, c_NSLayoutConstraint, 6);  // #27 c6
+    v_ref(&mut f.w, k_NSFirstItem, 31);
+    v_int(&mut f.w, k_NSFirstAttribute, 7);
+    v_int(&mut f.w, k_NSFirstAttributeV2, 7);
+    v_double(&mut f.w, k_NSConstant, 40.0);
+    v_double(&mut f.w, k_NSConstantV2, 40.0);
+    v_bool(&mut f.w, k_NSShouldBeArchived, true);
+    nw.object(&mut f.w, f.c_marr, 3);  // #28 stsubs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 31);
+    v_ref(&mut f.w, f.k_elem, 32);
+    nw.object(&mut f.w, c_NSStackViewContainer, 5 + (v == 610 ? 1 : 0));  // #29 cont
+    v_ref(&mut f.w, k_NSFrameSize, 45);
+    v_ref(&mut f.w, k_NSStackViewContainerNonDroppedViews, 28);
+    v_ref(&mut f.w, k_NSStackViewContainerStackView, v == 612 ? 15 : 25);
+    if (v == 610) v_ref(&mut f.w, k_NSStackViewContainerViewToCustomAfterSpaceMap, 22);
+    v_nil(&mut f.w, k_NSStackViewContainerVisibilityPriorities);
+    v_bool(&mut f.w, k_NSDoNotTranslateAutoresizingMask, true);
+    nw.object(&mut f.w, c_NSStackViewContainer, 1);  // #30 cont2
+    v_ref(&mut f.w, k_NSStackViewContainerNonDroppedViews, 28);
+    nw.object(&mut f.w, c_NSView, 2);  // #31 s1
+    v_ref(&mut f.w, k_NSFrame, 46);
+    v_ref(&mut f.w, k_NSSuperview, 25);
+    nw.object(&mut f.w, c_NSView, 2);  // #32 s2
+    v_ref(&mut f.w, k_NSFrame, 47);
+    v_ref(&mut f.w, k_NSSuperview, 25);
+    nsstring(&mut f, cs, kb, "QPlain");  // #33
+    nsstring(&mut f, cs, kb, "NSView");  // #34
+    nsstring(&mut f, cs, kb, "{{0, 0}, {400, 300}}");  // #35
+    nsstring(&mut f, cs, kb, "NSWide");  // #36
+    nsstring(&mut f, cs, kb, "NSSpace");  // #37
+    nsstring(&mut f, cs, kb, "labelWidth");  // #38
+    nsstring(&mut f, cs, kb, "{{20, 260}, {100, 20}}");  // #39
+    nsstring(&mut f, cs, kb, "{{20, 20}, {200, 200}}");  // #40
+    nsstring(&mut f, cs, kb, "splitter");  // #41
+    nsstring(&mut f, cs, kb, "{{0, 0}, {99, 200}}");  // #42
+    nsstring(&mut f, cs, kb, "{{100, 0}, {100, 200}}");  // #43
+    nsstring(&mut f, cs, kb, "{{240, 20}, {140, 200}}");  // #44
+    nsstring(&mut f, cs, kb, "{140, 200}");  // #45
+    nsstring(&mut f, cs, kb, "{{0, 0}, {40, 20}}");  // #46
+    nsstring(&mut f, cs, kb, "{{0, 30}, {60, 20}}");  // #47
+    return finish(&f.w);
+}
+
+// ---- constraints, split views, stack views (A9c4b) ---------------------------------------
+
+void refused_stk(u32 v, str want, str what) {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = stack_nib(v);
+    u64 o = first_of(&b, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, want), what);
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+}
+// The constraint of root's with first item a and first attribute aa.
+u64 constraint_of(u64 root, u64 a, i64 aa) {
+    u64 cs = m0(root, "constraints");
+    for (i64 i = 0; cs != 0 && i < array.count(cs); i++) {
+        u64 k = array.value(cs, i);
+        if (layout.quasar_NSLayoutConstraint_firstItem(k, 0) == a && layout.quasar_NSLayoutConstraint_firstAttribute(k, 0) == aa) return k;
+    }
+    return 0;
+}
+void stack_tests() {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = stack_nib(600);
+    u64 top = first_of(&b, &mut r, &mut why);
+    if (r == 0 && why != 0) why_is(why, "");
+    check.that(r != 0 && top != 0 && array.count(top) == 1, "a custom view with constraints, a split view and a stack view decodes");
+    check.that(r != 0 && array.count(nibcoder.data_objects(r)) == 1, "the records' entry for the stack view container is dropped");
+    if (r != 0 && top != 0 && array.count(top) == 1) {
+        u64 root = array.value(top, 0);
+        u64 subs = m0(root, "subviews");
+        u64 lbl = array.value(subs, 0);
+        u64 split = array.value(subs, 1);
+        u64 stack = array.value(subs, 2);
+        check.that(array.count(m0(root, "constraints")) == 4, "the custom view's four constraints are installed on it (one names the view itself)");
+        u64 c1 = constraint_of(root, lbl, layout.LEADING);
+        check.that(c1 != 0 && layout.quasar_NSLayoutConstraint_secondItem(c1, 0) == root && layout.quasar_NSLayoutConstraint_constant(c1, 0) == 20.0 &&
+                   layout.quasar_NSLayoutConstraint_isActive(c1, 0) != 0 && layout.quasar_NSLayoutConstraint_multiplier(c1, 0) == 1.0,
+                   "the standard space to the superview's edge: 20; the multiplier 1 when absent");
+        u64 c2 = constraint_of(root, lbl, layout.WIDTH);
+        check.that(c2 != 0 && layout.quasar_NSLayoutConstraint_secondItem(c2, 0) == 0 && layout.quasar_NSLayoutConstraint_constant(c2, 0) == 100.0 &&
+                   layout.quasar_NSLayoutConstraint_priority(c2, 0) == 750.0 && layout.quasar_NSLayoutConstraint_relation(c2, 0) == layout.EQUAL &&
+                   str_is(layout.quasar_NSLayoutConstraint_identifier(c2, 0), "labelWidth"), "a width constant at priority 750 with an identifier");
+        u64 c3 = constraint_of(root, stack, layout.TOP);
+        check.that(c3 != 0 && layout.quasar_NSLayoutConstraint_secondAttribute(c3, 0) == layout.BOTTOM && layout.quasar_NSLayoutConstraint_constant(c3, 0) == 8.0,
+                   "the standard space between siblings: 8");
+        u64 c4 = constraint_of(root, split, layout.WIDTH);
+        check.that(c4 != 0 && layout.quasar_NSLayoutConstraint_multiplier(c4, 0) == 0.5 && layout.quasar_NSLayoutConstraint_relation(c4, 0) == layout.GREATER &&
+                   layout.quasar_NSLayoutConstraint_priority(c4, 0) == 1000.0, "a multiplier and a relation; the priority required when absent");
+        check.that(container.quasar_NSSplitView_isVertical(split, 0) != 0 && container.quasar_NSSplitView_dividerStyle(split, 0) == 2 &&
+                   array.count(m0(split, "subviews")) == 2, "the split view: vertical, thin dividers, both subviews arranged");
+        u64 arr = container.quasar_NSStackView_arrangedSubviews(stack, 0);
+        check.that(arr != 0 && array.count(arr) == 2 && array.count(m0(stack, "subviews")) == 2, "the stack view's two arranged views, its subviews once");
+        check.that(container.quasar_NSStackView_orientation(stack, 0) == 1 && container.quasar_NSStackView_alignment(stack, 0) == layout.LEADING &&
+                   container.quasar_NSStackView_distribution(stack, 0) == 2 && container.quasar_NSStackView_spacing(stack, 0) == 6.0,
+                   "the stack view: vertical, leading, fill equally, spacing");
+        u64 sc = m0(stack, "constraints");
+        check.that(sc != 0 && array.count(sc) == 1 && layout.quasar_NSLayoutConstraint_firstItem(array.value(sc, 0), 0) == array.value(arr, 0),
+                   "the stack view's own constraint on an arranged view, installed after the views are arranged");
+        geometry.Rect ins = container.quasar_NSStackView_edgeInsets(stack, 0);
+        check.that(ins.origin.x == 1.0 && ins.origin.y == 2.0 && ins.size.width == 3.0 && ins.size.height == 4.0 &&
+                   container.quasar_NSStackView_huggingPriority(stack, 0, 0) == 249.0 && container.quasar_NSStackView_huggingPriority(stack, 0, 1) == 251.0,
+                   "the stack view's insets and hugging priorities");
+    }
+    if (r != 0) fbase.release(r);
+    b = stack_nib(616);
+    top = first_of(&b, &mut r, &mut why);
+    u64 sp = r != 0 && top != 0 ? array.value(m0(array.value(top, 0), "subviews"), 1) : 0;
+    check.that(sp != 0 && container.quasar_NSSplitView_dividerStyle(sp, 0) == 1, "a split view without NSDividerStyle has thick dividers");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    refused_stk(601, "class NSLayoutConstraint: a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY)", "a baseline constraint");
+    refused_stk(602, "class NSLayoutConstraint: the constraint's archived attributes or constants disagree", "constants archived twice that disagree");
+    refused_stk(603, "class NSLayoutConstraint: NSSymbolicConstant is not the standard space between two items", "a symbolic constant not read");
+    refused_stk(604, "class NSLayoutConstraint: NSRelation is not a relation", "a relation");
+    refused_stk(605, "class NSSplitView: a constraint whose items are not in the view's subtree", "a constraint outside the view's subtree");
+    refused_stk(606, "class NSSplitView: NSDividerStyle is not a divider style", "a divider style");
+    refused_stk(607, "class NSSplitView: a split view that does not arrange all its subviews", "a split view arranging some subviews");
+    refused_stk(608, "class NSStackView: a stack view clipping resistance that is not required", "a clipping resistance");
+    refused_stk(609, "class NSStackView: a stack view whose views are not its subviews", "a stack view without a flat hierarchy");
+    refused_stk(610, "class NSStackViewContainer: custom spacing or visibility priorities in a stack view, which Quasar does not read", "custom spacing");
+    refused_stk(611, "class NSStackView: NSStackViewdistribution is not a distribution", "a distribution");
+    refused_stk(612, "class NSStackViewContainer: a stack view container of another stack view", "a container of another stack view");
+    refused_stk(613, "class NSStackView: a stack view with views in the centre or trailing gravity areas, which Quasar does not provide", "a trailing gravity area");
+    refused_stk(614, "class NSLayoutConstraint: NSPriority is not a priority", "a priority of 0");
+    refused_stk(615, "class NSLayoutConstraint: a constraint item that is not a view", "a constraint item that is not a view");
+}
+
 void control_tests() {
     define_qbutton();
     u64 r = 0;
@@ -2524,5 +2859,6 @@ int main(void) {
     control_tests();
     window_tests();
     table_tests();
+    stack_tests();
     return check.finish("test_nibcoder");
 }

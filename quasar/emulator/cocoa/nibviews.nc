@@ -32,6 +32,7 @@
 //   an image the application does not have is logged and nil, as
 //   imageNamed: answers.
 @mode(controlled) module emulator.cocoa.nibviews;
+import emulator.cocoa.layout;
 import emulator.cocoa.msg;
 import emulator.cocoa.nibcoder;
 import emulator.cocoa.nscolor;
@@ -138,7 +139,7 @@ public void fail_entry(u64 c, str what) {
 }
 
 extern "C" void quasar_nibviews_stub_fq(u64 o, u64 s, f32 a, i64 b) {}
-void send_float_int(u64 o, str s, f32 a, i64 b) {
+public void send_float_int(u64 o, str s, f32 a, i64 b) {
     @callconv(c) void fn(u64, u64, f32, i64) f = quasar_nibviews_stub_fq;
     u64 sl = sel(s);
     unsafe {
@@ -239,14 +240,33 @@ void view_keys(u64 v, u64 c) {
     if (boolean(c, "NSViewIsLayerTreeHost")) msg.send1(v, sel("setWantsLayer:"), 1);
     u64 ident = obj(c, "NSReuseIdentifierKey");
     if (is_string(ident)) msg.send1(v, sel("setIdentifier:"), ident);
+}
+
+// The view's constraints, after its class's keys (a stack view's arranged
+// views are its subviews only then): each an NSLayoutConstraint whose
+// items are in the view's subtree, installed on the view.
+void view_constraints(u64 v, u64 c) {
+    if (nibcoder.coder_failed(c)) return;
     u64 cons = obj(c, "NSViewConstraints");
-    if (cons != 0) {
-        if (base.type_of(cons) != base.TYPE_ARRAY) {
-            fail_entry(c, "NSViewConstraints is not an array");
+    if (cons == 0 || nibcoder.coder_failed(c)) return;
+    if (base.type_of(cons) != base.TYPE_ARRAY) {
+        fail_entry(c, "NSViewConstraints is not an array");
+        return;
+    }
+    for (i64 i = 0; i < array.count(cons); i++) {
+        u64 k = array.value(cons, i);
+        if (!fbase.kind_of(k, layout.cls(0))) {
+            fail_entry(c, "NSViewConstraints holds an object that is not a constraint");
             return;
         }
-        if (array.count(cons) > 0) msg.send1(v, sel("addConstraints:"), cons);
+        u64 a = layout.quasar_NSLayoutConstraint_firstItem(k, 0);
+        u64 b = layout.quasar_NSLayoutConstraint_secondItem(k, 0);
+        if (view.quasar_NSView_isDescendantOf(a, 0, v) == 0 || (b != 0 && view.quasar_NSView_isDescendantOf(b, 0, v) == 0)) {
+            fail_entry(c, "a constraint whose items are not in the view's subtree");
+            return;
+        }
     }
+    if (array.count(cons) > 0) msg.send1(v, sel("addConstraints:"), cons);
 }
 
 // Quasar's view classes that decode more than the view keys: each gives
@@ -322,6 +342,7 @@ public extern "C" u64 quasar_NSView_initWithCoder(u64 v, u64 cmd, u64 c) {
     }
     view_keys(v, c);
     class_keys(v, c, classes.isa(v), 0);
+    view_constraints(v, c);
     return v;
 }
 
@@ -366,8 +387,10 @@ extern "C" u64 quasar_nib_custom_view(u64 c) {
         nibcoder.coder_fail(c, "a custom view's -initWithFrame: returned nil");
         return 0;
     }
+    nibcoder.hook_object(c, v);
     view_keys(v, c);
     class_keys(v, c, classes.isa(v), 0);
+    view_constraints(v, c);
     return v;
 }
 

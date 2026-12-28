@@ -124,10 +124,10 @@ constexpr u64 K_EXTRA = 96;
 constexpr u64 K_NEXTRA = 104;
 constexpr u32 CONSTRAINT_SIZE = 112;
 
-bool is_x(i64 a) { return a == LEFT || a == RIGHT || a == LEADING || a == TRAILING || a == CENTER_X; }
-bool is_y(i64 a) { return a == TOP || a == BOTTOM || a == CENTER_Y; }
-bool is_size(i64 a) { return a == WIDTH || a == HEIGHT; }
-bool known(i64 a) { return is_x(a) || is_y(a) || is_size(a); }
+public bool is_x(i64 a) { return a == LEFT || a == RIGHT || a == LEADING || a == TRAILING || a == CENTER_X; }
+public bool is_y(i64 a) { return a == TOP || a == BOTTOM || a == CENTER_Y; }
+public bool is_size(i64 a) { return a == WIDTH || a == HEIGHT; }
+public bool known(i64 a) { return is_x(a) || is_y(a) || is_size(a); }
 
 public extern "C" u64 quasar_NSLayoutConstraint_make(u64 c, u64 cmd, u64 a, i64 aa, i64 rel, u64 b, i64 ba, f64 mult, f64 k) {
     if (a == 0) fbase.raise(fbase.INVALID_ARGUMENT, "+[NSLayoutConstraint constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:]: the first item is nil");

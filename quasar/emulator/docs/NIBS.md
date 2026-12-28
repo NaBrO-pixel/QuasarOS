@@ -670,3 +670,76 @@ it, and any other cursor fails naming `NSCursorType`.
 **Image views.** `IBNSShadowedSymbolConfiguration` (Interface Builder's
 record of a symbol configuration, nil where present) is read and not
 applied.
+
+## 13. Constraints, split views, stack views (APPKIT.md A9c4b)
+
+`cocoa/nibstack.nc`. Learned from the 3,200 constraints of the material,
+its 3 split views and 27 stack views; the standard space from the 201
+symbolic constraints of the paired `.xib` files.
+
+**Constraints.** `NSLayoutConstraint` `-initWithCoder:` makes the
+constraint Quasar's Auto Layout (A7c) makes from `NSFirstItem`,
+`NSFirstAttribute`, `NSRelation` (absent: equal), `NSSecondItem`,
+`NSSecondAttribute`, `NSMultiplier` (absent: 1), `NSConstant` (absent: 0)
+and `NSPriority` (absent: required, 1000); `NSLayoutIdentifier`. The
+attributes and the constant are archived twice (`NSFirstAttributeV2`,
+`NSSecondAttributeV2`, `NSConstantV2`, equal in all 3,200); copies that
+disagree fail. The items must be views, the attributes ones A7c provides
+(left to centerY: `lastBaseline`, attribute 11, in 44 constraints of 6
+VLC nibs, fails, as A7c does not lay out baselines), paired on one axis.
+`NSShouldBeArchived` (YES in all) is read and not applied. A view's
+`NSViewConstraints` are installed on it after its class's own keys (a
+stack view's arranged views are its subviews only then), each with its
+items in the view's subtree; others fail.
+
+**The standard space.** 195 constraints have `NSSymbolicConstant`
+`NSSpace` and no constant: the system's standard space, whose value
+neither the nib nor Apple's documentation gives (the Auto Layout Guide
+names "standard space" without a number). The paired `.xib` files record
+the space Interface Builder showed for each, and Quasar uses what they
+show for most:
+
+| Between | Quasar | The `.xib` files' 201 |
+|---|---|---|
+| a view and its superview's edge | 20 | 20 in 107, 12 in 1 (a tab view's top) |
+| siblings | 8 | 8 in 82, 12 in 8 (two push buttons side by side), 20 in 2, 6 in 1 |
+
+So 189 of 201 match; the 12 others are laid out up to 12 points off
+where macOS puts them. The alternatives were refusing every nib with a
+symbolic constraint (most of the Auto Layout nibs of the material), or
+rules per control kind that the 12 exceptions are too few to establish;
+the measured rule is the recommendation and is what Quasar does.
+
+**Split views.** `NSIsVertical`, `NSDividerStyle` (absent: thick, the
+default, which the `.xib` leaves out; 1-3 else fails).
+`NSDoesNotArrangeAllSubviews` with `NSArrangedSubviews` listing every
+subview in order (the one such split view) lays out as arranging all,
+which Quasar does; another set fails. Read and not applied (A7c has
+neither): `NSHoldingPriorities` (subview index to priority, only where
+not 250), `NSAutosaveName`. A split view's subviews are its
+`NSSubviews`.
+
+**Stack views.** `NSStackViewOrientation`, `NSStackViewAlignment` (an
+`NSLayoutAttribute`: 12, firstBaseline, in 15 of the 27, which Quasar's
+stack view keeps and does not align by, A7c), `NSStackViewdistribution`
+(the archive's spelling), `NSStackViewSpacing`,
+`NSStackViewEdgeInsets.top`/`.left`/`.bottom`/`.right`,
+`NSStackViewDetachesHiddenViews`, `NSStackViewHorizontalHugging`,
+`NSStackViewVerticalHugging`. The clipping resistances must be required
+(1000, all 27: Quasar's stack views do not clip), and
+`NSStackViewHasFlatViewHierarchy` YES (all 27: the views are the stack
+view's subviews). `NSStackViewSecondaryAlignment` (not shown by the
+`.xib`) is read and not applied. The views are in
+`NSStackViewBeginningContainer`, an `NSStackViewContainer` the stack view
+reads: its `NSStackViewContainerNonDroppedViews` become the arranged
+views, in order (the same views as the stack view's `NSSubviews`, which
+is therefore not read); its `NSStackViewContainerStackView` must be the
+stack view; custom spacing and visibility priorities must be nil (all
+27); its own view keys are read and not applied (Quasar makes no
+container view). Centre and trailing containers (none in the material)
+fail.
+
+**Custom views and their constraints.** An `NSCustomView`'s object is the
+entry's object before its keys are read, so that its constraints can
+name it (6 nibs, whose root view is a custom view with constraints to
+itself, were refused as a cycle until this was done).

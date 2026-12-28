@@ -50,6 +50,7 @@ static const CGFloat NSViewNoIntrinsicMetric = -1;
 + (instancetype)constraintWithItem:(id)view1 attribute:(NSLayoutAttribute)attr1 relatedBy:(NSLayoutRelation)relation
                             toItem:(nullable id)view2 attribute:(NSLayoutAttribute)attr2 multiplier:(CGFloat)multiplier
                           constant:(CGFloat)c;
+- (instancetype)initWithCoder:(NSCoder *)coder;
 + (void)activateConstraints:(NSArray *)constraints;
 + (void)deactivateConstraints:(NSArray *)constraints;
 @property NSLayoutPriority priority;
