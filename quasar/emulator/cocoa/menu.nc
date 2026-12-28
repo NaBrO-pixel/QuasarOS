@@ -155,6 +155,14 @@ public extern "C" void quasar_NSMenuItem_dealloc(u64 i, u64 cmd) {
     }
     nsobject.dispose(i);
 }
+// Makes item i a separator (a nib's NSIsSeparator).
+public void make_separator(u64 i) {
+    base.store64(i + I_SEPARATOR, 1);
+    base.store64(i + I_DISABLED, 1);
+}
+// The name a nib gives menu m (NSName), or 0.
+public u64 nib_name(u64 m) { return base.load64(m + M_NIB_NAME); }
+public void set_nib_name(u64 m, u64 n) { control.swap(m, M_NIB_NAME, n, true); }
 public extern "C" u8 quasar_NSMenuItem_isSeparatorItem(u64 i, u64 cmd) { return separator(i) ? 1 : 0; }
 public extern "C" u64 quasar_NSMenuItem_title(u64 i, u64 cmd) { return title_of(i); }
 public extern "C" void quasar_NSMenuItem_setTitle(u64 i, u64 cmd, u64 t) { control.swap(i, I_TITLE, t, true); item_changed(i); }
@@ -216,7 +224,9 @@ public extern "C" void quasar_NSMenuItem_setRepresentedObject(u64 i, u64 cmd, u6
 //
 // +8 title (copied), +16 the items (a mutable array), +24 supermenu (not
 // retained), +32 1 when it does not autoenable, +40 delegate (not
-// retained), +48 minimumWidth, +56 the pop-up button whose menu it is.
+// retained), +48 minimumWidth, +56 the pop-up button whose menu it is,
+// +64 the name a nib gives it (NSName: _NSMainMenu, _NSWindowsMenu, ...;
+// retained), which nib loading reads.
 constexpr u64 M_TITLE = 8;
 constexpr u64 M_ITEMS = 16;
 constexpr u64 M_SUPER = 24;
@@ -224,7 +234,8 @@ constexpr u64 M_NO_AUTO = 32;
 constexpr u64 M_DELEGATE = 40;
 constexpr u64 M_MIN_WIDTH = 48;
 constexpr u64 M_OWNER = 56;
-constexpr u32 MENU_SIZE = 64;
+constexpr u64 M_NIB_NAME = 64;
+constexpr u32 MENU_SIZE = 72;
 
 u64 items_of(u64 m) { return base.load64(m + M_ITEMS); }
 u64 nitems(u64 m) { return count_of(items_of(m)); }
@@ -244,6 +255,8 @@ public extern "C" void quasar_NSMenu_dealloc(u64 m, u64 cmd) {
     }
     u64 t = base.load64(m + M_TITLE);
     if (t != 0) fbase.release(t);
+    u64 nn = base.load64(m + M_NIB_NAME);
+    if (nn != 0) fbase.release(nn);
     nsobject.dispose(m);
 }
 public extern "C" u64 quasar_NSMenu_title(u64 m, u64 cmd) { return base.load64(m + M_TITLE); }

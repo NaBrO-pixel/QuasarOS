@@ -7,10 +7,13 @@
 
 #include <AppKit/NSMenuItem.h>
 
-@class NSView;
+@class NSView, NSCoder;
 @protocol NSMenuDelegate;
 
 @interface NSMenu : NSObject
+/* Decoding from a nib (APPKIT.md A9c3, NIBS.md §11); encoding is not
+ * implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 + (void)popUpContextMenu:(NSMenu *)menu withEvent:(NSEvent *)event forView:(NSView *)view;
 - (instancetype)initWithTitle:(NSString *)title;
 @property (copy) NSString *title;

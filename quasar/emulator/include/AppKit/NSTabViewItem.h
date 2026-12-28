@@ -6,7 +6,7 @@
 
 #include <AppKit/NSView.h>
 
-@class NSTabView, NSViewController;
+@class NSTabView, NSViewController, NSCoder;
 
 typedef NS_ENUM(NSUInteger, NSTabState) {
     NSSelectedTab = 0,
@@ -15,6 +15,9 @@ typedef NS_ENUM(NSUInteger, NSTabState) {
 };
 
 @interface NSTabViewItem : NSObject
+/* Decoding from a nib (APPKIT.md A9c3, NIBS.md §11); encoding is not
+ * implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 + (instancetype)tabViewItemWithViewController:(NSViewController *)viewController;
 - (instancetype)initWithIdentifier:(nullable id)identifier;
 @property (strong) id identifier;

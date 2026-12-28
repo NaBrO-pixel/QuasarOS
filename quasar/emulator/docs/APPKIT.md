@@ -25,9 +25,9 @@ validation runs); A9 (interface files) is in progress after owner
 decision AO-3 (2026-12-28, §5, AD-11): **A9a done** (2026-12-28: the
 material and the format notes, docs/NIBS.md); **A9b done** (2026-12-28:
 both containers read into one graph, `support/nib.nc`); A9c (AD-13) in
-progress: **A9c2 done** (2026-12-28: views, colours, fonts, images
-(A9c2a); cells and controls (A9c2b); A9c1, the coder, before them),
-A9c3–A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+progress: **A9c3 done** (2026-12-28: windows, menus, pop-up buttons,
+tab views; A9c2, views and controls, and A9c1, the coder, before them),
+A9c4–A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -1331,3 +1331,48 @@ A4 tests commit after it).**
 - The studied nibs: still all refused; the ones not stopped at a window
   now get past their controls and stop at pop-up buttons and menus
   (A9c3), constraints (A9c4) or `NSSearchField` (outside §2).
+
+**A9c3, windows, menus, pop-up buttons, tab views (2026-12-28).**
+- Learned from the material first (NIBS.md §11): the window flags from 36
+  templates paired with their `.xib` windows; the menu items' targets
+  that are Quasar's own business (all 57 submenu items, 165 pop-up
+  items); the absent `NSKeyEquivModMask` meaning no modifiers.
+- `cocoa/nibwindows.nc`: `NSWindowTemplate` entries become windows of
+  their class; `-initWithCoder:` for `NSMenu`, `NSMenuItem` and
+  `NSTabViewItem`; the keys of `NSPopUpButton` (with its
+  `NSPopUpButtonCell` read as an entry the button reads) and `NSTabView`.
+  `menu.nc` keeps a menu's nib name (`_NSMainMenu`, ...) for A9d.
+  `nibcoder.nc`: the nib's records drop the entries their owner reads
+  (the records list every object, cells included), room for 16 hooks.
+  `nibcontrols.nc`: `NSButtonImageSource` decoded as a shared value (one
+  entry serves all of a nib's check boxes, which A9c2b's owned entry
+  refused). The SDK declares `-initWithCoder:` on `NSMenu`, `NSMenuItem`
+  and `NSTabViewItem`.
+- A fault found on the way: the records' flag stayed set while
+  collections inside the records were decoded, so a cell inside such a
+  collection was skipped; A9c2b's test of a cell referenced twice failed
+  and showed it. The flag now covers the records' own elements only.
+- Tests: `test_nibcoder` 158 (35 new): a panel with its content view,
+  title, style, size, flags and two check boxes sharing an image source;
+  a main menu with its nib name, an item's key equivalent, modifiers,
+  action, tag and state, a separator, a submenu, a disabled item; a
+  pop-up with its menu and selection; a tab view with two items, the
+  selected one's view shown once; the records without the pop-up's cell;
+  15 refusals: a window class not available or not a window's, style,
+  backing and flag bits, a subtitle, a toolbar, a key nothing reads,
+  modifier bits, a mnemonic, a pop-up selection that disagrees, a
+  program's pop-up cell, a tab view type, a selected tab not the tab
+  view's, a string where a button image belongs.
+- Mutants: 18 of `nibwindows.nc`, `nibcoder.nc`, `nibcontrols.nc`; 17
+  caught at first; the survivor (a string taken for an image source)
+  needed the last refusal above. 18 of 18; A9c2b's 13 still caught.
+- Unit, SDK (339), Foundation (447), AppKit (280) and nib (33) suites
+  pass.
+- The studied nibs: 4 of 52 now decode whole (Cyberduck's main menu,
+  VLC's playlist menu and accessory view, Sparkle's status window).
+  The others stop at Auto Layout constraints (21, A9c4), table, text
+  and image view keys (6, A9c4), a program's class (14: VLC's and
+  Cyberduck's own windows, views and cells, which only the program can
+  provide, A9d), and classes outside §2 (7: `NSSearchField`, `NSMatrix`,
+  `NSToolbar`, `NSArrayController`, `NSUserDefaultsController`,
+  `WebView`, `NSFontManager`).

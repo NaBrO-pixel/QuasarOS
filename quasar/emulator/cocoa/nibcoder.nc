@@ -268,16 +268,67 @@ u64 value(u64 d, u64 k, u64 a, u64 b) {
 
 // The elements (+1 CF array) of list field f, none of them nil; 0 on a
 // failure.
+// The classes of the entries their owner reads (registered by the
+// modules that read them: NSSliderCell, NSPopUpButtonCell, ...).
+static u64[16] OWNED_NAMES = {};
+static u64[16] OWNED_LENS = {};
+static u32 NOWNED = 0;
+static u64 OWNED_MARK = 0;
+public void owned_class_name(str<'static> name) {
+    unsafe {
+        if (NOWNED >= 16) return;
+        OWNED_NAMES[usize(NOWNED)] = u64(usize(addr(name.as_ptr())));
+        OWNED_LENS[usize(NOWNED)] = u64(name.len);
+        NOWNED++;
+    }
+}
+bool owned_class(u64 g, u64 o) {
+    u64 n = class_n(g, o);
+    unsafe {
+        for (u32 i = 0; i < NOWNED; i++) {
+            if (name_len(g, n) != OWNED_LENS[usize(i)]) continue;
+            bool same = true;
+            for (u64 j = 0; j < OWNED_LENS[usize(i)] && same; j++) same = base.load8(name_at(g, n) + j) == base.load8(OWNED_NAMES[usize(i)] + j);
+            if (same) return true;
+        }
+    }
+    return false;
+}
+// The placeholder (kept for the process) for such an entry in the records.
+u64 owned_mark() {
+    unsafe {
+        if (OWNED_MARK == 0) OWNED_MARK = string.from_str("(an entry its owner reads)");
+        return OWNED_MARK;
+    }
+}
+
 u64 elements(u64 d, u64 f) {
     u64 g = graph(d);
     if (field_word(g, f, 1) != nib.V_LIST) {
         fail_str(d, "a collection whose elements are not a list");
         return 0;
     }
+    // The nib's own records are this collection's elements, not those of
+    // collections inside it.
+    bool rec = (rd(d, 48) & D_RECORD) != 0;
+    wr(d, 48, rd(d, 48) & ~D_RECORD);
+    u64 r = record_elements(d, f, rec);
+    if (rec) wr(d, 48, rd(d, 48) | D_RECORD);
+    return r;
+}
+u64 record_elements(u64 d, u64 f, bool rec) {
+    u64 g = graph(d);
     u64 first = field_word(g, f, 2);
     u64 n = field_word(g, f, 3);
     u64 r = array.make(object.array_callbacks(), true);
     for (u64 i = 0; i < n; i++) {
+        bool is_ref = item_word(g, first + i, 0) == nib.V_REF;
+        // An entry its owner reads, listed in the nib's own records: not
+        // decoded here (its owner reads it); object_data drops its pair.
+        if (rec && is_ref && item_word(g, first + i, 1) < g_objects(g) && owned_class(g, item_word(g, first + i, 1))) {
+            array.append(r, owned_mark());
+            continue;
+        }
         u64 v = value(d, item_word(g, first + i, 0), item_word(g, first + i, 1), item_word(g, first + i, 2));
         if (failed(d)) {
             object.release(r);
@@ -285,10 +336,7 @@ u64 elements(u64 d, u64 f) {
         }
         // File's Owner when the nib is loaded for no owner: NSNull in the
         // nib's own records (NSObjectsKeys, NSObjectsValues), which A9d reads.
-        if (v == 0 && (rd(d, 48) & D_RECORD) != 0 && item_word(g, first + i, 0) == nib.V_REF &&
-            item_word(g, first + i, 1) + 1 == rd(d, 80)) {
-            v = number.null_obj();
-        }
+        if (v == 0 && rec && is_ref && item_word(g, first + i, 1) + 1 == rd(d, 80)) v = number.null_obj();
         if (v == 0) {
             fail_str(d, "a collection holding nil");
             object.release(r);
@@ -467,13 +515,13 @@ void check_keys(u64 d, u64 o, u64 c) {
 // decoded by the function its module registers: u64 f(u64 coder) gives
 // the object (+1, or 0 with or without a failure), reading the entry's
 // keys through the coder.
-static u64[8] HOOK_NAMES = {};
-static u64[8] HOOK_LENS = {};
-static u64[8] HOOKS = {};
+static u64[16] HOOK_NAMES = {};
+static u64[16] HOOK_LENS = {};
+static u64[16] HOOKS = {};
 static u32 NHOOKS = 0;
 public void hook(str<'static> entry, u64 f) {
     unsafe {
-        if (NHOOKS >= 8) return;
+        if (NHOOKS >= 16) return;
         HOOK_NAMES[usize(NHOOKS)] = u64(usize(addr(entry.as_ptr())));
         HOOK_LENS[usize(NHOOKS)] = u64(entry.len);
         HOOKS[usize(NHOOKS)] = f;
@@ -638,6 +686,8 @@ public bool owned_is(u64 c, u64 e, str cls) {
     if (!is_nib_coder(c) || e == 0) return false;
     return named(graph(c), e - 1, cls);
 }
+// The class named s (a string), or 0.
+public u64 class_for_name(u64 s) { return class_named(s); }
 // Whether the decoding has failed (c the nib coder).
 public bool coder_failed(u64 c) { return is_nib_coder(c) && failed(c); }
 // The class name of the entry being decoded (+1), for messages.
@@ -912,6 +962,26 @@ public bool is_connection(u64 r) { return r != 0 && fbase.kind_of(r, connection_
 // _QuasarNibData: isa; +8 root (File's Owner); +16 connections; +24 the
 // objects; +32 their parents; +40 the visible windows. Retained.
 constexpr u32 R_SIZE = 48;
+// Removes the pairs of the objects and parents records that name an entry
+// its owner reads.
+void drop_owned_pairs(u64 r) {
+    u64 ks = rd(r, 24);
+    u64 vs = rd(r, 32);
+    bool any = false;
+    for (i64 i = 0; i < array.count(ks); i++) any = any || array.value(ks, i) == owned_mark() || array.value(vs, i) == owned_mark();
+    if (!any) return;
+    u64 nk = array.make(object.array_callbacks(), true);
+    u64 nv = array.make(object.array_callbacks(), true);
+    for (i64 i = 0; i < array.count(ks); i++) {
+        if (array.value(ks, i) == owned_mark() || array.value(vs, i) == owned_mark()) continue;
+        array.append(nk, array.value(ks, i));
+        array.append(nv, array.value(vs, i));
+    }
+    fbase.release(ks);
+    fbase.release(vs);
+    wr(r, 24, nk);
+    wr(r, 32, nv);
+}
 u64 object_data(u64 d, u64 o) {
     u64 r = nsobject.create(data_class(), 0);
     u64 rf = field_str(graph(d), o, "NSRoot");
@@ -936,6 +1006,7 @@ u64 object_data(u64 d, u64 o) {
                        array.count(ks) != array.count(vs))) {
         fail_str(d, "NSIBObjectData whose objects and parents do not pair up");
     }
+    if (!failed(d)) drop_owned_pairs(r);
     u64 cs = rd(r, 16);
     if (!failed(d) && cs != 0) {
         bool ok = base.type_of(cs) == base.TYPE_ARRAY;

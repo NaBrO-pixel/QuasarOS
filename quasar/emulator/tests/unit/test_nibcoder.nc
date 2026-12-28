@@ -9,6 +9,7 @@
 import std.heap.{Heap};
 import std.io;
 import alloc.vec.{Vec};
+import emulator.cocoa.menu;
 import emulator.cocoa.nibcoder;
 import emulator.cocoa.nscolor;
 import emulator.cocoa.nsimage;
@@ -1511,6 +1512,403 @@ geometry.Size size0(u64 o, str s) {
     }
 }
 
+// The A9c3 nib: #2 the owner, #3 the records' objects [#7, #25 the
+// pop-up's cell], #4 their parents, #7 [a panel template, a main menu, a
+// pop-up, a tab view] and their entries; v 400 is whole, 401-415 change
+// one thing each (window_tests). The strings follow the objects.
+Vec<u8, Heap> windows_nib(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    u32 c_NSButton = class(&mut f.w, "NSButton");
+    u32 c_NSButtonCell = class(&mut f.w, "NSButtonCell");
+    u32 c_NSButtonImageSource = class(&mut f.w, "NSButtonImageSource");
+    u32 c_NSClassSwapper = class(&mut f.w, "NSClassSwapper");
+    u32 c_NSMenu = class(&mut f.w, "NSMenu");
+    u32 c_NSMenuItem = class(&mut f.w, "NSMenuItem");
+    u32 c_NSPopUpButton = class(&mut f.w, "NSPopUpButton");
+    u32 c_NSPopUpButtonCell = class(&mut f.w, "NSPopUpButtonCell");
+    u32 c_NSTabView = class(&mut f.w, "NSTabView");
+    u32 c_NSTabViewItem = class(&mut f.w, "NSTabViewItem");
+    u32 c_NSView = class(&mut f.w, "NSView");
+    u32 c_NSWindowTemplate = class(&mut f.w, "NSWindowTemplate");
+    u32 k_NSAction = key(&mut f.w, "NSAction");
+    u32 k_NSAllowTruncatedLabels = key(&mut f.w, "NSAllowTruncatedLabels");
+    u32 k_NSAllowsKeyEquivalentLocalization = key(&mut f.w, "NSAllowsKeyEquivalentLocalization");
+    u32 k_NSAlternateContents = key(&mut f.w, "NSAlternateContents");
+    u32 k_NSAlternateImage = key(&mut f.w, "NSAlternateImage");
+    u32 k_NSAltersState = key(&mut f.w, "NSAltersState");
+    u32 k_NSArrowPosition = key(&mut f.w, "NSArrowPosition");
+    u32 k_NSAuxButtonType = key(&mut f.w, "NSAuxButtonType");
+    u32 k_NSButtonFlags = key(&mut f.w, "NSButtonFlags");
+    u32 k_NSButtonFlags2 = key(&mut f.w, "NSButtonFlags2");
+    u32 k_NSCell = key(&mut f.w, "NSCell");
+    u32 k_NSCellFlags = key(&mut f.w, "NSCellFlags");
+    u32 k_NSCellFlags2 = key(&mut f.w, "NSCellFlags2");
+    u32 k_NSContents = key(&mut f.w, "NSContents");
+    u32 k_NSControlSize = key(&mut f.w, "NSControlSize");
+    u32 k_NSControlView = key(&mut f.w, "NSControlView");
+    u32 k_NSDrawsBackground = key(&mut f.w, "NSDrawsBackground");
+    u32 k_NSEnabled = key(&mut f.w, "NSEnabled");
+    u32 k_NSFrame = key(&mut f.w, "NSFrame");
+    u32 k_NSFrameSize = key(&mut f.w, "NSFrameSize");
+    u32 k_NSIdentifier = key(&mut f.w, "NSIdentifier");
+    u32 k_NSImageName = key(&mut f.w, "NSImageName");
+    u32 k_NSIsDisabled = key(&mut f.w, "NSIsDisabled");
+    u32 k_NSIsSeparator = key(&mut f.w, "NSIsSeparator");
+    u32 k_NSKeyEquiv = key(&mut f.w, "NSKeyEquiv");
+    u32 k_NSKeyEquivModMask = key(&mut f.w, "NSKeyEquivModMask");
+    u32 k_NSKeyEquivalent = key(&mut f.w, "NSKeyEquivalent");
+    u32 k_NSLabel = key(&mut f.w, "NSLabel");
+    u32 k_NSMenu = key(&mut f.w, "NSMenu");
+    u32 k_NSMenuItem = key(&mut f.w, "NSMenuItem");
+    u32 k_NSMenuItemRespectAlignment = key(&mut f.w, "NSMenuItemRespectAlignment");
+    u32 k_NSMenuItems = key(&mut f.w, "NSMenuItems");
+    u32 k_NSMinSize = key(&mut f.w, "NSMinSize");
+    u32 k_NSMnemonicLoc = key(&mut f.w, "NSMnemonicLoc");
+    u32 k_NSName = key(&mut f.w, "NSName");
+    u32 k_NSNoAutoenable = key(&mut f.w, "NSNoAutoenable");
+    u32 k_NSOriginalClassName = key(&mut f.w, "NSOriginalClassName");
+    u32 k_NSPeriodicDelay = key(&mut f.w, "NSPeriodicDelay");
+    u32 k_NSPeriodicInterval = key(&mut f.w, "NSPeriodicInterval");
+    u32 k_NSPreferredEdge = key(&mut f.w, "NSPreferredEdge");
+    u32 k_NSScreenRect = key(&mut f.w, "NSScreenRect");
+    u32 k_NSSelectedIndex = key(&mut f.w, "NSSelectedIndex");
+    u32 k_NSSelectedTabViewItem = key(&mut f.w, "NSSelectedTabViewItem");
+    u32 k_NSState = key(&mut f.w, "NSState");
+    u32 k_NSSubmenu = key(&mut f.w, "NSSubmenu");
+    u32 k_NSSubviews = key(&mut f.w, "NSSubviews");
+    u32 k_NSSuperview = key(&mut f.w, "NSSuperview");
+    u32 k_NSTabView = key(&mut f.w, "NSTabView");
+    u32 k_NSTabViewItems = key(&mut f.w, "NSTabViewItems");
+    u32 k_NSTag = key(&mut f.w, "NSTag");
+    u32 k_NSTarget = key(&mut f.w, "NSTarget");
+    u32 k_NSTitle = key(&mut f.w, "NSTitle");
+    u32 k_NSTvFlags = key(&mut f.w, "NSTvFlags");
+    u32 k_NSUsesItemFromMenu = key(&mut f.w, "NSUsesItemFromMenu");
+    u32 k_NSView = key(&mut f.w, "NSView");
+    u32 k_NSViewClass = key(&mut f.w, "NSViewClass");
+    u32 k_NSWTFlags = key(&mut f.w, "NSWTFlags");
+    u32 k_NSWindowBacking = key(&mut f.w, "NSWindowBacking");
+    u32 k_NSWindowClass = key(&mut f.w, "NSWindowClass");
+    u32 k_NSWindowCollectionBehavior = key(&mut f.w, "NSWindowCollectionBehavior");
+    u32 k_NSWindowIsRestorable = key(&mut f.w, "NSWindowIsRestorable");
+    u32 k_NSWindowRect = key(&mut f.w, "NSWindowRect");
+    u32 k_NSWindowStrange = key(&mut f.w, "NSWindowStrange");
+    u32 k_NSWindowStyleMask = key(&mut f.w, "NSWindowStyleMask");
+    u32 k_NSWindowSubtitle = key(&mut f.w, "NSWindowSubtitle");
+    u32 k_NSWindowTitle = key(&mut f.w, "NSWindowTitle");
+    u32 k_NSWindowView = key(&mut f.w, "NSWindowView");
+    head(&mut f, 0);
+    nw.object(&mut f.w, f.c_custom, 1);  // #2 owner
+    v_ref(&mut f.w, f.k_name, 38);
+    nw.object(&mut f.w, f.c_arr, 3);  // #3 keys
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 7);
+    v_ref(&mut f.w, f.k_elem, 25);
+    nw.object(&mut f.w, f.c_arr, 3);  // #4 vals
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 2);
+    v_ref(&mut f.w, f.k_elem, 7);
+    nw.object(&mut f.w, f.c_marr, 1);  // #5 conns
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, f.c_mset, 1);  // #6 vis
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, f.c_arr, 5);  // #7 top
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 8);
+    v_ref(&mut f.w, f.k_elem, 16);
+    v_ref(&mut f.w, f.k_elem, 24);
+    v_ref(&mut f.w, f.k_elem, 30);
+    nw.object(&mut f.w, c_NSWindowTemplate, 11 + (v != 402 ? 1 : 0) + (v == 402 ? 1 : 0) + (v == 407 ? 1 : 0) + (v == 408 ? 1 : 0));  // #8 win
+    if (v != 402) v_ref(&mut f.w, k_NSWindowClass, v == 401 ? 39 : 40);
+    if (v == 402) v_ref(&mut f.w, k_NSWindowClass, 38);
+    v_ref(&mut f.w, k_NSWindowRect, 41);
+    v_int(&mut f.w, k_NSWindowStyleMask, v == 403 ? 0x10f : 15);
+    v_int(&mut f.w, k_NSWindowBacking, v == 404 ? 1 : 2);
+    v_int(&mut f.w, k_NSWTFlags, v == 405 ? 0x60781001 : 0x60781000);
+    v_ref(&mut f.w, k_NSWindowTitle, 42);
+    v_ref(&mut f.w, k_NSWindowView, 9);
+    v_ref(&mut f.w, k_NSMinSize, 43);
+    v_ref(&mut f.w, k_NSWindowSubtitle, v == 406 ? 44 : 45);
+    v_ref(&mut f.w, k_NSScreenRect, 46);
+    v_bool(&mut f.w, k_NSWindowIsRestorable, true);
+    v_int(&mut f.w, k_NSWindowCollectionBehavior, 256);
+    if (v == 407) v_int(&mut f.w, k_NSWindowStrange, 1);
+    if (v == 408) v_ref(&mut f.w, k_NSViewClass, 15);
+    nw.object(&mut f.w, c_NSView, 2);  // #9 cview
+    v_ref(&mut f.w, k_NSFrameSize, 47);
+    v_ref(&mut f.w, k_NSSubviews, 10);
+    nw.object(&mut f.w, f.c_marr, 3);  // #10 csubs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 11);
+    v_ref(&mut f.w, f.k_elem, 13);
+    nw.object(&mut f.w, c_NSButton, 3);  // #11 chk1
+    v_ref(&mut f.w, k_NSFrame, 48);
+    v_ref(&mut f.w, k_NSCell, 12);
+    v_ref(&mut f.w, k_NSSuperview, 9);
+    nw.object(&mut f.w, c_NSButtonCell, 3 + (v != 409 ? 1 : 0) + (v == 409 ? 1 : 0));  // #12 ck1cell
+    v_int(&mut f.w, k_NSAuxButtonType, 3);
+    v_ref(&mut f.w, k_NSContents, 49);
+    if (v != 409) v_ref(&mut f.w, k_NSAlternateImage, 15);
+    if (v == 409) v_ref(&mut f.w, k_NSAlternateImage, 50);
+    v_ref(&mut f.w, k_NSControlView, 11);
+    nw.object(&mut f.w, c_NSButton, 3);  // #13 chk2
+    v_ref(&mut f.w, k_NSFrame, 51);
+    v_ref(&mut f.w, k_NSCell, 14);
+    v_ref(&mut f.w, k_NSSuperview, 9);
+    nw.object(&mut f.w, c_NSButtonCell, 4);  // #14 ck2cell
+    v_int(&mut f.w, k_NSAuxButtonType, 3);
+    v_ref(&mut f.w, k_NSContents, 52);
+    v_ref(&mut f.w, k_NSAlternateImage, 15);
+    v_ref(&mut f.w, k_NSControlView, 13);
+    nw.object(&mut f.w, c_NSButtonImageSource, 1);  // #15 isrc
+    v_ref(&mut f.w, k_NSImageName, 50);
+    nw.object(&mut f.w, c_NSMenu, 4);  // #16 menu
+    v_ref(&mut f.w, k_NSTitle, 53);
+    v_ref(&mut f.w, k_NSMenuItems, 17);
+    v_ref(&mut f.w, k_NSName, 54);
+    v_bool(&mut f.w, k_NSNoAutoenable, true);
+    nw.object(&mut f.w, f.c_marr, 4);  // #17 items
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 18);
+    v_ref(&mut f.w, f.k_elem, 19);
+    v_ref(&mut f.w, f.k_elem, 20);
+    nw.object(&mut f.w, c_NSMenuItem, 9);  // #18 i_open
+    v_ref(&mut f.w, k_NSTitle, 55);
+    v_ref(&mut f.w, k_NSKeyEquiv, 56);
+    v_int(&mut f.w, k_NSKeyEquivModMask, v == 410 ? 0x1000000 : 0x120000);
+    v_ref(&mut f.w, k_NSAction, 57);
+    v_int(&mut f.w, k_NSTag, 5);
+    v_int(&mut f.w, k_NSState, 1);
+    v_ref(&mut f.w, k_NSMenu, 16);
+    v_int(&mut f.w, k_NSMnemonicLoc, v == 411 ? 0 : 0x7fffffff);
+    v_bool(&mut f.w, k_NSAllowsKeyEquivalentLocalization, true);
+    nw.object(&mut f.w, c_NSMenuItem, 4);  // #19 i_sep
+    v_ref(&mut f.w, k_NSTitle, 45);
+    v_bool(&mut f.w, k_NSIsSeparator, true);
+    v_bool(&mut f.w, k_NSIsDisabled, true);
+    v_ref(&mut f.w, k_NSMenu, 16);
+    nw.object(&mut f.w, c_NSMenuItem, 6);  // #20 i_more
+    v_ref(&mut f.w, k_NSTitle, 58);
+    v_ref(&mut f.w, k_NSSubmenu, 21);
+    v_ref(&mut f.w, k_NSAction, 59);
+    v_ref(&mut f.w, k_NSTarget, 21);
+    v_ref(&mut f.w, k_NSMenu, 16);
+    v_ref(&mut f.w, k_NSKeyEquiv, 45);
+    nw.object(&mut f.w, c_NSMenu, 2);  // #21 sub
+    v_ref(&mut f.w, k_NSTitle, 58);
+    v_ref(&mut f.w, k_NSMenuItems, 22);
+    nw.object(&mut f.w, f.c_marr, 2);  // #22 subitems
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 23);
+    nw.object(&mut f.w, c_NSMenuItem, 3);  // #23 i_x
+    v_ref(&mut f.w, k_NSTitle, 60);
+    v_ref(&mut f.w, k_NSMenu, 21);
+    v_bool(&mut f.w, k_NSIsDisabled, true);
+    nw.object(&mut f.w, c_NSPopUpButton, 4);  // #24 popup
+    v_ref(&mut f.w, k_NSFrame, 61);
+    v_ref(&mut f.w, k_NSCell, 25);
+    v_bool(&mut f.w, k_NSEnabled, true);
+    v_int(&mut f.w, k_NSControlSize, 0);
+    nw.object(&mut f.w, v == 413 ? c_NSClassSwapper : c_NSPopUpButtonCell, 19 + (v == 413 ? 1 : 0) + (v == 413 ? 1 : 0));  // #25 pcell
+    if (v == 413) v_ref(&mut f.w, f.k_name, 62);
+    if (v == 413) v_ref(&mut f.w, k_NSOriginalClassName, 63);
+    v_int(&mut f.w, k_NSCellFlags, 0x04400040);
+    v_int(&mut f.w, k_NSCellFlags2, 0x20800);
+    v_int(&mut f.w, k_NSButtonFlags, 0x6804000);
+    v_int(&mut f.w, k_NSButtonFlags2, 1);
+    v_ref(&mut f.w, k_NSContents, 45);
+    v_ref(&mut f.w, k_NSControlView, 24);
+    v_ref(&mut f.w, k_NSMenu, 26);
+    v_ref(&mut f.w, k_NSMenuItem, 29);
+    v_int(&mut f.w, k_NSSelectedIndex, v == 412 ? 0 : 1);
+    v_int(&mut f.w, k_NSArrowPosition, 1);
+    v_int(&mut f.w, k_NSPreferredEdge, 3);
+    v_int(&mut f.w, k_NSAuxButtonType, 0);
+    v_bool(&mut f.w, k_NSAltersState, true);
+    v_bool(&mut f.w, k_NSUsesItemFromMenu, true);
+    v_int(&mut f.w, k_NSPeriodicDelay, 400);
+    v_int(&mut f.w, k_NSPeriodicInterval, 75);
+    v_ref(&mut f.w, k_NSKeyEquivalent, 45);
+    v_ref(&mut f.w, k_NSAlternateContents, 45);
+    v_bool(&mut f.w, k_NSMenuItemRespectAlignment, true);
+    nw.object(&mut f.w, c_NSMenu, 2);  // #26 pmenu
+    v_ref(&mut f.w, k_NSTitle, 64);
+    v_ref(&mut f.w, k_NSMenuItems, 27);
+    nw.object(&mut f.w, f.c_marr, 3);  // #27 pitems
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 28);
+    v_ref(&mut f.w, f.k_elem, 29);
+    nw.object(&mut f.w, c_NSMenuItem, 6);  // #28 p_a
+    v_ref(&mut f.w, k_NSTitle, 65);
+    v_ref(&mut f.w, k_NSAction, 66);
+    v_ref(&mut f.w, k_NSTarget, 25);
+    v_ref(&mut f.w, k_NSMenu, 26);
+    v_ref(&mut f.w, k_NSKeyEquiv, 45);
+    v_int(&mut f.w, k_NSTag, 1);
+    nw.object(&mut f.w, c_NSMenuItem, 7);  // #29 p_b
+    v_ref(&mut f.w, k_NSTitle, 67);
+    v_ref(&mut f.w, k_NSAction, 66);
+    v_ref(&mut f.w, k_NSTarget, 25);
+    v_ref(&mut f.w, k_NSMenu, 26);
+    v_ref(&mut f.w, k_NSKeyEquiv, 45);
+    v_int(&mut f.w, k_NSTag, 2);
+    v_int(&mut f.w, k_NSState, 1);
+    nw.object(&mut f.w, c_NSTabView, 7);  // #30 tabs
+    v_ref(&mut f.w, k_NSFrame, 68);
+    v_ref(&mut f.w, k_NSSubviews, 31);
+    v_int(&mut f.w, k_NSTvFlags, v == 414 ? 1 : 0);
+    v_ref(&mut f.w, k_NSTabViewItems, 32);
+    v_ref(&mut f.w, k_NSSelectedTabViewItem, v == 415 ? 37 : 34);
+    v_bool(&mut f.w, k_NSDrawsBackground, true);
+    v_bool(&mut f.w, k_NSAllowTruncatedLabels, true);
+    nw.object(&mut f.w, f.c_marr, 2);  // #31 tsubs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 36);
+    nw.object(&mut f.w, f.c_marr, 3);  // #32 titems
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 33);
+    v_ref(&mut f.w, f.k_elem, 34);
+    nw.object(&mut f.w, c_NSTabViewItem, 4);  // #33 t1
+    v_ref(&mut f.w, k_NSIdentifier, 69);
+    v_ref(&mut f.w, k_NSLabel, 49);
+    v_ref(&mut f.w, k_NSView, 35);
+    v_ref(&mut f.w, k_NSTabView, 30);
+    nw.object(&mut f.w, c_NSTabViewItem, 4);  // #34 t2
+    v_ref(&mut f.w, k_NSIdentifier, 70);
+    v_ref(&mut f.w, k_NSLabel, 52);
+    v_ref(&mut f.w, k_NSView, 36);
+    v_ref(&mut f.w, k_NSTabView, 30);
+    nw.object(&mut f.w, c_NSView, 1);  // #35 tv1
+    v_ref(&mut f.w, k_NSFrameSize, 71);
+    nw.object(&mut f.w, c_NSView, 2);  // #36 tv2
+    v_ref(&mut f.w, k_NSFrameSize, 71);
+    v_ref(&mut f.w, k_NSSuperview, 30);
+    nw.object(&mut f.w, c_NSTabViewItem, 2);  // #37 t_out
+    v_ref(&mut f.w, k_NSIdentifier, 72);
+    v_ref(&mut f.w, k_NSLabel, 73);
+    nsstring(&mut f, cs, kb, "QPlain");  // #38
+    nsstring(&mut f, cs, kb, "QNoWindow");  // #39
+    nsstring(&mut f, cs, kb, "NSPanel");  // #40
+    nsstring(&mut f, cs, kb, "{{100, 200}, {300, 150}}");  // #41
+    nsstring(&mut f, cs, kb, "Prefs");  // #42
+    nsstring(&mut f, cs, kb, "{200, 100}");  // #43
+    nsstring(&mut f, cs, kb, "Sub");  // #44
+    nsstring(&mut f, cs, kb, "");  // #45
+    nsstring(&mut f, cs, kb, "{{0, 0}, {1280, 800}}");  // #46
+    nsstring(&mut f, cs, kb, "{300, 150}");  // #47
+    nsstring(&mut f, cs, kb, "{{5, 5}, {80, 18}}");  // #48
+    nsstring(&mut f, cs, kb, "One");  // #49
+    nsstring(&mut f, cs, kb, "NSSwitch");  // #50
+    nsstring(&mut f, cs, kb, "{{5, 30}, {80, 18}}");  // #51
+    nsstring(&mut f, cs, kb, "Two");  // #52
+    nsstring(&mut f, cs, kb, "Main");  // #53
+    nsstring(&mut f, cs, kb, "_NSMainMenu");  // #54
+    nsstring(&mut f, cs, kb, "Open");  // #55
+    nsstring(&mut f, cs, kb, "o");  // #56
+    nsstring(&mut f, cs, kb, "openIt:");  // #57
+    nsstring(&mut f, cs, kb, "More");  // #58
+    nsstring(&mut f, cs, kb, "submenuAction:");  // #59
+    nsstring(&mut f, cs, kb, "X");  // #60
+    nsstring(&mut f, cs, kb, "{{10, 10}, {120, 26}}");  // #61
+    nsstring(&mut f, cs, kb, "QHudCell");  // #62
+    nsstring(&mut f, cs, kb, "NSPopUpButtonCell");  // #63
+    nsstring(&mut f, cs, kb, "OtherViews");  // #64
+    nsstring(&mut f, cs, kb, "A");  // #65
+    nsstring(&mut f, cs, kb, "_popUpItemAction:");  // #66
+    nsstring(&mut f, cs, kb, "B");  // #67
+    nsstring(&mut f, cs, kb, "{{0, 0}, {300, 200}}");  // #68
+    nsstring(&mut f, cs, kb, "one");  // #69
+    nsstring(&mut f, cs, kb, "two");  // #70
+    nsstring(&mut f, cs, kb, "{280, 170}");  // #71
+    nsstring(&mut f, cs, kb, "out");  // #72
+    nsstring(&mut f, cs, kb, "Out");  // #73
+    return finish(&f.w);
+}
+
+// ---- windows, menus, pop-ups, tab views (A9c3) ------------------------------------------------
+
+void refused_win(u32 v, str want, str what) {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = windows_nib(v);
+    u64 o = first_of(&b, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, want), what);
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+}
+void window_tests() {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = windows_nib(400);
+    u64 top = first_of(&b, &mut r, &mut why);
+    if (r == 0 && why != 0) why_is(why, "");
+    check.that(r != 0 && top != 0 && array.count(top) == 4, "a window, a menu, a pop-up and a tab view decode");
+    check.that(r != 0 && array.count(nibcoder.data_objects(r)) == 1 && array.count(nibcoder.data_parents(r)) == 1,
+               "the records' entry for the pop-up's cell (its owner reads it) is dropped");
+    if (r != 0 && top != 0 && array.count(top) == 4) {
+        u64 w = array.value(top, 0);
+        check.that(classes.isa(w) == classes.find_class("NSPanel") && str_is(m0(w, "title"), "Prefs") && m0(w, "styleMask") == 15,
+                   "the window: NSPanel, title, style");
+        u64 cv = m0(w, "contentView");
+        check.that(cv != 0 && classes.isa(cv) == view.view_class() && view.subview_count(cv) == 2, "the window's content view and its two check boxes");
+        check.that(!b0(w, "isReleasedWhenClosed") && !b0(w, "hasShadow") && m0(w, "collectionBehavior") == 256,
+                   "NSWTFlags: not released when closed, no shadow; collection behaviour");
+        check.that(size0(w, "minSize").width == 200.0 && size0(w, "minSize").height == 100.0, "the minimum size");
+        if (cv != 0 && view.subview_count(cv) == 2) {
+            u64 c1 = view.subview(cv, 0);
+            u64 c2 = view.subview(cv, 1);
+            check.that(str_is(m0(c1, "title"), "One") && str_is(m0(c2, "title"), "Two"), "two check boxes share one NSButtonImageSource");
+        }
+        u64 m = array.value(top, 1);
+        check.that(str_is(m0(m, "title"), "Main") && m0(m, "numberOfItems") == 3 && !b0(m, "autoenablesItems") &&
+                   str_is(menu.nib_name(m), "_NSMainMenu"), "the menu: title, items, no autoenabling, its nib name");
+        u64 i0 = m1(m, "itemAtIndex:", 0);
+        check.that(str_is(m0(i0, "title"), "Open") && str_is(m0(i0, "keyEquivalent"), "o") && m0(i0, "keyEquivalentModifierMask") == 0x120000,
+                   "an item: title, key equivalent, modifiers");
+        check.that(m0(i0, "action") == sel("openIt:") && m0(i0, "tag") == 5 && m0(i0, "state") == 1 && m0(i0, "menu") == m,
+                   "an item: action, tag, state, its menu");
+        check.that(b0(m1(m, "itemAtIndex:", 1), "isSeparatorItem"), "a separator item");
+        u64 i2 = m1(m, "itemAtIndex:", 2);
+        u64 sub = m0(i2, "submenu");
+        check.that(sub != 0 && str_is(m0(sub, "title"), "More") && m0(sub, "numberOfItems") == 1 && m0(sub, "supermenu") == m,
+                   "a submenu");
+        check.that(m0(i2, "action") == 0 && m0(i2, "target") == 0, "the submenu's item: submenuAction: to its submenu not applied");
+        check.that(sub != 0 && !b0(m1(sub, "itemAtIndex:", 0), "isEnabled"), "a disabled item");
+        u64 p = array.value(top, 2);
+        check.that(classes.isa(p) == classes.find_class("NSPopUpButton") && m0(p, "numberOfItems") == 2 && m0(p, "indexOfSelectedItem") == 1 &&
+                   str_is(m0(p, "titleOfSelectedItem"), "B"), "a pop-up: its menu and selected item");
+        check.that(m0(p, "controlSize") == 1 && !b0(p, "pullsDown"), "a pop-up: its cell's size");
+        u64 pa = m1(p, "itemAtIndex:", 0);
+        check.that(m0(pa, "action") == 0 && m0(pa, "target") == 0 && m0(pa, "tag") == 1, "a pop-up's item: _popUpItemAction: to the cell not applied");
+        u64 t = array.value(top, 3);
+        check.that(m0(t, "numberOfTabViewItems") == 2 && str_is(m0(m0(t, "selectedTabViewItem"), "label"), "Two") && m0(t, "tabViewType") == 0,
+                   "a tab view: its items and the selected one");
+        u64 t1 = m1(t, "tabViewItemAtIndex:", 0);
+        u64 t2 = m1(t, "tabViewItemAtIndex:", 1);
+        check.that(view.subview_count(t) == 1 && view.subview(t, 0) == m0(t2, "view") && view.superview(m0(t1, "view")) == 0,
+                   "the selected item's view, once, the only subview");
+        check.that(str_is(m0(t1, "identifier"), "one") && m0(t1, "tabView") == t && b0(t, "drawsBackground"), "a tab view item: identifier, tab view");
+    }
+    if (r != 0) fbase.release(r);
+    refused_win(401, "class NSWindowTemplate: class QNoWindow (NSWindowClass) is not available", "a window class not available");
+    refused_win(402, "class NSWindowTemplate: class QPlain (NSWindowClass) is not a window class", "a window class that is not a window's");
+    refused_win(403, "class NSWindowTemplate: NSWindowStyleMask has bits Quasar does not read", "style bits not read");
+    refused_win(404, "class NSWindowTemplate: NSWindowBacking is not buffered (2)", "a backing not read");
+    refused_win(405, "class NSWindowTemplate: NSWTFlags has bits Quasar does not read", "window flag bits not read");
+    refused_win(406, "class NSWindowTemplate: NSWindowSubtitle is not empty (Quasar's windows have no subtitle)", "a subtitle");
+    refused_win(407, "class NSWindowTemplate: key NSWindowStrange is not read", "a window key nothing reads");
+    refused_win(408, "class NSWindowTemplate: NSViewClass (the window's toolbar) is not read", "a toolbar");
+    refused_win(409, "class NSButtonCell: NSAlternateImage is not a reference to an entry", "a string where a button image belongs");
+    refused_win(410, "class NSMenuItem: NSKeyEquivModMask has bits Quasar does not read", "modifier bits not read");
+    refused_win(411, "class NSMenuItem: NSMnemonicLoc gives a mnemonic, which Quasar does not read", "a mnemonic");
+    refused_win(412, "class NSPopUpButtonCell: NSSelectedIndex and NSMenuItem give different items", "a pop-up's selection that disagrees");
+    refused_win(413, "class QHudCell (a subclass of NSPopUpButtonCell) is not available", "a program's pop-up cell subclass");
+    refused_win(414, "class NSTabView: NSTvFlags has a value Quasar does not read", "a tab view type not read");
+    refused_win(415, "class NSTabView: NSSelectedTabViewItem is not one of the tab view's items", "a selected tab that is not the tab view's");
+}
+
 void control_tests() {
     define_qbutton();
     u64 r = 0;
@@ -1644,5 +2042,6 @@ int main(void) {
     refusal_tests();
     appkit_tests();
     control_tests();
+    window_tests();
     return check.finish("test_nibcoder");
 }

@@ -441,3 +441,100 @@ uncompressed, 8 bits a sample, chunky, grey or RGB with or without alpha,
 in strips; anything else fails by name. The material's four are 1×1
 transparent grey images. `NSColor`, `NSImageFlags` and `NSResizingMode`
 are read and not applied.
+
+## 11. Windows, menus, pop-up buttons, tab views (APPKIT.md A9c3)
+
+`cocoa/nibwindows.nc`. Learned from the 42 window templates, 166 menus,
+559 menu items, 100 pop-up buttons and 11 tab views of the material; the
+window flags from the 36 templates paired with their `.xib` `<window>`
+elements by content rectangle.
+
+**Windows.** An `NSWindowTemplate` entry becomes the window itself, of
+the class `NSWindowClass` names (`NSWindow`, `NSPanel`, or a program's
+subclass, which must exist and descend from `NSWindow`), set up by
+Quasar's `-initWithContentRect:styleMask:backing:defer:` called as a
+function, as views are (§9): a program's override is not run (which
+initializer macOS uses here is not documented). Applied: `NSWindowRect`
+(the content rectangle, in screen coordinates), `NSWindowStyleMask` (the
+bits Quasar's SDK declares; others fail), `NSWindowTitle`,
+`NSWindowView` (the content view), `NSMinSize`, `NSMaxSize` (the frame's),
+`NSWindowCollectionBehavior`, `NSUserInterfaceItemIdentifier`,
+`NSFrameAutosaveName` (A8b's autosave, which may move the window).
+`NSWindowBacking` must be 2 (buffered, all 42). `NSWTFlags`:
+
+| Bit | Meaning | Evidence (`.xib`) | Applied |
+|---|---|---|---|
+| 12 | hasShadow NO | one window, the only one with `hasShadow="NO"` | `setHasShadow:` |
+| 19–22 | the initial position struts | `windowPositionMask` (`topStrut` bits 19 and 21, `rightStrut` 20 and 22, exactly; left and bottom are in nearly every window and not separable) | no: the window is placed at `NSWindowRect` |
+| 29 | set in all 42 | not shown | no |
+| 30 | releasedWhenClosed NO | exactly | `setReleasedWhenClosed:` |
+| 31 | hidesOnDeactivate | exactly | no (no setting in Quasar) |
+
+Read and not applied: `NSWindowContentMinSize`, `NSWindowContentMaxSize`
+(the content's sizes beside the frame's), `NSScreenRect` (the building
+machine's screen), `NSWindowIsRestorable` (Quasar has no state
+restoration), `NSWindowAnimationBehavior`, `NSTitlebarAppearsTransparent`,
+`NSContentBorderThicknessMinY`,
+`NSAutorecalculatesContentBorderThicknessMinY`, `NSMinFullScreenContentSize`
+and `NSMaxFullScreenContentSize` (`{0, 0}` in all), `IBClassReference`
+(Interface Builder's record of the class). `NSWindowSubtitle` must be
+empty (all 9). `NSViewClass` holds a window's toolbar (one template);
+Quasar has no `NSToolbar` and refuses it. Whether a window is visible at
+launch is the nib's `NSVisibleWindows` (A9d).
+
+**Menus.** `NSMenu`: `NSTitle`, `NSMenuItems`, `NSNoAutoenable`, and
+`NSName` (`_NSMainMenu`, `_NSAppleMenu`, `_NSServicesMenu`,
+`_NSWindowsMenu`, `_NSRecentDocumentsMenu`), kept with the menu for nib
+loading (A9d). `NSMenuItem`: `NSTitle`, `NSIsSeparator`, `NSKeyEquiv`,
+`NSKeyEquivModMask` (shift, control, option and command; an item
+without it has no modifiers, as the `.xib`'s empty
+`keyEquivalentModifierMask` shows for the four such items with a key
+equivalent), `NSState`, `NSTag`, `NSIsDisabled`, `NSImage`, `NSSubmenu`,
+`NSAction`, `NSTarget`. Two targets are Quasar's own business and are not
+applied: `submenuAction:` to the item's own submenu (all 57: Quasar's
+menus open submenus themselves) and `_popUpItemAction:` to the pop-up's
+cell (165: Quasar's pop-ups select the item themselves). `NSMnemonicLoc`
+must be `NSNotFound` (0x7fffffff, all 559). Read and not applied:
+`NSAttributedTitle` (5; the plain title beside it is applied),
+`NSOnImage` and `NSMixedImage` (the system's `NSMenuCheckmark` and
+`NSMenuMixedState` in all 559; Quasar draws its own), `NSIsAlternate`,
+`NSHiddenInRepresentation`, `NSAllowsKeyEquivalentLocalization`,
+`NSAllowsKeyEquivalentMirroring`; `NSMenu` (the menu holding the item,
+which adds it).
+
+**Pop-up buttons.** Quasar's `NSPopUpButton` keeps its state in the
+button, so its `NSPopUpButtonCell` is an entry the button reads (§8): the
+cell flags (enabled, size, refusesFirstResponder), font and tag as for
+other such cells (§10); `NSButtonFlags` and `NSButtonFlags2` checked
+against the bits §10 knows; `NSPullDown`, `NSMenu`, and the selection:
+`NSMenuItem` (which must be an item of the menu) or else
+`NSSelectedIndex` (-1: none); where both are given they must agree. Read
+and not applied: `NSContents` (the selected item's title),
+`NSAlternateContents`, `NSKeyEquivalent`, `NSAuxButtonType`,
+`NSBezelStyle`, `NSPeriodicDelay`, `NSPeriodicInterval`, `NSAltersState`,
+`NSUsesItemFromMenu`, `NSMenuItemRespectAlignment`, `NSArrowPosition` (1
+centre, 2 bottom), `NSPreferredEdge` (1 or 3). Seven pop-ups use a
+program's cell subclass (VLC's `VLCHUDPopUpButtonCell`), which Quasar
+refuses by name.
+
+**Tab views.** `NSTvFlags` is the `NSTabViewType` in the material: 0
+(tabs on top, 4) or 6 (`noTabsNoBorder`, 7); other values fail.
+`NSDrawsBackground` is absent where the `.xib` says
+`drawsBackground="NO"`, so its absence turns the background off.
+`NSFont`, `NSTabViewItems`, `NSSelectedTabViewItem` (one of the items);
+the tab view's `NSSubviews` is the selected item's view, which selecting
+it shows (once). `NSAllowTruncatedLabels` is read and not applied.
+`NSTabViewItem`: `NSIdentifier`, `NSLabel`, `NSView`; `NSColor` is read
+and not applied, `NSTabView` (the tab view, which adds the item).
+
+**The nib's records and entries their owner reads.** `NSObjectsKeys` and
+`NSObjectsValues` list every object of the nib, the cells their controls
+read included (279 references to pop-up cells). Those entries are not
+decoded there: the pair is dropped from the records, which then hold the
+objects a program can reach. Only the records' own elements are treated
+so; collections inside them are decoded as anywhere else.
+
+**`NSButtonImageSource`.** One entry serves all the check boxes of a nib
+(two nibs have several check boxes sharing one), so it is decoded as a
+shared value, its image name (`NSSwitch` or `NSRadioButton`), not as an
+entry its owner reads.

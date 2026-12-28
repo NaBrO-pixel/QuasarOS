@@ -7,9 +7,12 @@
 #include <AppKit/NSCell.h>
 #include <AppKit/NSUserInterfaceValidation.h>
 
-@class NSMenu, NSImage;
+@class NSMenu, NSImage, NSCoder;
 
 @interface NSMenuItem : NSObject <NSValidatedUserInterfaceItem>
+/* Decoding from a nib (APPKIT.md A9c3, NIBS.md §11); encoding is not
+ * implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 + (NSMenuItem *)separatorItem;
 - (instancetype)initWithTitle:(NSString *)string action:(SEL)selector keyEquivalent:(NSString *)charCode;
 @property (readonly, getter=isSeparatorItem) BOOL separatorItem;

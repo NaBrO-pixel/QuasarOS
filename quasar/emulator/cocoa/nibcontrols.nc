@@ -59,14 +59,14 @@ extern "C" { f64 pow(f64 x, f64 y); }
 u64 sel(str s) { return fbase.sel(s); }
 // Classes looked up at install (classes.LOCK held): 0 NSTextFieldCell,
 // 1 NSSlider, 2 NSStepper, 3 NSSegmentedControl, 4 NSAttributedString,
-// 5 NSLocale, 6 NSMutableParagraphStyle.
+// 5 NSLocale, 6 NSMutableParagraphStyle, 7 NSPopUpButton.
 static u64[8] KNOWN = {};
 u64 known(u32 i) { unsafe { return KNOWN[usize(i)]; } }
 bool failed(u64 c) { return nibcoder.coder_failed(c); }
 bool kind(u64 o, u64 k) { return o != 0 && k != 0 && fbase.kind_of(o, k); }
-void set_bool(u64 o, str s, bool v) { u64 x = msg.send1(o, sel(s), v ? 1 : 0); }
-void set_int(u64 o, str s, i64 v) { u64 x = msg.send1(o, sel(s), bitcast::<u64>(v)); }
-void set_obj(u64 o, str s, u64 v) { u64 x = msg.send1(o, sel(s), v); }
+public void set_bool(u64 o, str s, bool v) { u64 x = msg.send1(o, sel(s), v ? 1 : 0); }
+public void set_int(u64 o, str s, i64 v) { u64 x = msg.send1(o, sel(s), bitcast::<u64>(v)); }
+public void set_obj(u64 o, str s, u64 v) { u64 x = msg.send1(o, sel(s), v); }
 void set_double(u64 o, str s, f64 v) { msg.send_double(o, sel(s), v); }
 extern "C" void quasar_nibcontrols_stub_dq(u64 o, u64 s, f64 a, i64 b) {}
 void send_double_int(u64 o, str s, f64 a, i64 b) {
@@ -84,13 +84,13 @@ extern "C" void quasar_nibcontrols_stub_size(u64 o, u64 s, geometry.Size z) {}
 // The bits each flag word has in the material (NIBS.md §10).
 constexpr u64 CF1_KNOWN = 0xb4fc0161;
 constexpr u64 CF2_KNOWN = 0xde46bf40;
-constexpr u64 BF1_KNOWN = 0xfefcd100;
-constexpr u64 BF2_KNOWN = 0xef;
+public constexpr u64 BF1_KNOWN = 0xfefcd100;
+public constexpr u64 BF2_KNOWN = 0xef;
 constexpr u64 PI_KNOWN = 0x710f;
 
 // Flag word key (32 bits, stored signed), 0 when absent; bits outside
 // known fail with bad.
-u64 word(u64 c, str key, u64 known, str bad) {
+public u64 word(u64 c, str key, u64 known, str bad) {
     if (!nv.has(c, key)) return 0;
     u64 v = bitcast::<u64>(nv.int64(c, key)) & 0xffffffff;
     if ((v & ~known) != 0) {
@@ -99,7 +99,7 @@ u64 word(u64 c, str key, u64 known, str bad) {
     }
     return v;
 }
-bool bit(u64 v, u64 b) { return ((v >> b) & 1) != 0; }
+public bool bit(u64 v, u64 b) { return ((v >> b) & 1) != 0; }
 
 // The settings NSCellFlags and NSCellFlags2 carry, applied to o (a cell, or
 // a control that keeps its cell's state): state, editable, selectable,
@@ -169,25 +169,26 @@ u64 cell_set_up(u64 o) {
 
 u64 tf_cell_class() { return known(0); }
 
-// A button's NSNormalImage or NSAlternateImage: an image, or the
-// NSButtonImageSource entry of a check box or radio button (its image is
-// the button type's, which Quasar draws itself; read and not applied).
-// The image (+0), or 0.
-extern "C" void quasar_nib_read_image_source(u64 c, u64 arg) {
+// A button's NSNormalImage or NSAlternateImage: an image, or an
+// NSButtonImageSource entry, which one entry of a nib may serve for all its
+// check boxes and radio buttons: its image is the button type's, which
+// Quasar draws itself (read and not applied). The entry decodes to its
+// image name, NSSwitch or NSRadioButton (+1).
+extern "C" u64 quasar_nib_image_source(u64 c) {
     u64 n = nv.obj(c, "NSImageName");
     if (!nv.text_is(n, "NSSwitch") && !nv.text_is(n, "NSRadioButton")) {
-        nibcoder.coder_fail(c, "class NSButtonImageSource: an image name Quasar does not read (NSImageName)");
-    }
-}
-u64 button_image(u64 c, str key) {
-    if (!nv.has(c, key)) return 0;
-    u64 e = nibcoder.owned_entry(c, key);
-    if (e != 0 && nibcoder.owned_is(c, e, "NSButtonImageSource")) {
-        bool ok = nibcoder.owned_read(c, e, "NSButtonImageSource", base.fn_addr(quasar_nib_read_image_source), 0);
+        nv.fail_entry(c, "an image name Quasar does not read (NSImageName)");
         return 0;
     }
+    object.retain(n);
+    return n;
+}
+// The image (+0), or 0.
+u64 button_image(u64 c, str key) {
     u64 i = nv.obj(c, key);
-    if (i != 0 && !nsimage.is_image(i)) {
+    if (i == 0) return 0;
+    if (nv.is_string(i) && nibcoder.owned_is(c, nibcoder.owned_entry(c, key), "NSButtonImageSource")) return 0;
+    if (!nsimage.is_image(i)) {
         nv.fail_entry(c, "a button image that is not an image");
         return 0;
     }
@@ -327,7 +328,7 @@ u64 segmented_class() { return known(3); }
 // Whether control v reads its cell's entry itself.
 bool owns_cell(u64 v) {
     return kind(v, slider_class()) || kind(v, stepper_class()) || kind(v, segmented_class()) ||
-           kind(v, control.cls(control.C_IMAGE_VIEW));
+           kind(v, control.cls(control.C_IMAGE_VIEW)) || kind(v, known(7));
 }
 
 extern "C" void quasar_nib_control_keys(u64 v, u64 c) {
@@ -367,14 +368,14 @@ extern "C" void quasar_nib_text_field_keys(u64 v, u64 c) {
 }
 
 // The cell entry a control reads itself, of class cls, by f(coder, control).
-void read_own_cell(u64 v, u64 c, str cls, u64 f) {
+public void read_own_cell(u64 v, u64 c, str cls, u64 f) {
     u64 e = nibcoder.owned_entry(c, "NSCell");
     if (e == 0) return;
     bool ok = nibcoder.owned_read(c, e, cls, f, v);
 }
 // The cell keys every owned cell has: the flags (to the control), the
 // control view, the font.
-void owned_common(u64 v, u64 c) {
+public void owned_common(u64 v, u64 c) {
     u64 f2 = cell_flags(v, c, false);
     nv.skip(c, "NSControlView");
     u64 font = nv.obj(c, "NSSupport");
@@ -928,6 +929,7 @@ public void install() {
         KNOWN[4] = classes.find_class("NSAttributedString");
         KNOWN[5] = classes.find_class("NSLocale");
         KNOWN[6] = classes.find_class("NSMutableParagraphStyle");
+        KNOWN[7] = classes.find_class("NSPopUpButton");
     }
     u64 cell = control.cls(control.C_CELL);
     u64 bcell = control.cls(control.C_BUTTON_CELL);
@@ -954,6 +956,14 @@ public void install() {
     fbase.im(classes.find_class("NSParagraphStyle"), "initWithCoder:", "@24@0:8@16", base.fn_addr(quasar_NSParagraphStyle_initWithCoder));
     fbase.im(nsimage.image_class(), "initWithCoder:", "@24@0:8@16", base.fn_addr(quasar_NSImage_initWithCoder));
     fbase.im(nsimage.rep_class(), "initWithCoder:", "@24@0:8@16", base.fn_addr(quasar_NSBitmapImageRep_initWithCoder));
+    // The entries their owners read, which the nib's records list too.
+    nibcoder.owned_class_name("NSSliderCell");
+    nibcoder.owned_class_name("NSStepperCell");
+    nibcoder.owned_class_name("NSSegmentedCell");
+    nibcoder.owned_class_name("NSSegmentItem");
+    nibcoder.owned_class_name("NSImageCell");
+    nibcoder.owned_class_name("NSDecimalNumberHandler");
+    nibcoder.hook("NSButtonImageSource", base.fn_addr(quasar_nib_image_source));
     nibcoder.hook("NSDecimalNumberPlaceholder", base.fn_addr(quasar_nib_decimal_number));
     nibcoder.hook("NSAttributedString", base.fn_addr(quasar_nib_attributed_string));
     nibcoder.hook("NSLocale", base.fn_addr(quasar_nib_locale));
