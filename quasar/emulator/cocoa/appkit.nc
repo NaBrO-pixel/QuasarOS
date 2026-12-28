@@ -30,6 +30,7 @@ import emulator.cocoa.filepanel;
 import emulator.cocoa.document;
 import emulator.cocoa.drag;
 import emulator.cocoa.nibcoder;
+import emulator.cocoa.nibviews;
 import emulator.libraries.cf.base;
 
 extern "C" {
@@ -221,4 +222,5 @@ public void install() {
     document.install();
     drag.install();
     nibcoder.install();
+    nibviews.install();
 }

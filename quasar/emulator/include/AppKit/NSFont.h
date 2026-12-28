@@ -8,7 +8,12 @@
 
 #include <AppKit/NSFontDescriptor.h>
 
+@class NSCoder;
+
 @interface NSFont : NSObject
+/* Decoding from a nib or a keyed archive (APPKIT.md A9c2, NIBS.md §9);
+ * encoding is not implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 + (NSFont *)fontWithName:(NSString *)fontName size:(CGFloat)fontSize;
 + (NSFont *)fontWithDescriptor:(NSFontDescriptor *)fontDescriptor size:(CGFloat)fontSize;
 + (NSFont *)systemFontOfSize:(CGFloat)fontSize;

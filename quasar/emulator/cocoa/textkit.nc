@@ -45,6 +45,7 @@ constexpr u32 C_MUTABLE_PARAGRAPH = 3;
 constexpr u32 C_CONTEXT = 4;
 u64 cls(u32 i) { unsafe { return CLS[usize(i)]; } }
 public u64 context_class() { return cls(C_CONTEXT); }
+public u64 font_class() { return cls(C_FONT); }
 
 u64 ar(u64 o) { return o == 0 ? 0 : fbase.ar(o); }
 f64 getf(u64 o, u64 off) { return bitcast::<f64>(base.load64(o + off)); }

@@ -249,3 +249,63 @@ fails the decoding. Frames and other geometry are strings
 (`"{{x, y}, {w, h}}"`), read with `decodeRectForKey:` and its siblings,
 which every `NSCoder` has (FOUNDATION.md F4d).
 
+
+## 9. Views, colours, fonts and images (APPKIT.md A9c2)
+
+`cocoa/nibviews.nc` gives `NSView`, `NSColor` and `NSFont` an
+`-initWithCoder:`, and the coder two entries of its own. The keys and
+their meaning were learned from the studied nibs, each value set against
+its `.xib` source (§5); counts are over the 51 nibs that have one.
+
+| Entry | Becomes |
+|---|---|
+| `NSView` (and its subclasses, through `[super initWithCoder:]`) | a view of the entry's class, its frame from `NSFrame`, or `NSFrameSize` at the origin; `-initWithFrame:` is not sent (Apple's documentation for decoded views) |
+| `NSCustomView` | an object of `NSClassName`, which must be a view class, made with `+alloc` and `-initWithFrame:` with the entry's frame, then given the view keys below |
+| `NSColor` | `NSColorSpace` 6, a catalog colour: for `NSCatalogName` "System", the system colour named `NSColorName`; a name Quasar does not have gives the entry's `NSColor`, the colour Interface Builder stores alongside. 1, calibrated RGB: `NSRGB` "r g b" or "r g b a" (bytes, numbers in text). 3, calibrated white: `NSWhite` "w" or "w a". |
+| `NSFont` | `+fontWithName:size:` from `NSName` and `NSSize` (names such as `.AppleSystemUIFont` map as in AD-6); a font Quasar cannot find gives the system font at that size, with a warning |
+| `NSCustomResource` | for `NSClassName` "NSImage", `+imageNamed:` with `NSResourceName`, and `NSImageIsTemplate`; an image the application does not have is nil, with a warning |
+
+`NSvFlags`, a 32-bit word stored signed:
+
+| Bits | Meaning | Evidence |
+|---|---|---|
+| 0–5 | the autoresizing mask (`NSViewWidthSizable` 2 and the rest, as documented) | the `.xib`'s `autoresizingMask`; where the `.xib` has none (Auto Layout) the nib holds the default 12 |
+| 0x100 | `autoresizesSubviews` | absent exactly where the `.xib` says `autoresizesSubviews="NO"` |
+| 12–13 | the focus ring type (1: none, 2: exterior) | 0x1000 exactly where the `.xib` says `focusRingType="none"` |
+| 0x80000000 | hidden | the `.xib`'s `hidden="YES"` |
+
+All 1,790 `NSvFlags` in the material (31 classes) use only these bits;
+any other bit fails the decoding with "NSvFlags has bits Quasar does not
+read".
+
+The other view keys: `NSSubviews` (added in order; an element that is
+not a view fails), `NSNextKeyView`, `NSViewConstraints` (added; the
+constraints decode in A9c4), `NSDoNotTranslateAutoresizingMask`
+(`translatesAutoresizingMaskIntoConstraints` NO), `NSHuggingPriority`
+and `NSAntiCompressionPriority` ("{horizontal, vertical}", the content
+hugging and compression resistance priorities), `IBNSClipsToBounds`,
+`NSViewIsLayerTreeHost` (`wantsLayer`), `NSReuseIdentifierKey` (the
+identifier). `NSSuperview` and `NSNextResponder` are the container,
+which adds the view through its own `NSSubviews`; they are read and not
+applied.
+
+Read and not applied:
+
+| Class | Keys | Why |
+|---|---|---|
+| `NSView` | `NSNibTouchBar` | the Touch Bar (left out, §2) |
+| `NSView` | `IBNSLayoutMarginsGuide`, `IBNSSafeAreaLayoutGuide` | Interface Builder's layout guides, not in Quasar's Auto Layout (A7c) |
+| `NSView` | `NSViewWantsBestResolutionOpenGLSurface` | OpenGL surfaces (left out) |
+| `NSCustomView` | `IBClassReference` | as for custom objects (§8) |
+| `NSColor` | `NSComponents`, `NSCustomColorSpace`, `NSLinearExposure` | the components again in the colour's own space, its ICC profile, its exposure; the calibrated components are used |
+| `NSFont` | `NSfFlags`, `NSHasWidth`, `NSTextStyleDescriptor` | flags whose meaning the `.xib` does not show; the font is chosen by name and size |
+| `NSCustomResource` | `IBDesignSize`, `IBDesignImageConfiguration`, `IBNamespaceID`, `NSCatalogName` | Interface Builder's preview of the image |
+
+In the material: colour spaces 6 (214), 3 (154) and 1 (14), no other;
+every catalog colour is in "System" and has its fallback; of the 24
+names, 18 are Quasar's system colours and 6 (`headerColor`,
+`_sourceListBackgroundColor`, `textInsertionPointColor`,
+`controlDarkShadowColor`, `controlShadowColor`, `windowFrameColor`, 9
+uses) take the fallback. 211 fonts. 126 resources, all images. A colour
+in another space, a catalog colour with neither, and a resource that is
+not an image fail.

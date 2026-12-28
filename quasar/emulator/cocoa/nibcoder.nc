@@ -461,6 +461,71 @@ void check_keys(u64 d, u64 o, u64 c) {
     }
 }
 
+// ---- entries decoded by AppKit's modules -------------------------------------------------------
+
+// A nib entry that is not a class (NSCustomView, NSCustomResource) is
+// decoded by the function its module registers: u64 f(u64 coder) gives
+// the object (+1, or 0 with or without a failure), reading the entry's
+// keys through the coder.
+static u64[8] HOOK_NAMES = {};
+static u64[8] HOOK_LENS = {};
+static u64[8] HOOKS = {};
+static u32 NHOOKS = 0;
+public void hook(str<'static> entry, u64 f) {
+    unsafe {
+        if (NHOOKS >= 8) return;
+        HOOK_NAMES[usize(NHOOKS)] = u64(usize(addr(entry.as_ptr())));
+        HOOK_LENS[usize(NHOOKS)] = u64(entry.len);
+        HOOKS[usize(NHOOKS)] = f;
+        NHOOKS++;
+    }
+}
+u64 hook_for(u64 g, u64 o) {
+    u64 n = class_n(g, o);
+    unsafe {
+        for (u32 i = 0; i < NHOOKS; i++) {
+            if (name_len(g, n) != HOOK_LENS[usize(i)]) continue;
+            bool same = true;
+            for (u64 j = 0; j < HOOK_LENS[usize(i)] && same; j++) same = base.load8(name_at(g, n) + j) == base.load8(HOOK_NAMES[usize(i)] + j);
+            if (same) return HOOKS[usize(i)];
+        }
+    }
+    return 0;
+}
+extern "C" u64 quasar_nib_hook_stub(u64 c) { return 0; }
+u64 run_hook(u64 d, u64 o, u64 f) {
+    @callconv(c) u64 fn(u64) call = quasar_nib_hook_stub;
+    u64 saved = rd(d, 40);
+    wr(d, 40, o + 1);
+    u64 r = 0;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut call)) = f;
+        r = call(d);
+    }
+    wr(d, 40, saved);
+    check_keys(d, o, r != 0 ? classes.isa(r) : 0);
+    return r;
+}
+
+// Whether c is the nib coder.
+public bool is_nib_coder(u64 c) { return c != 0 && classes.isa(c) == decoder_class(); }
+// Fails the decoding with why when c is the nib coder (an AppKit class
+// that finds a value it cannot read); other coders are not changed.
+public void coder_fail(u64 c, str why) {
+    if (is_nib_coder(c)) fail_str(c, why);
+}
+public void coder_fail_text(u64 c, u64 why) {
+    if (is_nib_coder(c)) {
+        object.retain(why);
+        fail(c, why);
+    }
+}
+// The class name of the entry being decoded (+1), for messages.
+public u64 entry_class_name(u64 c) {
+    if (!is_nib_coder(c) || rd(c, 40) == 0) return 0;
+    return cname(c, rd(c, 40) - 1);
+}
+
 // ---- objects --------------------------------------------------------------------------------
 
 // The field of the object being decoded for key (a CF string), asked for;
@@ -607,6 +672,8 @@ u64 decode_entry(u64 d, u64 o) {
         check_keys(d, o, oc);
         return v;
     }
+    u64 hk = hook_for(g, o);
+    if (hk != 0) return run_hook(d, o, hk);
     if (named(g, o, "NSObject") && o == g_root(g)) {
         fail_str(d, "a reference to the nib's root");
         return 0;

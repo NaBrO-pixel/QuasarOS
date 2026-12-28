@@ -23,6 +23,9 @@ typedef enum {
 } NSColorType;
 
 @interface NSColor : NSObject
+/* Decoding from a nib or a keyed archive (APPKIT.md A9c2, NIBS.md §9);
+ * encoding is not implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 + (NSColor *)colorWithRed:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue alpha:(CGFloat)alpha;
 + (NSColor *)colorWithSRGBRed:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue alpha:(CGFloat)alpha;
 + (NSColor *)colorWithCalibratedRed:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue alpha:(CGFloat)alpha;

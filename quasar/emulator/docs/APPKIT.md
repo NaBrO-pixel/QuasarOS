@@ -25,8 +25,9 @@ validation runs); A9 (interface files) is in progress after owner
 decision AO-3 (2026-12-28, §5, AD-11): **A9a done** (2026-12-28: the
 material and the format notes, docs/NIBS.md); **A9b done** (2026-12-28:
 both containers read into one graph, `support/nib.nc`); A9c (AD-13) in
-progress: **A9c1 done** (2026-12-28: the coder and the nib's own entries),
-A9c2–A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+progress: **A9c2a done** (2026-12-28: views, custom views, colours,
+fonts, image resources; A9c1, the coder, before it), A9c2b (cells and
+controls) and A9c3–A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -1241,3 +1242,38 @@ A4 tests commit after it).**
   `MainMenu` at a custom object of class `NSFontManager`. That is a
   further class §2 leaves out, which the survey missed because a custom
   object names its class as a string.
+
+**A9c2a, views, colours, fonts and images (2026-12-28).**
+- A9c2 split in two: (A9c2a) views, custom views, colours, fonts, image
+  resources; (A9c2b) cells and controls, whose flag words are still to
+  learn from the `.xib` files.
+- `cocoa/nibviews.nc`: `-initWithCoder:` for `NSView`, `NSColor` and
+  `NSFont`, and the coder's entries `NSCustomView` and
+  `NSCustomResource` (NIBS.md §9, with the `NSvFlags` bits and the
+  evidence for each). `nibcoder.nc` gains hooks for entries that are
+  not classes, and the failure calls a class's `-initWithCoder:` uses to
+  refuse a value it cannot read (`coder_fail`). The SDK declares
+  `-initWithCoder:` on the three classes, for subclasses calling super;
+  encoding is not implemented and not declared.
+- Tests: `test_nibcoder` 80 (31 new): a view with its frame, flags
+  (hidden, the mask, autoresizesSubviews, the focus ring type), two
+  subviews (one from `NSFrameSize`, one a custom view of a test class,
+  sent `-initWithFrame:` with its frame), next key view,
+  translatesAutoresizingMaskIntoConstraints, priorities, wantsLayer and
+  clipsToBounds; colours (a system catalog colour, a catalog colour
+  Quasar lacks taking its fallback, RGB with and without alpha, white);
+  fonts (by name and size; a missing font as the system font at its
+  size); an image resource the application lacks as nil; refusals:
+  flag bits not read, a subview that is not a view, a custom view class
+  missing or not a view, a view key nothing reads, a colour space not
+  read, `NSRGB` that is not numbers, a catalog colour without fallback, a
+  resource that is not an image.
+- Mutants: 10 of `nibviews.nc`; 9 caught at first, and the survivor
+  (the hugging priority's two axes swapped) showed the test used the
+  default 250, so it now uses 300 and 700; 10 of 10.
+- Unit, SDK (339) and Foundation (447) suites pass.
+- The studied nibs, with the scratch program: still all refused, now
+  further on: 39 at `NSWindowTemplate` and 3 at `NSMenu` (A9c3), 4 at
+  `NSLayoutConstraint` (A9c4), 4 at a control's key `NSEnabled` and 1 at
+  `NSTextFieldAlignmentRectInsetsVersion` (A9c2b), VLC's `MainMenu` at
+  `NSFontManager`. No view was refused for its flags.

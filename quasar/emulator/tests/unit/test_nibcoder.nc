@@ -10,6 +10,8 @@ import std.heap.{Heap};
 import std.io;
 import alloc.vec.{Vec};
 import emulator.cocoa.nibcoder;
+import emulator.cocoa.nscolor;
+import emulator.cocoa.view;
 import emulator.graphics.geometry;
 import emulator.libraries.frameworks;
 import emulator.libraries.cf.array;
@@ -609,6 +611,329 @@ void refusal_tests() {
     if (why != 0) object.release(why);
 }
 
+// ---- AppKit's classes (A9c2) ------------------------------------------------------------------
+
+static u64 CUSTOM = 0;
+static u64 CUSTOM_INITS = 0;
+static f64[4] CUSTOM_FRAME = {0.0, 0.0, 0.0, 0.0};
+u64 custom() { unsafe { return CUSTOM; } }
+extern "C" u64 t_custom_initWithFrame(u64 v, u64 cmd, geometry.Rect r) {
+    unsafe {
+        CUSTOM_INITS++;
+        CUSTOM_FRAME[0] = r.origin.x;
+        CUSTOM_FRAME[1] = r.origin.y;
+        CUSTOM_FRAME[2] = r.size.width;
+        CUSTOM_FRAME[3] = r.size.height;
+    }
+    return view.quasar_NSView_initWithFrame(v, cmd, r);
+}
+void define_view_classes() {
+    classes.LOCK.lock();
+    u64 cv = fbase.define("QCustomView", view.view_class(), 0, 512);
+    fbase.im(cv, "initWithFrame:", "@48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16", base.fn_addr(t_custom_initWithFrame));
+    classes.LOCK.unlock();
+    unsafe { CUSTOM = cv; }
+}
+
+extern "C" geometry.Rect stub_rect0(u64 o, u64 s) { return geometry.Rect{geometry.Point{0.0, 0.0}, geometry.Size{0.0, 0.0}}; }
+extern "C" f64 stub_d0(u64 o, u64 s) { return 0.0; }
+extern "C" f32 stub_f_q(u64 o, u64 s, i64 a) { return f32(0.0); }
+geometry.Rect frame_of(u64 o) {
+    @callconv(c) geometry.Rect fn(u64, u64) f = stub_rect0;
+    u64 sl = sel("frame");
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, sl);
+        return f(o, sl);
+    }
+}
+f64 d0(u64 o, str s) {
+    @callconv(c) f64 fn(u64, u64) f = stub_d0;
+    u64 sl = sel(s);
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, sl);
+        return f(o, sl);
+    }
+}
+f32 hugging(u64 o, i64 orientation) {
+    @callconv(c) f32 fn(u64, u64, i64) f = stub_f_q;
+    u64 sl = sel("contentHuggingPriorityForOrientation:");
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, sl);
+        return f(o, sl, orientation);
+    }
+}
+bool frame_is(u64 o, f64 x, f64 y, f64 w, f64 h) {
+    geometry.Rect r = frame_of(o);
+    return r.origin.x == x && r.origin.y == y && r.size.width == w && r.size.height == h;
+}
+u64 m0(u64 o, str s) { return dispatch.send0(o, sel(s)); }
+bool rgba_is(u64 c, f64 r, f64 g, f64 b, f64 a) {
+    return c != 0 && d0(c, "redComponent") == r && d0(c, "greenComponent") == g && d0(c, "blueComponent") == b && d0(c, "alphaComponent") == a;
+}
+
+// The AppKit variants: #7 the object under test, #8 the owner's class
+// name, the variant's objects from #9.
+Vec<u8, Heap> appkit(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    u32 c_view = class(&mut f.w, "NSView");
+    u32 c_cview = class(&mut f.w, "NSCustomView");
+    u32 c_color = class(&mut f.w, "NSColor");
+    u32 c_font = class(&mut f.w, "NSFont");
+    u32 c_res = class(&mut f.w, "NSCustomResource");
+    u32 c_thing = class(&mut f.w, "QThing");
+    TK t = thing_keys(&mut f);
+    u32 kframe = key(&mut f.w, "NSFrame");
+    u32 kfsize = key(&mut f.w, "NSFrameSize");
+    u32 kflags = key(&mut f.w, "NSvFlags");
+    u32 ksubs = key(&mut f.w, "NSSubviews");
+    u32 ksuper = key(&mut f.w, "NSSuperview");
+    u32 knext = key(&mut f.w, "NSNextKeyView");
+    u32 knt = key(&mut f.w, "NSDoNotTranslateAutoresizingMask");
+    u32 khug = key(&mut f.w, "NSHuggingPriority");
+    u32 klayer = key(&mut f.w, "NSViewIsLayerTreeHost");
+    u32 kclip = key(&mut f.w, "IBNSClipsToBounds");
+    u32 ktouch = key(&mut f.w, "NSNibTouchBar");
+    u32 kgl = key(&mut f.w, "NSViewWantsBestResolutionOpenGLSurface");
+    u32 kresp = key(&mut f.w, "NSNextResponder");
+    u32 kmargins = key(&mut f.w, "IBNSLayoutMarginsGuide");
+    u32 kspace = key(&mut f.w, "NSColorSpace");
+    u32 kcat = key(&mut f.w, "NSCatalogName");
+    u32 kcname = key(&mut f.w, "NSColorName");
+    u32 kcolor = key(&mut f.w, "NSColor");
+    u32 krgb = key(&mut f.w, "NSRGB");
+    u32 kwhite = key(&mut f.w, "NSWhite");
+    u32 kcomp = key(&mut f.w, "NSComponents");
+    u32 kexp = key(&mut f.w, "NSLinearExposure");
+    u32 kfname = key(&mut f.w, "NSName");
+    u32 kfsz = key(&mut f.w, "NSSize");
+    u32 kff = key(&mut f.w, "NSfFlags");
+    u32 krname = key(&mut f.w, "NSResourceName");
+    u32 kdsize = key(&mut f.w, "IBDesignSize");
+    u32 kweird = key(&mut f.w, "NSWeird");
+    head(&mut f, 0);
+    nw.object(&mut f.w, f.c_custom, 1);                // #2
+    v_ref(&mut f.w, f.k_name, 8);
+    nw.object(&mut f.w, f.c_arr, 2);                   // #3 [#7]
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 7);
+    nw.object(&mut f.w, f.c_arr, 2);                   // #4 [#2]
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 2);
+    nw.object(&mut f.w, f.c_marr, 1);                  // #5 []
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, f.c_mset, 1);                  // #6
+    v_bool(&mut f.w, f.k_inl, true);
+    if (v == 100) {
+        nw.object(&mut f.w, c_view, 12);               // #7
+        v_ref(&mut f.w, kframe, 11);
+        v_int(&mut f.w, kflags, 2147483922);
+        v_ref(&mut f.w, ksubs, 12);
+        v_ref(&mut f.w, knext, 9);
+        v_bool(&mut f.w, knt, true);
+        v_ref(&mut f.w, khug, 13);
+        v_bool(&mut f.w, klayer, true);
+        v_int(&mut f.w, kclip, 0);
+        v_nil(&mut f.w, ktouch);
+        v_bool(&mut f.w, kgl, true);
+        v_nil(&mut f.w, kresp);
+        v_nil(&mut f.w, kmargins);
+    } else if (v == 101) {
+        nw.object(&mut f.w, c_view, 1);
+        v_int(&mut f.w, kflags, 1024);
+    } else if (v == 102) {
+        nw.object(&mut f.w, c_view, 1);
+        v_ref(&mut f.w, ksubs, 9);
+    } else if (v == 103 || v == 104) {
+        nw.object(&mut f.w, c_cview, 1);
+        v_ref(&mut f.w, f.k_name, v == 103 ? 9 : 8);
+    } else if (v == 105) {
+        nw.object(&mut f.w, c_view, 1);
+        v_int(&mut f.w, kweird, 1);
+    } else if (v == 110 || v == 120) {
+        nw.object(&mut f.w, f.c_arr, v == 110 ? 6 : 3);
+        v_bool(&mut f.w, f.k_inl, true);
+        for (u32 i = 9; i < (v == 110 ? 14 : 11); i++) v_ref(&mut f.w, f.k_elem, i);
+    } else if (v == 111) {
+        nw.object(&mut f.w, c_color, 1);
+        v_int(&mut f.w, kspace, 2);
+    } else if (v == 112) {
+        nw.object(&mut f.w, c_color, 2);
+        v_int(&mut f.w, kspace, 1);
+        v_data(&mut f.w, krgb, "a b");
+    } else if (v == 113) {
+        nw.object(&mut f.w, c_color, 3);
+        v_int(&mut f.w, kspace, 6);
+        v_ref(&mut f.w, kcat, 9);
+        v_ref(&mut f.w, kcname, 10);
+    } else if (v == 130 || v == 131) {
+        nw.object(&mut f.w, c_thing, 1);
+        v_ref(&mut f.w, t.title, 9);
+    }
+    nsstring(&mut f, cs, kb, "QPlain");               // #8
+    if (v == 100) {
+        nw.object(&mut f.w, c_view, 4);                // #9
+        v_ref(&mut f.w, kfsize, 14);
+        v_ref(&mut f.w, ksuper, 7);
+        v_int(&mut f.w, kflags, 4364);
+        v_ref(&mut f.w, kresp, 7);
+        nw.object(&mut f.w, c_cview, 4);               // #10
+        v_ref(&mut f.w, f.k_name, 15);
+        v_ref(&mut f.w, kframe, 16);
+        v_ref(&mut f.w, ksuper, 7);
+        v_int(&mut f.w, kflags, 256);
+        nsstring(&mut f, cs, kb, "{{5, 6}, {100, 50}}"); // #11
+        nw.object(&mut f.w, f.c_marr, 3);              // #12
+        v_bool(&mut f.w, f.k_inl, true);
+        v_ref(&mut f.w, f.k_elem, 9);
+        v_ref(&mut f.w, f.k_elem, 10);
+        nsstring(&mut f, cs, kb, "{300, 700}");        // #13
+        nsstring(&mut f, cs, kb, "{10, 20}");          // #14
+        nsstring(&mut f, cs, kb, "QCustomView");       // #15
+        nsstring(&mut f, cs, kb, "{{1, 2}, {3, 4}}");  // #16
+    }
+    if (v == 102) {
+        nw.object(&mut f.w, f.c_marr, 2);              // #9 [#10]
+        v_bool(&mut f.w, f.k_inl, true);
+        v_ref(&mut f.w, f.k_elem, 10);
+        nsstring(&mut f, cs, kb, "not a view");
+    }
+    if (v == 103) nsstring(&mut f, cs, kb, "QNope");
+    if (v == 110) {
+        nw.object(&mut f.w, c_color, 4);               // #9 controlColor
+        v_int(&mut f.w, kspace, 6);
+        v_ref(&mut f.w, kcat, 14);
+        v_ref(&mut f.w, kcname, 15);
+        v_ref(&mut f.w, kcolor, 11);
+        nw.object(&mut f.w, c_color, 4);               // #10 no such colour: #12
+        v_int(&mut f.w, kspace, 6);
+        v_ref(&mut f.w, kcat, 14);
+        v_ref(&mut f.w, kcname, 16);
+        v_ref(&mut f.w, kcolor, 12);
+        nw.object(&mut f.w, c_color, 3);               // #11
+        v_int(&mut f.w, kspace, 1);
+        v_data(&mut f.w, krgb, "1 0 0 0.5\x00");
+        v_data(&mut f.w, kcomp, "1 0 0 0.5");
+        nw.object(&mut f.w, c_color, 2);               // #12
+        v_int(&mut f.w, kspace, 1);
+        v_data(&mut f.w, krgb, "0.5 0.25 1\x00");
+        nw.object(&mut f.w, c_color, 3);               // #13
+        v_int(&mut f.w, kspace, 3);
+        v_data(&mut f.w, kwhite, "0.25\x00");
+        v_data(&mut f.w, kexp, "1");
+        nsstring(&mut f, cs, kb, "System");            // #14
+        nsstring(&mut f, cs, kb, "controlColor");      // #15
+        nsstring(&mut f, cs, kb, "noSuchQColor");      // #16
+    }
+    if (v == 113) {
+        nsstring(&mut f, cs, kb, "System");
+        nsstring(&mut f, cs, kb, "noSuchQColor");
+    }
+    if (v == 120) {
+        nw.object(&mut f.w, c_font, 3);                // #9
+        v_ref(&mut f.w, kfname, 11);
+        v_double(&mut f.w, kfsz, 13.0);
+        v_int(&mut f.w, kff, 1044);
+        nw.object(&mut f.w, c_font, 2);                // #10
+        v_ref(&mut f.w, kfname, 12);
+        v_double(&mut f.w, kfsz, 9.0);
+        nsstring(&mut f, cs, kb, ".AppleSystemUIFont");
+        nsstring(&mut f, cs, kb, "NoSuchFontQ");
+    }
+    if (v == 130 || v == 131) {
+        nw.object(&mut f.w, c_res, 3);                 // #9
+        v_ref(&mut f.w, f.k_name, 10);
+        v_ref(&mut f.w, krname, 11);
+        v_nil(&mut f.w, kdsize);
+        nsstring(&mut f, cs, kb, v == 130 ? "NSImage" : "NSColor");
+        nsstring(&mut f, cs, kb, "NoSuchImageQ");
+    }
+    return finish(&f.w);
+}
+u64 try_appkit(u32 v, u64& r, u64& why) {
+    Vec<u8, Heap> b = appkit(v);
+    *r = decode_bytes(&b, 0, why);
+    if (*r == 0) return 0;
+    u64 objs = nibcoder.data_objects(*r);
+    return objs != 0 && array.count(objs) > 0 ? array.value(objs, 0) : 0;
+}
+void refused_appkit(u32 v, str want, str what) {
+    u64 r = 0;
+    u64 why = 0;
+    u64 o = try_appkit(v, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, want), what);
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+}
+
+void appkit_tests() {
+    define_view_classes();
+    u64 r = 0;
+    u64 why = 0;
+    u64 v = try_appkit(100, &mut r, &mut why);
+    check.that(r != 0 && v != 0 && classes.isa(v) == view.view_class(), "a view decodes");
+    if (v != 0) {
+        check.that(frame_is(v, 5.0, 6.0, 100.0, 50.0), "NSFrame");
+        check.that((m0(v, "isHidden") & 0xff) == 1 && m0(v, "autoresizingMask") == 18 && (m0(v, "autoresizesSubviews") & 0xff) == 1,
+                   "NSvFlags: hidden, the mask, autoresizesSubviews");
+        u64 subs = m0(v, "subviews");
+        check.that(subs != 0 && array.count(subs) == 2, "two subviews");
+        if (subs != 0 && array.count(subs) == 2) {
+            u64 a = array.value(subs, 0);
+            u64 b = array.value(subs, 1);
+            check.that(frame_is(a, 0.0, 0.0, 10.0, 20.0), "NSFrameSize: at the origin");
+            check.that(m0(a, "superview") == v && m0(b, "superview") == v, "the subviews' superview");
+            check.that(m0(a, "focusRingType") == 1 && m0(a, "autoresizingMask") == 12 && (m0(a, "isHidden") & 0xff) == 0,
+                       "NSvFlags: the focus ring type");
+            check.that(classes.isa(b) == custom() && frame_is(b, 1.0, 2.0, 3.0, 4.0), "a custom view of its class and frame");
+            unsafe {
+                check.that(CUSTOM_INITS == 1 && CUSTOM_FRAME[2] == 3.0 && CUSTOM_FRAME[3] == 4.0,
+                           "a custom view is sent -initWithFrame: with its frame");
+            }
+            check.that(m0(v, "nextKeyView") == a, "NSNextKeyView");
+        }
+        check.that((m0(v, "translatesAutoresizingMaskIntoConstraints") & 0xff) == 0, "NSDoNotTranslateAutoresizingMask");
+        check.that(hugging(v, 0) == f32(300.0) && hugging(v, 1) == f32(700.0), "NSHuggingPriority");
+        check.that((m0(v, "wantsLayer") & 0xff) == 1 && (m0(v, "clipsToBounds") & 0xff) == 0, "wantsLayer, clipsToBounds");
+    }
+    if (r != 0) fbase.release(r);
+    refused_appkit(101, "class NSView: NSvFlags has bits Quasar does not read", "NSvFlags with bits Quasar does not read");
+    refused_appkit(102, "class NSView: NSSubviews holds an object that is not a view", "a subview that is not a view");
+    refused_appkit(103, "class QNope (a custom view) is not available", "a custom view's class not there");
+    refused_appkit(104, "class QPlain (a custom view) is not a view", "a custom view's class not a view");
+    refused_appkit(105, "class NSView: key NSWeird is not read", "a view key nothing reads");
+
+    u64 cl = try_appkit(110, &mut r, &mut why);
+    check.that(r != 0 && cl != 0 && array.count(cl) == 5, "colours decode");
+    if (r != 0 && cl != 0) {
+        u64 control = dispatch.send0(nscolor.color_class(), sel("controlColor"));
+        check.that(array.value(cl, 0) == control, "a catalog colour: the system colour of its name");
+        check.that(array.value(cl, 1) == array.value(cl, 3) && rgba_is(array.value(cl, 3), 0.5, 0.25, 1.0, 1.0),
+                   "a catalog colour Quasar does not have: the fallback; RGB without alpha");
+        check.that(rgba_is(array.value(cl, 2), 1.0, 0.0, 0.0, 0.5), "RGB with alpha");
+        u64 w = array.value(cl, 4);
+        check.that(d0(w, "whiteComponent") == 0.25 && d0(w, "alphaComponent") == 1.0, "white");
+    }
+    if (r != 0) fbase.release(r);
+    refused_appkit(111, "class NSColor: a colour in a colour space Quasar does not read (NSColorSpace)", "a colour space not read");
+    refused_appkit(112, "class NSColor: NSRGB is not three or four numbers", "NSRGB that is not numbers");
+    refused_appkit(113, "class NSColor: a catalog colour Quasar does not have, without a fallback colour", "no fallback colour");
+
+    u64 fl = try_appkit(120, &mut r, &mut why);
+    check.that(r != 0 && fl != 0 && array.count(fl) == 2, "fonts decode");
+    if (r != 0 && fl != 0) {
+        check.that(d0(array.value(fl, 0), "pointSize") == 13.0, "a font at its size");
+        check.that(d0(array.value(fl, 1), "pointSize") == 9.0, "a font Quasar cannot find: the system font at that size");
+    }
+    if (r != 0) fbase.release(r);
+
+    u64 th = try_appkit(130, &mut r, &mut why);
+    check.that(r != 0 && th != 0 && classes.rd(th + 8) == 0, "an image the application does not have: nil");
+    if (r != 0) fbase.release(r);
+    refused_appkit(131, "a resource that is not an image (NSCustomResource NSClassName)", "a resource that is not an image");
+}
+
 extern "C" c_int setenv(const i8* n, const i8* v, c_int o);
 
 int main(void) {
@@ -619,5 +944,6 @@ int main(void) {
     define_classes();
     sample_tests();
     refusal_tests();
+    appkit_tests();
     return check.finish("test_nibcoder");
 }

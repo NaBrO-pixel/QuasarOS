@@ -41,7 +41,12 @@ typedef NS_OPTIONS(unsigned long long, NSAlignmentOptions) {
     NSAlignAllEdgesNearest = 0x0f0000
 };
 
+@class NSCoder;
+
 @interface NSView : NSResponder
+/* Decoding from a nib or a keyed archive (APPKIT.md A9c2, NIBS.md §9);
+ * encoding is not implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 - (instancetype)initWithFrame:(NSRect)frameRect;
 @property NSRect frame;
 @property NSRect bounds;
