@@ -375,6 +375,8 @@ Vec<u8, Heap> single(u32 v) {
     u32 c_nope = class(&mut f.w, "QNope");
     u32 c_plain = class(&mut f.w, "QPlain");
     u32 c_mstr = class(&mut f.w, "NSMutableString");
+    u32 c_udc = class(&mut f.w, "NSUserDefaultsController");
+    u32 kshared = key(&mut f.w, "NSSharedInstance");
     TK t = thing_keys(&mut f);
     u32 korig = key(&mut f.w, "NSOriginalClassName");
     u32 kmode = key(&mut f.w, "mode");
@@ -441,6 +443,11 @@ Vec<u8, Heap> single(u32 v) {
     } else if (v == 24 || v == 25) {
         nw.object(&mut f.w, c_thing, 1);
         v_ref(&mut f.w, t.title, 9);
+    } else if (v == 26 || v == 27) {
+        nw.object(&mut f.w, c_udc, 1);
+        v_bool(&mut f.w, kshared, v == 26);
+    } else if (v == 28) {
+        nw.object(&mut f.w, c_udc, 0);
     }
     nsstring(&mut f, cs, kb, "QPlain");            // #8
     if (v == 6) nsstring(&mut f, cs, kb, "QSub");
@@ -512,6 +519,17 @@ void refusal_tests() {
     // (NIBArchive's reader refuses it; the coder's own check is for keyed
     // archives.)
     refused(25, "the nib cannot be read: a string object that is not one NS.bytes (at byte 50)", "a mutable string without its text");
+    refused(27, "class NSUserDefaultsController: a user defaults controller that is not the shared one", "a user defaults controller not shared");
+    refused(28, "class NSUserDefaultsController: a user defaults controller that is not the shared one", "a user defaults controller without NSSharedInstance");
+    {
+        u64 r = 0;
+        u64 why = 0;
+        u64 o = try_single(26, &mut r, &mut why);
+        u64 shared = dispatch.send0(cls_named("NSUserDefaultsController"), sel("sharedUserDefaultsController"));
+        check.that(r != 0 && o != 0 && o == shared, "the shared user defaults controller (NSSharedInstance) is +sharedUserDefaultsController");
+        if (r != 0) fbase.release(r);
+        if (why != 0) object.release(why);
+    }
 
     u64 r = 0;
     u64 why = 0;
@@ -3220,6 +3238,11 @@ void binding_load_tests() {
     u64 first = 0;
     unsafe { first = NGETS > 0 ? GETS[0] : 0; }
     check.that(first == 2, "NSPreviousConnector: the previous binding (enabled2: other) is made first");
+    // Each binding made once: enabled2 reads other; enabled then reads ok
+    // and the ANDed other. A binding made again would read them again.
+    u64 reads = 0;
+    unsafe { reads = u64(NGETS); }
+    check.that(reads == 3, "each binding made once (the owner read 3 times while loading)");
     check.that(btn != 0 && (m0(btn, "isEnabled") & 0xff) != 0, "enabled: NOT ok (NO) AND other (YES)");
     u64 info = btn != 0 ? m1(btn, "infoForBinding:", cfs("enabled")) : 0;
     check.that(info != 0 && m1(info, "objectForKey:", cfs("NSObservedObject")) == owner &&

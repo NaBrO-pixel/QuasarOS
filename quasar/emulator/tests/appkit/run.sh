@@ -20,9 +20,11 @@
 # with HOME set to a fresh directory.
 # dragdrop.m (A8): drag sessions between views and windows, driven by its
 # script: drops accepted, refused, failing, cancelled and outside.
-# bindings.m (A11a): Sparkle's SUStatus.nib loaded for an owner whose
-# properties its bindings show; value transformers, validation and
-# bindings; then controls bound to a model, driven by its script.
+# bindings.m (A11a, A11b): Sparkle's SUStatus.nib and
+# SUAutomaticUpdateAlert.nib loaded for owners whose properties their
+# bindings show; value transformers, validation, bindings, the user
+# defaults controller; then controls bound to a model, driven by its
+# script.
 # nibapp.m (A9d): an application started from its main nib, built into
 # NibApp.app with nibapp.plist and a MainMenu.nib that mainnib (the fifth
 # argument) writes.
@@ -138,7 +140,9 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
             continue
         fi
         if [ "$prog" = bindings ]; then
-            expect "$prog-$v" 0 "$E/$prog.txt" -- env QUASAR_APPKIT_SCRIPT="$P/$prog.script" "$Q" run "./$prog-$v" "$HERE/nibs/sparkle-1.16.0/SUStatus.nib"
+            rm -rf "$W/home-$prog-$v"
+            mkdir -p "$W/home-$prog-$v"
+            expect "$prog-$v" 0 "$E/$prog.txt" -- env HOME="$W/home-$prog-$v" QUASAR_APPKIT_SCRIPT="$P/$prog.script" "$Q" run "./$prog-$v" "$HERE/nibs/sparkle-1.16.0/SUStatus.nib" "$HERE/nibs/sparkle-1.16.0/en.lproj/SUAutomaticUpdateAlert.nib"
             continue
         fi
         if [ "$prog" = panels ]; then

@@ -143,6 +143,7 @@ extern const CFStringRef NSFileTypeUnknown;
 extern const CFStringRef NSGlobalDomain;
 extern const CFStringRef NSArgumentDomain;
 extern const CFStringRef NSRegistrationDomain;
+extern const CFStringRef NSUserDefaultsDidChangeNotification;
 /* NSKeyedArchiver.h declares these for Objective-C. */
 extern const CFStringRef NSInvalidArchiveOperationException;
 extern const CFStringRef NSInvalidUnarchiveOperationException;

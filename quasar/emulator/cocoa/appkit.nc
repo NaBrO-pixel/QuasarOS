@@ -5,6 +5,7 @@
 // with A4 and later (docs/APPKIT.md §4).
 @mode(controlled) module emulator.cocoa.appkit;
 import emulator.cocoa.bezier;
+import emulator.cocoa.bindctl;
 import emulator.cocoa.bindings;
 import emulator.cocoa.nscolor;
 import emulator.cocoa.nsimage;
@@ -55,7 +56,7 @@ extern "C" void quasar_NSBeep() {
 // The C names this module provides (with Mach-O's leading underscore), by
 // index; address(i) is the definition of name(i).
 // The parts of AppKit, each a module with its own exported symbols.
-constexpr u32 PARTS = 27;
+constexpr u32 PARTS = 28;
 u32 part_count(u32 j) {
     switch (j) {
         case 0: return textkit.COUNT;
@@ -85,6 +86,7 @@ u32 part_count(u32 j) {
         case 24: return drag.COUNT;
         case 25: return bindings.COUNT;
         case 26: return nibload.COUNT;
+        case 27: return bindctl.COUNT;
         default: return 0;
     }
 }
@@ -117,6 +119,7 @@ str<'static> part_name(u32 j, u32 k) {
         case 24: return drag.name(k);
         case 25: return bindings.name(k);
         case 26: return nibload.name(k);
+        case 27: return bindctl.name(k);
         default: return "";
     }
 }
@@ -149,11 +152,12 @@ u64 part_address(u32 j, u32 k) {
         case 24: return drag.address(k);
         case 25: return bindings.address(k);
         case 26: return nibload.address(k);
+        case 27: return bindctl.address(k);
         default: return 0;
     }
 }
 
-public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT + control.COUNT + fields.COUNT + menu.COUNT + scroll.COUNT + table.COUNT + layout.COUNT + container.COUNT + controller.COUNT + textstore.COUNT + textview.COUNT + modal.COUNT + alert.COUNT + workspace.COUNT + filepanel.COUNT + document.COUNT + drag.COUNT + bindings.COUNT + nibload.COUNT;
+public constexpr u32 COUNT = 1 + textkit.COUNT + nscolor.COUNT + bezier.COUNT + nsimage.COUNT + view.COUNT + window.COUNT + event.COUNT + application.COUNT + pasteboard.COUNT + control.COUNT + fields.COUNT + menu.COUNT + scroll.COUNT + table.COUNT + layout.COUNT + container.COUNT + controller.COUNT + textstore.COUNT + textview.COUNT + modal.COUNT + alert.COUNT + workspace.COUNT + filepanel.COUNT + document.COUNT + drag.COUNT + bindings.COUNT + nibload.COUNT + bindctl.COUNT;
 
 public str<'static> name(u32 i) {
     if (i == 0) return "_NSBeep";
@@ -204,10 +208,11 @@ public optional<u64> lookup(str n) {
     if (drag.lookup(n) is some(a)) return some(a);
     if (bindings.lookup(n) is some(a)) return some(a);
     if (nibload.lookup(n) is some(a)) return some(a);
+    if (bindctl.lookup(n) is some(a)) return some(a);
     return none;
 }
 
-public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n) || control.is_data(n) || fields.is_data(n) || menu.is_data(n) || scroll.is_data(n) || table.is_data(n) || layout.is_data(n) || container.is_data(n) || controller.is_data(n) || textstore.is_data(n) || textview.is_data(n) || modal.is_data(n) || alert.is_data(n) || workspace.is_data(n) || filepanel.is_data(n) || document.is_data(n) || drag.is_data(n) || bindings.is_data(n) || nibload.is_data(n); }
+public bool is_data(str n) { return textkit.is_data(n) || nscolor.is_data(n) || bezier.is_data(n) || nsimage.is_data(n) || view.is_data(n) || window.is_data(n) || event.is_data(n) || application.is_data(n) || pasteboard.is_data(n) || control.is_data(n) || fields.is_data(n) || menu.is_data(n) || scroll.is_data(n) || table.is_data(n) || layout.is_data(n) || container.is_data(n) || controller.is_data(n) || textstore.is_data(n) || textview.is_data(n) || modal.is_data(n) || alert.is_data(n) || workspace.is_data(n) || filepanel.is_data(n) || document.is_data(n) || drag.is_data(n) || bindings.is_data(n) || nibload.is_data(n) || bindctl.is_data(n); }
 
 public void install() {
     textkit.install();
@@ -243,4 +248,5 @@ public void install() {
     nibtables.install();
     nibstack.install();
     nibload.install();
+    bindctl.install();
 }

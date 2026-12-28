@@ -81,6 +81,8 @@ CF_EXTERN_C_END
 #include <AppKit/NSNib.h>
 #include <AppKit/NSNibLoading.h>
 #include <AppKit/NSKeyValueBinding.h>
+#include <AppKit/NSController.h>
+#include <AppKit/NSUserDefaultsController.h>
 #endif
 
 #endif

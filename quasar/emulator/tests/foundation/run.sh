@@ -309,7 +309,8 @@ fi
 # writes every type and checks the search list; a second process reads
 # what it wrote, including a change written only at exit; two processes
 # writing different keys at once lose none; a file that is not a property
-# list is ignored with a warning and replaced; then the CF functions.
+# list is ignored with a warning and replaced; then the CF functions;
+# then NSUserDefaultsDidChangeNotification (A11b).
 for v in O2 O0; do
     build "defaults-$v" "-$v" $ARC "$P/defaults.m"
     [ -x "defaults-$v" ] || continue
@@ -330,6 +331,7 @@ for v in O2 O0; do
     expect "defaults-$v corrupt" 0 "$E/defaults-corrupt.txt" -- $D corrupt
     if grep -q "defaults-$v.plist: preferences ignored" err.txt; then ok; else bad "defaults-$v corrupt: no warning"; fi
     expect "defaults-$v cf" 0 "$E/defaults-cf.txt" -- $D cf
+    expect "defaults-$v notify" 0 "$E/defaults-notify.txt" -- $D notify
 done
 
 # Damaged archives (F4d): 3000 copies of an archive with a few bytes

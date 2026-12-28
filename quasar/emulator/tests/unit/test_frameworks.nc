@@ -53,10 +53,10 @@ import emulator.cocoa.lsolve;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 442, "CoreFoundation: 442 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 279, "Foundation: 279 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 280, "Foundation: 280 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 274, "AppKit: 274 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 278, "AppKit: 278 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     // A11a: NSValueTransformer and its names; the bindings' names, options,
     // markers and NSIsControllerMarker; NSNib's class (A9d).
@@ -71,6 +71,14 @@ void test_tables() {
                "AppKit: the binding names, options, markers (data) and NSIsControllerMarker (code)");
     check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSNib").is_some() && frameworks.is_data("_OBJC_METACLASS_$_NSNib"),
                "AppKit: NSNib's class");
+    // A11b: NSController, NSUserDefaultsController; the defaults' notification.
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSUserDefaultsController").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSController").is_some() &&
+                   frameworks.is_data("_OBJC_CLASS_$_NSController"),
+               "AppKit: NSController and NSUserDefaultsController");
+    check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSUserDefaultsDidChangeNotification").is_some() &&
+                   frameworks.is_data("_NSUserDefaultsDidChangeNotification"),
+               "Foundation: NSUserDefaultsDidChangeNotification (data)");
     u32 unresolved = 0;
     u32 misnamed = 0;
     u32 duplicates = 0;

@@ -328,6 +328,47 @@ static void cfMode(void) {
            [[NSFileManager defaultManager] fileExistsAtPath:[lib stringByAppendingPathComponent:@"escape.plist"]]);
 }
 
+// NSUserDefaultsDidChangeNotification (A11b): posted, with the defaults
+// as its object, for a value set or removed and for a persistent or
+// volatile domain set or removed; not for registered defaults, and not
+// for another defaults object's changes when observing this one.
+static int NOTES = 0;
+static void notifyMode(void) {
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    NSUserDefaults *other = [[NSUserDefaults alloc] initWithSuiteName:@"quasar.notify.other"];
+    __block id seen = nil;
+    id token = [[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification
+                                                                 object:d
+                                                                  queue:nil
+                                                             usingBlock:^(NSNotification *n) {
+                                                               NOTES++;
+                                                               seen = n.object;
+                                                             }];
+    printf("the name: %s\n", [NSUserDefaultsDidChangeNotification UTF8String]);
+    [d registerDefaults:@{@"n.reg" : @1}];
+    printf("registerDefaults: %d\n", NOTES);
+    [d setObject:@"v" forKey:@"n.key"];
+    printf("setObject:forKey: %d, object is the defaults %d\n", NOTES, seen == d);
+    [d setInteger:3 forKey:@"n.int"];
+    printf("setInteger:forKey: %d\n", NOTES);
+    [d removeObjectForKey:@"n.key"];
+    [d removeObjectForKey:@"n.int"];
+    printf("removeObjectForKey: %d\n", NOTES);
+    [d setVolatileDomain:@{@"x" : @1} forName:@"quasar.notify.volatile"];
+    [d removeVolatileDomainForName:@"quasar.notify.volatile"];
+    printf("volatile domain set and removed: %d\n", NOTES);
+    [d setPersistentDomain:@{@"y" : @2} forName:@"quasar.notify.persistent"];
+    [d removePersistentDomainForName:@"quasar.notify.persistent"];
+    printf("persistent domain set and removed: %d\n", NOTES);
+    [other setObject:@"o" forKey:@"n.other"];
+    printf("another defaults object: %d\n", NOTES);
+    [other removeObjectForKey:@"n.other"];
+    [[NSNotificationCenter defaultCenter] removeObserver:token];
+    [d setObject:@"after" forKey:@"n.after"];
+    [d removeObjectForKey:@"n.after"];
+    printf("after removing the observer: %d\n", NOTES);
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         const char *mode = argc > 1 ? argv[1] : "";
@@ -337,6 +378,7 @@ int main(int argc, char **argv) {
         else if (strcmp(mode, "count") == 0) countMode();
         else if (strcmp(mode, "corrupt") == 0) corruptMode();
         else if (strcmp(mode, "cf") == 0) cfMode();
+        else if (strcmp(mode, "notify") == 0) notifyMode();
         else {
             printf("unknown mode\n");
             return 2;

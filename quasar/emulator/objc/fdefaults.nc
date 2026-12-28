@@ -15,9 +15,12 @@
 // +resetStandardUserDefaults only synchronizes (it has no effect on
 // current macOS); volatile domains belong to each NSUserDefaults object;
 // -initWithSuiteName: with NSGlobalDomain or the main bundle's identifier
-// gives nil. Planned: -setURL:forKey: and -URLForKey: (they store URLs as
-// keyed archives) and NSUserDefaultsDidChangeNotification (with
-// notifications).
+// gives nil. NSUserDefaultsDidChangeNotification (object: the defaults
+// object) is posted after a value is set or removed through it and after
+// its persistent or volatile domains are set or removed (A11b; Quasar's
+// reading of "a change is made to defaults" in this process; registering
+// defaults does not post it). Planned: -setURL:forKey: and -URLForKey:
+// (they store URLs as keyed archives).
 @mode(controlled) module emulator.objc.fdefaults;
 import emulator.libraries.cf.array;
 import emulator.libraries.cf.base;
@@ -31,6 +34,7 @@ import emulator.libraries.cf.string;
 import emulator.runtime.sysinfo;
 import emulator.objc.classes;
 import emulator.objc.fbase;
+import emulator.objc.fnotify;
 import emulator.objc.nsobject;
 
 // isa, +8 the application name given to CFPreferences (+1), +16 the
@@ -49,12 +53,14 @@ void unlock() { unsafe { atomic_store::<u64>(&mut LOCK, 0, seq_cst); } }
 constexpr u32 GLOBAL = 0;
 constexpr u32 ARGUMENT = 1;
 constexpr u32 REGISTRATION = 2;
-static u64[3] CELLS = {};
+constexpr u32 DID_CHANGE = 3;
+static u64[4] CELLS = {};
 str<'static> cell_text(u32 i) {
     switch (i) {
         case 0: return "NSGlobalDomain";
         case 1: return "NSArgumentDomain";
-        default: return "NSRegistrationDomain";
+        case 2: return "NSRegistrationDomain";
+        default: return "NSUserDefaultsDidChangeNotification";
     }
 }
 u64 cell(u32 i) {
@@ -318,7 +324,10 @@ void put(u64 o, u64 key, u64 v) {
     u64 app = app_of(o);
     prefs.quasar_CFPreferencesSetAppValue(key, v, app);
     bool ok = prefs.quasar_CFPreferencesAppSynchronize(app);
+    changed(o);
 }
+// NSUserDefaultsDidChangeNotification for o.
+void changed(u64 o) { fnotify.post_name(name(DID_CHANGE), o, 0); }
 extern "C" void quasar_NSUserDefaults_setObject(u64 o, u64 cmd, u64 v, u64 key) { put(o, key, v); }
 extern "C" void quasar_NSUserDefaults_removeObjectForKey(u64 o, u64 cmd, u64 key) { put(o, key, 0); }
 extern "C" void quasar_NSUserDefaults_setInteger(u64 o, u64 cmd, i64 v, u64 key) {
@@ -415,10 +424,12 @@ extern "C" void quasar_NSUserDefaults_setVolatileDomain(u64 o, u64 cmd, u64 d, u
     dictionary.quasar_CFDictionarySetValue(volatile_of(o), k, c);
     object.release(k);
     object.release(c);
+    changed(o);
 }
 extern "C" void quasar_NSUserDefaults_removeVolatileDomainForName(u64 o, u64 cmd, u64 n) {
     need_name(n, "removeVolatileDomainForName:");
     dictionary.quasar_CFDictionaryRemoveValue(volatile_of(o), n);
+    changed(o);
 }
 u64 current_user() { return prefs.constant(prefs.CURRENT_USER); }
 u64 any_host() { return prefs.constant(prefs.ANY_HOST); }
@@ -440,20 +451,23 @@ extern "C" void quasar_NSUserDefaults_setPersistentDomain(u64 o, u64 cmd, u64 d,
         if (!plist.valid(v, plist.FORMAT_BINARY)) refuse(v, dictionary.key_at(d, i));
     }
     bool ok = prefs.replace_domain(cf_name(n), current_user(), any_host(), d);
+    changed(o);
 }
 extern "C" void quasar_NSUserDefaults_removePersistentDomainForName(u64 o, u64 cmd, u64 n) {
     need_name(n, "removePersistentDomainForName:");
     bool ok = prefs.replace_domain(cf_name(n), current_user(), any_host(), 0);
+    changed(o);
 }
 
 // ---- exports and installation ---------------------------------------------------------------
 
-public constexpr u32 COUNT = 3;
+public constexpr u32 COUNT = 4;
 public str<'static> symbol_name(u32 i) {
     switch (i) {
         case 0: return "_NSGlobalDomain";
         case 1: return "_NSArgumentDomain";
-        default: return "_NSRegistrationDomain";
+        case 2: return "_NSRegistrationDomain";
+        default: return "_NSUserDefaultsDidChangeNotification";
     }
 }
 public u64 address(u32 i) { return cell(i); }

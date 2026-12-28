@@ -620,9 +620,9 @@ classes of A4 (§7b); and A4's application core, offscreen (§7c):
 (§7d): windows on the desktop through GTK 4, input, cursors, full
 screen, `NSPasteboard` over the desktop's clipboard, the appearance from
 the session; and A6's controls and menus (§7e); A7–A9's containers,
-text, panels, documents and nibs (§7f–§7i, NIBS.md); and A11a's Cocoa
-bindings (§7j). The binding controllers and the rest are planned in
-APPKIT.md. Programs that import any other AppKit
+text, panels, documents and nibs (§7f–§7i, NIBS.md); and A11a–A11b's
+Cocoa bindings with `NSUserDefaultsController` (§7j). The object and
+array controllers and the rest are planned in APPKIT.md. Programs that import any other AppKit
 symbol are refused with the list of missing symbols.
 
 ## 7a. AppKit's text
@@ -1636,7 +1636,7 @@ A8d adds drag and drop between the views of an application
   enumerating dragging items, spring-loading, file promises, the
   deprecated `dragImage:...`; drops into text fields and text views.
 
-## 7j. Cocoa bindings (APPKIT.md A11a, AD-14)
+## 7j. Cocoa bindings (APPKIT.md A11a, A11b, AD-14)
 
 `cocoa/bindings.nc` and `objc/ftransform.nc`; headers
 `AppKit/NSKeyValueBinding.h` and `Foundation/NSValueTransformer.h`.
@@ -1678,8 +1678,33 @@ A8d adds drag and drop between the views of an application
 - Key-value validation (Foundation): `validateValue:forKey:error:`
   (`validate<Key>:error:` when the object has it, else YES),
   `validateValue:forKeyPath:error:`.
-- Not done (planned): `NSUserDefaultsController` (A11b),
-  `NSObjectController` and `NSArrayController` with the tables' and cell
+- (A11b, `cocoa/bindctl.nc`) `NSController`: `objectDidBeginEditing:`,
+  `objectDidEndEditing:` (the editors it keeps), `isEditing`,
+  `commitEditing` (YES when every editor that answers `commitEditing`
+  agrees), `discardEditing`.
+- (A11b) `NSUserDefaultsController`: `+sharedUserDefaultsController`
+  (the standard user defaults, no initial values),
+  `initWithDefaults:initialValues:` (nil: the standard user defaults),
+  `init`, `defaults`, `initialValues`, `appliesImmediately` (YES by
+  default), `hasUnappliedChanges` (key-value observable), `values`,
+  `save:`, `revert:`, `revertToInitialValues:`. `values` is a proxy,
+  key-value coding and observing compliant: a key's value is its
+  unapplied change, else the defaults' value, else its initial value
+  (Quasar keeps the initial values in the controller, not in the
+  defaults). A value set through it is written to the defaults at once
+  (nil removes the key), or kept until `save:` when the controller does
+  not apply immediately (`revert:` drops it). Its observers hear of its
+  own changes and of the defaults' (`NSUserDefaultsDidChangeNotification`,
+  each key it has answered whose value is now different).
+  `revertToInitialValues:` drops the changes and removes the initial
+  values' keys from the defaults. In nibs, the controller Interface
+  Builder places (`NSSharedInstance`) is the shared one; another is
+  refused by name.
+- (A11b, Foundation) `NSUserDefaultsDidChangeNotification`, posted
+  (object: the defaults) when a value is set or removed and when a
+  persistent or volatile domain is set or removed; not for
+  `registerDefaults:`.
+- Not done (planned): `NSObjectController` and `NSArrayController` with the tables' and cell
   views' bindings (A11c); the bindings of pop-up buttons, segmented
   controls and search fields; `textColor`, `font`;
   `optionDescriptionsForBinding:`; `NSUnarchiveFromData`,

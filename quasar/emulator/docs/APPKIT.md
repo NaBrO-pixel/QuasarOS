@@ -31,7 +31,8 @@ text views; A9c3 windows and menus; A9c2 views and controls; A9c1 the
 coder); **A9d done** (2026-12-28: nib loading); **A9 done** (2026-12-28,
 A9e the record below). **A1–A10 are done.** A11 (Cocoa bindings,
 AD-14) is in progress: **A11a done** (2026-12-28: the binding core,
-the controls' bindings, value transformers, bindings in nibs).
+the controls' bindings, value transformers, bindings in nibs); **A11b
+done** (2026-12-28: `NSController`, `NSUserDefaultsController`).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -1661,7 +1662,73 @@ record).
   symbols). Suites: unit (`test_nibcoder` 270, `test_frameworks` 593),
   SDK (341), Foundation (447), AppKit (299), nib (44; 92 with the
   material) pass.
+- Mutants (run after the commit, with A11b): 35 over `ftransform`,
+  `fkvc`, `bindings`, `fields`, `textview`, `control` and `nibload`,
+  each checked by `bindings.m`; 30 caught at first (one of them a link
+  failure: without `NSNib`'s symbols no program naming the class links).
+  Survivors, each with its fix: a reverse transformation skipped and a
+  value set back through a transformer that is not reversible (now
+  `bindings.m`'s negated checkbox and `NSIsNil` checkbox); a mutant that
+  did not build (rewritten, caught); binding a name again without
+  unbinding first, which is equivalent (the replaced record's dealloc
+  removes its observation; `bindings.m` now binds a field twice all the
+  same). 9 over the nib connectors, checked by `test_nibcoder`: 7 caught;
+  a binding made twice (now caught: the owner is read 3 times while the
+  nib loads); and NSNull as a connector's end, which is equivalent (a
+  nib loaded for no owner gives nil there; NSNull stands for no owner
+  only in the nib's own records).
 - Not done, planned: the controllers (A11b, A11c), the bindings of
   pop-up buttons, segmented controls, search fields and tables,
   `textColor`, `font`, `optionDescriptionsForBinding:`,
   `NSUnarchiveFromData`, `NSSecureUnarchiveFromData`.
+
+**A11b, `NSUserDefaultsController` (2026-12-28).**
+- `cocoa/bindctl.nc` (new, 4 symbols): `NSController` (the editors
+  registered with `objectDidBeginEditing:`, `isEditing`,
+  `commitEditing`, `discardEditing`) and `NSUserDefaultsController`
+  with its `values` proxy (FRAMEWORKS.md §7j). Quasar's readings of the
+  documentation: the initial values are the controller's fallbacks, not
+  written to the defaults; `revertToInitialValues:` removes their keys
+  from the defaults; the proxy tells its observers of a key only when
+  the key's value changed, and not while the key has an unapplied
+  change.
+- Foundation: `NSUserDefaultsDidChangeNotification` (`objc/fdefaults.nc`;
+  posted for values and domains set or removed, not for
+  `registerDefaults:`), which the proxy observes.
+- Nibs: the controller Interface Builder places is the shared one
+  (`NSSharedInstance`, NIBS.md §16); one that is not is refused by name.
+  Sparkle's `SUAutomaticUpdateAlert`, Cyberduck's `Preferences` and
+  VLC's `MainMenu` now load (22 of the 52 studied nibs).
+- Found on the way, fixed: `NSWindow`'s frame autosave (A8b) released
+  the defaults key it made, which `stringByAppendingString:` had
+  already autoreleased; the pool then released it again. No test
+  drained a pool after giving a window from a nib an autosave name;
+  loading `SUAutomaticUpdateAlert.nib` crashed at the end of the
+  program. Found with gdb on the host, the object's autorelease traced
+  to `setFrameUsingName:force:`.
+- SDK: `AppKit/NSController.h`, `AppKit/NSUserDefaultsController.h`;
+  the notification in `NSUserDefaults.h`.
+- Tests: `bindings.m` (the shared controller; a checkbox bound to
+  `values.<key>` both ways; a text field through a controller that
+  does not apply immediately: initial values, unapplied changes,
+  `revert:`, `save:`, `revertToInitialValues:`, nil through `values`;
+  changes made outside heard, others not; the editors; Sparkle's
+  `SUAutomaticUpdateAlert.nib` loaded and its checkbox kept in step with
+  the user defaults), run with a fresh `HOME`; `defaults.m notify` in the
+  Foundation suite (what posts the notification, and what does not);
+  `test_nibcoder` (the shared controller decoded; one not shared, and
+  one without `NSSharedInstance`, refused); `test_frameworks` (Foundation
+  280, AppKit 278 symbols). Suites: unit (`test_nibcoder` 274,
+  `test_frameworks` 595), SDK (345), Foundation (449), AppKit (299), nib
+  (92 with the material) pass.
+- Mutants: 15 over `bindctl`, `fdefaults` and the window's fix; 13
+  caught at first; a pending change overwritten by a change made
+  outside (now caught: `bindings.m` counts what an observer hears while
+  a change is pending); the notification of a persistent domain (caught
+  by `defaults.m notify`, the other runner). Equivalent and removed
+  instead: `+automaticallyNotifiesObserversForKey:` on the controller
+  for `hasUnappliedChanges` (the key has no setter for key-value
+  observing to replace).
+- Not done, planned: the controls do not register as editors
+  (`NSEditorRegistration`) yet; `NSObjectController` and
+  `NSArrayController` (A11c).

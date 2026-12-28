@@ -17,8 +17,9 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
   tested under a headless compositor), and so do the controls, menus,
   tables, text views, alerts, panels and documents of A6–A8, class by
   class as §2c lists them. Interfaces are built in code or loaded from
-  nibs (A9: the classes NIBS.md lists, without bindings); of the 52
-  studied nibs of open-source applications, 17 load whole, and the
+  nibs (A9: the classes NIBS.md lists; with the controls' bindings and
+  `NSUserDefaultsController`, A11a–A11b); of the 52 studied nibs of
+  open-source applications, 22 load whole, and the
   applications themselves do not run here (their own classes are
   program code Quasar does not have: VLC needs libvlc, Cyberduck Java).
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
@@ -106,7 +107,7 @@ Each row names the tests that show it.
 | CoreGraphics | geometry, affine transforms, colour spaces, colours, gradients, paths, images and data providers; bitmap contexts drawn with cairo (fills, strokes, clipping, gradients, images, blend modes, shadows, transparency layers) | `tests/frameworks` (`graphics`, `drawing`, `images`, `effects`, `no-cairo`), SDK `draw.c`, `shapes.nc` |
 | ImageIO | PNG (cairo) and JPEG (gdk-pixbuf) image sources and destinations, one image each; damaged files refused | `tests/frameworks` (`images`, `images-nopixbuf`), validation `imagecheck` |
 | CoreText | fonts by Apple's names mapped to the host's (AD-6), metrics and glyphs, lines and runs shaped by HarfBuzz (right to left, joining, marks), paragraph styles, framesetters and frames, drawing into bitmap contexts; without Pango, refused with a warning | `tests/frameworks` (`text`, `text-nopango`) |
-| AppKit | `NSBeep`; the text classes and string drawing (A3); `NSColor`, `NSBezierPath`, `NSImage`, `NSGraphicsContext`, `NSAffineTransform`; `NSApplication`, `NSResponder`, `NSView`, `NSWindow`, `NSEvent`, `NSTrackingArea`, `NSScreen`, `NSCursor`, offscreen driven by the AD-10 script (A4) or on the desktop through GTK 4 with input, cursors, full screen and the appearance (A5); `NSPasteboard` (strings, data, URLs; the general one shared with the desktop's clipboard); controls (buttons, text fields with a field editor, sliders, steppers, segmented controls, boxes, image views, progress indicators) and menus (validation, key equivalents, context menus, pop-up buttons, a menu bar drawn in each window: AD-8 (a)) (A6); scroll views, view-based tables and outlines, Auto Layout with Quasar's solver, stack, split and tab views, view and window controllers, TextKit 1 and `NSTextView` with the standard key bindings and undo (A7); `NSPanel`, `NSAlert`, modal sessions and sheets, `NSSavePanel` and `NSOpenPanel` (GTK's file dialog, or the script's answer), `NSWorkspace` over GIO, window frame autosave, `NSDocument` and `NSDocumentController`, drag and drop between the views and windows of an application (A8); nibs (A9: decoded, connected, `NSMainNibFile`; no bindings); no drags between applications | `tests/frameworks`, `tests/appkit` (`text.m`, `drawing.m`, `views.m`, `events.m` with a snapshot, `pasteboard.m`; `controls.m`, `fields.m`, `menus.m`, `scroll.m`, `tables.m`, `layout.m`, `containers.m`, `textview.m`, `modal.m` scripted with snapshots in both appearances; `panels.m`, `dragdrop.m` and the document-based `documents.m` (Notes.app) scripted), `tests/window` (under headless labwc, with a sheet, a modal alert and GTK's file dialogs) |
+| AppKit | `NSBeep`; the text classes and string drawing (A3); `NSColor`, `NSBezierPath`, `NSImage`, `NSGraphicsContext`, `NSAffineTransform`; `NSApplication`, `NSResponder`, `NSView`, `NSWindow`, `NSEvent`, `NSTrackingArea`, `NSScreen`, `NSCursor`, offscreen driven by the AD-10 script (A4) or on the desktop through GTK 4 with input, cursors, full screen and the appearance (A5); `NSPasteboard` (strings, data, URLs; the general one shared with the desktop's clipboard); controls (buttons, text fields with a field editor, sliders, steppers, segmented controls, boxes, image views, progress indicators) and menus (validation, key equivalents, context menus, pop-up buttons, a menu bar drawn in each window: AD-8 (a)) (A6); scroll views, view-based tables and outlines, Auto Layout with Quasar's solver, stack, split and tab views, view and window controllers, TextKit 1 and `NSTextView` with the standard key bindings and undo (A7); `NSPanel`, `NSAlert`, modal sessions and sheets, `NSSavePanel` and `NSOpenPanel` (GTK's file dialog, or the script's answer), `NSWorkspace` over GIO, window frame autosave, `NSDocument` and `NSDocumentController`, drag and drop between the views and windows of an application (A8); nibs (A9: decoded, connected, `NSMainNibFile`); the controls' bindings and `NSUserDefaultsController` (A11a, A11b); no drags between applications | `tests/frameworks`, `tests/appkit` (`text.m`, `drawing.m`, `views.m`, `events.m` with a snapshot, `pasteboard.m`; `controls.m`, `fields.m`, `menus.m`, `scroll.m`, `tables.m`, `layout.m`, `containers.m`, `textview.m`, `modal.m` scripted with snapshots in both appearances; `panels.m`, `dragdrop.m` and the document-based `documents.m` (Notes.app) scripted), `tests/window` (under headless labwc, with a sheet, a modal alert and GTK's file dialogs) |
 
 ### SDK and command
 
@@ -155,7 +156,8 @@ weak-refused).
 | superclass that is not an Objective-C class Quasar knows | 5 | `runtime.sh` (fake-base) |
 | damaged class list | 7 | `runtime.sh` (bad-classlist) |
 
-**Does not run, not tested:** nibs with bindings, help anchors, storyboards or
+**Does not run, not tested:** nibs with object or array controllers and the
+bindings Quasar does not provide (APPKIT.md A11c, NIBS.md §16), help anchors, storyboards or
 classes outside NIBS.md's list (APPKIT.md A9, refused with the reason), and the
 classes §2c lists as missing; AppKit at scale factors above 1 and on more than one screen; AppKit
 on a GPU-rendered or X11 desktop (tested only under labwc with pixman
@@ -217,6 +219,7 @@ choice, FOUNDATION.md records it (OW-1).
 | `NSPredicate`, `NSComparisonPredicate`, `NSCompoundPredicate`, `NSExpression` | partial | `FUNCTION()`, aggregate functions, `SUBQUERY`, indexing, `expressionWithFormat:`, NSCoding | predicate, regex (MATCHES), workshop.m |
 | `NSUndoManager` | partial | `undoNestedGroup`, `runLoopModes`, discardable actions | undo, workshop.m |
 | `NSValueTransformer` | partial | `NSUnarchiveFromData`, `NSSecureUnarchiveFromData` | `tests/appkit` (`bindings.m`) |
+| `NSUserDefaultsDidChangeNotification` | done | — | `tests/foundation` (`defaults.m notify`: set, removed, domains; not for registered defaults or another defaults object) |
 | `NSRegularExpression`, `NSTextCheckingResult` | partial | look-behind; set operations, scripts and binary properties in classes; `\G`, `\X`, `\N{...}` | regex, toolbox.m |
 | `NSNumberFormatter` | partial | locale data beyond en_US_POSIX; NSDecimalNumber results; plural and accounting currency styles; padding | numfmt, toolbox.m |
 | `NSDateFormatter` | partial | locale data beyond en_US_POSIX; `dateFormatFromTemplate:options:locale:`; relative formatting | datefmt, journal.m |
@@ -299,7 +302,8 @@ images, not against a Mac.
 | Drag and drop (`NSDraggingSource`, `NSDraggingDestination`, sessions and items) | partial | drags between applications and between an application's windows on the desktop, the dragging image, file promises | dragdrop.m |
 | `NSSound` | missing | (planned) | — |
 | Interface files (`NSNib`, `loadNibNamed:owner:topLevelObjects:`, `NSMainNibFile`) | partial | help connectors (refused), the bindings Quasar does not provide (refused by name, NIBS.md §16), storyboards, classes outside NIBS.md's list (refused by name) | `test_nibcoder`, `tests/appkit` (`nibapp.m`: NibApp.app started from its main nib; a missing or refused main nib stops with status 5), `tests/appkit/nibs` (the 52 studied nibs decoded, compared with their `.xib`, loaded), VALIDATION.md's robustness runs |
-| Cocoa bindings (`NSKeyValueBindingCreation`: `bind:toObject:withKeyPath:options:`, `unbind:`, `infoForBinding:`, `exposedBindings`, `+exposeBinding:`, `valueClassForBinding:`; the markers, `NSIsControllerMarker`) | partial | the controllers (`NSUserDefaultsController`, `NSObjectController`, `NSArrayController`: APPKIT.md A11b, A11c), the bindings of pop-up buttons, segmented controls, tables, search fields, `textColor`, `font`; `optionDescriptionsForBinding:` | `tests/appkit` (`bindings.m`: transformers, validation, model to view and back through its script, Sparkle's `SUStatus.nib` with an owner), `test_nibcoder` (nibs with bindings and their refusals) |
+| Cocoa bindings (`NSKeyValueBindingCreation`: `bind:toObject:withKeyPath:options:`, `unbind:`, `infoForBinding:`, `exposedBindings`, `+exposeBinding:`, `valueClassForBinding:`; the markers, `NSIsControllerMarker`) | partial | `NSObjectController`, `NSArrayController` (APPKIT.md A11c), the bindings of pop-up buttons, segmented controls, tables, search fields, `textColor`, `font`; `optionDescriptionsForBinding:` | `tests/appkit` (`bindings.m`: transformers, validation, model to view and back through its script, Sparkle's `SUStatus.nib` and `SUAutomaticUpdateAlert.nib` with an owner), `test_nibcoder` (nibs with bindings and their refusals) |
+| `NSController`, `NSUserDefaultsController` (`values`, initial values, applying immediately or on `save:`, `revert:`, `revertToInitialValues:`, `hasUnappliedChanges`; the shared one in nibs) | partial | `NSController`'s `NSEditorRegistration` from the controls (the controls do not register as editors yet) | `tests/appkit` (`bindings.m`: a checkbox and a text field bound to `values.<key>`, changes made outside, Sparkle's `SUAutomaticUpdateAlert.nib`), `test_nibcoder` (the shared controller in a nib; one that is not shared refused) |
 
 ## 3. What does not work
 
@@ -315,7 +319,7 @@ images, not against a Mac.
   Foundation class or function Quasar does not have (§2b's missing row
   and FOUNDATION.md §6: networking, `NSXMLDocument` and the rest) are
   refused at load (status 5, naming the missing symbols).
-- AppKit beyond FRAMEWORKS.md §7–§7i (§2c: nib bindings, the font and colour
+- AppKit beyond FRAMEWORKS.md §7–§7j (§2c: the object and array controllers, the font and colour
   panels, `NSSound`, drags between applications and the rest it lists);
   Metal, OpenGL, Core Animation, audio and video frameworks.
   CoreText beyond FRAMEWORKS.md §6b's subset.
@@ -463,8 +467,9 @@ finding; no fix is made without a reproduction.
   1. the planned parts of Foundation (§2b; FOUNDATION.md F1–F8 are
      done, OBJC_RUNTIME.md O5 and O6 before them), and locale data
      beyond en_US_POSIX;
-  2. AppKit's bindings (the nibs that bind are refused, APPKIT.md A9)
-     and the parts §2c lists as partial or missing;
+  2. AppKit's object and array controllers and the bindings of tables,
+     pop-up buttons and search fields (APPKIT.md A11c; the nibs that
+     use them are refused) and the parts §2c lists as partial or missing;
   3. thread-local variables;
   4. libc++;
   5. arm64 code, which needs binary translation on x86_64 hosts or an

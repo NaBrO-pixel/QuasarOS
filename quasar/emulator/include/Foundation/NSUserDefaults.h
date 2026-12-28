@@ -1,7 +1,6 @@
 /* Quasar SDK: NSUserDefaults (docs/FOUNDATION.md F4c). Written for Quasar
  * from Apple's public documentation of Foundation; not an Apple header.
- * Declares only what Quasar implements: the URL methods and
- * NSUserDefaultsDidChangeNotification are planned. */
+ * Declares only what Quasar implements: the URL methods are planned. */
 #ifndef QUASAR_NSUSERDEFAULTS_H
 #define QUASAR_NSUSERDEFAULTS_H
 
@@ -12,6 +11,9 @@
 extern NSString *const NSGlobalDomain;
 extern NSString *const NSArgumentDomain;
 extern NSString *const NSRegistrationDomain;
+/* Posted (object: the defaults object) after a value or a persistent or
+ * volatile domain is set or removed through it. */
+extern NSString *const NSUserDefaultsDidChangeNotification;
 
 @interface NSUserDefaults : NSObject
 + (NSUserDefaults *)standardUserDefaults;

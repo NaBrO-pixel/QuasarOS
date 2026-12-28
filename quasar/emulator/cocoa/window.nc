@@ -406,9 +406,10 @@ public void set_frame(u64 w, geometry.Rect r, bool display) {
 
 static u64[256] AUTOSAVED = {};   // the windows that have a name
 u64 defaults() { return msg.send0(fbase.cls(fbase.NSUSERDEFAULTS), fbase.sel("standardUserDefaults")); }
+// The defaults key (+1) of a frame autosave name.
 u64 frame_key(u64 name) {
     u64 p = string.from_str("NSWindow Frame ");
-    u64 k = msg.send1(p, fbase.sel("stringByAppendingString:"), name);
+    u64 k = fbase.retain(msg.send1(p, fbase.sel("stringByAppendingString:"), name));
     fbase.release(p);
     return k;
 }

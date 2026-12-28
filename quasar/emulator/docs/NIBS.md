@@ -876,8 +876,8 @@ each once.
 
 Before anything is connected, a nib is refused, the binding named, for:
 a binding Quasar does not provide for the bound object's class (the
-material's: the `predicate` binding of `NSSearchField`, and the
-controllers' bindings until A11b and A11c); an option key Quasar does
+material's: the `predicate` binding of `NSSearchField`, and the object
+and array controllers' bindings until A11c); an option key Quasar does
 not know; an `NSValueTransformerName` with no transformer; a binding
 with no source or destination (a binding to File's Owner in a nib
 loaded for no owner). What each binding sets, and the options, are in
@@ -891,7 +891,7 @@ committed nibs:
 | VLC `TimeSelectionPanel`, `VideoEffects`, `ConvertAndSave`, `Open` | `value` of `NSStepper` and `NSTextField` pairs to File's Owner (`self.jumpTimeValue` ...); the text fields of `ConvertAndSave` and `Open` with `NSContinuouslyUpdatesValue` |
 | VLC `LogMessageWindow` | `value` of text fields to an `NSArrayController`'s `selection.<key>` (`NSNoSelectionPlaceholder`, `NSAllowsEditingMultipleValuesSelection`) and to table cell views' `objectValue.<key>`; `NSTextView` `value`; `NSSearchField` `predicate`; `NSTableView` `content` and `selectionIndexes`; the controller's `contentArray` (A11c) |
 | Sparkle 1.16.0 `SUStatus` | `value` of an image view, two text fields and a progress bar; `maxValue`; `title` of a button and the window; `hidden` with `NSIsNil` |
-| Sparkle `SUAutomaticUpdateAlert` | `value` to `NSUserDefaultsController` `values.SUAutomaticallyUpdate` (A11b) |
+| Sparkle `SUAutomaticUpdateAlert` | `value` of a checkbox to `NSUserDefaultsController` `values.SUAutomaticallyUpdate`; `value` of an image view and two text fields to File's Owner |
 | Sparkle `SUUpdatePermissionPrompt` (1.16.0, 2.9.4) | `NSArrayController` `arrangedObjects.displayKey`; `hidden` with `NSNegateBoolean`; `NSNullPlaceholder`, `NSValidatesImmediately` (A11c) |
 
 Results (A11a): `SUStatus` and `TimeSelectionPanel` load (the others
@@ -901,4 +901,18 @@ that bind still stop at a class: `NSUserDefaultsController`,
 bindings name and checks the bound window title, button title, progress
 bar, image, text fields and the status field's `hidden` (through
 `NSIsNil`) as the owner changes.
+
+`NSUserDefaultsController` (A11b) is in 8 nibs of the material
+(Cyberduck's `Preferences`, VLC's `MainMenu` and others) and 6 of the
+committed nibs (Sparkle's and Breakpad's); in each that Quasar decodes
+it is Interface Builder's shared controller, an entry with only
+`NSSharedInstance` (YES). Quasar decodes it as
+`+sharedUserDefaultsController`, so every nib's bindings to `values.<key>`
+reach the application's standard user defaults; an entry that is not the
+shared one is refused by name (none in the material). Results (A11b):
+Sparkle's `SUAutomaticUpdateAlert`, Cyberduck's `Preferences` (15
+top-level objects) and VLC's `MainMenu` (6) now load: 22 of the 52
+studied nibs. `bindings.m` loads `SUAutomaticUpdateAlert.nib` for an
+owner and checks the checkbox bound to the shared controller against the
+user defaults, both ways.
 

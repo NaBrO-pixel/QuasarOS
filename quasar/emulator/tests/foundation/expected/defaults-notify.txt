@@ -1,0 +1,9 @@
+the name: NSUserDefaultsDidChangeNotification
+registerDefaults: 0
+setObject:forKey: 1, object is the defaults 1
+setInteger:forKey: 2
+removeObjectForKey: 4
+volatile domain set and removed: 6
+persistent domain set and removed: 8
+another defaults object: 8
+after removing the observer: 8
