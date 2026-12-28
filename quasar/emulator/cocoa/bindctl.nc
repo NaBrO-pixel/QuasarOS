@@ -28,8 +28,9 @@
 //
 // In nibs, the controller Interface Builder places is the shared one
 // (NSSharedInstance, all 8 in the material): -initWithCoder: answers
-// +sharedUserDefaultsController; a controller that is not the shared one
-// is refused (the material has none).
+// +sharedUserDefaultsController. Another (Sparkle's permission prompts
+// have one, which nothing binds to) is a new controller for the standard
+// user defaults (see initWithCoder:).
 @mode(controlled) module emulator.cocoa.bindctl;
 import emulator.cocoa.msg;
 import emulator.cocoa.nibviews as nv;
@@ -82,6 +83,9 @@ u64 editors(u64 c, bool make) {
     return rd(c, 8);
 }
 u64 count(u64 a) { return a == 0 ? 0 : msg.send0(a, sel("count")); }
+// For subclasses (arrayctl.nc): the class, and its dealloc.
+public u64 controller_class() { return cls(0); }
+public void controller_dealloc(u64 c) { quasar_NSController_dealloc(c, 0); }
 extern "C" void quasar_NSController_dealloc(u64 c, u64 cmd) {
     if (rd(c, 8) != 0) fbase.release(rd(c, 8));
     nsobject.dispose(c);
@@ -251,14 +255,30 @@ extern "C" void quasar_NSUserDefaultsController_revertToInitialValues(u64 u, u64
     }
 }
 
-// -initWithCoder: the shared controller.
+// -initWithCoder: the shared controller (NSSharedInstance), else a new
+// one for the standard user defaults that applies immediately when
+// NSAppliesImmediately says so (Interface Builder writes it only when
+// YES). NSDeclaredKeys, Interface Builder's list of keys, is read and not
+// applied.
 public extern "C" u64 quasar_NSUserDefaultsController_initWithCoder(u64 u, u64 cmd, u64 c) {
-    if (!nv.boolean(c, "NSSharedInstance")) {
-        nv.fail_entry(c, "a user defaults controller that is not the shared one");
-        return u;
+    u64 keys = nv.obj(c, "NSDeclaredKeys");
+    if (keys != 0) {
+        bool ok = msg.responds(keys, sel("objectAtIndex:"));
+        for (u64 i = 0; ok && i < count(keys); i++) ok = nv.is_string(msg.send1(keys, sel("objectAtIndex:"), i));
+        if (!ok) {
+            nv.fail_entry(c, "NSDeclaredKeys is not an array of strings");
+            return u;
+        }
     }
-    nsobject.dispose(u);
-    return fbase.retain(quasar_NSUserDefaultsController_shared(cls(1), 0));
+    if (nv.boolean(c, "NSSharedInstance")) {
+        nv.skip(c, "NSAppliesImmediately");
+        nsobject.dispose(u);
+        return fbase.retain(quasar_NSUserDefaultsController_shared(cls(1), 0));
+    }
+    bool applies = nv.boolean(c, "NSAppliesImmediately");
+    u64 r = quasar_NSUserDefaultsController_initWithDefaults(u, 0, 0, 0);
+    wr(r, 32, applies ? 1 : 0);
+    return r;
 }
 
 // ---- the values proxy ----------------------------------------------------------------------------

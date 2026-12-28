@@ -377,6 +377,18 @@ Vec<u8, Heap> single(u32 v) {
     u32 c_mstr = class(&mut f.w, "NSMutableString");
     u32 c_udc = class(&mut f.w, "NSUserDefaultsController");
     u32 kshared = key(&mut f.w, "NSSharedInstance");
+    u32 kapplies = key(&mut f.w, "NSAppliesImmediately");
+    u32 kdeclared = key(&mut f.w, "NSDeclaredKeys");
+    u32 c_ac = class(&mut f.w, "NSArrayController");
+    u32 c_oc = class(&mut f.w, "NSObjectController");
+    u32 c_mp = class(&mut f.w, "_NSManagedProxy");
+    u32 keditable = key(&mut f.w, "NSEditable");
+    u32 kavoids = key(&mut f.w, "NSAvoidsEmptySelection");
+    u32 kclears = key(&mut f.w, "NSClearsFilterPredicateOnInsertion");
+    u32 kocn = key(&mut f.w, "NSObjectClassName");
+    u32 kproxy = key(&mut f.w, "_NSManagedProxy");
+    u32 kbogus = key(&mut f.w, "NSBogus");
+    u32 kprepares = key(&mut f.w, "NSAutomaticallyPreparesContent");
     TK t = thing_keys(&mut f);
     u32 korig = key(&mut f.w, "NSOriginalClassName");
     u32 kmode = key(&mut f.w, "mode");
@@ -447,7 +459,40 @@ Vec<u8, Heap> single(u32 v) {
         nw.object(&mut f.w, c_udc, 1);
         v_bool(&mut f.w, kshared, v == 26);
     } else if (v == 28) {
-        nw.object(&mut f.w, c_udc, 0);
+        nw.object(&mut f.w, c_udc, 1);
+        v_bool(&mut f.w, kapplies, true);
+    } else if (v == 29) {
+        nw.object(&mut f.w, c_udc, 1);
+        v_int(&mut f.w, kdeclared, 3);
+    } else if (v == 30) {
+        // An array controller as Interface Builder writes one (Sparkle's
+        // and VLC's keys): flags only when YES, the class name, an empty
+        // managed proxy.
+        nw.object(&mut f.w, c_ac, 4);
+        v_bool(&mut f.w, kavoids, true);
+        v_bool(&mut f.w, kclears, true);
+        v_ref(&mut f.w, kocn, 8);
+        v_ref(&mut f.w, kproxy, 9);
+    } else if (v == 31) {
+        nw.object(&mut f.w, c_ac, 2);
+        v_bool(&mut f.w, keditable, true);
+        v_bool(&mut f.w, kbogus, true);
+    } else if (v == 32) {
+        nw.object(&mut f.w, c_oc, 1);
+        v_bool(&mut f.w, kavoids, true);
+    } else if (v == 33) {
+        nw.object(&mut f.w, c_ac, 1);
+        v_int(&mut f.w, kdeclared, 3);
+    } else if (v == 34) {
+        nw.object(&mut f.w, c_ac, 1);
+        v_ref(&mut f.w, kproxy, 9);
+    } else if (v == 35) {
+        nw.object(&mut f.w, c_oc, 1);
+        v_int(&mut f.w, kocn, 3);
+    } else if (v == 36) {
+        nw.object(&mut f.w, c_oc, 2);
+        v_bool(&mut f.w, kprepares, true);
+        v_ref(&mut f.w, kocn, 8);
     }
     nsstring(&mut f, cs, kb, "QPlain");            // #8
     if (v == 6) nsstring(&mut f, cs, kb, "QSub");
@@ -475,6 +520,11 @@ Vec<u8, Heap> single(u32 v) {
     }
     if (v == 25) {
         nw.object(&mut f.w, c_mstr, 1);                // #9 without NS.string
+        v_int(&mut f.w, kv, 1);
+    }
+    if (v == 30) nw.object(&mut f.w, c_mp, 0);         // #9 an empty managed proxy
+    if (v == 34) {
+        nw.object(&mut f.w, c_mp, 1);                  // #9 a managed proxy with a key
         v_int(&mut f.w, kv, 1);
     }
     return finish(&f.w);
@@ -519,14 +569,53 @@ void refusal_tests() {
     // (NIBArchive's reader refuses it; the coder's own check is for keyed
     // archives.)
     refused(25, "the nib cannot be read: a string object that is not one NS.bytes (at byte 50)", "a mutable string without its text");
-    refused(27, "class NSUserDefaultsController: a user defaults controller that is not the shared one", "a user defaults controller not shared");
-    refused(28, "class NSUserDefaultsController: a user defaults controller that is not the shared one", "a user defaults controller without NSSharedInstance");
+    refused(29, "class NSUserDefaultsController: NSDeclaredKeys is not an array of strings", "a user defaults controller's declared keys not an array");
+    refused(31, "class NSArrayController: key NSBogus is not read", "an array controller's key nothing reads");
+    refused(32, "class NSObjectController: key NSAvoidsEmptySelection is not read", "an array controller's key on an object controller");
+    refused(33, "class NSArrayController: NSDeclaredKeys is not an array of strings", "an array controller's declared keys not an array");
+    refused(34, "class _NSManagedProxy: key v is not read", "a managed proxy with a key");
+    refused(35, "class NSObjectController: NSObjectClassName is not a string", "an object class name that is not a string");
     {
         u64 r = 0;
         u64 why = 0;
         u64 o = try_single(26, &mut r, &mut why);
         u64 shared = dispatch.send0(cls_named("NSUserDefaultsController"), sel("sharedUserDefaultsController"));
         check.that(r != 0 && o != 0 && o == shared, "the shared user defaults controller (NSSharedInstance) is +sharedUserDefaultsController");
+        if (r != 0) fbase.release(r);
+        if (why != 0) object.release(why);
+    }
+    for (u32 v = 27; v <= 28; v++) {
+        u64 r = 0;
+        u64 why = 0;
+        u64 o = try_single(v, &mut r, &mut why);
+        u64 shared = dispatch.send0(cls_named("NSUserDefaultsController"), sel("sharedUserDefaultsController"));
+        bool applies = o != 0 && (dispatch.send0(o, sel("appliesImmediately")) & 0xff) != 0;
+        check.that(r != 0 && o != 0 && o != shared && isk(o, "NSUserDefaultsController") && applies == (v == 28),
+                   "a user defaults controller that is not shared: a new one (NSAppliesImmediately read, absent NO)");
+        if (r != 0) fbase.release(r);
+        if (why != 0) object.release(why);
+    }
+    {
+        u64 r = 0;
+        u64 why = 0;
+        u64 o = try_single(30, &mut r, &mut why);
+        bool flags = o != 0 && (m0(o, "avoidsEmptySelection") & 0xff) != 0 && (m0(o, "clearsFilterPredicateOnInsertion") & 0xff) != 0 &&
+                     (m0(o, "isEditable") & 0xff) == 0 && (m0(o, "preservesSelection") & 0xff) == 0 &&
+                     (m0(o, "selectsInsertedObjects") & 0xff) == 0;
+        check.that(r != 0 && isk(o, "NSArrayController") && flags, "an array controller from a nib: its flags, absent ones NO");
+        check.that(o != 0 && m0(o, "objectClass") == cls_named("QPlain"), "an array controller's NSObjectClassName: its objectClass");
+        if (r != 0) fbase.release(r);
+        if (why != 0) object.release(why);
+    }
+    {
+        // NSAutomaticallyPreparesContent: awakeFromNib makes the content,
+        // an instance of NSObjectClassName's class.
+        u64 r = 0;
+        u64 why = 0;
+        u64 o = try_single(36, &mut r, &mut why);
+        bool before = o != 0 && m0(o, "content") == 0 && (m0(o, "automaticallyPreparesContent") & 0xff) != 0;
+        u64 x = o != 0 ? m0(o, "awakeFromNib") : 0;
+        check.that(r != 0 && before && isk(m0(o, "content"), "QPlain"), "an object controller that prepares its content: made when it wakes");
         if (r != 0) fbase.release(r);
         if (why != 0) object.release(why);
     }
@@ -3281,6 +3370,18 @@ void load_tests() {
     u64 cv = win != 0 ? m0(win, "contentView") : 0;
     u64 btn = cv != 0 && m0(m0(cv, "subviews"), "count") == 1 ? m1(m0(cv, "subviews"), "objectAtIndex:", 0) : 0;
     check.that(btn != 0 && ivar_value(owner, "_label") == btn, "an outlet through the owner's instance variable (_label)");
+    // Set as setValue:forKey: sets it: retained (the button's superview
+    // holds it too), the old object released.
+    u64 rc_before = btn != 0 ? m0(btn, "retainCount") : 0;
+    u64 rc_super = 0;
+    if (btn != 0 && cv != 0) {
+        u64 keep = fbase.retain(btn);
+        u64 x = m0(btn, "removeFromSuperview");
+        rc_super = m0(btn, "retainCount");
+        u64 y = m1(cv, "addSubview:", btn);
+        fbase.release(keep);
+    }
+    check.that(btn != 0 && rc_before >= 2 && rc_super == rc_before, "the instance variable outlet holds a retain of its own (A11c)");
     check.that(btn != 0 && m0(btn, "target") == owner && same_sel(m0(btn, "action"), "doIt:"), "an action: the button's target and action");
     check.that(win != 0 && m0(win, "delegate") == owner, "an outlet of another object (the window's delegate)");
     u64 mnu = 0;

@@ -620,9 +620,10 @@ classes of A4 (§7b); and A4's application core, offscreen (§7c):
 (§7d): windows on the desktop through GTK 4, input, cursors, full
 screen, `NSPasteboard` over the desktop's clipboard, the appearance from
 the session; and A6's controls and menus (§7e); A7–A9's containers,
-text, panels, documents and nibs (§7f–§7i, NIBS.md); and A11a–A11b's
-Cocoa bindings with `NSUserDefaultsController` (§7j). The object and
-array controllers and the rest are planned in APPKIT.md. Programs that import any other AppKit
+text, panels, documents and nibs (§7f–§7i, NIBS.md); and A11a–A11c's
+Cocoa bindings with `NSUserDefaultsController`, `NSObjectController`,
+`NSArrayController` and the tables' bindings (§7j). The rest is planned
+in APPKIT.md. Programs that import any other AppKit
 symbol are refused with the list of missing symbols.
 
 ## 7a. AppKit's text
@@ -1636,7 +1637,7 @@ A8d adds drag and drop between the views of an application
   enumerating dragging items, spring-loading, file promises, the
   deprecated `dragImage:...`; drops into text fields and text views.
 
-## 7j. Cocoa bindings (APPKIT.md A11a, A11b, AD-14)
+## 7j. Cocoa bindings (APPKIT.md A11a, A11b, A11c, AD-14)
 
 `cocoa/bindings.nc` and `objc/ftransform.nc`; headers
 `AppKit/NSKeyValueBinding.h` and `Foundation/NSValueTransformer.h`.
@@ -1698,14 +1699,54 @@ A8d adds drag and drop between the views of an application
   each key it has answered whose value is now different).
   `revertToInitialValues:` drops the changes and removes the initial
   values' keys from the defaults. In nibs, the controller Interface
-  Builder places (`NSSharedInstance`) is the shared one; another is
-  refused by name.
+  Builder places (`NSSharedInstance`) is the shared one; another (A11c:
+  Sparkle's permission prompts have one, bound to nothing) is a new
+  controller for the standard user defaults, `NSAppliesImmediately` read.
 - (A11b, Foundation) `NSUserDefaultsDidChangeNotification`, posted
   (object: the defaults) when a value is set or removed and when a
   persistent or volatile domain is set or removed; not for
   `registerDefaults:`.
-- Not done (planned): `NSObjectController` and `NSArrayController` with the tables' and cell
-  views' bindings (A11c); the bindings of pop-up buttons, segmented
+- (A11c, `cocoa/arrayctl.nc`) `NSObjectController`: `initWithContent:`,
+  `content`, `selection`, `selectedObjects`, `objectClass` (an
+  `NSMutableDictionary` when none is set), `newObject`, `isEditable`
+  (YES by default), `automaticallyPreparesContent` with
+  `prepareContent`, `canAdd`, `canRemove`, `add:`, `addObject:`,
+  `remove:`, `removeObject:`. `selection` is a proxy, key-value coding
+  and observing compliant, for the selected objects:
+  `NSNoSelectionMarker` with none, the value with one, the common value
+  or `NSMultipleValuesMarker` with several; a value set through it is
+  set on every selected object; its observers hear when the selection
+  changes and when a selected object's value changes.
+- (A11c) `NSArrayController`: `arrangedObjects` (the content filtered by
+  `filterPredicate` and sorted by `sortDescriptors`), `arrangeObjects:`,
+  `rearrangeObjects`, `selectionIndexes`, `setSelectionIndexes:`,
+  `selectionIndex`, `setSelectionIndex:`, `setSelectedObjects:`,
+  `addObjects:`, `removeObjects:`, `insertObject:atArrangedObjectIndex:`,
+  `removeObjectAtArrangedObjectIndex:`,
+  `removeObjectsAtArrangedObjectIndexes:`, `insert:`, `canInsert`,
+  `selectNext:`, `selectPrevious:`, `canSelectNext`, `canSelectPrevious`;
+  the flags `avoidsEmptySelection`, `preservesSelection`,
+  `selectsInsertedObjects`, `clearsFilterPredicateOnInsertion` (YES by
+  default), `alwaysUsesMultipleValuesMarker`,
+  `automaticallyRearrangesObjects` (NO). Quasar's readings: objects are
+  added at once (Apple defers `add:` to the run loop); the objects are
+  arranged again after changes made through the controller, not after
+  changes to their values; objects are compared by identity.
+- (A11c) The controllers' bindings `contentObject` (an object
+  controller), `contentArray` (an array controller) and `content`: the
+  controller's content follows the model, and objects added or removed
+  through the controller are set back on the model. The tables'
+  bindings: `content` (a row per object of the bound array, usually
+  `arrangedObjects`), `selectionIndexes` (both ways), and a column's
+  `value` (`arrangedObjects.<key>`): the cell view's `objectValue`, and
+  its text field's value (view-based tables; Quasar has no cell-based
+  tables, and a nib's data cells are read, not used). `NSContentBinding`,
+  `NSContentArrayBinding`, `NSContentObjectBinding`,
+  `NSSelectionIndexesBinding`.
+- Not done (planned): the controls as editors (`NSEditorRegistration`);
+  `NSTreeController` and `NSDictionaryController`; the
+  `contentArrayForMultipleSelection`, `contentValues`, `selectedObject`,
+  `sortDescriptors` and `doubleClickTarget` bindings; the bindings of pop-up buttons, segmented
   controls and search fields; `textColor`, `font`;
   `optionDescriptionsForBinding:`; `NSUnarchiveFromData`,
   `NSSecureUnarchiveFromData`.

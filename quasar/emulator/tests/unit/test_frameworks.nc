@@ -56,7 +56,7 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 280, "Foundation: 280 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 278, "AppKit: 278 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 286, "AppKit: 286 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     // A11a: NSValueTransformer and its names; the bindings' names, options,
     // markers and NSIsControllerMarker; NSNib's class (A9d).
@@ -76,6 +76,15 @@ void test_tables() {
                    frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSController").is_some() &&
                    frameworks.is_data("_OBJC_CLASS_$_NSController"),
                "AppKit: NSController and NSUserDefaultsController");
+    // A11c: NSObjectController, NSArrayController; the content and
+    // selection binding names.
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSArrayController").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSObjectController").is_some() &&
+                   frameworks.is_data("_OBJC_CLASS_$_NSObjectController") &&
+                   frameworks.resolve(frameworks.APPKIT, "_NSContentArrayBinding").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_NSSelectionIndexesBinding").is_some() &&
+                   frameworks.is_data("_NSContentBinding") && frameworks.is_data("_NSContentObjectBinding"),
+               "AppKit: NSObjectController, NSArrayController and the content bindings' names");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSUserDefaultsDidChangeNotification").is_some() &&
                    frameworks.is_data("_NSUserDefaultsDidChangeNotification"),
                "Foundation: NSUserDefaultsDidChangeNotification (data)");

@@ -876,8 +876,7 @@ each once.
 
 Before anything is connected, a nib is refused, the binding named, for:
 a binding Quasar does not provide for the bound object's class (the
-material's: the `predicate` binding of `NSSearchField`, and the object
-and array controllers' bindings until A11c); an option key Quasar does
+material's: the `predicate` binding of `NSSearchField`); an option key Quasar does
 not know; an `NSValueTransformerName` with no transformer; a binding
 with no source or destination (a binding to File's Owner in a nib
 loaded for no owner). What each binding sets, and the options, are in
@@ -908,11 +907,33 @@ committed nibs (Sparkle's and Breakpad's); in each that Quasar decodes
 it is Interface Builder's shared controller, an entry with only
 `NSSharedInstance` (YES). Quasar decodes it as
 `+sharedUserDefaultsController`, so every nib's bindings to `values.<key>`
-reach the application's standard user defaults; an entry that is not the
-shared one is refused by name (none in the material). Results (A11b):
+reach the application's standard user defaults. An entry that is not the
+shared one was refused by name in A11b; since A11c (Sparkle's
+`SUUpdatePermissionPrompt` nibs have one, with `NSAppliesImmediately`
+and `NSDeclaredKeys`, which nothing binds to) it is a new controller for
+the standard user defaults; `NSDeclaredKeys` is read (an array of
+strings, else refused) and not applied. Results (A11b):
 Sparkle's `SUAutomaticUpdateAlert`, Cyberduck's `Preferences` (15
 top-level objects) and VLC's `MainMenu` (6) now load: 22 of the 52
 studied nibs. `bindings.m` loads `SUAutomaticUpdateAlert.nib` for an
 owner and checks the checkbox bound to the shared controller against the
 user defaults, both ways.
 
+`NSArrayController` (A11c) is in the 3 committed
+`SUUpdatePermissionPrompt` nibs (Sparkle 1.16.0, and 2.9.4's two
+variants) and VLC's `LogMessageWindow`; no nib of the material has an
+`NSObjectController` of its own. The keys: `NSEditable`,
+`NSAutomaticallyPreparesContent`, `NSAvoidsEmptySelection`,
+`NSPreservesSelection`, `NSSelectsInsertedObjects`,
+`NSClearsFilterPredicateOnInsertion`, `NSFilterRestrictsInsertion`,
+`NSAlwaysUsesMultipleValuesMarker`, `NSAutomaticallyRearrangesObjects`
+(all written only when YES), `NSObjectClassName` (resolved when
+`newObject` makes an object), `NSDeclaredKeys` (read, not applied) and
+`_NSManagedProxy` (Core Data's placeholder, an entry with no keys; read,
+not applied). Sparkle's controller binds `contentArray` to File's
+Owner's `systemProfileInformationArray`; its table's two columns bind
+`value` to `arrangedObjects.displayKey` and `arrangedObjects.displayValue`.
+Quasar's tables are view-based: a column's `value` binding gives the
+cell view's `objectValue` and its text field's value; the cell-based
+nib's data cells are read and not drawn (A9c4). The tables' `content` and
+`selectionIndexes` bindings (VLC's) are made too.

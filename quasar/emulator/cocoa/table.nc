@@ -69,6 +69,7 @@
 // (registerNib:forIdentifier:): A9d.
 @mode(controlled) module emulator.cocoa.table;
 import emulator.cocoa.application;
+import emulator.cocoa.bindings;
 import emulator.cocoa.control;
 import emulator.cocoa.event;
 import emulator.cocoa.fields;
@@ -713,6 +714,11 @@ u64 make_cell(u64 t, u64 c, u64 r) {
     if (d != 0 && msg.responds(d, sel("tableView:viewForTableColumn:row:"))) v = msg.send3(d, sel("tableView:viewForTableColumn:row:"), t, col, r);
     bool has = s != 0 && msg.responds(s, sel("tableView:objectValueForTableColumn:row:"));
     u64 val = has ? msg.send3(s, sel("tableView:objectValueForTableColumn:row:"), t, col, r) : 0;
+    if (bindings.bound_rows(t) >= 0) {
+        // Bindings (A11c) give the values.
+        has = true;
+        val = bindings.bound_value(t, col, r);
+    }
     if (v == 0 && has) return default_cell(t, col, val);
     if (v != 0 && has && msg.responds(v, sel("setObjectValue:"))) {
         u64 x = msg.send1(v, sel("setObjectValue:"), val);
@@ -736,7 +742,7 @@ u64 default_cell(u64 t, u64 col, u64 val) {
     }
     quasar_NSTableCellView_setObjectValue(v, 0, val);
     u64 tf = base.load64(v + C_TEXT);
-    if (tf != 0) {
+    if (tf != 0 && !bindings.value_bound(tf)) {
         u64 str = val == 0 ? empty() : msg.send0(val, sel("description"));
         u64 x = msg.send1(tf, sel("setStringValue:"), str);
     }
@@ -879,7 +885,9 @@ void count_rows(u64 t) {
         n = count_of(base.load64(t + O_ITEMS));
     } else {
         u64 s = source(t);
-        if (s != 0 && msg.responds(s, sel("numberOfRowsInTableView:"))) n = msg.send1(s, sel("numberOfRowsInTableView:"), t);
+        i64 b = bindings.bound_rows(t);
+        if (b >= 0) n = bitcast::<u64>(b);
+        else if (s != 0 && msg.responds(s, sel("numberOfRowsInTableView:"))) n = msg.send1(s, sel("numberOfRowsInTableView:"), t);
         if (bitcast::<i64>(n) < 0) n = 0;
     }
     base.store64(t + T_ROWS, n);
@@ -919,6 +927,13 @@ public extern "C" void quasar_NSTableView_reloadData(u64 t, u64 cmd) {
 public extern "C" void quasar_NSTableView_noteNumberOfRowsChanged(u64 t, u64 cmd) {
     count_rows(t);
     retile(t);
+}
+// Bindings (A11c): the content binding's array changed; the
+// selectionIndexes binding's index set (0: none).
+public extern "C" void quasar_NSTableView_setBoundContent(u64 t, u64 cmd, u64 a) { quasar_NSTableView_reloadData(t, 0); }
+public extern "C" void quasar_NSTableView_setBoundSelection(u64 t, u64 cmd, u64 ix) {
+    u64 e = ix != 0 ? ix : msg.send0(fbase.cls(fbase.NSINDEXSET), sel("indexSet"));
+    set_selection(t, e);
 }
 public extern "C" void quasar_NSTableView_reloadRowsColumns(u64 t, u64 cmd, u64 rows, u64 cols) { quasar_NSTableView_reloadData(t, 0); }
 public extern "C" void quasar_NSTableView_noteHeightOfRowsChanged(u64 t, u64 cmd, u64 rows) {
@@ -1065,6 +1080,7 @@ void notify_selection(u64 t) {
     }
     fnotify.post_name(name, t, 0);
     object.release(note);
+    if (!outline) bindings.table_selected(t);
 }
 // The selection becomes s (an index set, copied); notifies on a change.
 void set_selection(u64 t, u64 s) {
@@ -1922,6 +1938,8 @@ public void install() {
     fbase.im(tv, "columnAtPoint:", "q32@0:8{CGPoint=dd}16", base.fn_addr(quasar_NSTableView_columnAtPoint));
     fbase.im(tv, "rowsInRect:", "{_NSRange=QQ}48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16", base.fn_addr(quasar_NSTableView_rowsInRect));
     fbase.im(tv, "makeViewWithIdentifier:owner:", "@32@0:8@16@24", base.fn_addr(quasar_NSTableView_makeViewWithIdentifier));
+    fbase.im(tv, "_quasarSetBoundContent:", "v24@0:8@16", base.fn_addr(quasar_NSTableView_setBoundContent));
+    fbase.im(tv, "_quasarSetBoundSelection:", "v24@0:8@16", base.fn_addr(quasar_NSTableView_setBoundSelection));
     fbase.im(tv, "registerNib:forIdentifier:", "v32@0:8@16@24", base.fn_addr(quasar_NSTableView_registerNib));
     fbase.im(tv, "registeredNibsByIdentifier", "@16@0:8", base.fn_addr(quasar_NSTableView_registeredNibsByIdentifier));
     fbase.im(tv, "rowViewAtRow:makeIfNecessary:", "@28@0:8q16c24", base.fn_addr(quasar_NSTableView_rowViewAtRow));

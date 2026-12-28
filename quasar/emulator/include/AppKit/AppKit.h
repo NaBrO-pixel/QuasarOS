@@ -83,6 +83,8 @@ CF_EXTERN_C_END
 #include <AppKit/NSKeyValueBinding.h>
 #include <AppKit/NSController.h>
 #include <AppKit/NSUserDefaultsController.h>
+#include <AppKit/NSObjectController.h>
+#include <AppKit/NSArrayController.h>
 #endif
 
 #endif

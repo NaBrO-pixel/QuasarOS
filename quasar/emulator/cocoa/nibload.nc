@@ -11,10 +11,13 @@
 //    given, the Application placeholder the shared application).
 // 2. The connections are made, in the nib's order. An outlet is set with
 //    the source's set<Outlet>: method when it has one, else directly in
-//    its instance variable <outlet> or _<outlet> (an object variable; set
-//    without a retain, as object_setIvar does for a variable whose memory
-//    management is not known); an outlet with neither is logged and not
-//    made. An action sets the source's target (nil for First Responder)
+//    its instance variable <outlet> or _<outlet> (an object variable),
+//    as setValue:forKey: sets one (fkvc.nc): the new object retained, the
+//    old one released. (A11c: A9d stored it without a retain, which an ARC
+//    class's strong variable over-released when its object was
+//    deallocated. A variable declared __weak is set the same way; the
+//    runtime does not read ivar layouts, as KVC does not.) An outlet with
+//    neither is logged and not made. An action sets the source's target (nil for First Responder)
 //    and action. A user-defined runtime attribute is set with
 //    setValue:forKeyPath:. The plain connectors the material has (an
 //    ordering note of Interface Builder's for stack views) do nothing.
@@ -220,7 +223,10 @@ void outlet(u64 src, u64 dst, u64 label) {
     u64 v = object_ivar(src, "", label);
     if (v == 0) v = object_ivar(src, "_", label);
     if (v != 0) {
-        wr(src, u64(api.quasar_ivar_getOffset(v)), d);
+        u64 at = src + u64(api.quasar_ivar_getOffset(v));
+        u64 old = base.load64(at);
+        base.store64(at, fbase.retain(d));
+        if (old != 0) fbase.release(old);
         return;
     }
     u64 cn = class_name_of(src);

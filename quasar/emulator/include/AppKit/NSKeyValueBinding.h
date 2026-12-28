@@ -29,6 +29,11 @@ extern NSBindingName const NSTitleBinding;
 extern NSBindingName const NSToolTipBinding;
 extern NSBindingName const NSMaxValueBinding;
 extern NSBindingName const NSMinValueBinding;
+/* A11c: controllers' content, tables' content and selection. */
+extern NSBindingName const NSContentBinding;
+extern NSBindingName const NSContentArrayBinding;
+extern NSBindingName const NSContentObjectBinding;
+extern NSBindingName const NSSelectionIndexesBinding;
 
 extern NSBindingOption const NSAllowsEditingMultipleValuesSelectionBindingOption;
 extern NSBindingOption const NSConditionallySetsEditableBindingOption;

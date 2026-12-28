@@ -30,12 +30,23 @@
 //   toolTip   setToolTip: (NSView).
 //   maxValue, minValue  setMaxValue:, setMinValue: (NSSlider, NSStepper,
 //             NSProgressIndicator).
+//   (A11c)
+//   content   NSObjectController, NSArrayController: the content (set
+//             back when objects are added or removed through the
+//             controller); NSTableView (not outlines): the rows (see
+//             "tables" below).
+//   contentArray  NSArrayController's content; contentObject
+//             NSObjectController's (not an array controller's): as content.
+//   selectionIndexes  NSTableView: the selected rows (set back when the
+//             selection changes).
+//   value     NSTableColumn: the cells' values (see "tables" below).
 //   anything else  NSObject's default: setValue:forKey: with the
-//             binding's name (one way).
+//             binding's name (one way), e.g. an array controller's
+//             selectionIndexes or sortDescriptors.
 // Not provided yet (planned, refused in nibs by name): the bindings of
 // pop-up buttons and segmented controls (selectedIndex, selectedObject,
-// content ...), textColor, font, the predicate binding of search fields,
-// and the controller bindings that A11b/A11c add.
+// content ...), of outline views, textColor, font, the predicate binding
+// of search fields.
 //
 // The options (NSString keys, as Apple names them):
 //   NSValueTransformer / NSValueTransformerName: the value from the model
@@ -91,7 +102,7 @@ void wr(u64 o, u64 off, u64 v) { base.store64(o + off, v); }
 
 // ---- exported strings -------------------------------------------------------------------------
 
-constexpr u32 NSTR = 23;
+constexpr u32 NSTR = 27;
 constexpr u32 FIRST_OPTION = 8;
 constexpr u32 NOPTIONS = 12;
 constexpr u32 FIRST_INFO = 20;
@@ -119,7 +130,11 @@ str<'static> text_of(u32 i) {
         case 19: return "NSValueTransformer";
         case 20: return "NSObservedObject";
         case 21: return "NSObservedKeyPath";
-        default: return "NSOptions";
+        case 22: return "NSOptions";
+        case 23: return "content";
+        case 24: return "contentArray";
+        case 25: return "contentObject";
+        default: return "selectionIndexes";
     }
 }
 str<'static> symbol_of(u32 i) {
@@ -146,11 +161,15 @@ str<'static> symbol_of(u32 i) {
         case 19: return "_NSValueTransformerBindingOption";
         case 20: return "_NSObservedObjectKey";
         case 21: return "_NSObservedKeyPathKey";
-        default: return "_NSOptionsKey";
+        case 22: return "_NSOptionsKey";
+        case 23: return "_NSContentBinding";
+        case 24: return "_NSContentArrayBinding";
+        case 25: return "_NSContentObjectBinding";
+        default: return "_NSSelectionIndexesBinding";
     }
 }
-static u64[23] STRS = {};
-static u64[23] CELLS = {};
+static u64[27] STRS = {};
+static u64[27] CELLS = {};
 u64 s_at(u32 i) {
     unsafe {
         if (STRS[0] == 0) {
@@ -252,6 +271,9 @@ constexpr u64 K_TITLE = 10;
 constexpr u64 K_TOOLTIP = 11;
 constexpr u64 K_MAX = 12;
 constexpr u64 K_MIN = 13;
+constexpr u64 K_CONTENT = 14;     // a controller's content, a table's content
+constexpr u64 K_SELECTION = 15;   // a table's selectionIndexes
+constexpr u64 K_COLUMN = 16;      // a table column's value
 constexpr u64 K_NONE = 99;
 
 // The length of name without a trailing number of 2 or more (hidden2 ->
@@ -280,6 +302,29 @@ bool named(u64 name, u32 which, bool numbered) {
 // Quasar has for some classes but not o's (or a value binding of a class
 // it does not cover), else K_GENERIC.
 u64 kind_for(u64 o, u64 name) {
+    if (named(name, 0, false) && kind(o, "NSTableColumn")) return K_COLUMN;
+    if (named(name, 23, false)) {
+        if (kind(o, "NSOutlineView")) return K_NONE;
+        if (kind(o, "NSTableView") || kind(o, "NSObjectController")) return K_CONTENT;
+        if (kind(o, "NSView")) return K_NONE;
+        return K_GENERIC;
+    }
+    if (named(name, 24, false)) {
+        if (kind(o, "NSArrayController")) return K_CONTENT;
+        if (kind(o, "NSView")) return K_NONE;
+        return K_GENERIC;
+    }
+    if (named(name, 25, false)) {
+        if (kind(o, "NSObjectController") && !kind(o, "NSArrayController")) return K_CONTENT;
+        if (kind(o, "NSView")) return K_NONE;
+        return K_GENERIC;
+    }
+    if (named(name, 26, false)) {
+        if (kind(o, "NSOutlineView")) return K_NONE;
+        if (kind(o, "NSTableView")) return K_SELECTION;
+        if (kind(o, "NSView")) return K_NONE;
+        return K_GENERIC;
+    }
     if (named(name, 0, false)) {
         if (kind(o, "NSPopUpButton") || kind(o, "NSSegmentedControl") || kind(o, "NSSearchField") || kind(o, "NSComboBox")) return K_NONE;
         if (kind(o, "NSTextField")) return K_TEXT;
@@ -347,8 +392,9 @@ public u64 unsupported(u64 o, u64 name) {
 // path (copy), +40 the options (copy, or 0), +48 the kind, +56 the
 // transformer (retained, or 0), +64 1 while it sets the model, +72 the
 // bound object's editable state when bound (+1: 1 no, 2 yes; 0 unknown),
-// +80 its enabled state likewise.
-constexpr u32 R_SIZE = 88;
+// +80 its enabled state likewise, +88 the key path observed when it is not
+// the whole key path (a column's: up to its first key; copy, or 0).
+constexpr u32 R_SIZE = 96;
 static u64 RECORD_CLASS = 0;
 u64 record_class() { unsafe { return RECORD_CLASS; } }
 
@@ -382,12 +428,14 @@ bool option_yes(u64 r, u32 which, bool dflt) {
     return ftransform.truth(v);
 }
 
+u64 observed_path(u64 r) { return rd(r, 88) != 0 ? rd(r, 88) : rd(r, 32); }
 extern "C" void quasar_QuasarBinding_dealloc(u64 r, u64 cmd) {
     u64 ob = rd(r, 24);
     if (ob != 0) {
-        u64 x = msg.send2(ob, sel("removeObserver:forKeyPath:"), r, rd(r, 32));
+        u64 x = msg.send2(ob, sel("removeObserver:forKeyPath:"), r, observed_path(r));
         fbase.release(ob);
     }
+    if (rd(r, 88) != 0) fbase.release(rd(r, 88));
     for (u64 off = 16; off <= 56; off = off + 8) {
         if (off == 24 || off == 48) continue;
         if (rd(r, off) != 0) fbase.release(rd(r, off));
@@ -548,6 +596,22 @@ public void update(u64 r) {
             msg.send_double(o, sel("setMinValue:"), double_of(v));
             break;
         }
+        case K_CONTENT: {
+            u64 x = msg.send1(o, sel("_quasarSetBoundContent:"), mark != 0 || is_null(v) ? 0 : v);
+            break;
+        }
+        case K_SELECTION: {
+            u64 ix = mark == 0 && !is_null(v) && kind(v, "NSIndexSet") ? v : 0;
+            wr(r, 64, 1);
+            u64 x = msg.send1(o, sel("_quasarSetBoundSelection:"), ix);
+            wr(r, 64, 0);
+            break;
+        }
+        case K_COLUMN: {
+            u64 t = msg.send0(o, sel("tableView"));
+            if (t != 0) u64 x = msg.send0(t, sel("reloadData"));
+            break;
+        }
         default: {
             u64 x = msg.send2(o, sel("setValue:forKey:"), v, rd(r, 16));
         }
@@ -585,6 +649,14 @@ void commit(u64 r) {
         case K_DOUBLE: {
             u64 n = number.make_double(msg.send_ret_double(o, sel("doubleValue")));
             v = fbase.ar(n);
+            break;
+        }
+        case K_SELECTION: {
+            v = msg.send0(o, sel("selectedRowIndexes"));
+            break;
+        }
+        case K_CONTENT: {
+            v = msg.send0(o, sel("_quasarBoundContent"));
             break;
         }
         default: return;
@@ -630,6 +702,85 @@ public void edited(u64 o, bool ended) {
     if (k != K_TEXT && k != K_TEXTVIEW) return;
     if (ended || option_yes(r, O_CONTINUOUS, false)) commit(r);
 }
+// A table's selection changed: its selectionIndexes binding sets the
+// model (not while the binding itself sets the selection).
+public void table_selected(u64 t) {
+    u64 r = record_of(t, s_at(26));
+    if (r != 0 && rd(r, 48) == K_SELECTION && rd(r, 64) == 0) commit(r);
+}
+// A controller's content changed (objects added or removed): its
+// content, contentArray or contentObject binding sets the model.
+public void content_changed(u64 o) {
+    for (u32 i = 23; i <= 25; i++) {
+        u64 r = record_of(o, s_at(i));
+        if (r != 0 && rd(r, 48) == K_CONTENT && rd(r, 64) == 0) commit(r);
+    }
+}
+// Whether o has a value binding.
+public bool value_bound(u64 o) { return value_record(o) != 0; }
+
+// ---- tables -------------------------------------------------------------------------------------
+//
+// A table with a content binding has a row per object of the bound array
+// (a controller's arrangedObjects); without one, a column whose value is
+// bound to <array>.<key> (Interface Builder's binding of cell-based
+// columns) gives the rows from <array>. A cell's value is the column's
+// <key> of the row's object when the column's value is bound, else the
+// row's object (a cell view's objectValue).
+
+// The array at the observed key path of a column record (up to its first
+// key), or of the table's content record.
+u64 bound_array(u64 r) {
+    u64 a = msg.send1(rd(r, 24), sel("valueForKeyPath:"), observed_path(r));
+    return a != 0 && !is_marker(a) && responds(a, "objectAtIndex:") ? a : 0;
+}
+u64 column_record(u64 col) {
+    u64 r = col == 0 ? 0 : value_record(col);
+    return r != 0 && rd(r, 48) == K_COLUMN ? r : 0;
+}
+// The record that gives table t its rows, or 0.
+u64 rows_record(u64 t) {
+    u64 r = record_of(t, s_at(23));
+    if (r != 0 && rd(r, 48) == K_CONTENT) return r;
+    u64 cols = msg.send0(t, sel("tableColumns"));
+    u64 n = cols == 0 ? 0 : msg.send0(cols, sel("count"));
+    for (u64 i = 0; i < n; i++) {
+        u64 c = column_record(msg.send1(cols, sel("objectAtIndex:"), i));
+        if (c != 0) return c;
+    }
+    return 0;
+}
+// The number of rows bindings give table t, or -1 when none do.
+public i64 bound_rows(u64 t) {
+    u64 r = rows_record(t);
+    if (r == 0) return -1;
+    u64 a = bound_array(r);
+    return a == 0 ? 0 : bitcast::<i64>(msg.send0(a, sel("count")));
+}
+// The value (+0) for column col of row row of table t.
+public u64 bound_value(u64 t, u64 col, u64 row) {
+    u64 cr = column_record(col);
+    u64 r = cr != 0 ? cr : rows_record(t);
+    if (r == 0) return 0;
+    u64 a = bound_array(r);
+    if (a == 0 || row >= msg.send0(a, sel("count"))) return 0;
+    u64 obj = msg.send1(a, sel("objectAtIndex:"), row);
+    if (cr == 0) return obj;
+    u64 rest = rd(cr, 32);
+    i64 skip = string.length(observed_path(cr)) + 1;
+    u64 v = obj;
+    if (skip < string.length(rest)) {
+        u64 k = msg.send1(rest, sel("substringFromIndex:"), bitcast::<u64>(skip));
+        v = msg.send1(obj, sel("valueForKeyPath:"), k);
+    }
+    u64 tr = rd(cr, 56);
+    if (tr != 0) v = msg.send1(tr, sel("transformedValue:"), v);
+    if (is_null(v)) {
+        u64 p = option(cr, O_NULL);
+        return is_null(p) ? 0 : p;
+    }
+    return v;
+}
 
 // ---- NSKeyValueBindingCreation -------------------------------------------------------------
 
@@ -649,9 +800,20 @@ public void unbind(u64 o, u64 name) {
         if (k == K_HIDDEN) set_bool(o, "setHidden:", combined(o, k));
         else set_bool(o, k == K_ENABLED ? "setEnabled:" : "setEditable:", combined(o, k));
     }
+    // A table shows its rows again without the binding.
+    u64 tv = k == K_COLUMN ? msg.send0(o, sel("tableView")) : (k == K_CONTENT && kind(o, "NSTableView") ? o : 0);
+    if (tv != 0) u64 x2 = msg.send0(tv, sel("reloadData"));
     fbase.release(r);
 }
 
+// The index of the first "." in s, or -1.
+i64 first_dot(u64 s) {
+    i64 n = string.length(s);
+    for (i64 i = 0; i < n; i++) {
+        if (string.at(s, i) == 0x2e) return i;
+    }
+    return -1;
+}
 public void bind(u64 o, u64 name, u64 observed, u64 path, u64 options) {
     if (name == 0 || base.type_of(name) != base.TYPE_STRING) raise("-[NSObject bind:toObject:withKeyPath:options:]: the binding name is nil");
     if (observed == 0) raise("-[NSObject bind:toObject:withKeyPath:options:]: the observed object is nil");
@@ -681,9 +843,13 @@ public void bind(u64 o, u64 name, u64 observed, u64 path, u64 options) {
     wr(r, 56, tr != 0 ? fbase.retain(tr) : 0);
     wr(r, 72, saved_state(o, "isEditable"));
     wr(r, 80, saved_state(o, "isEnabled"));
+    if (k == K_COLUMN) {
+        i64 dot = first_dot(path);
+        if (dot > 0) wr(r, 88, fbase.retain(msg.send1(path, sel("substringToIndex:"), bitcast::<u64>(dot))));
+    }
     u64 x = msg.send2(table_of(o, true), sel("setObject:forKey:"), r, name);
     fbase.release(r);
-    x = msg_add_observer(observed, r, path);
+    x = msg_add_observer(observed, r, observed_path(r));
     update(r);
 }
 extern "C" u64 quasar_bindings_stub_4(u64 o, u64 s, u64 a, u64 b, u64 c, u64 d) { return o; }
@@ -731,7 +897,8 @@ extern "C" void quasar_NSObject_exposeBinding(u64 c, u64 cmd, u64 name) {
 }
 extern "C" u64 quasar_NSObject_exposedBindings(u64 o, u64 cmd) {
     u64 out = msg.send0(fbase.cls(fbase.NSMUTABLEARRAY), sel("array"));
-    for (u32 i = 0; i < 8; i++) {
+    for (u32 i = 0; i < NSTR; i++) {
+        if (i == 8) i = 23;   // the names, not the options and keys
         u64 k = kind_for(o, s_at(i));
         if (k != K_GENERIC && k != K_NONE) u64 x = msg.send1(out, sel("addObject:"), s_at(i));
     }

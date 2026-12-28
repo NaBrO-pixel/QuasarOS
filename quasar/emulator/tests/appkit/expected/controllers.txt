@@ -1,0 +1,34 @@
+SUUpdatePermissionPrompt.nib: loaded 1, an array controller 1 (editable 0, avoids empty 0, preserves 0, selects inserted 0, clears filter 1), arranged 2; table 2 rows; "Operating system" = "Debian"; "CPU type" = "x86_64"; the owner's array changed: 1 rows, "8 GB"
+keyedobjects-110000.nib: loaded 1, an array controller 1 (editable 0, avoids empty 0, preserves 0, selects inserted 0, clears filter 1), arranged 2; table 2 rows; "Operating system" = "Debian"; "CPU type" = "x86_64"; the owner's array changed: 1 rows, "8 GB"
+object controller: content (nil), editable 1, prepares 0, canAdd 1, canRemove 0, a controller 1
+no content: selection.name NSNoSelectionMarker, NSIsControllerMarker 1, selectedObjects 0
+content Ada: selection.name Ada, selection.age 36, canRemove 1
+set through the selection: Ada L.
+field bound to selection.name: "Ada L."; the object changed: "Ada Lovelace"; no content: "" placeholder "none", editable 0
+newObject: __NSCFDictionary; objectClass Person, add: content (null), class Person
+remove: content (nil)
+not editable: canAdd 0, add: does nothing: (nil)
+prepareContent: a Person
+contentObject bound: Grace; the model changed: Alan; remove: through the binding, the model's leader (nil)
+array controller: content 0, arranged 0, selection  (index -1), editable 1, avoids empty 1, preserves 1, selects inserted 1, clears filter 1, multiple marker 0, rearranges 0
+content set: arranged Bob,Dee,Ada,Cy, selection 0 (the first: it avoids an empty selection), heard 2 (arrangedObjects selectionIndexes)
+sorted by name: Ada,Bob,Cy,Dee, the selection kept on Ada (index 0)
+filtered age < 40: Ada,Cy,Dee, selection Ada
+arrangeObjects: of others: Al,Zed
+not preserving, sorted down: Dee,Cy,Bob,Ada, selection index 1 is now Cy
+all selected: selection.name NSMultipleValuesMarker, selection.age NSMultipleValuesMarker; Ada and Cy: selection.age 36, selection.name NSMultipleValuesMarker; always the marker: selection.age NSMultipleValuesMarker
+set through the selection: Ada 50, Cy 50, Bob 41
+field on selection.name: "" placeholder "several"; Bob: "Bob"; renamed: "Robert"; none: "" placeholder "none"
+addObject: Eve: the filter cleared 1, arranged Robert,Dee,Ada,Cy,Eve, Eve selected 1, heard 4
+insert: at the selection: 6 objects, index 1 is new 1, selected 1; remove: Robert,Dee,Ada,Cy,Eve
+removed index 0: Dee,Ada,Cy,Eve, selection Dee
+not selecting inserted: Dee,Ada,Cy,Eve,Ada,Robert, selection Dee; next 1 previous 0; next twice: Cy; previous: Ada; the last: next 0 previous 1, selectNext: stays Robert
+not editable: canAdd 0 canInsert 0 canRemove 0; add:, insert: and remove: do nothing 1
+contentArray bound: Ada,Robert; the model changed: Cy,Dee,Ada; added Eve: the model Cy,Dee,Ada,Eve; removed Dee: the model Cy,Ada,Eve
+info: people content contentArray editable
+table: 3 rows; row 1: "Bob" "41", objectValue Bob; selected 0
+sorted by age: row 0 "Cy", selected 1 (Ada kept)
+the controller selects 2: the table 2; the table selects 0: the controller 0 (Cy)
+added: 4 rows, row 3 "Dee", selected 3
+exposed: table content enabled hidden selectionIndexes toolTip; column editable hidden title value
+unbound: 0 rows

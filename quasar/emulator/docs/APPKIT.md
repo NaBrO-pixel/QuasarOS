@@ -32,7 +32,9 @@ coder); **A9d done** (2026-12-28: nib loading); **A9 done** (2026-12-28,
 A9e the record below). **A1–A10 are done.** A11 (Cocoa bindings,
 AD-14) is in progress: **A11a done** (2026-12-28: the binding core,
 the controls' bindings, value transformers, bindings in nibs); **A11b
-done** (2026-12-28: `NSController`, `NSUserDefaultsController`).
+done** (2026-12-28: `NSController`, `NSUserDefaultsController`); **A11c
+done** (2026-12-28: `NSObjectController`, `NSArrayController`, the
+tables' bindings).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -1732,3 +1734,91 @@ record).
 - Not done, planned: the controls do not register as editors
   (`NSEditorRegistration`) yet; `NSObjectController` and
   `NSArrayController` (A11c).
+
+**A11c, `NSObjectController`, `NSArrayController`, the tables' bindings (2026-12-28).**
+- `cocoa/arrayctl.nc` (new, 4 symbols): `NSObjectController` and
+  `NSArrayController` (subclasses of A11b's `NSController`), and the
+  selection proxy (FRAMEWORKS.md §7j). Quasar's readings of the
+  documentation: objects are added at once (Apple defers `add:` to the
+  run loop); the content is arranged again after each change made
+  through the controller, not when an object's value changes; objects
+  are compared by identity; a preserved selection keeps the selected
+  objects still arranged; an empty selection with `avoidsEmptySelection`
+  becomes the first object. The proxy observes one key after
+  `selection.` (a longer key path is answered, and observed to its first
+  key).
+- `cocoa/bindings.nc`: the `content`, `contentArray`, `contentObject`
+  and `selectionIndexes` bindings (4 more symbols, the names); a
+  column's `value` binding (`arrangedObjects.<key>`), observed to its
+  first key; objects added or removed through a controller set back on
+  the model; a table shows its rows again when its content or a column's
+  binding is removed. `cocoa/table.nc`: a table with a `content` binding
+  has a row per bound object; a bound column gives the cell view's
+  `objectValue` and its text field's value; the table's selection is set
+  back through `selectionIndexes`.
+- Nibs (NIBS.md §16): the array controller's keys (flags written only
+  when YES; `NSObjectClassName`; `NSDeclaredKeys` and Core Data's
+  `_NSManagedProxy` read, not applied). An `NSUserDefaultsController`
+  that is not the shared one (Sparkle's permission prompts have one,
+  bound to nothing) is now a new controller, no longer refused. Sparkle
+  1.16.0's `SUUpdatePermissionPrompt` and 2.9.4's macOS 11 variant load
+  (24 of the 52 studied nibs); 2.9.4's 10.13 variant now stops at
+  `NSTableViewStyle`, an `NSTableView` key A9 does not read; VLC's
+  `LogMessageWindow` still stops at `NSToolbar`, a class Quasar does not have.
+- Found on the way, fixed (A9d): an outlet set directly in an instance
+  variable (no setter) was stored without a retain; an ARC class's
+  strong variable then released it when its object was deallocated, one
+  release too many. Sparkle 2.9.4's nib connects `_moreInfoView` so, and
+  `controllers.m` aborted at the end (an object of a class the runtime
+  no longer knew, traced with gdb on the host to the owner's
+  `.cxx_destruct`). It is now set as `setValue:forKey:` sets an instance
+  variable (retained, the old one released), which is how Apple
+  documents outlets being connected on macOS. A variable declared
+  `__weak` is set the same way (the runtime does not read ivar layouts,
+  nor does KVC): planned.
+- SDK: `AppKit/NSObjectController.h`, `AppKit/NSArrayController.h`; the
+  four names in `NSKeyValueBinding.h`.
+- Tests: `controllers.m` (new, in the AppKit suite, five builds): the
+  object controller (content, the selection and its markers, a field
+  bound to `selection.name`, `newObject`, `objectClass`, `add:`,
+  `remove:`, not editable, `prepareContent`, `contentObject` set back);
+  the array controller (the defaults, what observers hear, sorting,
+  filtering, `arrangeObjects:`, preserving the selection or not, the
+  common value and the markers, setting through the selection, a field
+  with placeholders, the filter cleared on insertion, inserted objects
+  selected or not, `insert:`, `remove:`, the arranged indexes,
+  `selectNext:`, `selectPrevious:`, not editable, `contentArray` set
+  back, `exposedBindings`); a table bound to an array controller
+  (`content`, `selectionIndexes` both ways, the columns' values, sorting,
+  adding, unbinding); Sparkle's two loadable `SUUpdatePermissionPrompt`
+  nibs with an owner: the array controller from the nib, the table's
+  rows from the owner's `systemProfileInformationArray`, and again when
+  it changes. `test_nibcoder`: an array controller decoded (its flags,
+  absent ones NO; `NSObjectClassName` its `objectClass`); refused: an
+  unknown key, an array controller's key on an object controller,
+  `NSDeclaredKeys` that are not strings, an `NSObjectClassName` that is
+  not a string, a managed proxy with a key; the user defaults
+  controller that is not shared (a new one; `NSAppliesImmediately` read,
+  absent NO); the instance variable outlet holds a retain of its own.
+  `test_frameworks` (AppKit 286 symbols). Suites: unit (`test_nibcoder`
+  284, `test_frameworks` 596), SDK (347), Foundation (449), AppKit (309),
+  nib (92 with the material) pass. (One Foundation run failed
+  `task.m`'s `interrupt` line: the suite had been started with `&` from
+  a non-interactive shell, which ignores SIGINT, and the child `sleep`
+  inherited that. Started without `&`, it passes; nothing in A11c
+  touches `NSTask`.)
+- Mutants: 20 over `arrayctl`, the table bindings and the outlet fix,
+  run against `controllers.m` with both Sparkle nibs; 15 caught at
+  first. Of the 5 that survived: the class name ignored and the array
+  flags read for an object controller were caught by `test_nibcoder`
+  (the other runner); `canSelectNext` off by one at the last object,
+  `insert:` while not editable, and `automaticallyPreparesContent` from a
+  nib were untested, and are now caught (`controllers.m` selects the
+  last object and tries `insert:`; `test_nibcoder` wakes an object
+  controller that prepares its content).
+- Not done, planned: `NSTreeController`, `NSDictionaryController`; the
+  controls as editors (`NSEditorRegistration`); the
+  `contentArrayForMultipleSelection`, `contentValues`, `selectedObject`
+  and `sortDescriptors` bindings; arranging again when objects' values
+  change (`automaticallyRearrangesObjects`); `NSFilterRestrictsInsertion`
+  (kept, not applied); cell-based tables.
