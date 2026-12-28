@@ -246,7 +246,7 @@ $(OUT)/mainnib: $(HERE)/tests/validate/mainnib.nc $(SOURCES) $(GENERATED) | chec
 
 # Differential, stability, robustness and memcheck sections over the
 # programs and fixtures that `make test` built.
-validate-suite: test $(OUT)/mutate $(OUT)/plistcheck $(OUT)/jsoncheck $(OUT)/imagecheck $(OUT)/nibcheck
+validate-suite: test $(OUT)/mutate $(OUT)/plistcheck $(OUT)/jsoncheck $(OUT)/imagecheck $(OUT)/nibcheck $(OUT)/nibobjects
 	sh $(HERE)/tests/validate/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/validate) $(abspath $(OUT)) $(abspath $(OUT)/mutate)
 
 # The tests, then the suite's differential, stability and (small)

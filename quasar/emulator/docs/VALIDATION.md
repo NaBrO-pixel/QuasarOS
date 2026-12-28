@@ -213,7 +213,11 @@ unmasked by the guest.
   committed nibs of `tests/appkit/nibs` are mutated, and each copy read.
   A refusal must have a reason; a graph must have every reference and
   list inside it and survive being written as a NIBArchive file and read
-  back (the same dump, and the same file when written again).
+  back (the same dump, and the same file when written again). Since APPKIT.md A9e each nib mutant is also decoded and loaded by
+  AppKit (`tests/validate/nibobjects`, then with `--load`): it must load
+  or be refused with a reason (status 0 or 1), never crash or hang. In a
+  run of 270 mutants (seed 77), 213 were refused by the container
+  reader and 57 by the decoder or the loader.
 - **Memory checking:** valgrind's memcheck runs:
   - the unit tests that work under it;
   - `quasar inspect --symbols --objc` on every fixture;

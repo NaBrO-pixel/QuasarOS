@@ -28,7 +28,8 @@ both containers read into one graph, `support/nib.nc`); A9c (AD-13) in
 progress: **A9c done** (2026-12-28: A9c5 every nib compared with its
 `.xib`; A9c4 constraints, split and stack views, scroll views, tables,
 text views; A9c3 windows and menus; A9c2 views and controls; A9c1 the
-coder); **A9d done** (2026-12-28: nib loading), A9e next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+coder); **A9d done** (2026-12-28: nib loading); **A9 done** (2026-12-28,
+A9e the record below). **A1–A10 are done.** Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -1541,3 +1542,47 @@ A4 tests commit after it).**
 - Unit (`test_nibcoder` 260, `test_frameworks` 590), SDK (341),
   Foundation (447), AppKit (289) and nib (44; 92 with the material)
   suites pass.
+
+**A9e, the A9 record (2026-12-28).** A9 is done. What its plan asked
+for, and what was done:
+- *Each studied nib loaded and compared with its `.xib`.* All 52 are
+  decoded or refused with one reason (NIBS.md §14: 19 decode, 33
+  refused at a program's class, a class outside §2 or a baseline
+  constraint); the 19 are compared with their `.xib` sources (18 the
+  same, one explained difference); each is loaded (17 load, 2 refused
+  for bindings). The outcomes are committed
+  (`tests/appkit/nibs/expected/`) and checked by the nib suite.
+- *The applications started from their own nibs.* None of the studied
+  applications can run under Quasar: their nibs name the programs' own
+  classes, and the programs need libraries Quasar does not have (VLC
+  libvlc and its modules, Cyberduck a Java runtime, Sparkle and Breakpad
+  are frameworks inside other applications). In their place
+  `tests/appkit`'s NibApp.app is started from its own main nib
+  (Quasar's test material) and checked by its output; it is not
+  snapshotted, as its window has text, which the suite's exact
+  snapshot comparison avoids.
+- *Nibs built into `tests/appkit` programs from Quasar's own material.*
+  `tests/validate/mainnib.nc` writes NibApp's main nib; the unit tests'
+  nibs (`tests/support/nibframe.nc`, `nibwrite.nc`) cover every class
+  NIBS.md lists, every connector and every refusal.
+- *Damaged nibs refused, in VALIDATION.md's robustness runs.* The nib
+  mutants are read (`nibcheck`), decoded and loaded (`nibobjects`):
+  each is loaded or refused with a reason, none crashes or hangs (270
+  mutants at the default size, 57 of them past the container reader).
+- *The status-5 refusal replaced by loading, kept for a missing nib.*
+  `NSApplicationMain` loads `NSMainNibFile`; a missing or refused main
+  nib, and a storyboard, stop with status 5 and the reason.
+- Mutants over A9: 13 (A9c2b), 18 (A9c3), 29 and 27 (A9c4), 2 (A9c5),
+  27 (A9d), all caught. Not done, planned: bindings
+  (`NSNibBindingConnector`, with `NSUserDefaultsController` and
+  `NSArrayController`), help anchors, storyboards, baseline constraints
+  (A7c), and the classes outside §2 the studied nibs use (`NSToolbar`,
+  `NSSearchField`, `NSTokenField`, `NSMatrix`, `WebView`, `NSFontManager`
+  as an object), each refused by name.
+- Docs: NIBS.md §1–§15, this record, COMPATIBILITY_REPORT.md §2c and
+  the matrix, FRAMEWORKS.md (`NSApplicationMain`, tables, controllers,
+  documents), VALIDATION.md §5.
+- Suites: unit, SDK (341), Foundation (447), AppKit (289), nib (44; 92
+  with the material) and the validation suite's robustness section
+  (24000 Mach-O mutant runs, the format checkers and the nib mutants)
+  pass.

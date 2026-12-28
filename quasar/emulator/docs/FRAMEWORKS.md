@@ -620,7 +620,7 @@ classes of A4 (§7b); and A4's application core, offscreen (§7c):
 (§7d): windows on the desktop through GTK 4, input, cursors, full
 screen, `NSPasteboard` over the desktop's clipboard, the appearance from
 the session; and A6's controls and menus (§7e). Text views, tables,
-nibs and the rest are planned in APPKIT.md (A7–A10). Programs that import any other AppKit
+nib bindings and the rest are planned in APPKIT.md (nibs: A9, NIBS.md). Programs that import any other AppKit
 symbol are refused with the list of missing symbols.
 
 ## 7a. AppKit's text
@@ -832,8 +832,9 @@ pixel a point.
   `nextEventMatchingMask:` runs in the tracking mode.
 - **`NSApplicationMain`**: `NSPrincipalClass` from the main bundle's
   `Info.plist` (`NSApplication` when missing; an unknown class gives
-  status 5), then `run`. A program with `NSMainNibFile` is refused with
-  status 5 until nibs load (A9).
+  status 5), then `run`. `NSMainNibFile` is loaded with the
+  application as File's Owner before `run` (APPKIT.md A9d, NIBS.md §15);
+  a missing or refused main nib, or `NSMainStoryboardFile`, gives status 5.
 - **The offscreen script** (AD-10): with `QUASAR_APPKIT_SCRIPT=FILE`, the
   application is driven by a file of commands, one a line, taken only
   when the program waits for an event and none is queued, so runs are
@@ -1109,8 +1110,9 @@ look (DESKTOP.md DD-6) in the view's effective appearance.
     is in a view hierarchy and scrolled, and given back for reuse when
     they leave. Cell views come from the delegate's
     `tableView:viewForTableColumn:row:` (which can call
-    `makeViewWithIdentifier:owner:` to reuse one; there are no nibs, so
-    it returns nil for an identifier it has not seen leave), else an
+    `makeViewWithIdentifier:owner:` to reuse one, or to make one from the
+    nib registered for the identifier, `registerNib:forIdentifier:` (A9d);
+    nil for an identifier with neither), else an
     `NSTableCellView` with a label showing the data source's
     `tableView:objectValueForTableColumn:row:`. Row views come from
     `tableView:rowViewForRow:` or are `NSTableRowView`s;
@@ -1269,9 +1271,10 @@ and `cocoa/controller.nc`, drawn in QuasarOS's look (DESKTOP.md DD-6).
   state. Not done: tab keyboard navigation, images, truncation,
   `NSTabViewController`.
 - **`NSViewController`** (an `NSResponder`): `view` (loaded on first use:
-  `loadView`, then `viewDidLoad`; nibs are not provided (APPKIT.md
-  AD-11), so `NSViewController`'s own `loadView` raises
-  `NSInternalInconsistencyException`), `isViewLoaded`, `title`,
+  `loadView`, then `viewDidLoad`; `NSViewController`'s own `loadView`
+  loads its nib with the controller as File's Owner (APPKIT.md A9d), and
+  raises `NSInternalInconsistencyException` without one or when the nib
+  does not load), `isViewLoaded`, `title`,
   `representedObject`, `nibName`, `nibBundle`, `preferredContentSize`,
   child view controllers (add, insert, remove, parent). It is its
   view's next responder. `viewWillAppear` and `viewDidAppear` when its
@@ -1280,7 +1283,8 @@ and `cocoa/controller.nc`, drawn in QuasarOS's look (DESKTOP.md DD-6).
   window is ordered out. Not done: presentations, segues, storyboards,
   `viewWillLayout`/`viewDidLayout`.
 - **`NSWindowController`** (an `NSResponder`): `initWithWindow:`,
-  `window` (a window nib raises when it would be loaded), `showWindow:`,
+  `window` (a window nib is loaded, its owner as File's Owner, A9d),
+  `showWindow:`,
   `close`, `isWindowLoaded`, `windowNibName`, `owner`, `document`
   (kept; no `NSDocument`), `windowTitleForDocumentDisplayName:`,
   `contentViewController`; the window's `windowController` and next
@@ -1562,8 +1566,8 @@ A8c adds documents (`cocoa/document.nc`):
   (`updateChangeCount:`, `isDocumentEdited`; done and redone add one,
   undone takes one, cleared clears), the undo manager (its closed
   top-level groups, undos and redos count as changes), window
-  controllers (`addWindowController:`, `makeWindowControllers`: without
-  nibs a subclass overrides it, `showWindows`, `windowForSheet`), reading
+  controllers (`addWindowController:`, `makeWindowControllers`: a window
+  controller for `windowNibName` with the document as owner (A9d), `showWindows`, `windowForSheet`), reading
   and writing (`readFromURL:`/`writeToURL:` go through
   `readFromData:ofType:error:`/`dataOfType:error:`, whose defaults raise
   `NSInternalInconsistencyException`), `saveToURL:ofType:

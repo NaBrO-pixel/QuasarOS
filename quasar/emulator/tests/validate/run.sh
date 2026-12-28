@@ -17,7 +17,7 @@
 #                 run's output and status
 #   robustness    every Mach-O fixture mutated (mutate.nc); `quasar inspect` (plain, --symbols, --objc);
 #                 serialized-format fixtures mutated and read by their checkers (plistcheck, jsoncheck,
-#                 imagecheck for PNG and JPEG, nibcheck for nibs)
+#                 imagecheck for PNG and JPEG, nibcheck for nibs, nibobjects decoding and loading them)
 #                 and `quasar deps` must end with a defined status (0, 4, 5
 #                 or 7), never a crash, an internal error or a hang
 #   memcheck      valgrind on the unit tests that run under it and on
@@ -246,7 +246,8 @@ fi
 # files, and the checker reads every mutant (every reader and writer, and
 # CF). A refusal is fine; a crash, a panic, a time-out or a broken round
 # trip is not. nibcheck's fixtures also take the committed nibs of
-# tests/appkit/nibs (APPKIT.md A9b).
+# tests/appkit/nibs (APPKIT.md A9b), and each nib mutant is also decoded
+# and loaded by AppKit with nibobjects (A9e).
 CHECKERS="plistcheck jsoncheck imagecheck nibcheck"
 if want robustness && [ -x "$MUTATE" ]; then
     seed=500
@@ -276,6 +277,23 @@ if want robustness && [ -x "$MUTATE" ]; then
                     head -3 err.txt
                     mkdir -p "$W/crashers"
                     cp "mut/m$i" "$W/crashers/$(basename "$f")-seed$seed-m$i"
+                fi
+                # Nibs are also decoded and loaded by AppKit (APPKIT.md
+                # A9e): loaded or refused (status 0 or 1), never a crash.
+                if [ "$tool" = nibcheck ] && [ -x "$OUT/nibobjects" ]; then
+                    for mode in "" --load; do
+                        h=$(mktemp -d)
+                        # shellcheck disable=SC2086
+                        HOME=$h timeout 20 "$OUT/nibobjects" $mode "mut/m$i" >/dev/null 2>err.txt
+                        st=$?
+                        rm -rf "$h"
+                        if [ "$st" -eq 0 ] || { [ "$st" -eq 1 ] && grep -q ": refused: " err.txt; }; then ok; else
+                            bad "nibobjects $mode on mutant $i of $f (seed $seed): status $st"
+                            head -3 err.txt
+                            mkdir -p "$W/crashers"
+                            cp "mut/m$i" "$W/crashers/$(basename "$f")-seed$seed-m$i"
+                        fi
+                    done
                 fi
                 i=$((i + 1))
                 np=$((np + 1))
