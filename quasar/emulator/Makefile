@@ -36,10 +36,10 @@ NC := $(NCC) -Werror -funwind-tables $(NCFLAGS) --module-path $(ROOT) --module-p
 LIBS := -lm
 
 SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime $(HERE)/libraries $(HERE)/graphics $(HERE)/cocoa $(HERE)/objc $(HERE)/support -name '*.nc')
-UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk unicode dispatch
+UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk unicode dispatch nib
 TEST_SUPPORT := $(HERE)/tests/support/check.nc
 
-.PHONY: install install-emulator install-sdk install-test all test unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test appkit-test window-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
+.PHONY: install install-emulator install-sdk install-test all test unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test appkit-test nib-test window-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
 	validate validate-suite coverage
 
 all: $(OUT)/quasar
@@ -125,6 +125,12 @@ foundation-test: sdk
 appkit-test: sdk $(OUT)/snapcmp
 	sh $(HERE)/tests/appkit/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/appkit) $(abspath $(OUT)/snapcmp)
 
+# The nib reader on the studied applications' nibs (docs/APPKIT.md A9b);
+# NIB_MATERIAL=DIR adds the GPL nibs that tests/appkit/nibs/fetch.sh DIR
+# fetched (not committed).
+nib-test: $(OUT)/nibcheck
+	sh $(HERE)/tests/appkit/nibs/run.sh $(abspath $(OUT)/nibcheck) $(abspath $(OUT)/nibs) $(NIB_MATERIAL)
+
 # AppKit on the desktop (docs/APPKIT.md A5): GTK windows under a headless
 # labwc; the desktop checks are skipped without labwc, wtype, wlrctl,
 # grim and wl-clipboard.
@@ -190,7 +196,7 @@ sdk-test: sdk
 framework-test: $(OUT)/quasar
 	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
 
-test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test foundation-test appkit-test window-test run-test apps-test framework-test sdk-test install-test
+test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test foundation-test appkit-test nib-test window-test run-test apps-test framework-test sdk-test install-test
 
 # A scratch install under $(OUT)/install-test (tests/install/run.sh).
 install-test: $(OUT)/quasar sdk
@@ -226,9 +232,13 @@ $(OUT)/imagecheck: $(HERE)/tests/validate/imagecheck.nc $(SOURCES) $(GENERATED) 
 	@mkdir -p $(OUT)
 	$(NC) $< -o $@ $(LIBS)
 
+$(OUT)/nibcheck: $(HERE)/tests/validate/nibcheck.nc $(SOURCES) $(GENERATED) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@ $(LIBS)
+
 # Differential, stability, robustness and memcheck sections over the
 # programs and fixtures that `make test` built.
-validate-suite: test $(OUT)/mutate $(OUT)/plistcheck $(OUT)/jsoncheck $(OUT)/imagecheck
+validate-suite: test $(OUT)/mutate $(OUT)/plistcheck $(OUT)/jsoncheck $(OUT)/imagecheck $(OUT)/nibcheck
 	sh $(HERE)/tests/validate/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/validate) $(abspath $(OUT)) $(abspath $(OUT)/mutate)
 
 # The tests, then the suite's differential, stability and (small)

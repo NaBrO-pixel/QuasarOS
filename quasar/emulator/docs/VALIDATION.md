@@ -207,6 +207,13 @@ unmasked by the guest.
   reads it (cairo for PNG, gdk-pixbuf for JPEG). No image is fine; an
   image must have a sane size and survive being written as PNG and read
   back at that size.
+
+  Nibs (since APPKIT.md A9b) are checked by `tests/validate/nibcheck.nc`:
+  its two fixtures (one window in both containers) and the seven
+  committed nibs of `tests/appkit/nibs` are mutated, and each copy read.
+  A refusal must have a reason; a graph must have every reference and
+  list inside it and survive being written as a NIBArchive file and read
+  back (the same dump, and the same file when written again).
 - **Memory checking:** valgrind's memcheck runs:
   - the unit tests that work under it;
   - `quasar inspect --symbols --objc` on every fixture;
@@ -214,7 +221,8 @@ unmasked by the guest.
     five Objective-C fixtures.
   - `plistcheck` on the property-list fixtures and ten mutants of each;
   - `jsoncheck` on the JSON fixtures and ten mutants of each;
-  - `imagecheck` on the PNG and JPEG fixtures and ten mutants of each.
+  - `imagecheck` on the PNG and JPEG fixtures and ten mutants of each;
+  - `nibcheck` on the nib fixtures and ten mutants of each.
 
   Any invalid read or write, use of uninitialised memory or invalid free
   is a failure. `test_memory`, `test_cpu` and `test_trap`, and `quasar

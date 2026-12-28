@@ -1,0 +1,30 @@
+container: keyed archive
+objects: 102, reached from the root: 102
+classes:
+  5 NSArray
+  3 NSBox
+  3 NSButton
+  3 NSButtonCell
+  2 NSClassSwapper
+  7 NSColor
+  1 NSColorSpace
+  2 NSCustomObject
+  2 NSCustomResource
+  2 NSDictionary
+  3 NSFont
+  1 NSIBObjectData
+  1 NSImageCell
+  1 NSImageView
+  12 NSMutableArray
+  2 NSMutableSet
+  3 NSNibBindingConnector
+  3 NSNibControlConnector
+  20 NSNibOutletConnector
+  1 NSObject
+  6 NSTextField
+  11 NSTextFieldCell
+  1 NSUserDefaultsController
+  2 NSValue
+  4 NSView
+  1 NSWindowTemplate
+windows: ""

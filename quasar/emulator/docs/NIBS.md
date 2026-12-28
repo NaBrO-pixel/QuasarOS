@@ -2,7 +2,9 @@
 
 Status: notes of APPKIT.md A9a (2026-12-28), written from the studied
 files listed in `tests/appkit/nibs/SOURCES.md`, as owner decision AO-3
-and APPKIT.md AD-11 require. Quasar loads no nib yet (A9b–A9d).
+and APPKIT.md AD-11 require. Since A9b, `support/nib.nc` reads both
+containers into one graph (§7) with every check below; nothing in AppKit
+uses it yet (A9c–A9d).
 
 How these notes were made. Every statement below was checked against
 the 52 studied files with `tools/nibprobe.py`, which parses them under
@@ -24,9 +26,10 @@ what was not seen, not guess it (AD-11).
   2.9.4: the six digits read as a version (10.13.00, 11.00.00). The two
   files differ only in what depends on the system (the older one has
   `NSTableViewStyle` and other column widths). Which one macOS loads is
-  not documented. Quasar's rule: the highest version not above the one
-  Quasar reports (11.6, FOUNDATION.md), and a plain `keyedobjects.nib`
-  when there is one; none suitable is a failure to load.
+  not documented. Quasar's rule (`nib.choose`): the
+  `keyedobjects-NNNNNN.nib` with the highest version not above the one
+  Quasar reports (11.6, FOUNDATION.md), else a plain `keyedobjects.nib`;
+  neither is a failure to load.
 - `Info.plist`'s `NSMainNibFile` names a nib without its extension
   (VLC: `MainMenu`).
 
@@ -97,9 +100,10 @@ with one data value `NS.bytes` (UTF-8); numbers are `NSNumber` with
 `NS.intval`, `NS.boolval` or `NS.dblval`; arrays, sets and dictionaries
 (`NSArray`, `NSMutableArray`, `NSMutableSet`, `NSDictionary`,
 `NSMutableDictionary`) have `NSInlinedValue` (true) and one value under
-the key `UINibEncoderEmptyKey` per element, in order (for dictionaries,
-the order of keys and values in that list is to be worked out in A9b
-from dictionaries whose `.xib` source shows them); `NSValue` holds sizes
+the key `UINibEncoderEmptyKey` per element, in order; a dictionary's
+alternate key, value (seen in A9b: Cyberduck's attribute dictionaries
+read `"NSColor"`, an `NSColor`, `"NSFont"`, an `NSFont`, and every key
+is a string). No other class has those keys. `NSValue` holds sizes
 as `NS.special` and `NS.sizeval`. An object can be referenced from many
 places and references form cycles (a view's `NSSuperview` and its
 `NSSubviews`); a reader keeps each object once.
@@ -163,3 +167,42 @@ comparisons check positions within each control's alignment insets.
 
 The class lists are A9c's starting work list: each is decoded as the
 studied files encode it, or reported by name.
+
+## 7. Quasar's graph (A9b)
+
+`support/nib.nc` reads either container (by its first bytes) into one
+graph, in the keyed archive's model that Foundation already decodes:
+
+- objects with a class name and their fields in the file's order; a
+  field's value is nil, a boolean, a 64-bit integer, a real (marked when
+  it was a 32-bit float), data, a UTF-8 string, a reference to an object,
+  or a list of such values;
+- strings and numbers are values: NIBArchive's `NSString` and
+  `NSNumber` objects are folded into the places that refer to them (an
+  `NSString` must be one `NS.bytes` of UTF-8, an `NSNumber` one
+  `NS.intval`, `NS.dblval` or `NS.boolval` of a fitting type), as a keyed
+  archive stores them; an `NSMutableString` stays an object, with its
+  text as `NS.string` as in a keyed archive;
+- collections have `NS.objects` (and dictionaries `NS.keys`) as lists,
+  from NIBArchive's elements or the keyed archive's arrays; a collection
+  must have exactly one `NSInlinedValue`, true, and no other field, a
+  dictionary an even number of elements;
+- the root is NIBArchive's object 0, or for a keyed archive an
+  `NSObject` made from `$top`.
+
+Keyed archives are read with `support/plist.nc` and checked too:
+`$archiver` NSKeyedArchiver, `$version` 100000, `$null` first, every
+`$class` a reference to a description with a `$classname`, every
+reference inside `$objects`, no reference to a class description as a
+value, no integer above the signed 64-bit range, lists one level deep,
+no dates or dictionaries as values.
+
+`write_nibarchive` writes a graph back as a NIBArchive file; reading it
+gives the same graph. `tests/validate/nibcheck.nc` uses that for its
+round trip, and can dump a graph (objects numbered from the root, fields
+sorted by key) and summarize it. On the 52 studied files: every one
+reads and survives the round trip; the classes of each graph match an
+independent reading of the same file (the probe for NIBArchive, Python's
+`plistlib` for keyed archives), and the 49 windows' titles match their
+`.xib` (a window with no `title` there has an empty one).
+

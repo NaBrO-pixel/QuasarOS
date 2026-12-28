@@ -1,0 +1,45 @@
+container: NIBArchive
+objects: 220, reached from the root: 220
+classes:
+  2 IBClassReference
+  27 NSArray
+  1 NSArrayController
+  5 NSButton
+  5 NSButtonCell
+  1 NSButtonImageSource
+  1 NSClipView
+  12 NSColor
+  1 NSColorSpace
+  2 NSCustomObject
+  1 NSCustomResource
+  8 NSCustomView
+  1 NSData
+  3 NSDictionary
+  4 NSFont
+  1 NSFontDescriptor
+  1 NSIBObjectData
+  1 NSImageCell
+  1 NSImageView
+  69 NSLayoutConstraint
+  17 NSMutableArray
+  2 NSMutableSet
+  8 NSNibBindingConnector
+  3 NSNibControlConnector
+  17 NSNibOutletConnector
+  1 NSObject
+  1 NSPanGestureRecognizer
+  1 NSScrollView
+  2 NSScroller
+  1 NSStackView
+  2 NSTableColumn
+  2 NSTableHeaderCell
+  1 NSTableView
+  3 NSTextField
+  5 NSTextFieldCell
+  1 NSUserDefaultsController
+  1 NSValue
+  2 NSView
+  1 NSWindowTemplate
+  1 _NSCornerView
+  1 _NSManagedProxy
+windows: ""

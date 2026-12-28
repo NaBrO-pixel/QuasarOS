@@ -23,7 +23,8 @@ frame autosave, documents, drag and drop within an application);
 AppKit application on the QuasarOS desktop in the image test, the
 validation runs); A9 (interface files) is in progress after owner
 decision AO-3 (2026-12-28, §5, AD-11): **A9a done** (2026-12-28: the
-material and the format notes, docs/NIBS.md); A9b–A9e next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+material and the format notes, docs/NIBS.md); **A9b done** (2026-12-28:
+both containers read into one graph, `support/nib.nc`); A9c–A9e next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -1109,3 +1110,51 @@ A4 tests commit after it).**
   keyed archive through F4d's reader), with the notes' checks, damaged
   files refused, and the material in `tests/appkit` (the fetched part
   when `fetch.sh` has run, with a message when it has not).
+
+**A9b, both containers into one graph (2026-12-28).**
+- `support/nib.nc` (NovaC) reads a NIBArchive file or a keyed archive,
+  chosen by the first bytes, into one graph in the keyed archive's model
+  (NIBS.md §7): objects with a class and fields; strings and numbers as
+  values; collections with `NS.objects` and `NS.keys` lists; a root.
+  NIBArchive is read with every check of NIBS.md (header, table order
+  and sizes, varints, UTF-8 keys and class names, value types, every
+  reference inside the objects, every value owned by exactly one object,
+  nothing after the classes), then strings, numbers and collections are
+  checked and folded. Keyed archives are read with `support/plist.nc`
+  (the binary property-list reader that F4d's `NSKeyedUnarchiver` also
+  uses) and checked against the archive's rules. Every refusal says
+  where and why. `choose` is NIBS.md's rule for a nib directory.
+  `write_nibarchive` writes a graph back as NIBArchive (strings become
+  `NSString` objects, integers take the smallest width, 32-bit floats
+  stay 32-bit). Nothing in AppKit uses the graph yet; decoding is A9c.
+- Settled from the material: a NIBArchive dictionary's elements
+  alternate key, value (57 keys, all strings, Cyberduck's attribute
+  dictionaries).
+- Tests: `test_nib` (167: a byte-level NIBArchive writer for a
+  12-object sample, each refusal of the reader with its reason, the
+  folding, a keyed sample with 10 kinds of damage, `choose`, UTF-8);
+  `make nib-test` (`tests/appkit/nibs/run.sh`, 79 with the fetched
+  material, 33 without): the seven committed nibs read, survive the
+  round trip, and give the summaries recorded in
+  `tests/appkit/nibs/expected` (their classes and window titles); the
+  same window in both containers gives the same dump; cut, renumbered,
+  re-archived and zeroed copies are refused with their reasons;
+  `NIB_MATERIAL=DIR` adds the 45 GPL nibs from `fetch.sh`, skipped with
+  a message otherwise. `tests/validate/nibcheck.nc` does the checks (a
+  graph's references and lists inside it; written as NIBArchive and
+  read back, the same dump, and the same file when written again).
+- Checked against independent readings: on all 52 nibs, each class's
+  count equals the probe's (NIBArchive) or Python `plistlib`'s (keyed
+  archives), with `NSString` and `NSNumber` left out and the keyed root
+  counted; the 49 windows' titles equal their `.xib` files' (nine
+  windows have no `title` there and an empty one in the nib). Reading
+  all 45 fetched nibs, with the round trip, takes 134 ms.
+- Mutants of `support/nib.nc`: 22, all caught after two tests were
+  added (a reference to the object count; a 32-bit float marked).
+- VALIDATION.md: `nibcheck` joins the robustness checkers, its two
+  fixtures and the seven committed nibs mutated: robustness 270 mutants
+  read, none failed; memcheck 99 runs (the nine fixtures and ten mutants
+  of each), no errors.
+- Next, A9c: decode §2's classes from the graph (windows from their
+  templates, views, controls, cells, menus, tables, constraints, the
+  placeholders and custom objects), unknown classes and keys logged.
