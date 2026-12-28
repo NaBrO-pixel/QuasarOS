@@ -82,8 +82,8 @@ extern "C" void quasar_nibcontrols_stub_size(u64 o, u64 s, geometry.Size z) {}
 // ---- the flag words -----------------------------------------------------------------------------
 
 // The bits each flag word has in the material (NIBS.md §10).
-constexpr u64 CF1_KNOWN = 0xb4fc0161;
-constexpr u64 CF2_KNOWN = 0xde46bf40;
+public constexpr u64 CF1_KNOWN = 0xb4fc0161;
+public constexpr u64 CF2_KNOWN = 0xde46bf40;
 public constexpr u64 BF1_KNOWN = 0xfefcd100;
 public constexpr u64 BF2_KNOWN = 0xef;
 constexpr u64 PI_KNOWN = 0x710f;
@@ -168,6 +168,7 @@ u64 cell_set_up(u64 o) {
 }
 
 u64 tf_cell_class() { return known(0); }
+public u64 cell_class() { return control.cls(control.C_CELL); }
 
 // A button's NSNormalImage or NSAlternateImage: an image, or an
 // NSButtonImageSource entry, which one entry of a nib may serve for all its
@@ -487,6 +488,8 @@ extern "C" void quasar_nib_image_cell(u64 c, u64 v) {
 }
 extern "C" void quasar_nib_image_view_keys(u64 v, u64 c) {
     read_own_cell(v, c, "NSImageCell", base.fn_addr(quasar_nib_image_cell));
+    // Interface Builder's symbol configuration (nil where present).
+    nv.skip(c, "IBNSShadowedSymbolConfiguration");
     if (nv.has(c, "NSEditable")) set_bool(v, "setEditable:", nv.boolean(c, "NSEditable"));
     u64 types = nv.obj(c, "NSDragTypes");
     if (types != 0) {

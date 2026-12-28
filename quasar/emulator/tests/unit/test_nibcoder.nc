@@ -1361,6 +1361,7 @@ Vec<u8, Heap> owners_nib() {
     u32 kwidth = key(&mut f.w, "NSSegmentItemWidth");
     u32 kiscale = key(&mut f.w, "NSSegmentItemImageScaling");
     u32 kedit = key(&mut f.w, "NSEditable");
+    u32 ksym = key(&mut f.w, "IBNSShadowedSymbolConfiguration");
     u32 kalign = key(&mut f.w, "NSAlign");
     u32 kscale = key(&mut f.w, "NSScale");
     u32 kfstyle = key(&mut f.w, "NSStyle");
@@ -1430,10 +1431,11 @@ Vec<u8, Heap> owners_nib() {
     v_int(&mut f.w, kiscale, 0);
     nsstring(&mut f, cs, kb, "One");                     // #21
     nsstring(&mut f, cs, kb, "Two");                     // #22
-    nw.object(&mut f.w, c_iv, 3);                        // #23
+    nw.object(&mut f.w, c_iv, 4);                        // #23
     v_ref(&mut f.w, k.frame, 24);
     v_ref(&mut f.w, k.cell, 25);
     v_bool(&mut f.w, kedit, true);
+    v_nil(&mut f.w, ksym);                               // Interface Builder's, skipped
     nsstring(&mut f, cs, kb, "{{0, 0}, {32, 32}}");      // #24
     nw.object(&mut f.w, c_icell, 7);                     // #25
     v_int(&mut f.w, k.cf1, 0);
@@ -1909,6 +1911,484 @@ void window_tests() {
     refused_win(415, "class NSTabView: NSSelectedTabViewItem is not one of the tab view's items", "a selected tab that is not the tab view's");
 }
 
+// The A9c4a nib: #3 the records' objects [#7, a header cell, a gesture
+// recognizer: both read by their owners], #7 [a hidden scroll view with a
+// table of two columns, a scroll view with a text view] and their entries;
+// v 500 is whole, 502-517 change one thing each (table_tests).
+Vec<u8, Heap> tables_nib(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    u32 c_NSClassSwapper = class(&mut f.w, "NSClassSwapper");
+    u32 c_NSClipView = class(&mut f.w, "NSClipView");
+    u32 c_NSCursor = class(&mut f.w, "NSCursor");
+    u32 c_NSDictionary = class(&mut f.w, "NSDictionary");
+    u32 c_NSImageCell = class(&mut f.w, "NSImageCell");
+    u32 c_NSLayoutManager = class(&mut f.w, "NSLayoutManager");
+    u32 c_NSMutableString = class(&mut f.w, "NSMutableString");
+    u32 c_NSNib = class(&mut f.w, "NSNib");
+    u32 c_NSPanGestureRecognizer = class(&mut f.w, "NSPanGestureRecognizer");
+    u32 c_NSScrollView = class(&mut f.w, "NSScrollView");
+    u32 c_NSScroller = class(&mut f.w, "NSScroller");
+    u32 c_NSTableColumn = class(&mut f.w, "NSTableColumn");
+    u32 c_NSTableHeaderCell = class(&mut f.w, "NSTableHeaderCell");
+    u32 c_NSTableHeaderView = class(&mut f.w, "NSTableHeaderView");
+    u32 c_NSTableView = class(&mut f.w, "NSTableView");
+    u32 c_NSTextContainer = class(&mut f.w, "NSTextContainer");
+    u32 c_NSTextFieldCell = class(&mut f.w, "NSTextFieldCell");
+    u32 c_NSTextStorage = class(&mut f.w, "NSTextStorage");
+    u32 c_NSTextView = class(&mut f.w, "NSTextView");
+    u32 c_NSTextViewSharedData = class(&mut f.w, "NSTextViewSharedData");
+    u32 c__NSCornerView = class(&mut f.w, "_NSCornerView");
+    u32 k_NS_bytes = key(&mut f.w, "NS.bytes");
+    u32 k_NSAction = key(&mut f.w, "NSAction");
+    u32 k_NSAlign = key(&mut f.w, "NSAlign");
+    u32 k_NSAllowsTypeSelect = key(&mut f.w, "NSAllowsTypeSelect");
+    u32 k_NSAnimates = key(&mut f.w, "NSAnimates");
+    u32 k_NSAttributes = key(&mut f.w, "NSAttributes");
+    u32 k_NSAutomaticallyAdjustsContentInsets = key(&mut f.w, "NSAutomaticallyAdjustsContentInsets");
+    u32 k_NSBounds = key(&mut f.w, "NSBounds");
+    u32 k_NSCellFlags = key(&mut f.w, "NSCellFlags");
+    u32 k_NSCellFlags2 = key(&mut f.w, "NSCellFlags2");
+    u32 k_NSColumnAutoresizingStyle = key(&mut f.w, "NSColumnAutoresizingStyle");
+    u32 k_NSContentView = key(&mut f.w, "NSContentView");
+    u32 k_NSContents = key(&mut f.w, "NSContents");
+    u32 k_NSControlAction = key(&mut f.w, "NSControlAction");
+    u32 k_NSControlBorderShape = key(&mut f.w, "NSControlBorderShape");
+    u32 k_NSControlSize = key(&mut f.w, "NSControlSize");
+    u32 k_NSControlTarget = key(&mut f.w, "NSControlTarget");
+    u32 k_NSCornerView = key(&mut f.w, "NSCornerView");
+    u32 k_NSCurValue = key(&mut f.w, "NSCurValue");
+    u32 k_NSCursor = key(&mut f.w, "NSCursor");
+    u32 k_NSCursorType = key(&mut f.w, "NSCursorType");
+    u32 k_NSDataCell = key(&mut f.w, "NSDataCell");
+    u32 k_NSDataSource = key(&mut f.w, "NSDataSource");
+    u32 k_NSDefaultParagraphStyle = key(&mut f.w, "NSDefaultParagraphStyle");
+    u32 k_NSDelegate = key(&mut f.w, "NSDelegate");
+    u32 k_NSDocView = key(&mut f.w, "NSDocView");
+    u32 k_NSDraggingSourceMaskForLocal = key(&mut f.w, "NSDraggingSourceMaskForLocal");
+    u32 k_NSEnabled = key(&mut f.w, "NSEnabled");
+    u32 k_NSFlags = key(&mut f.w, "NSFlags");
+    u32 k_NSFrame = key(&mut f.w, "NSFrame");
+    u32 k_NSFrameSize = key(&mut f.w, "NSFrameSize");
+    u32 k_NSGestureRecognizer_action = key(&mut f.w, "NSGestureRecognizer.action");
+    u32 k_NSGestureRecognizer_allowedTouchTypes = key(&mut f.w, "NSGestureRecognizer.allowedTouchTypes");
+    u32 k_NSGestureRecognizer_delegate = key(&mut f.w, "NSGestureRecognizer.delegate");
+    u32 k_NSGestureRecognizer_target = key(&mut f.w, "NSGestureRecognizer.target");
+    u32 k_NSGestureRecognizers = key(&mut f.w, "NSGestureRecognizers");
+    u32 k_NSGridStyleMask = key(&mut f.w, "NSGridStyleMask");
+    u32 k_NSHScroller = key(&mut f.w, "NSHScroller");
+    u32 k_NSHeaderCell = key(&mut f.w, "NSHeaderCell");
+    u32 k_NSHeaderClipView = key(&mut f.w, "NSHeaderClipView");
+    u32 k_NSHeaderView = key(&mut f.w, "NSHeaderView");
+    u32 k_NSHotSpot = key(&mut f.w, "NSHotSpot");
+    u32 k_NSIdentifier = key(&mut f.w, "NSIdentifier");
+    u32 k_NSIntercellSpacingHeight = key(&mut f.w, "NSIntercellSpacingHeight");
+    u32 k_NSIntercellSpacingWidth = key(&mut f.w, "NSIntercellSpacingWidth");
+    u32 k_NSIsEditable = key(&mut f.w, "NSIsEditable");
+    u32 k_NSIsResizeable = key(&mut f.w, "NSIsResizeable");
+    u32 k_NSLMFlags = key(&mut f.w, "NSLMFlags");
+    u32 k_NSLayoutManager = key(&mut f.w, "NSLayoutManager");
+    u32 k_NSLinkAttributes = key(&mut f.w, "NSLinkAttributes");
+    u32 k_NSMagnification = key(&mut f.w, "NSMagnification");
+    u32 k_NSMaxMagnification = key(&mut f.w, "NSMaxMagnification");
+    u32 k_NSMaxSize = key(&mut f.w, "NSMaxSize");
+    u32 k_NSMaxWidth = key(&mut f.w, "NSMaxWidth");
+    u32 k_NSMinMagnification = key(&mut f.w, "NSMinMagnification");
+    u32 k_NSMinWidth = key(&mut f.w, "NSMinWidth");
+    u32 k_NSMinize = key(&mut f.w, "NSMinize");
+    u32 k_NSMoreFlags = key(&mut f.w, "NSMoreFlags");
+    u32 k_NSNibFileData = key(&mut f.w, "NSNibFileData");
+    u32 k_NSOriginalClassName = key(&mut f.w, "NSOriginalClassName");
+    u32 k_NSPanGestureRecognizer_buttonMask = key(&mut f.w, "NSPanGestureRecognizer.buttonMask");
+    u32 k_NSPanGestureRecognizer_numberOfTouchesRequired = key(&mut f.w, "NSPanGestureRecognizer.numberOfTouchesRequired");
+    u32 k_NSPreferredTextFinderStyle = key(&mut f.w, "NSPreferredTextFinderStyle");
+    u32 k_NSResizingMask = key(&mut f.w, "NSResizingMask");
+    u32 k_NSRowHeight = key(&mut f.w, "NSRowHeight");
+    u32 k_NSScale = key(&mut f.w, "NSScale");
+    u32 k_NSScrollAmts = key(&mut f.w, "NSScrollAmts");
+    u32 k_NSSharedData = key(&mut f.w, "NSSharedData");
+    u32 k_NSString = key(&mut f.w, "NSString");
+    u32 k_NSStyle = key(&mut f.w, "NSStyle");
+    u32 k_NSSubviews = key(&mut f.w, "NSSubviews");
+    u32 k_NSSuperview = key(&mut f.w, "NSSuperview");
+    u32 k_NSTCFlags = key(&mut f.w, "NSTCFlags");
+    u32 k_NSTVFlags = key(&mut f.w, "NSTVFlags");
+    u32 k_NSTableColumns = key(&mut f.w, "NSTableColumns");
+    u32 k_NSTableView = key(&mut f.w, "NSTableView");
+    u32 k_NSTableViewArchivedReusableViewsKey = key(&mut f.w, "NSTableViewArchivedReusableViewsKey");
+    u32 k_NSTableViewGroupRowStyle = key(&mut f.w, "NSTableViewGroupRowStyle");
+    u32 k_NSTarget = key(&mut f.w, "NSTarget");
+    u32 k_NSTextCheckingTypes = key(&mut f.w, "NSTextCheckingTypes");
+    u32 k_NSTextContainer = key(&mut f.w, "NSTextContainer");
+    u32 k_NSTextContainers = key(&mut f.w, "NSTextContainers");
+    u32 k_NSTextLayoutManager = key(&mut f.w, "NSTextLayoutManager");
+    u32 k_NSTextStorage = key(&mut f.w, "NSTextStorage");
+    u32 k_NSTextView = key(&mut f.w, "NSTextView");
+    u32 k_NSTvFlags = key(&mut f.w, "NSTvFlags");
+    u32 k_NSVScroller = key(&mut f.w, "NSVScroller");
+    u32 k_NSWidth = key(&mut f.w, "NSWidth");
+    u32 k_NScvFlags = key(&mut f.w, "NScvFlags");
+    u32 k_NSsFlags = key(&mut f.w, "NSsFlags");
+    u32 k_NSvFlags = key(&mut f.w, "NSvFlags");
+    head(&mut f, 0);
+    nw.object(&mut f.w, f.c_custom, 1);  // #2 owner
+    v_ref(&mut f.w, f.k_name, 45);
+    nw.object(&mut f.w, f.c_arr, 4);  // #3 keys
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 7);
+    v_ref(&mut f.w, f.k_elem, 25);
+    v_ref(&mut f.w, f.k_elem, 11);
+    nw.object(&mut f.w, f.c_arr, 4);  // #4 vals
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 2);
+    v_ref(&mut f.w, f.k_elem, 7);
+    v_ref(&mut f.w, f.k_elem, 7);
+    nw.object(&mut f.w, f.c_marr, 1);  // #5 conns
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, f.c_mset, 1);  // #6 vis
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, f.c_arr, 3);  // #7 top
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 8);
+    v_ref(&mut f.w, f.k_elem, 30);
+    nw.object(&mut f.w, c_NSScrollView, 14);  // #8 sv
+    v_ref(&mut f.w, k_NSFrame, 46);
+    v_int(&mut f.w, k_NSvFlags, -2147483630);
+    v_int(&mut f.w, k_NSsFlags, v == 502 ? 0x40a12 : 0x20a32);
+    v_ref(&mut f.w, k_NSContentView, 12);
+    v_ref(&mut f.w, k_NSHScroller, 15);
+    v_ref(&mut f.w, k_NSVScroller, 16);
+    v_ref(&mut f.w, k_NSHeaderClipView, 17);
+    v_ref(&mut f.w, k_NSCornerView, 18);
+    v_ref(&mut f.w, k_NSSubviews, 9);
+    v_data(&mut f.w, k_NSScrollAmts, v == 503 ? "\x41\x20\x00\x00\x41\x20\x00\x00\x41\x98\x00\x00\x41\xa0\x00\x00" : "\x41\x20\x00\x00\x41\x20\x00\x00\x41\x98\x00\x00\x41\x98\x00\x00");
+    v_double(&mut f.w, k_NSMagnification, v == 504 ? 2.0 : 1.0);
+    v_double(&mut f.w, k_NSMaxMagnification, 4.0);
+    v_double(&mut f.w, k_NSMinMagnification, 0.25);
+    v_ref(&mut f.w, k_NSGestureRecognizers, 10);
+    nw.object(&mut f.w, f.c_marr, 6);  // #9 svsubs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 12);
+    v_ref(&mut f.w, f.k_elem, 15);
+    v_ref(&mut f.w, f.k_elem, 16);
+    v_ref(&mut f.w, f.k_elem, 17);
+    v_ref(&mut f.w, f.k_elem, 18);
+    nw.object(&mut f.w, f.c_arr, 2);  // #10 gests
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 11);
+    nw.object(&mut f.w, c_NSPanGestureRecognizer, 6);  // #11 gest
+    v_ref(&mut f.w, k_NSGestureRecognizer_action, v == 505 ? 47 : 48);
+    v_ref(&mut f.w, k_NSGestureRecognizer_target, 8);
+    v_ref(&mut f.w, k_NSGestureRecognizer_delegate, 8);
+    v_int(&mut f.w, k_NSGestureRecognizer_allowedTouchTypes, 1);
+    v_int(&mut f.w, k_NSPanGestureRecognizer_buttonMask, 0);
+    v_int(&mut f.w, k_NSPanGestureRecognizer_numberOfTouchesRequired, 1);
+    nw.object(&mut f.w, c_NSClipView, 8);  // #12 clip
+    v_ref(&mut f.w, k_NSFrame, 49);
+    v_int(&mut f.w, k_NScvFlags, v == 506 ? 0xc : 4);
+    v_ref(&mut f.w, k_NSDocView, 19);
+    v_ref(&mut f.w, k_NSSubviews, 13);
+    v_ref(&mut f.w, k_NSBounds, 50);
+    v_ref(&mut f.w, k_NSCursor, 14);
+    v_bool(&mut f.w, k_NSAutomaticallyAdjustsContentInsets, true);
+    v_ref(&mut f.w, k_NSSuperview, 8);
+    nw.object(&mut f.w, f.c_marr, 2);  // #13 clipsubs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 19);
+    nw.object(&mut f.w, c_NSCursor, 2);  // #14 cursor0
+    v_int(&mut f.w, k_NSCursorType, 0);
+    v_ref(&mut f.w, k_NSHotSpot, 51);
+    nw.object(&mut f.w, c_NSScroller, 7);  // #15 hs
+    v_ref(&mut f.w, k_NSFrame, 52);
+    v_int(&mut f.w, k_NSsFlags, 1);
+    v_ref(&mut f.w, k_NSAction, 53);
+    v_ref(&mut f.w, k_NSTarget, 8);
+    v_ref(&mut f.w, k_NSControlAction, 53);
+    v_ref(&mut f.w, k_NSControlTarget, 8);
+    v_ref(&mut f.w, k_NSSuperview, 8);
+    nw.object(&mut f.w, c_NSScroller, 6);  // #16 vs
+    v_ref(&mut f.w, k_NSFrame, 54);
+    v_int(&mut f.w, k_NSsFlags, v == 507 ? 0x301 : 0x100);
+    v_double(&mut f.w, k_NSCurValue, 0.5);
+    v_ref(&mut f.w, k_NSAction, 53);
+    v_ref(&mut f.w, k_NSTarget, 8);
+    v_ref(&mut f.w, k_NSSuperview, 8);
+    nw.object(&mut f.w, c_NSClipView, 2);  // #17 hclip
+    v_ref(&mut f.w, k_NSFrame, 55);
+    v_ref(&mut f.w, k_NSDocView, 23);
+    nw.object(&mut f.w, c__NSCornerView, 1);  // #18 corner
+    v_ref(&mut f.w, k_NSFrameSize, 56);
+    nw.object(&mut f.w, c_NSTableView, 16 + (v != 516 ? 1 : 0) + (v == 517 ? 1 : 0));  // #19 table
+    v_ref(&mut f.w, k_NSFrame, 57);
+    v_int(&mut f.w, k_NSTvFlags, v == 508 ? -759169023 : -759169024);
+    v_ref(&mut f.w, k_NSTableColumns, 22);
+    if (v != 516) v_ref(&mut f.w, k_NSHeaderView, 23);
+    v_double(&mut f.w, k_NSRowHeight, 20.0);
+    v_double(&mut f.w, k_NSIntercellSpacingWidth, 3.0);
+    v_double(&mut f.w, k_NSIntercellSpacingHeight, 2.0);
+    v_int(&mut f.w, k_NSGridStyleMask, 1);
+    v_ref(&mut f.w, k_NSDataSource, v == 509 ? 58 : 59);
+    v_int(&mut f.w, k_NSColumnAutoresizingStyle, 4);
+    v_bool(&mut f.w, k_NSAllowsTypeSelect, true);
+    v_ref(&mut f.w, k_NSCornerView, 18);
+    v_int(&mut f.w, k_NSDraggingSourceMaskForLocal, -1);
+    v_int(&mut f.w, k_NSTableViewGroupRowStyle, 1);
+    v_bool(&mut f.w, k_NSEnabled, true);
+    v_int(&mut f.w, k_NSControlSize, 0);
+    v_ref(&mut f.w, k_NSSuperview, 12);
+    if (v == 517) v_ref(&mut f.w, k_NSTableViewArchivedReusableViewsKey, 20);
+    nw.object(&mut f.w, c_NSDictionary, 3);  // #20 reuse
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 60);
+    v_ref(&mut f.w, f.k_elem, 21);
+    nw.object(&mut f.w, c_NSNib, 1);  // #21 cellnib
+    v_data(&mut f.w, k_NSNibFileData, "x");
+    nw.object(&mut f.w, f.c_marr, 3);  // #22 cols
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 24);
+    v_ref(&mut f.w, f.k_elem, 27);
+    nw.object(&mut f.w, c_NSTableHeaderView, 2);  // #23 hview
+    v_ref(&mut f.w, k_NSFrameSize, 61);
+    v_ref(&mut f.w, k_NSTableView, 19);
+    nw.object(&mut f.w, c_NSTableColumn, 10);  // #24 col1
+    v_ref(&mut f.w, k_NSIdentifier, 60);
+    v_double(&mut f.w, k_NSWidth, 120.0);
+    v_double(&mut f.w, k_NSMinWidth, 40.0);
+    v_double(&mut f.w, k_NSMaxWidth, 1000.0);
+    v_int(&mut f.w, k_NSResizingMask, 3);
+    v_bool(&mut f.w, k_NSIsEditable, true);
+    v_bool(&mut f.w, k_NSIsResizeable, true);
+    v_ref(&mut f.w, k_NSHeaderCell, 25);
+    v_ref(&mut f.w, k_NSDataCell, 26);
+    v_ref(&mut f.w, k_NSTableView, 19);
+    nw.object(&mut f.w, v == 510 ? c_NSClassSwapper : c_NSTableHeaderCell, 4 + (v == 510 ? 1 : 0) + (v == 510 ? 1 : 0));  // #25 hcell1
+    if (v == 510) v_ref(&mut f.w, f.k_name, 62);
+    if (v == 510) v_ref(&mut f.w, k_NSOriginalClassName, 63);
+    v_ref(&mut f.w, k_NSContents, 64);
+    v_int(&mut f.w, k_NSCellFlags, 75497536);
+    v_int(&mut f.w, k_NSCellFlags2, 2048);
+    v_int(&mut f.w, k_NSControlBorderShape, 2);
+    nw.object(&mut f.w, c_NSTextFieldCell, 3);  // #26 dcell1
+    v_ref(&mut f.w, k_NSContents, 65);
+    v_int(&mut f.w, k_NSCellFlags, 67108928);
+    v_int(&mut f.w, k_NSCellFlags2, 2048);
+    nw.object(&mut f.w, c_NSTableColumn, 5);  // #27 col2
+    v_ref(&mut f.w, k_NSIdentifier, 66);
+    v_double(&mut f.w, k_NSWidth, 20.0);
+    v_ref(&mut f.w, k_NSHeaderCell, 28);
+    v_ref(&mut f.w, k_NSDataCell, 29);
+    v_ref(&mut f.w, k_NSTableView, 19);
+    nw.object(&mut f.w, c_NSTableHeaderCell, 3);  // #28 hcell2
+    v_ref(&mut f.w, k_NSContents, 65);
+    v_int(&mut f.w, k_NSCellFlags, 67108928);
+    v_int(&mut f.w, k_NSCellFlags2, 2048);
+    nw.object(&mut f.w, c_NSImageCell, 6);  // #29 dcell2
+    v_int(&mut f.w, k_NSCellFlags, 0);
+    v_int(&mut f.w, k_NSCellFlags2, 0);
+    v_int(&mut f.w, k_NSAlign, 0);
+    v_int(&mut f.w, k_NSScale, 0);
+    v_int(&mut f.w, k_NSStyle, 0);
+    v_bool(&mut f.w, k_NSAnimates, true);
+    nw.object(&mut f.w, c_NSScrollView, 5);  // #30 sv2
+    v_ref(&mut f.w, k_NSFrame, 67);
+    v_int(&mut f.w, k_NSsFlags, 0x20810);
+    v_ref(&mut f.w, k_NSContentView, 32);
+    v_ref(&mut f.w, k_NSVScroller, 34);
+    v_ref(&mut f.w, k_NSSubviews, 31);
+    nw.object(&mut f.w, f.c_marr, 3);  // #31 sv2subs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 32);
+    v_ref(&mut f.w, f.k_elem, 34);
+    nw.object(&mut f.w, c_NSClipView, 4);  // #32 clip2
+    v_ref(&mut f.w, k_NSFrame, 68);
+    v_int(&mut f.w, k_NScvFlags, 2);
+    v_ref(&mut f.w, k_NSDocView, 35);
+    v_ref(&mut f.w, k_NSSubviews, 33);
+    nw.object(&mut f.w, f.c_marr, 2);  // #33 clip2subs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 35);
+    nw.object(&mut f.w, c_NSScroller, 2);  // #34 vs2
+    v_ref(&mut f.w, k_NSFrame, 69);
+    v_int(&mut f.w, k_NSsFlags, 0);
+    nw.object(&mut f.w, c_NSTextView, 8);  // #35 tv
+    v_ref(&mut f.w, k_NSFrame, 68);
+    v_int(&mut f.w, k_NSTVFlags, v == 511 ? 0x1c6 : 0xc6);
+    v_ref(&mut f.w, k_NSSharedData, 36);
+    v_ref(&mut f.w, k_NSTextContainer, 39);
+    v_ref(&mut f.w, k_NSMaxSize, 70);
+    v_ref(&mut f.w, k_NSMinize, 71);
+    v_nil(&mut f.w, k_NSDelegate);
+    v_ref(&mut f.w, k_NSSuperview, 32);
+    nw.object(&mut f.w, c_NSTextViewSharedData, 5 + (v != 513 ? 1 : 0) + (v == 513 ? 1 : 0));  // #36 sd
+    v_int(&mut f.w, k_NSFlags, v == 512 ? 0x8000a01 : 0xa01);
+    v_ref(&mut f.w, k_NSLinkAttributes, 37);
+    if (v != 513) v_nil(&mut f.w, k_NSDefaultParagraphStyle);
+    if (v == 513) v_ref(&mut f.w, k_NSDefaultParagraphStyle, 72);
+    v_int(&mut f.w, k_NSMoreFlags, 1);
+    v_int(&mut f.w, k_NSPreferredTextFinderStyle, 0);
+    v_int(&mut f.w, k_NSTextCheckingTypes, 0);
+    nw.object(&mut f.w, c_NSDictionary, 5);  // #37 ldict
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 73);
+    v_ref(&mut f.w, f.k_elem, 38);
+    v_ref(&mut f.w, f.k_elem, 74);
+    v_int(&mut f.w, f.k_elem, 1);
+    nw.object(&mut f.w, c_NSCursor, 2);  // #38 cursor13
+    v_int(&mut f.w, k_NSCursorType, v == 515 ? 7 : 13);
+    v_ref(&mut f.w, k_NSHotSpot, 75);
+    nw.object(&mut f.w, c_NSTextContainer, 6);  // #39 tc
+    v_int(&mut f.w, k_NSTCFlags, v == 514 ? 0 : 1);
+    v_double(&mut f.w, k_NSWidth, 285.0);
+    v_double(&mut f.w, k_NSMinWidth, 15.0);
+    v_ref(&mut f.w, k_NSTextView, 35);
+    v_ref(&mut f.w, k_NSLayoutManager, 40);
+    v_nil(&mut f.w, k_NSTextLayoutManager);
+    nw.object(&mut f.w, c_NSLayoutManager, 4);  // #40 lm
+    v_int(&mut f.w, k_NSLMFlags, 102);
+    v_ref(&mut f.w, k_NSTextContainers, 41);
+    v_ref(&mut f.w, k_NSTextStorage, 42);
+    v_nil(&mut f.w, k_NSDelegate);
+    nw.object(&mut f.w, f.c_marr, 2);  // #41 lmconts
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 39);
+    nw.object(&mut f.w, c_NSTextStorage, 3);  // #42 ts
+    v_ref(&mut f.w, k_NSString, 44);
+    v_ref(&mut f.w, k_NSAttributes, 43);
+    v_nil(&mut f.w, k_NSDelegate);
+    nw.object(&mut f.w, c_NSDictionary, 3);  // #43 adict
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 74);
+    v_int(&mut f.w, f.k_elem, 1);
+    nw.object(&mut f.w, c_NSMutableString, 1);  // #44 mstr
+    v_data(&mut f.w, k_NS_bytes, "Hello, nib");
+    nsstring(&mut f, cs, kb, "QPlain");  // #45
+    nsstring(&mut f, cs, kb, "{{0, 0}, {300, 200}}");  // #46
+    nsstring(&mut f, cs, kb, "_zoom:");  // #47
+    nsstring(&mut f, cs, kb, "_panWithGestureRecognizer:");  // #48
+    nsstring(&mut f, cs, kb, "{{1, 1}, {283, 183}}");  // #49
+    nsstring(&mut f, cs, kb, "{{0, -17}, {283, 183}}");  // #50
+    nsstring(&mut f, cs, kb, "{1, -1}");  // #51
+    nsstring(&mut f, cs, kb, "{{1, 184}, {283, 15}}");  // #52
+    nsstring(&mut f, cs, kb, "_doScroller:");  // #53
+    nsstring(&mut f, cs, kb, "{{284, 1}, {15, 183}}");  // #54
+    nsstring(&mut f, cs, kb, "{{1, 0}, {283, 17}}");  // #55
+    nsstring(&mut f, cs, kb, "{15, 17}");  // #56
+    nsstring(&mut f, cs, kb, "{{0, 0}, {283, 183}}");  // #57
+    nsstring(&mut f, cs, kb, "junk");  // #58
+    nsstring(&mut f, cs, kb, "$null");  // #59
+    nsstring(&mut f, cs, kb, "name");  // #60
+    nsstring(&mut f, cs, kb, "{283, 17}");  // #61
+    nsstring(&mut f, cs, kb, "QHeaderCell");  // #62
+    nsstring(&mut f, cs, kb, "NSTableHeaderCell");  // #63
+    nsstring(&mut f, cs, kb, "Name");  // #64
+    nsstring(&mut f, cs, kb, "");  // #65
+    nsstring(&mut f, cs, kb, "icon");  // #66
+    nsstring(&mut f, cs, kb, "{{0, 210}, {300, 100}}");  // #67
+    nsstring(&mut f, cs, kb, "{{0, 0}, {285, 100}}");  // #68
+    nsstring(&mut f, cs, kb, "{{285, 0}, {15, 100}}");  // #69
+    nsstring(&mut f, cs, kb, "{463, 10000000}");  // #70
+    nsstring(&mut f, cs, kb, "{285, 100}");  // #71
+    nsstring(&mut f, cs, kb, "x");  // #72
+    nsstring(&mut f, cs, kb, "NSCursor");  // #73
+    nsstring(&mut f, cs, kb, "NSUnderline");  // #74
+    nsstring(&mut f, cs, kb, "{8, -8}");  // #75
+    return finish(&f.w);
+}
+
+// ---- scroll views, tables, text views (A9c4a) ---------------------------------------------
+
+void refused_tbl(u32 v, str want, str what) {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = tables_nib(v);
+    u64 o = first_of(&b, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, want), what);
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+}
+extern "C" u64 stub_m3(u64 o, u64 s, u64 a, u64 b, u64 c) { return 0; }
+u64 m3(u64 o, str s, u64 a, u64 b, u64 c) {
+    @callconv(c) u64 fn(u64, u64, u64, u64, u64) f = stub_m3;
+    u64 sl = sel(s);
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, sl);
+        return f(o, sl, a, b, c);
+    }
+}
+void table_tests() {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = tables_nib(500);
+    u64 top = first_of(&b, &mut r, &mut why);
+    if (r == 0 && why != 0) why_is(why, "");
+    check.that(r != 0 && top != 0 && array.count(top) == 2, "two scroll views decode, with a table and a text view");
+    check.that(r != 0 && array.count(nibcoder.data_objects(r)) == 1, "the records' entries for a header cell and a gesture recognizer are dropped");
+    if (r != 0 && top != 0 && array.count(top) == 2) {
+        u64 sv = array.value(top, 0);
+        check.that(classes.isa(sv) == classes.find_class("NSScrollView") && b0(sv, "isHidden"), "a scroll view, hidden (NSvFlags stored negative)");
+        check.that(m0(sv, "borderType") == 2 && b0(sv, "hasVerticalScroller") && b0(sv, "hasHorizontalScroller") && b0(sv, "autohidesScrollers"),
+                   "NSsFlags: bezel border, both scrollers, autohiding");
+        check.that(d0(sv, "lineScroll") == 19.0 && d0(sv, "pageScroll") == 10.0, "NSScrollAmts: line and page scroll");
+        u64 vs = m0(sv, "verticalScroller");
+        check.that(vs != 0 && classes.isa(vs) == classes.find_class("NSScroller") && m0(vs, "controlSize") == 1 && m0(vs, "target") == sv,
+                   "the nib's vertical scroller: small, its target the scroll view");
+        u64 clip = m0(sv, "contentView");
+        check.that(clip != 0 && b0(clip, "drawsBackground") && b0(clip, "copiesOnScroll"), "the clip view: NScvFlags");
+        u64 t = m0(sv, "documentView");
+        check.that(t != 0 && classes.isa(t) == classes.find_class("NSTableView") && m0(t, "numberOfColumns") == 2, "the table and its two columns");
+        if (t != 0 && m0(t, "numberOfColumns") == 2) {
+            u64 c0 = m1(m0(t, "tableColumns"), "objectAtIndex:", 0);
+            u64 c1 = m1(m0(t, "tableColumns"), "objectAtIndex:", 1);
+            check.that(str_is(m0(c0, "identifier"), "name") && str_is(m0(c0, "title"), "Name") && d0(c0, "width") == 120.0 &&
+                       d0(c0, "minWidth") == 40.0 && b0(c0, "isEditable") && m0(c0, "resizingMask") == 3,
+                       "a column: identifier, header cell's title, widths, editable, resizing");
+            check.that(str_is(m0(c1, "identifier"), "icon") && d0(c1, "width") == 20.0 && m0(c1, "tableView") == t,
+                       "a column with an image data cell (read, not applied)");
+        }
+        check.that(t != 0 && b0(t, "usesAlternatingRowBackgroundColors") && !b0(t, "allowsMultipleSelection") && b0(t, "allowsEmptySelection") &&
+                   !b0(t, "allowsColumnSelection"), "NSTvFlags (stored negative): alternating rows, single selection, empty selection");
+        check.that(t != 0 && d0(t, "rowHeight") == 20.0 && m0(t, "gridStyleMask") == 1 && size0(t, "intercellSpacing").width == 3.0 &&
+                   size0(t, "intercellSpacing").height == 2.0, "row height, grid, intercell spacing");
+        check.that(t != 0 && m0(t, "headerView") != 0 && classes.isa(m0(t, "headerView")) == classes.find_class("NSTableHeaderView") &&
+                   m0(t, "dataSource") == 0, "the header view; the \"$null\" data source is none");
+        u64 sv2 = array.value(top, 1);
+        u64 tv = m0(sv2, "documentView");
+        check.that(m0(sv2, "borderType") == 0 && !b0(sv2, "hasHorizontalScroller") && !b0(m0(sv2, "contentView"), "drawsBackground") &&
+                   !b0(m0(sv2, "contentView"), "copiesOnScroll"), "the second scroll view: no border, one scroller; its clip view");
+        check.that(tv != 0 && classes.isa(tv) == classes.find_class("NSTextView") && str_is(m0(tv, "string"), "Hello, nib"),
+                   "a text view with its text storage's text");
+        check.that(tv != 0 && !b0(tv, "isEditable") && b0(tv, "isSelectable") && !b0(tv, "drawsBackground"),
+                   "the shared data's NSFlags: selectable, not editable, no background");
+        check.that(tv != 0 && size0(tv, "maxSize").width == 463.0 && size0(tv, "minSize").height == 100.0, "the text view's sizes");
+        u64 ts = tv != 0 ? m0(tv, "textStorage") : 0;
+        check.that(ts != 0 && m3(ts, "attribute:atIndex:effectiveRange:", cf("NSUnderline"), 0, 0) != 0,
+                   "NSAttributes on the whole text");
+    }
+    if (r != 0) fbase.release(r);
+    b = tables_nib(516);
+    top = first_of(&b, &mut r, &mut why);
+    u64 t2 = r != 0 && top != 0 ? m0(array.value(top, 0), "documentView") : 0;
+    check.that(t2 != 0 && m0(t2, "headerView") == 0, "a table archived without a header view has none");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    refused_tbl(502, "class NSScrollView: NSsFlags has bits Quasar does not read", "scroll view flag bits not read");
+    refused_tbl(503, "class NSScrollView: NSScrollAmts gives different amounts for the two directions", "scroll amounts that differ");
+    refused_tbl(504, "class NSScrollView: NSMagnification is not 1 (Quasar's scroll views do not magnify)", "a magnification");
+    refused_tbl(505, "class NSPanGestureRecognizer: a gesture recognizer with an action Quasar does not read", "a gesture recognizer's action");
+    refused_tbl(506, "class NSClipView: NScvFlags has bits Quasar does not read", "clip view flag bits not read");
+    refused_tbl(507, "class NSScroller: NSsFlags has bits Quasar does not read", "scroller flag bits not read");
+    refused_tbl(508, "class NSTableView: NSTvFlags has bits Quasar does not read", "table flag bits not read");
+    refused_tbl(509, "class NSTableView: NSDataSource holds an object, which Quasar does not read", "a data source in the archive");
+    refused_tbl(510, "class QHeaderCell (a subclass of NSTableHeaderCell) is not available", "a program's header cell");
+    refused_tbl(511, "class NSTextView: NSTVFlags has bits Quasar does not read", "text view flag bits not read");
+    refused_tbl(512, "class NSTextViewSharedData: NSFlags has bits Quasar does not read", "shared data flag bits not read");
+    refused_tbl(513, "class NSTextViewSharedData: NSDefaultParagraphStyle holds an object, which Quasar does not read", "a default paragraph style");
+    refused_tbl(514, "class NSTextContainer: a text container that does not track its text view's width", "a fixed-width text container");
+    refused_tbl(515, "class NSCursor: NSCursorType gives a cursor Quasar does not read", "a cursor type not read");
+    refused_tbl(517, "class NSNib is not available", "a view-based table's cell nibs (A9d)");
+}
+
 void control_tests() {
     define_qbutton();
     u64 r = 0;
@@ -2043,5 +2523,6 @@ int main(void) {
     appkit_tests();
     control_tests();
     window_tests();
+    table_tests();
     return check.finish("test_nibcoder");
 }

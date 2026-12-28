@@ -538,3 +538,135 @@ so; collections inside them are decoded as anywhere else.
 (two nibs have several check boxes sharing one), so it is decoded as a
 shared value, its image name (`NSSwitch` or `NSRadioButton`), not as an
 entry its owner reads.
+
+## 12. Scroll views, tables, text views (APPKIT.md A9c4a)
+
+`cocoa/nibtables.nc`. Learned from the 27 scroll views of the material,
+their clip views and scrollers, its 8 tables and outlines with their 29
+columns, and its 5 text views with their text system; the flag bits from
+those paired with their `.xib` elements by frame.
+
+**Scroll views.** A scroll view's parts come from their own keys:
+`NSContentView` (an `NSClipView`), `NSHScroller` and `NSVScroller`
+(`NSScroller`s). Its `NSSubviews` lists the same parts again (in all 27,
+nothing else), so it is not read: the scroll view lays its parts out
+itself. `NSsFlags`:
+
+| Bits | Meaning | Evidence (`.xib`) | Applied |
+|---|---|---|---|
+| 0–1 | the border type (0 none, 1 line, 2 bezel, 3 groove) | `borderType` exactly | `setBorderType:` |
+| 4 | hasVerticalScroller | exactly | yes |
+| 5 | hasHorizontalScroller | exactly | yes |
+| 9 | autohidesScrollers | exactly | yes |
+| 11, 17 | set in all 27 | not shown | no |
+| 16 | usesPredominantAxisScrolling | exactly | no (no setting in Quasar) |
+
+`NSScrollAmts` is four big-endian floats: the page scroll for each
+direction, then the line scroll; both directions are equal in the
+material, and Quasar keeps one of each (`setPageScroll:`,
+`setLineScroll:`); amounts that differ fail. `NSMagnification` must be 1
+(all 27: Quasar's scroll views do not magnify); `NSMaxMagnification` and
+`NSMinMagnification` (4 and 0.25 everywhere) are read and not applied.
+`NSGestureRecognizers` holds one `NSPanGestureRecognizer` per scroll
+view, an entry the scroll view reads: its action must be
+`_panWithGestureRecognizer:` (all 27, the scroll view's own panning);
+target, delegate and touch settings are read and not applied.
+`NSHeaderClipView` and `NSCornerView` (a table's header clip view and the
+`_NSCornerView` beside it) are Quasar's own (A7a): read, not applied.
+
+**Clip views.** `NScvFlags`: bit 2 drawsBackground, bit 1 set where the
+`.xib` says `copiesOnScroll="NO"`; others fail. `NSDocView` (a view),
+`NSBGColor`. Read and not applied: `NSBounds` (the scroll position; a
+document shows from its origin), `NSCursor` (an `NSCursor` of type 0,
+only beside text views, whose cursor Quasar's text view sets itself),
+`NSAutomaticallyAdjustsContentInsets`.
+
+**Scrollers.** `NSsFlags`: bit 0 horizontal (Quasar's scroll view gives
+its scrollers their direction), bit 8 the small size; others fail.
+`NSCurValue`. The target and action (`_doScroller:` to the scroll view in
+all) are the scroll view's business and not applied.
+
+**Tables and outlines.** `NSTvFlags`:
+
+| Bit | Meaning | Evidence (`.xib`) | Applied |
+|---|---|---|---|
+| 15, 21, 22, 25 | | not shown (25 in all 8) | no |
+| 23 | usesAlternatingRowBackgroundColors | exactly | yes |
+| 24 | autosaveTableColumns | exactly | no (no setting in Quasar) |
+| 26 | allowsColumnSelection | exactly | yes |
+| 27 | multipleSelection | exactly | yes |
+| 28 | emptySelection | exactly | yes |
+| 29 | a horizontal grid line | with `NSGridStyleMask`, which is applied | no |
+| 30 | columnResizing | exactly | no (no setting in Quasar) |
+| 31 | columnReordering | exactly | no (no setting in Quasar) |
+
+Applied: `NSTableColumns` (each an `NSTableColumn`), `NSHeaderView` (an
+`NSTableHeaderView`; a table without one has no header),
+`NSRowHeight`, `NSIntercellSpacingWidth` and `NSIntercellSpacingHeight`,
+`NSBackgroundColor`, `NSGridStyleMask`,
+`NSTableViewSelectionHighlightStyle`,
+`NSOutlineViewIndentationPerLevelKey`. `NSDataSource` and `NSDelegate`
+are connections (A9d) and must not be archived as objects: absent, nil,
+or the string `$null` (VLC's keyed archives point at a second `$null`
+string instead of the format's nil). Read and not applied:
+`NSGridColor`, `NSColumnAutoresizingStyle`, `NSAutosaveName`,
+`NSAllowsTypeSelect`, `NSCornerView`, the dragging masks and style,
+`NSTableViewGroupRowStyle`, `NSTableViewRowSizeStyle`,
+`NSOutineViewStronglyReferencesItems` (the archive's spelling),
+`NSOutlineViewAutoresizesOutlineColumnKey`.
+`NSTableViewArchivedReusableViewsKey` holds the cell views' nibs
+(`NSNib` objects, 5 tables), which A9d loads; until then such a table is
+refused, naming `NSNib`. `NSTableHeaderView`: `NSTableView` (the table)
+is read and not applied.
+
+**Columns.** `NSTableColumn` `-initWithCoder:`: `NSIdentifier`,
+`NSWidth`, `NSMinWidth`, `NSMaxWidth`, `NSResizingMask`, `NSIsEditable`;
+`NSHeaderCell`, an `NSTableHeaderCell` the column reads, gives the title
+(`NSContents`); its font, colours, cell flags (checked as for other
+cells, §10) and border shape are read and not applied (Quasar's header
+view draws the titles). `NSDataCell` is the cell of a cell-based table
+(27 `NSTextFieldCell`s, 2 `NSImageCell`s): Quasar's tables are view-based
+(A7a), so it is decoded and not applied (an image cell is read by the
+column, its flags checked). `NSIsResizeable` (given by
+`NSResizingMask`) and `NSTableView` are read and not applied.
+
+**Text views.** An `NSTextView` keeps its settings in an
+`NSTextViewSharedData` and its text in an `NSTextContainer`, its
+`NSLayoutManager` and that one's `NSTextStorage`: entries the text view
+reads, as Quasar's text view keeps its own text system (A7d).
+
+- `NSTVFlags`: bits 1, 2, 7 in all 5 and 6 where the `.xib` says
+  `editable="NO"`, which the shared data's flags give; read, not applied;
+  others fail. `NSMaxSize`, `NSMinize` (the archive's spelling of the
+  minimum size), `NSTextViewTextColor`; `NSDelegate` must be nil.
+- `NSTextViewSharedData` `NSFlags`: bit 0 selectable, 1 editable, 8
+  drawsBackground (applied); 5 and 6 `usesFontPanel` and `usesRuler`
+  (Quasar has neither), 26 probably spelling correction, and 2, 7, 9,
+  11, 13, 17, 24, 25 not shown: read, not applied; others fail.
+  `NSBackgroundColor`, `NSInsertionColor`. `NSLinkAttributes` and
+  `NSSelectedAttributes` are decoded (their cursors and colours checked)
+  and not applied: Quasar's text view has no such settings. Must be nil:
+  `NSDefaultParagraphStyle`, `NSMarkedAttributes`, `NSTextFinder`,
+  `NSTextHighlightAttributes`. Read and not applied: `NSMoreFlags`,
+  `NSAutomaticTextCompletionDisabled`, `NSPreferredTextFinderStyle`,
+  `NSTextCheckingTypes`, `NSWritingToolsFlags`.
+- `NSTextContainer` `NSTCFlags`: bit 0, the container follows the text
+  view's width (all 5, as Quasar's does); a container without it fails.
+  `NSWidth`, `NSMinWidth` and `NSTextView` are read and not applied;
+  `NSTextLayoutManager` must be nil.
+- `NSLayoutManager` `NSLMFlags`: bits 1, 2, 5, 6 in all, 7
+  `allowsNonContiguousLayout`: read, not applied; others fail.
+  `NSTextContainers` (the text view's) is read and not applied;
+  `NSDelegate` must be nil.
+- `NSTextStorage`: `NSString` (the text, `setString:`), `NSAttributes`
+  (one dictionary, set on the whole text); `NSDelegate` must be nil.
+
+**Cursors.** `NSCursor` `-initWithCoder:` reads `NSCursorType` 13 alone:
+it appears only in link-attribute dictionaries, whose documented default
+cursor is the pointing hand, which it returns. The other type in the
+material (0, a clip view's cursor) is not guessed: the clip view skips
+it, and any other cursor fails naming `NSCursorType`.
+
+**Image views.** `IBNSShadowedSymbolConfiguration` (Interface Builder's
+record of a symbol configuration, nil where present) is read and not
+applied.

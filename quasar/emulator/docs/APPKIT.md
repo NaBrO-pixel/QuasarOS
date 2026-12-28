@@ -25,9 +25,10 @@ validation runs); A9 (interface files) is in progress after owner
 decision AO-3 (2026-12-28, §5, AD-11): **A9a done** (2026-12-28: the
 material and the format notes, docs/NIBS.md); **A9b done** (2026-12-28:
 both containers read into one graph, `support/nib.nc`); A9c (AD-13) in
-progress: **A9c3 done** (2026-12-28: windows, menus, pop-up buttons,
-tab views; A9c2, views and controls, and A9c1, the coder, before them),
-A9c4–A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+progress: **A9c4a done** (2026-12-28: scroll views, tables, outlines,
+text views; A9c3, windows and menus, A9c2, views and controls, and A9c1,
+the coder, before them), A9c4b (split and stack views, constraints) and
+A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -1376,3 +1377,50 @@ A4 tests commit after it).**
   provide, A9d), and classes outside §2 (7: `NSSearchField`, `NSMatrix`,
   `NSToolbar`, `NSArrayController`, `NSUserDefaultsController`,
   `WebView`, `NSFontManager`).
+
+**A9c4a, scroll views, tables, outlines, text views (2026-12-28).**
+- Learned from the material first (NIBS.md §12): the flag words of 27
+  scroll views, their clip views and scrollers, 8 tables and outlines
+  and 5 text views with their text system, paired with their `.xib`
+  elements by frame; the cursor type in link attributes (13, the
+  pointing hand) and VLC's `$null` string where a table's data source
+  is none.
+- `cocoa/nibtables.nc`: the keys of `NSScrollView` (its parts from their
+  own keys; its pan gesture recognizer an entry it reads), `NSClipView`,
+  `NSScroller`, `NSTableView`, `NSOutlineView`, `NSTableHeaderView` and
+  `NSTextView` (its shared data, text container, layout manager and text
+  storage entries it reads); `-initWithCoder:` for `NSTableColumn` (its
+  header cell read by the column, its data cell decoded and not applied)
+  and `NSCursor` (type 13 alone). `nibviews.nc`: a view class can take
+  its subviews from its own keys (the scroll view), and `NSvFlags` stored
+  negative no longer stops the decoder (a range check in the conversion,
+  found by the survey on the first hidden scroll view).
+  `nibcontrols.nc`: the image view's `IBNSShadowedSymbolConfiguration`
+  read and not applied. The SDK declares `-initWithCoder:` on
+  `NSTableColumn` and `NSCursor`.
+- Tests: `test_nibcoder` 192 (34 new): a hidden scroll view with its
+  border, scrollers, scroll amounts and clip view holding a table of two
+  columns (identifier, title, widths, resizing, an image data cell), the
+  table's flags, row height, grid, spacing, header view and `$null` data
+  source; a table without a header view; a scroll view with a text view,
+  its text, attributes, flags and sizes; the records without the header
+  cell and the gesture recognizer; 16 refusals: scroll view, clip view,
+  scroller, table, text view and shared data flag bits, scroll amounts
+  that differ, a magnification, a gesture recognizer's action, a data
+  source, a program's header cell, a paragraph style, a fixed-width text
+  container, a cursor type, a table's cell nibs (`NSNib`, A9d); the
+  image view's symbol configuration skipped.
+- Mutants: 29 of `nibtables.nc` and `nibviews.nc`; 28 caught at first;
+  the survivor (a header view kept when the archive has none) needed the
+  table without one above. 29 of 29; A9c3's 18 and A9c2b's 13 still
+  caught.
+- Unit, SDK (339), Foundation (447), AppKit (280) and nib (33) suites
+  pass.
+- The studied nibs: still 4 of 52 decode whole. No nib stops at a scroll
+  view, table, text or image view any more; the others stop at Auto
+  Layout constraints (25, A9c4b), a program's class (15: VLC's and
+  Cyberduck's own windows, views, tables, text fields and cells, A9d),
+  and classes outside §2 (8: `NSSearchField`, `NSMatrix`, `NSToolbar`,
+  `NSArrayController`, `NSUserDefaultsController` twice, `WebView`,
+  `NSFontManager`). Whether the tables and text views behind those
+  decode whole is seen once constraints decode (A9c4b).

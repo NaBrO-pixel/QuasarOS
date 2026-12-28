@@ -8,10 +8,11 @@
 
 #include <Foundation/Foundation.h>
 
-@class NSImage;
+@class NSImage, NSCoder;
 
 @interface NSCursor : NSObject
 - (instancetype)initWithImage:(NSImage *)newImage hotSpot:(NSPoint)point;
+- (instancetype)initWithCoder:(NSCoder *)coder;
 @property (readonly, strong) NSImage *image;
 @property (readonly) NSPoint hotSpot;
 @property (class, readonly, strong) NSCursor *currentCursor;

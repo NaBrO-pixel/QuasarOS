@@ -160,24 +160,25 @@ geometry.Rect view_frame(u64 c) {
     return geometry.Rect{geometry.Point{0.0, 0.0}, size(c, "NSFrameSize")};
 }
 
-// The view keys after the frame, for view v.
-void view_keys(u64 v, u64 c) {
-    if (has(c, "NSvFlags")) {
-        u64 f = u64(int64(c, "NSvFlags")) & 0xffffffff;
-        u64 unknown = f & ~(VF_MASK | VF_AUTORESIZES | VF_FOCUS | VF_HIDDEN);
-        if (unknown != 0) {
-            fail_entry(c, "NSvFlags has bits Quasar does not read");
-            return;
-        }
-        msg.send1(v, sel("setAutoresizingMask:"), f & VF_MASK);
-        msg.send1(v, sel("setAutoresizesSubviews:"), (f & VF_AUTORESIZES) != 0 ? 1 : 0);
-        msg.send1(v, sel("setFocusRingType:"), (f & VF_FOCUS) >> 12);
-        if ((f & VF_HIDDEN) != 0) msg.send1(v, sel("setHidden:"), 1);
+// The classes whose views lay out their own subviews (scroll views).
+static u64[8] OWN_SUBVIEWS = {};
+static u32 NOWN = 0;
+public void own_subviews(u64 k) {
+    unsafe {
+        if (NOWN >= 8 || k == 0) return;
+        OWN_SUBVIEWS[usize(NOWN)] = k;
+        NOWN++;
     }
-    // The superview and next responder are this view's container, which is
-    // being decoded and adds it (its NSSubviews).
-    skip(c, "NSSuperview");
-    skip(c, "NSNextResponder");
+}
+bool owns_subviews(u64 v) {
+    unsafe {
+        for (u32 i = 0; i < NOWN; i++) {
+            if (fbase.kind_of(v, OWN_SUBVIEWS[usize(i)])) return true;
+        }
+    }
+    return false;
+}
+void add_subviews(u64 v, u64 c) {
     u64 subs = obj(c, "NSSubviews");
     if (subs != 0) {
         if (base.type_of(subs) != base.TYPE_ARRAY) {
@@ -192,6 +193,34 @@ void view_keys(u64 v, u64 c) {
             }
             msg.send1(v, sel("addSubview:"), s);
         }
+    }
+}
+
+// The view keys after the frame, for view v.
+void view_keys(u64 v, u64 c) {
+    if (has(c, "NSvFlags")) {
+        u64 f = bitcast::<u64>(int64(c, "NSvFlags")) & 0xffffffff;
+        u64 unknown = f & ~(VF_MASK | VF_AUTORESIZES | VF_FOCUS | VF_HIDDEN);
+        if (unknown != 0) {
+            fail_entry(c, "NSvFlags has bits Quasar does not read");
+            return;
+        }
+        msg.send1(v, sel("setAutoresizingMask:"), f & VF_MASK);
+        msg.send1(v, sel("setAutoresizesSubviews:"), (f & VF_AUTORESIZES) != 0 ? 1 : 0);
+        msg.send1(v, sel("setFocusRingType:"), (f & VF_FOCUS) >> 12);
+        if ((f & VF_HIDDEN) != 0) msg.send1(v, sel("setHidden:"), 1);
+    }
+    // The superview and next responder are this view's container, which is
+    // being decoded and adds it (its NSSubviews).
+    skip(c, "NSSuperview");
+    skip(c, "NSNextResponder");
+    // A view that lays out its own parts (a scroll view) takes them from
+    // their own keys; its NSSubviews lists them again.
+    if (owns_subviews(v)) {
+        skip(c, "NSSubviews");
+    } else {
+        add_subviews(v, c);
+        if (nibcoder.coder_failed(c)) return;
     }
     u64 next = obj(c, "NSNextKeyView");
     if (next != 0) msg.send1(v, sel("setNextKeyView:"), next);

@@ -5,7 +5,7 @@
 
 #include <Foundation/Foundation.h>
 
-@class NSTableView;
+@class NSTableView, NSCoder;
 typedef NSString *NSUserInterfaceItemIdentifier;
 
 typedef NS_OPTIONS(NSUInteger, NSTableColumnResizingOptions) {
@@ -16,6 +16,7 @@ typedef NS_OPTIONS(NSUInteger, NSTableColumnResizingOptions) {
 
 @interface NSTableColumn : NSObject
 - (instancetype)initWithIdentifier:(NSUserInterfaceItemIdentifier)identifier;
+- (instancetype)initWithCoder:(NSCoder *)coder;
 @property (copy) NSUserInterfaceItemIdentifier identifier;
 @property (copy) NSString *title;
 @property CGFloat width;
