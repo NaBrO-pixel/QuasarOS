@@ -36,8 +36,8 @@ NC := $(NCC) -Werror -funwind-tables $(NCFLAGS) --module-path $(ROOT) --module-p
 LIBS := -lm
 
 SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(HERE)/loader $(HERE)/memory $(HERE)/cpu $(HERE)/runtime $(HERE)/libraries $(HERE)/graphics $(HERE)/cocoa $(HERE)/objc $(HERE)/support -name '*.nc')
-UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk unicode dispatch nib
-TEST_SUPPORT := $(HERE)/tests/support/check.nc
+UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk unicode dispatch nib nibcoder
+TEST_SUPPORT := $(HERE)/tests/support/check.nc $(HERE)/tests/support/nibwrite.nc
 
 .PHONY: install install-emulator install-sdk install-test all test unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test appkit-test nib-test window-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
 	validate validate-suite coverage

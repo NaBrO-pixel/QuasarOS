@@ -29,6 +29,7 @@ import emulator.cocoa.workspace;
 import emulator.cocoa.filepanel;
 import emulator.cocoa.document;
 import emulator.cocoa.drag;
+import emulator.cocoa.nibcoder;
 import emulator.libraries.cf.base;
 
 extern "C" {
@@ -219,4 +220,5 @@ public void install() {
     filepanel.install();
     document.install();
     drag.install();
+    nibcoder.install();
 }

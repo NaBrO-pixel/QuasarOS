@@ -8,6 +8,7 @@
 
 #include <Foundation/NSObjCRuntime.h>
 #include <Foundation/NSPropertyList.h>
+#include <Foundation/NSGeometry.h>
 
 @class NSString, NSData, NSMutableData, NSSet, NSError, NSCoder;
 
@@ -61,6 +62,17 @@ extern NSString *const NSKeyedArchiveRootObjectKey;
 - (float)decodeFloatForKey:(NSString *)key;
 - (double)decodeDoubleForKey:(NSString *)key;
 - (const unsigned char *)decodeBytesForKey:(NSString *)key returnedLength:(NSUInteger *)lengthp;
+@end
+
+/* Points, sizes and rectangles, encoded as NSStringFromPoint and its
+ * siblings write them (APPKIT.md AD-13). */
+@interface NSCoder (NSGeometryCoding)
+- (void)encodePoint:(NSPoint)point forKey:(NSString *)key;
+- (void)encodeSize:(NSSize)size forKey:(NSString *)key;
+- (void)encodeRect:(NSRect)rect forKey:(NSString *)key;
+- (NSPoint)decodePointForKey:(NSString *)key;
+- (NSSize)decodeSizeForKey:(NSString *)key;
+- (NSRect)decodeRectForKey:(NSString *)key;
 @end
 
 @interface NSKeyedArchiver : NSCoder

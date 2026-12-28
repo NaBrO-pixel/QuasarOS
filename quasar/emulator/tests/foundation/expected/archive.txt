@@ -32,6 +32,9 @@ scalars 1 -5 2147483647 -9223372036854775808 1234567890123 1.5 0.100000000000000
 missing 0 0 0 nil 1 contains 1 0
 int64 as int32 0
 scalar error 4864
+geometry 1.5 -2 size 30 0.25 rect -1 2 300 400.5 missing 0 0 text 0 0
+stored {{-1, 2}, {300, 400.5}}
+geometry back 1 error nil
 unexpected class nil NSCocoaErrorDomain 4864 value was of unexpected class 'NSDictionary'
 unexpected element nil 4864
 insecure archive nil 4866

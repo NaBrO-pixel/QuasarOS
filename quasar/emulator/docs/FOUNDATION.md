@@ -1251,6 +1251,13 @@ results, mutants, measurements, differences from macOS.
   built-in classes and `NSValue`. Exports `NSInvalidArchiveOperationException`,
   `NSInvalidUnarchiveOperationException`, `NSKeyedArchiveRootObjectKey`.
   Header `NSKeyedArchiver.h`.
+- Since APPKIT.md A9c1 (AD-13): `NSCoder`'s geometry additions
+  (`encodePoint:forKey:`, `encodeSize:forKey:`, `encodeRect:forKey:` and
+  the three `decode...ForKey:`), for every coder: the value is the string
+  `NSStringFromPoint` and its siblings write, read back with
+  `NSPointFromString` and its siblings (a missing key or a value that is
+  not a string reads as zero). Nibs store frames the same way. Tested in
+  `archive.m`.
 - Secure coding: a class must answer YES to `+supportsSecureCoding` and
   each decoded object (and a collection's elements) must be of an
   allowed class. Errors are `NSCocoaErrorDomain` 4864 (corrupt, or an

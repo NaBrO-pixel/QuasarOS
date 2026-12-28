@@ -24,7 +24,9 @@ AppKit application on the QuasarOS desktop in the image test, the
 validation runs); A9 (interface files) is in progress after owner
 decision AO-3 (2026-12-28, §5, AD-11): **A9a done** (2026-12-28: the
 material and the format notes, docs/NIBS.md); **A9b done** (2026-12-28:
-both containers read into one graph, `support/nib.nc`); A9c–A9e next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+both containers read into one graph, `support/nib.nc`); A9c (AD-13) in
+progress: **A9c1 done** (2026-12-28: the coder and the nib's own entries),
+A9c2–A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -347,6 +349,40 @@ overridable method by message send, never directly, so overrides are
 reached. Each milestone's tests include a guest subclass overriding the
 methods that milestone dispatches.
 
+**AD-13. How nibs are decoded (A9c).** Each class decodes itself from a
+coder, as on macOS, so a program's own classes in a nib (class swappers,
+custom objects and views) decode through their `initWithCoder:` and
+`[super initWithCoder:]`. Options:
+1. *One coder over A9b's graph* for both containers: `_QuasarNibDecoder`,
+   a subclass of `NSCoder` (`allowsKeyedCoding` YES) that answers the
+   keyed decoding methods from the graph, makes each object once (+alloc,
+   remembered before `-initWithCoder:` so references back to it get it,
+   as F4d does), and notes the keys each object's decoding asked for.
+2. `NSKeyedUnarchiver` for keyed nibs and a second coder for NIBArchive:
+   two decoders whose behaviour would have to be kept equal.
+3. NIBArchive converted to a keyed archive and both read by
+   `NSKeyedUnarchiver`: a conversion in every load, and the unarchiver
+   would need the nib's rules (placeholders, class swappers, the key
+   check below) added.
+
+*Decided: 1.* The key check follows AD-11: after an object's
+`initWithCoder:` returns, every key of its entry must have been asked for
+(`decode...ForKey:` or `containsValueForKey:`) or be in Quasar's list of
+keys read and not applied for its class (each listed in NIBS.md with
+why: Interface Builder's own records, accessibility, features §2 leaves
+out that do not change what is shown); any other key is logged with its
+class and the load fails. A class Quasar does not have is logged and
+fails the load. The coder is private; programs see an `NSCoder`.
+Geometry (`decodePointForKey:`, `decodeSizeForKey:`, `decodeRectForKey:`)
+is stored as strings (`"{{x, y}, {w, h}}"`) in both containers and is
+added to `NSCoder` for every coder, with the `encode...` forms in
+`NSKeyedArchiver`. Cells Quasar's controls do not keep as objects
+(`NSPopUpButtonCell`, `NSSliderCell`, `NSStepperCell`, `NSSegmentedCell`,
+`NSImageCell`, `NSTableHeaderCell`) and the nibs' helper entries
+(`NSStackViewContainer`, `_NSCornerView`, `NSTextViewSharedData`) are
+read by the object that owns them, through the coder's nested reading,
+not made as objects.
+
 ## 4. Milestones
 
 In order; each ends with code, SDK headers for exactly what it
@@ -368,7 +404,7 @@ the leak check FOUNDATION.md F1e introduced.
 | A6 Controls and menus | §2's controls, target and action, the field editor, the key view loop, focus rings, `NSMenu` and `NSMenuItem`, key equivalents, menu validation, context menus, AD-8's in-window menu bar, AD-9's Command mapping. All controls drawn in the QuasarOS look in light and dark. | Each control driven by script: clicks, keys and the space bar toggling buttons, radio groups, sliders by drag and keys, pop-up menus choosing items, text fields editing, selecting, cutting and pasting and ending with Return and Tab; actions sent to the first responder that answers; disabled controls and menu items refusing input; key equivalents found in the menu and in the window; snapshots of every control in both appearances. |
 | A7 Containers, layout and text views | §2's scroll views, tables and outlines, split, tab and stack views, Auto Layout with a solver in NovaC, view and window controllers, `NSTextView` with TextKit 1. | A table of 10,000 rows scrolling and drawing only visible rows, sorting by clicked column, selection by keys and clicks; outline expansion; constraints solved to the expected frames, priorities breaking ties, unsatisfiable sets logged and broken as documented; a text view editing, wrapping, scrolling to the caret, undoing and redoing through the window's undo manager; snapshots. |
 | A8 Panels, sheets and documents | `NSAlert`, sheets, modal sessions, `NSOpenPanel` and `NSSavePanel` (GTK's file dialog; with the offscreen backend, a scripted answer), `NSDocument` and `NSDocumentController` (new, open, save, save as, revert, the dirty state, closing with unsaved changes), frame autosave, `NSWorkspace` (opening files and URLs with the host's handlers through GIO), drag and drop. | A document-based sample: create, edit, save, close with the "save changes" sheet answered each way, reopen and find the content; panels returning chosen paths; modal loops ending with each response; a drag from one view to another delivering the data; `openURL:` of a file handled by the host's handler (checked with a test handler). |
-| A9 Interface files | AO-3 decided (AD-11): (A9a) the material, chosen, fetched and listed with its licences, and Quasar's notes on the format written from it; (A9b) the two containers, keyed archives (F4d) and the binary NIBArchive format, read into one object graph, with bounds checks; (A9c) `NSCoding` decoding for §2's classes as the nibs encode them: windows and their templates, views, controls and cells, menus, tables, scroll and split views, constraints, the custom-object and placeholder entries (File's Owner, First Responder, the application); (A9d) loading: `NSNib`, `loadNibNamed:owner:topLevelObjects:`, outlet and action connections, `awakeFromNib`, `NSMainNibFile` and the main menu in `NSApplicationMain`, localized nibs in `.lproj`, storyboards' compiled form if the material has them; (A9e) tests, mutants, docs, the record. | Each studied nib loaded and its objects, frames, titles, connections and menus compared with its `.xib` source; the applications whose code Quasar can otherwise run started from their own nibs offscreen and snapshotted; nibs built into `tests/appkit` programs from Quasar's own test material; damaged nibs (truncated, bad counts and offsets, cycles, wrong types, unknown classes) refused with the documented failure, in VALIDATION.md's robustness runs; the status-5 refusal replaced by loading, and kept for a bundle whose nib is missing. |
+| A9 Interface files | AO-3 decided (AD-11): (A9a) the material, chosen, fetched and listed with its licences, and Quasar's notes on the format written from it; (A9b) the two containers, keyed archives (F4d) and the binary NIBArchive format, read into one object graph, with bounds checks; (A9c, AD-13) `NSCoding` decoding for §2's classes as the nibs encode them, in five parts: (A9c1) the coder, the nib's own entries (`NSIBObjectData`, custom objects and placeholders: File's Owner, First Responder, the application; class swappers, custom views and resources, connectors kept for A9d), Foundation's values, the key check; (A9c2) views, colours, fonts, images, cells and controls; (A9c3) windows from their templates, menus, tab views; (A9c4) scroll views, tables and outlines, text views, split and stack views, constraints; (A9c5) every studied nib decoded and compared with its `.xib`, the nibs that use classes outside §2 refused with the class named, damaged graphs refused, mutants, docs; (A9d) loading: `NSNib`, `loadNibNamed:owner:topLevelObjects:`, outlet and action connections, `awakeFromNib`, `NSMainNibFile` and the main menu in `NSApplicationMain`, localized nibs in `.lproj`, storyboards' compiled form if the material has them; (A9e) tests, mutants, docs, the record. | Each studied nib loaded and its objects, frames, titles, connections and menus compared with its `.xib` source; the applications whose code Quasar can otherwise run started from their own nibs offscreen and snapshotted; nibs built into `tests/appkit` programs from Quasar's own test material; damaged nibs (truncated, bad counts and offsets, cycles, wrong types, unknown classes) refused with the documented failure, in VALIDATION.md's robustness runs; the status-5 refusal replaced by loading, and kept for a bundle whose nib is missing. |
 | A10 Validation | SDK headers and samples for A1–A8; COMPATIBILITY_REPORT.md and API_COMPATIBILITY_MATRIX.md updated with each class's status and test; an AppKit `.app` in the image test, started from the launcher, driven by keys and clicks through the compositor, checked by screen dumps in both themes; VALIDATION.md's stability and robustness runs over the new programs and image files. | The SDK builds and runs the samples; the image test passes; the report lists every class of §2 as working, partial (with what is missing) or missing, each with its test. |
 
 ## 5. Owner decisions
@@ -1158,3 +1194,50 @@ A4 tests commit after it).**
 - Next, A9c: decode §2's classes from the graph (windows from their
   templates, views, controls, cells, menus, tables, constraints, the
   placeholders and custom objects), unknown classes and keys logged.
+
+**A9c1, the coder (2026-12-28).**
+- AD-13 decided (one coder over A9b's graph; the key check). Before
+  writing it, the 52 nibs were surveyed: 98 classes, 1328 pairs of a
+  class and a key. 51 of the classes are Quasar's; with the nib's own
+  entries and the cells and helper entries that their owners will read
+  (AD-13), 24 of the 52 nibs use nothing else. The other 28 use classes
+  §2 leaves out: `NSUserDefaultsController` (14 nibs, with bindings),
+  `NSPanGestureRecognizer` (12), `NSSearchField` (5), `NSMatrix` (4),
+  `NSArrayController` (4), WebKit's `WebView` (2), `NSComboBox`,
+  `NSTokenField`, `NSToolbar` (1 each). As AD-11 requires, those nibs
+  will fail with the class named; whether §2 grows is for after A9.
+- `cocoa/nibcoder.nc`: `_QuasarNibDecoder` (NSCoder; the keyed decoding
+  messages from the graph; each object made once, cycles through objects
+  kept, a collection containing itself refused; values, collections,
+  `NSMutableString`, `NSNull`), the nib's own entries (NIBS.md §8: the
+  root, `NSIBObjectData` as a record, File's Owner, the Application
+  placeholder, custom objects, class swappers, the six kinds of
+  connector as records), the key check with the keys read and not
+  applied, and `nibcoder.decode` (bytes and an owner in; the record, or
+  the failure, out). Every failure is logged once and nothing is
+  returned. `NSCoder` gains the geometry methods (FOUNDATION.md F4d,
+  `NSKeyedArchiver.h`).
+- Tests: `test_nibcoder` (49: nibs written byte by byte, now with
+  `tests/support/nibwrite.nc` shared with `test_nib`, decoded through
+  test classes; every value type and decoding message; the root as the
+  given owner; the Application placeholder as the shared application,
+  which exists before the nib as in a program; a child referring to
+  itself; each object made once; outlet and action records; a class
+  swapper; a custom object; a nil owner; 20 refusals with their
+  messages: classes not there, keys not read, wrong types, nil from
+  `-initWithCoder:`, collections holding themselves or nil, a reference
+  to the root, connections that are not connectors, files that are not
+  nibs or are cut short). `archive.m` (Foundation suite, five builds):
+  the geometry methods through `NSKeyedArchiver` and back; the first
+  version of them released strings they did not own, which the suite
+  caught as a crash.
+- Mutants: 16 of `nibcoder.nc`, all caught after the test made the
+  shared application before decoding (the mutant that made the
+  Application placeholder with `-init` was otherwise equivalent).
+- Checked on the studied nibs with a scratch program (not committed):
+  all 52 are refused, as they must be until A9c2–A9c4, each with the
+  class named: 39 at `NSWindowTemplate` (A9c3), 4 at `NSView`, 3 at
+  `NSMenu`, 3 at `NSCustomView`, 2 at `NSTableCellView`, and VLC's
+  `MainMenu` at a custom object of class `NSFontManager`. That is a
+  further class §2 leaves out, which the survey missed because a custom
+  object names its class as a string.

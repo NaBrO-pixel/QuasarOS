@@ -20,6 +20,11 @@
 // class without those methods raises, as on macOS. Archives written on
 // macOS are untested here (OW-1): FD-8.
 //
+// Geometry (NSCoder's NSGeometryCoding additions, docs/APPKIT.md AD-13):
+// points, sizes and rectangles are encoded as the strings
+// NSStringFromPoint, NSStringFromSize and NSStringFromRect write and
+// decoded with NSPointFromString and its siblings, by any coder.
+//
 // Secure coding: with requiresSecureCoding, a class must answer YES to
 // +supportsSecureCoding (Quasar's classes above do) and a decoded object
 // must be of one of the allowed classes; a collection's elements must be
@@ -54,6 +59,8 @@ import emulator.objc.api;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
 import emulator.objc.fbase;
+import emulator.objc.fgeometry;
+import emulator.graphics.geometry;
 import emulator.objc.nsobject;
 
 public constexpr i64 E_CORRUPT = 4864;
@@ -206,6 +213,37 @@ u64 text3(str a, u64 b, str c) {
     u64 r = string.quasar_CFStringCreateCopy(0, m);
     object.release(m);
     return r;
+}
+
+// Geometry for every coder (Foundation's NSCoder additions): stored as
+// the strings NSStringFromPoint, NSStringFromSize and NSStringFromRect
+// write (autoreleased: the coder keeps what it encodes).
+extern "C" geometry.Point quasar_NSCoder_decodePoint(u64 c, u64 cmd, u64 key) {
+    u64 s = fbase.send1(c, sel("decodeObjectForKey:"), key);
+    if (s == 0 || base.type_of(s) != base.TYPE_STRING) return geometry.Point{0.0, 0.0};
+    return fgeometry.quasar_NSPointFromString(s);
+}
+extern "C" geometry.Size quasar_NSCoder_decodeSize(u64 c, u64 cmd, u64 key) {
+    u64 s = fbase.send1(c, sel("decodeObjectForKey:"), key);
+    if (s == 0 || base.type_of(s) != base.TYPE_STRING) return geometry.Size{0.0, 0.0};
+    return fgeometry.quasar_NSSizeFromString(s);
+}
+extern "C" geometry.Rect quasar_NSCoder_decodeRect(u64 c, u64 cmd, u64 key) {
+    u64 s = fbase.send1(c, sel("decodeObjectForKey:"), key);
+    if (s == 0 || base.type_of(s) != base.TYPE_STRING) return geometry.Rect{geometry.Point{0.0, 0.0}, geometry.Size{0.0, 0.0}};
+    return fgeometry.quasar_NSRectFromString(s);
+}
+extern "C" void quasar_NSCoder_encodePoint(u64 c, u64 cmd, geometry.Point p, u64 key) {
+    u64 s = fgeometry.quasar_NSStringFromPoint(p);
+    dispatch.send2(c, sel("encodeObject:forKey:"), s, key);
+}
+extern "C" void quasar_NSCoder_encodeSize(u64 c, u64 cmd, geometry.Size z, u64 key) {
+    u64 s = fgeometry.quasar_NSStringFromSize(z);
+    dispatch.send2(c, sel("encodeObject:forKey:"), s, key);
+}
+extern "C" void quasar_NSCoder_encodeRect(u64 c, u64 cmd, geometry.Rect r, u64 key) {
+    u64 s = fgeometry.quasar_NSStringFromRect(r);
+    dispatch.send2(c, sel("encodeObject:forKey:"), s, key);
 }
 
 // ---- NSKeyedArchiver -------------------------------------------------------------------------
@@ -1142,6 +1180,12 @@ public void install() {
     fbase.set_cls(fbase.NSCODER, coder);
     fbase.im(coder, "allowsKeyedCoding", "c16@0:8", base.fn_addr(quasar_no));
     fbase.im(coder, "requiresSecureCoding", "c16@0:8", base.fn_addr(quasar_no));
+    fbase.im(coder, "decodePointForKey:", "{CGPoint=dd}24@0:8@16", base.fn_addr(quasar_NSCoder_decodePoint));
+    fbase.im(coder, "decodeSizeForKey:", "{CGSize=dd}24@0:8@16", base.fn_addr(quasar_NSCoder_decodeSize));
+    fbase.im(coder, "decodeRectForKey:", "{CGRect={CGPoint=dd}{CGSize=dd}}24@0:8@16", base.fn_addr(quasar_NSCoder_decodeRect));
+    fbase.im(coder, "encodePoint:forKey:", "v40@0:8{CGPoint=dd}16@32", base.fn_addr(quasar_NSCoder_encodePoint));
+    fbase.im(coder, "encodeSize:forKey:", "v40@0:8{CGSize=dd}16@32", base.fn_addr(quasar_NSCoder_encodeSize));
+    fbase.im(coder, "encodeRect:forKey:", "v56@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48", base.fn_addr(quasar_NSCoder_encodeRect));
 
     u64 ka = fbase.define("NSKeyedArchiver", coder, 0, A_SIZE);
     fbase.set_cls(fbase.NSKEYEDARCHIVER, ka);

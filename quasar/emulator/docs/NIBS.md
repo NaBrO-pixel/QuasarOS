@@ -206,3 +206,46 @@ independent reading of the same file (the probe for NIBArchive, Python's
 `plistlib` for keyed archives), and the 49 windows' titles match their
 `.xib` (a window with no `title` there has an empty one).
 
+## 8. Decoding (APPKIT.md A9c, AD-13)
+
+`cocoa/nibcoder.nc` decodes the graph's objects with a coder,
+`_QuasarNibDecoder` (an `NSCoder`, keyed): each class's `-initWithCoder:`
+asks for its keys, as on macOS, so a program's classes in a nib decode
+themselves. What the nib's own entries become (A9c1):
+
+| Entry | Becomes |
+|---|---|
+| the root (`NSObject`: `IB.objectdata`) | where decoding starts; `IB.systemFontUpdateVersion` is read and not applied |
+| `NSIBObjectData` | Quasar's record of the nib: `NSRoot`, `NSObjectsKeys` and `NSObjectsValues` (the objects and their parents; File's Owner is `NSNull` there when there is no owner), `NSConnections`, `NSVisibleWindows`; the accessibility and object-id keys are read and not applied |
+| `NSCustomObject` | `NSRoot`'s entry: the owner the nib is loaded for (File's Owner); the class name `NSApplication`: the shared application (in every studied `.xib` it is the Application placeholder, id -3, which the `.xib` gives the class `NSObject`); any other class: `+alloc`, `-init` |
+| `NSClassSwapper` | an object of `NSClassName`, a subclass of `NSOriginalClassName`, decoded by `-initWithCoder:` from the original class's keys |
+| `NSNibOutletConnector`, `NSNibControlConnector`, `NSNibConnector`, `NSNibBindingConnector`, `NSIBUserDefinedRuntimeAttributesConnector`, `NSIBHelpConnector` | Quasar's records of the connections (source, destination, label; binding, key path, options; key paths and values; file and marker), connected by A9d |
+| `NSArray`, `NSSet`, `NSDictionary` and their mutable forms | the collections, from their elements |
+| `NSMutableString`, `NSNull` | themselves |
+
+First Responder is not in the compiled nib: an action whose
+`NSDestination` is absent goes to the responder chain (A9d).
+
+The key check: when an object's `-initWithCoder:` returns, each key of
+its entry must have been asked for or be listed below for its class or a
+superclass; any other key, and a class Quasar does not have, is logged
+(`quasar: error: nib: ...`) and fails the whole decoding. Keys read and
+not applied:
+
+| Class | Keys | Why |
+|---|---|---|
+| `NSCustomObject`, `NSClassSwapper` | `IBClassReference` | Interface Builder's record of the class's module |
+| `NSIBObjectData` | `NSAccessibilityConnectors`, `NSAccessibilityOidsKeys`, `NSAccessibilityOidsValues` | accessibility (left out, APPKIT.md §2) |
+| `NSIBObjectData` | `NSOidsKeys`, `NSOidsValues` | Interface Builder's numbering of the objects |
+| `NSNibOutletConnector` | `NSChildControllerCreationSelectorName` | storyboard segues (nil in every studied nib) |
+| `NSNibBindingConnector` | `NSNibBindingConnectorVersion` | the version of the connector's encoding |
+| the root | `IB.systemFontUpdateVersion` | the system font's version |
+
+Values: strings, numbers (32-bit floats as the double they convert to),
+data and collections are values; asking for a key with a type it does
+not have (a boolean that is a string, an int that does not fit, bytes
+that are a number, an object of a class other than the one asked for)
+fails the decoding. Frames and other geometry are strings
+(`"{{x, y}, {w, h}}"`), read with `decodeRectForKey:` and its siblings,
+which every `NSCoder` has (FOUNDATION.md F4d).
+

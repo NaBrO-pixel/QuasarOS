@@ -104,6 +104,32 @@ static NSData *nested(int n) {
 }
 @end
 
+// Geometry through any coder (NSGeometryCoding, APPKIT.md AD-13).
+@interface Shape : NSObject <NSSecureCoding>
+@end
+@implementation Shape
++ (BOOL)supportsSecureCoding { return YES; }
+- (void)encodeWithCoder:(NSCoder *)coder {
+    [coder encodePoint:NSMakePoint(1.5, -2) forKey:@"point"];
+    [coder encodeSize:NSMakeSize(30, 0.25) forKey:@"size"];
+    [coder encodeRect:NSMakeRect(-1, 2, 300, 400.5) forKey:@"rect"];
+    [coder encodeObject:@"not {numbers}" forKey:@"text"];
+}
+- (instancetype)initWithCoder:(NSCoder *)coder {
+    if ((self = [super init])) {
+        NSPoint p = [coder decodePointForKey:@"point"];
+        NSSize z = [coder decodeSizeForKey:@"size"];
+        NSRect r = [coder decodeRectForKey:@"rect"];
+        NSRect m = [coder decodeRectForKey:@"none"];
+        NSRect t = [coder decodeRectForKey:@"text"];
+        printf("geometry %g %g size %g %g rect %g %g %g %g missing %g %g text %g %g\n", p.x, p.y, z.width, z.height,
+               r.origin.x, r.origin.y, r.size.width, r.size.height, m.size.width, m.origin.x, t.origin.x, t.size.height);
+        printf("stored %s\n", [[coder decodeObjectForKey:@"rect"] UTF8String]);
+    }
+    return self;
+}
+@end
+
 static NSData *archive(id root) {
     NSError *e = nil;
     NSData *d = [NSKeyedArchiver archivedDataWithRootObject:root requiringSecureCoding:YES error:&e];
@@ -151,6 +177,13 @@ static void roundTrips(void) {
     } @catch (NSException *x) {
         printf("immutable %s\n", [[x name] UTF8String]);
     }
+}
+
+static void geometry(void) {
+    NSError *e = nil;
+    NSData *d = archive([Shape new]);
+    id back = [NSKeyedUnarchiver unarchivedObjectOfClass:[Shape class] fromData:d error:&e];
+    printf("geometry back %d error %s\n", back != nil, text(e));
 }
 
 static void graphs(void) {
@@ -340,6 +373,7 @@ int main(int argc, char **argv) {
         }
         roundTrips();
         graphs();
+        geometry();
         refusals();
     }
     return 0;
