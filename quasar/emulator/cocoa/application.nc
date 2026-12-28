@@ -664,7 +664,8 @@ public extern "C" i32 quasar_NSApplicationMain(i32 argc, u64 argv) {
     u64 cls = 0;
     if (mb != 0) {
         u64 nib = bundle.quasar_CFBundleGetValueForInfoDictionaryKey(mb, string.from_str("NSMainNibFile"));
-        if (nib != 0) fail(5, "NSApplicationMain: Info.plist names NSMainNibFile, and loading nib files is not available (docs/APPKIT.md AD-11)", nib);
+        u64 sb = bundle.quasar_CFBundleGetValueForInfoDictionaryKey(mb, string.from_str("NSMainStoryboardFile"));
+        if (sb != 0) fail(5, "NSApplicationMain: Info.plist names NSMainStoryboardFile, and storyboards are not available (docs/APPKIT.md A9d)", sb);
         u64 pc = bundle.quasar_CFBundleGetValueForInfoDictionaryKey(mb, string.from_str("NSPrincipalClass"));
         if (pc != 0 && base.type_of(pc) == base.TYPE_STRING) {
             u8[256] b = {};
@@ -674,6 +675,21 @@ public extern "C" i32 quasar_NSApplicationMain(i32 argc, u64 argv) {
     }
     if (cls == 0) cls = app_class();
     u64 a = msg.send0(cls, fbase.sel("sharedApplication"));
+    // The main nib, with the application as File's Owner (A9d); a nib
+    // that is missing or does not load ends the program (status 5), the
+    // loader's reason logged before.
+    if (mb != 0) {
+        u64 nib = bundle.quasar_CFBundleGetValueForInfoDictionaryKey(mb, string.from_str("NSMainNibFile"));
+        if (nib != 0) {
+            if (base.type_of(nib) != base.TYPE_STRING) fail(5, "NSApplicationMain: the NSMainNibFile of Info.plist is not a string", 0);
+            u64 nb = msg.send0(fbase.cls(fbase.NSBUNDLE), fbase.sel("mainBundle"));
+            u64 top = 0;
+            if ((msg.send3(nb, fbase.sel("loadNibNamed:owner:topLevelObjects:"), nib, a, u64(usize(addr(&top)))) & 0xff) == 0) {
+                fail(5, "NSApplicationMain: the main nib (NSMainNibFile) cannot be loaded", nib);
+            }
+            if (top != 0) fbase.retain(top);   // the main nib's objects live as long as the program
+        }
+    }
     u64 x = msg.send0(a, fbase.sel("run"));
     return 0;
 }

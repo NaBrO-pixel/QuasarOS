@@ -2,6 +2,7 @@
 // docs/NIBS.md §14).
 //
 //   nibobjects FILE
+//   nibobjects --load FILE
 //
 // Decodes FILE with Quasar's AppKit (offscreen) and prints its objects in
 // the canonical form that tools/xibobjects.py prints for the nib's .xib
@@ -24,6 +25,11 @@
 // Numbers are printed as integers when whole, else with up to four
 // decimals. Exit status 0 when FILE decodes, 1 (with the reason on
 // standard error) when it is refused, 2 on a usage error.
+//
+// With --load, FILE is loaded as NSNib loads it, for no owner (A9d:
+// connections, awakeFromNib, the visible windows), and the number of its
+// top-level objects printed ("loaded: N top-level objects"); a nib the
+// loader refuses gives status 1 and the reason, as above.
 @mode(controlled) module emulator.tests.validate.nibobjects;
 import std.io;
 import std.env;
@@ -32,12 +38,14 @@ import std.heap.{Heap};
 import alloc.vec.{Vec};
 import emulator.cocoa.msg;
 import emulator.cocoa.nibcoder;
+import emulator.cocoa.nibload;
 import emulator.cocoa.view;
 import emulator.cocoa.window;
 import emulator.graphics.geometry;
 import emulator.libraries.frameworks;
 import emulator.libraries.cf.array;
 import emulator.libraries.cf.base;
+import emulator.libraries.cf.data as cfdata;
 import emulator.libraries.cf.buf;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.number as cfnumber;
@@ -314,14 +322,45 @@ bool before(u64 x, u64 y) {
     return r;
 }
 
+// Reports why path was refused (status 1).
+int refused(str path, u64 why) {
+    Vec<u8, Heap> w = Vec::<u8, Heap>.with(Heap.new());
+    text(&mut w, "nibobjects: ");
+    text(&mut w, path);
+    text(&mut w, ": refused: ");
+    if (why != 0) quoted(&mut w, why);
+    w.push(10);
+    unsafe { c_int x = write(2, w.as_slice().as_ptr(), w.len()); }
+    return 1;
+}
+int load_file(str path) {
+    if (fs.read_to_string(path) is ok(t)) {
+        u64 d = 0;
+        unsafe { d = cfdata.quasar_CFDataCreate(0, u64(usize(addr(t.as_str().as_ptr()))), i64(t.len())); }
+        u64 top = 0;
+        if (!nibload.instantiate(d, 0, u64(usize(addr(&top))))) return refused(path, nibload.last_failure());
+        Vec<u8, Heap> w = Vec::<u8, Heap>.with(Heap.new());
+        text(&mut w, "loaded: ");
+        number(&mut w, f64(count_ns(top)));
+        text(&mut w, " top-level objects\n");
+        unsafe { c_int x = write(1, w.as_slice().as_ptr(), w.len()); }
+        return 0;
+    }
+    io.eprintln("nibobjects: cannot read {}", path);
+    return 2;
+}
+u64 count_ns(u64 a) { return a == 0 ? 0 : msg.send0(a, msg.sel("count")); }
+
 int main(void) {
-    if (env.args_len() != 2) {
-        io.eprintln("usage: nibobjects FILE");
+    bool load = env.args_len() == 3 && env.arg(1).unwrap().len == 6 && env.arg(1).unwrap()[2] == u8('l');
+    if (env.args_len() != 2 && !load) {
+        io.eprintln("usage: nibobjects [--load] FILE");
         return 2;
     }
     unsafe { setenv(c"QUASAR_APPKIT_BACKEND", c"offscreen", 1); }
     frameworks.init();
-    str path = env.arg(1).unwrap();
+    str path = env.arg(load ? 2 : 1).unwrap();
+    if (load) return load_file(path);
     if (fs.read_to_string(path) is ok(t)) {
         u64 why = 0;
         u64 r = 0;

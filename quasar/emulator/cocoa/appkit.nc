@@ -34,6 +34,7 @@ import emulator.cocoa.nibviews;
 import emulator.cocoa.nibcontrols;
 import emulator.cocoa.nibwindows;
 import emulator.cocoa.nibtables;
+import emulator.cocoa.nibload;
 import emulator.cocoa.nibstack;
 import emulator.libraries.cf.base;
 
@@ -231,4 +232,5 @@ public void install() {
     nibwindows.install();
     nibtables.install();
     nibstack.install();
+    nibload.install();
 }

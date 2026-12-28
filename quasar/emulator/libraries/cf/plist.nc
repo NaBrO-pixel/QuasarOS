@@ -115,6 +115,12 @@ u64 convert_new(const pl.Doc& d, u64 n, u64 options, Ctx& c) {
         return m;
     }
     if (k == pl.T_UID) {
+        // A UID is an index into an archive's objects: one beyond i64's
+        // range is refused (found by the archive fuzz, F4d).
+        if (pl.uid(d, n) > 0x7fffffffffffffff) {
+            c->why = "a UID beyond the range of a signed 64-bit integer";
+            return 0;
+        }
         u64 m = dictionary.make_of(base.TYPE_DICTIONARY, object.key_callbacks(), object.value_callbacks(), containers);
         u64 key = string.from_str("CF$UID");
         u64 v = number.make_int(i64(pl.uid(d, n)));

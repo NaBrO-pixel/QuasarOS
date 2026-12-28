@@ -794,3 +794,70 @@ divided its subviews again when its direction was decoded (AppKit keeps
 the archived frames until the split view is laid out), and nothing kept
 a decoded window from taking a frame an earlier run had saved under its
 autosave name (the suite now gives each run a home of its own).
+
+## 15. Loading (APPKIT.md A9d)
+
+`cocoa/nibload.nc` loads a nib as Apple's Resource Programming Guide
+("The Nib Object Life Cycle") describes for macOS: the objects are
+decoded (§8–§13, File's Owner the owner given), the connections made in
+the nib's order, `awakeFromNib` sent, and the windows the nib marks
+visible at launch shown. The entry points: `NSNib`
+(`initWithNibNamed:bundle:`, `initWithNibData:bundle:`,
+`instantiateWithOwner:topLevelObjects:`), `-[NSBundle
+loadNibNamed:owner:topLevelObjects:]`, `NSApplicationMain`
+(`NSMainNibFile`, the application as File's Owner),
+`NSViewController`'s `loadView` (its `nibName` in its `nibBundle`, the
+controller as File's Owner), `NSWindowController`'s `loadWindow` (its
+window nib in the main bundle, its owner as File's Owner), and
+`NSDocument`'s `makeWindowControllers` (a window controller for
+`windowNibName`, the document as owner).
+
+| Connector | What Quasar does |
+|---|---|
+| `NSNibOutletConnector` (1434 in the material) | The source's `set<Label>:` when it answers it; else its object instance variable `<label>` or `_<label>`, set without a retain (as `object_setIvar` sets a variable whose memory management is not known); else logged ("could not connect the outlet ...") and not made |
+| `NSNibControlConnector` (632) | `setTarget:` (nil when the destination is First Responder, which the nib archives as nil) and `setAction:` on the source; a source without them is logged |
+| `NSIBUserDefinedRuntimeAttributesConnector` (34) | `setValue:forKeyPath:` for each key path and value |
+| `NSNibConnector` (27) | Nothing: all 27 are Interface Builder's note that a stack view decodes before other connections ("Encoding NSStackView requires being decoded before other connections") |
+| `NSNibBindingConnector` (48 in 5 nibs) | Refused, the binding named: Quasar has no bindings (`bind:toObject:withKeyPath:options:`); planned with `NSUserDefaultsController` and `NSArrayController`, which the nibs that bind use |
+| `NSIBHelpConnector` (3) | Refused: Quasar has no help anchors (`NSHelpManager`) |
+
+A refused nib is refused before anything is connected or awakened. The
+menu named `_NSMainMenu` becomes the application's main menu when the
+application is File's Owner. `awakeFromNib` goes once to each object
+in the nib's order of its objects, then to File's Owner when the nib
+does not list it (NSObject's documentation: File's Owner gets it for
+each nib it loads); Apple documents no order, Quasar keeps this one.
+The windows in `NSVisibleWindows` get `makeKeyAndOrderFront:`.
+
+The top-level objects (whose parent is File's Owner; the placeholders
+left out) are given in the `topLevelObjects` array, autoreleased; when
+the caller does not ask for them, Quasar keeps them for the process
+(an outlet made through an instance variable does not retain them).
+`NSApplicationMain` keeps the main nib's.
+
+Finding a nib: the name (with or without `.nib`) through
+`pathForResource:ofType:` (the resources, then the localization's,
+`Base.lproj` and the development region's `.lproj`, F3c). A nib that is
+a directory holds `keyedobjects.nib`, or `keyedobjects-N.nib` per macOS
+version (Sparkle 2.9.4: 101300 and 110000): Quasar takes
+`keyedobjects.nib`, else the highest N not above the version it reports
+(11.6: 110600). Storyboards (`NSMainStoryboardFile`) are not in the
+material and not provided: `NSApplicationMain` stops with status 5.
+
+A table's archived cell nibs (`NSTableViewArchivedReusableViewsKey`, an
+identifier-to-`NSNib` dictionary) are registered as
+`registerNib:forIdentifier:` registers them, and `makeViewWithIdentifier:
+owner:` instantiates the nib for an identifier with no view to reuse,
+returning its first top-level view with the identifier set. The
+archived `NSNib` holds the nib's bytes in `NSNibFileData`; it must be
+keyed (`NSNibFileIsKeyed`) with no images or sounds of its own
+(`NSNibFileImages`, `NSNibFileSounds` nil and their blobs empty, all 5);
+`NSNibFileUseParentBundle` is read and the main bundle used.
+
+Results: of the 19 studied nibs that decode, 17 load for no owner; 2
+are refused for their bindings (Sparkle's `SUStatus` and VLC's
+`TimeSelectionPanel`): `tests/appkit/nibs/expected/loading.txt` and
+`loading-material.txt`. The AppKit suite's `NibApp.app`
+(`programs/nibapp.m`) starts from a main nib `tests/validate/mainnib.nc`
+writes, with its delegate, window, button action and main menu from the
+nib.

@@ -1,0 +1,6 @@
+awakeFromNib: window outlet connected
+delegate: the application's 1, awoken 1 time(s)
+window: "From the nib", visible 1, key 1, 320x120
+button: "Press", target the delegate 1, action pressed:
+pressed: Press
+main menu: "Main" > "File" > "Quit" (terminate:), target nil 1

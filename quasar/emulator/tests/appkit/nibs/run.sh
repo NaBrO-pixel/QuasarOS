@@ -23,7 +23,10 @@
 #   material); a committed nib that decodes has the objects of its .xib
 #   (expected/NAME.objects.txt, written from the .xib by
 #   tools/xibobjects.py; the material's are compared by compare.sh, as
-#   their .xib files are not here); damaged copies are refused.
+#   their .xib files are not here); damaged copies are refused;
+# - loading (A9d): each nib loads for no owner (nibobjects --load) with
+#   the number of top-level objects, or is refused with the reason, as
+#   expected/loading.txt (loading-material.txt) records.
 set -u
 NIBCHECK=$1
 WORK=$2
@@ -51,7 +54,7 @@ for f in $(cd "$HERE" && find . -name '*.nib' -type f | sort); do
 done
 # Every expected summary belongs to a nib.
 for e in "$HERE"/expected/*.txt; do
-    case $(basename "$e") in decoding*.txt|*.objects.txt) continue ;; esac
+    case $(basename "$e") in decoding*.txt|loading*.txt|*.objects.txt) continue ;; esac
     [ -f "$(basename "$e")" ] && ok || bad "expected/$(basename "$e") has no nib"
 done
 
@@ -103,11 +106,23 @@ decoded() {
     fi
     rm -rf "$h"
 }
+# loaded FILE LABEL: the same for loading (nibobjects --load, A9d).
+loaded() {
+    h=$(mktemp -d)
+    if HOME=$h "$NIBOBJECTS" --load "$1" > out.txt 2> err.txt; then
+        echo "$2: $(cat out.txt)"
+    else
+        echo "$2: refused: $(sed -n 's/^nibobjects: .*: refused: //p' err.txt)"
+    fi
+    rm -rf "$h"
+}
 : > decoding.txt
+: > loading.txt
 for f in $(cd "$HERE" && find . -name '*.nib' -type f | sort); do
     f=${f#./}
     name=$(echo "$f" | sed 's|/|_|g; s|\.nib$||')
     decoded "$HERE/$f" "$f" >> decoding.txt
+    loaded "$HERE/$f" "$f" >> loading.txt
     if [ -f "$HERE/expected/$name.objects.txt" ]; then
         cp objects.txt "$name.objects.txt"
         cmp -s "$name.objects.txt" "$HERE/expected/$name.objects.txt" && ok ||
@@ -119,6 +134,8 @@ for e in "$HERE"/expected/*.objects.txt; do
 done
 cmp -s decoding.txt "$HERE/expected/decoding.txt" && ok ||
     { bad "the committed nibs' decoding differs from expected/decoding.txt"; diff "$HERE/expected/decoding.txt" decoding.txt; }
+cmp -s loading.txt "$HERE/expected/loading.txt" && ok ||
+    { bad "the committed nibs' loading differs from expected/loading.txt"; diff "$HERE/expected/loading.txt" loading.txt; }
 # Damaged copies: refused by the decoder too, with status 1.
 for f in cut.nib cut1.nib header.nib version.nib cutk.nib archiver.nib zeros.nib; do
     h=$(mktemp -d)
@@ -139,11 +156,15 @@ else
     done
     [ "$n" -eq 45 ] && ok || bad "the material has $n nibs, not 45"
     : > decoding-material.txt
+    : > loading-material.txt
     for f in $(cd "$MATERIAL" && find cyberduck-9.7.0 vlc-3.0.24 -name '*.nib' -type f | sort); do
         decoded "$MATERIAL/$f" "$f" >> decoding-material.txt
+        loaded "$MATERIAL/$f" "$f" >> loading-material.txt
     done
     cmp -s decoding-material.txt "$HERE/expected/decoding-material.txt" && ok ||
         { bad "the material's decoding differs from expected/decoding-material.txt"; diff "$HERE/expected/decoding-material.txt" decoding-material.txt; }
+    cmp -s loading-material.txt "$HERE/expected/loading-material.txt" && ok ||
+        { bad "the material's loading differs from expected/loading-material.txt"; diff "$HERE/expected/loading-material.txt" loading-material.txt; }
 fi
 
 echo "nib tests: $pass passed, $fail failed"

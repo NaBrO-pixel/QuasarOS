@@ -78,6 +78,8 @@ CF_EXTERN_C_END
 #include <AppKit/NSDocument.h>
 #include <AppKit/NSDocumentController.h>
 #include <AppKit/NSDragging.h>
+#include <AppKit/NSNib.h>
+#include <AppKit/NSNibLoading.h>
 #endif
 
 #endif

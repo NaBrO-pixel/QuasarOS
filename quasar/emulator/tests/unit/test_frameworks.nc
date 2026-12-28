@@ -1300,6 +1300,17 @@ void test_plist_formats() {
     check.that(cu != 0 && cfplist.write(cu, cfplist.FORMAT_BINARY, &mut ub2) && same_bytes(ub2.as_slice(), ub.as_slice()),
                "plist: and is written back as a UID");
     if (cu != 0) object.release(cu);
+    // A UID beyond i64's range is refused, not converted (the archive
+    // fuzz found it).
+    plist.Doc bd = plist.empty_doc();
+    u64 buid = plist.add_uid(&mut bd, 0x8000000000000001);
+    u64[1] big_uid = {buid};
+    u64 ba = plist.add_array(&mut bd, &big_uid);
+    Vec<u8, Heap> bb = Vec::<u8, Heap>.with(Heap.new());
+    plist.write_binary(&bd, ba, &mut bb);
+    u64 bu = cfplist.from_bytes(bb.as_slice(), 0, &mut format, &mut why, &mut at);
+    check.that(bu == 0, "plist: a UID beyond a signed 64-bit integer is refused");
+    if (bu != 0) object.release(bu);
 
     // A repeated key whose first value is used again later: ("x" replaced
     // by "y" under k, then "x" itself) — [{k = x; k = y}, x]. The object

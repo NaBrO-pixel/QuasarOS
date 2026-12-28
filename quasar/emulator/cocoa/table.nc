@@ -65,8 +65,8 @@
 // column resizing and reordering by dragging, column autoresizing styles,
 // editing in place, type-select, drag and drop (A8), floating group rows,
 // row actions, animations (insertRowsAtIndexes:withAnimation: reloads),
-// nib registration of cell views (registerNib:forIdentifier:, A9), source
-// list styling, the corner view.
+// source list styling, the corner view. Cell views from nibs
+// (registerNib:forIdentifier:): A9d.
 @mode(controlled) module emulator.cocoa.table;
 import emulator.cocoa.application;
 import emulator.cocoa.control;
@@ -84,6 +84,8 @@ import emulator.libraries.cf.base;
 import emulator.libraries.cf.number;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
+import emulator.core.log;
+import emulator.objc.arc;
 import emulator.objc.classes;
 import emulator.objc.fbase;
 import emulator.objc.fnotify;
@@ -607,10 +609,57 @@ void enqueue(u64 t, u64 v) {
         u64 y = msg.send1(q, msg.get(msg.ADD_OBJECT), v);
     }
 }
+// The nibs registered for cell views (registerNib:forIdentifier:, and a
+// nib's archived table: NIBS.md §15): an NSMutableDictionary associated
+// with the table, identifier to NSNib.
+static u8 NIBS_KEY = 0;
+u64 nibs_key() { unsafe { return u64(usize(addr(&NIBS_KEY))); } }
+u64 nibs_of(u64 t) { return arc.quasar_objc_getAssociatedObject(t, nibs_key()); }
+public extern "C" void quasar_NSTableView_registerNib(u64 t, u64 cmd, u64 nib, u64 ident) {
+    if (ident == 0) return;
+    u64 d = nibs_of(t);
+    if (nib == 0) {
+        if (d != 0) u64 x = msg.send1(d, sel("removeObjectForKey:"), ident);
+        return;
+    }
+    if (d == 0) {
+        d = new_of(fbase.NSMUTABLEDICTIONARY);
+        arc.quasar_objc_setAssociatedObject(t, nibs_key(), d, 1);
+        fbase.release(d);
+    }
+    u64 y = msg.send2(d, sel("setObject:forKey:"), nib, ident);
+}
+public extern "C" u64 quasar_NSTableView_registeredNibsByIdentifier(u64 t, u64 cmd) {
+    u64 d = nibs_of(t);
+    if (d == 0) return fbase.ar(new_of(fbase.NSMUTABLEDICTIONARY));
+    return fbase.ar(msg.send0(d, sel("copy")));
+}
+// A cell view from the nib registered for ident: its first top-level
+// view, given the identifier; 0 (logged) if the nib does not load or has
+// no view.
+u64 view_from_nib(u64 t, u64 ident, u64 owner) {
+    u64 d = nibs_of(t);
+    u64 nib = d != 0 ? msg.send1(d, sel("objectForKey:"), ident) : 0;
+    if (nib == 0) return 0;
+    u64 top = 0;
+    if ((msg.send2(nib, sel("instantiateWithOwner:topLevelObjects:"), owner, u64(usize(addr(&top)))) & 0xff) == 0) {
+        log.error("-[NSTableView makeViewWithIdentifier:owner:]: the cell view nib did not load");
+        return 0;
+    }
+    for (u64 i = 0; i < count_of(top); i++) {
+        u64 v = at(top, i);
+        if (view.is_view(v)) {
+            u64 x = msg.send1(v, sel("setIdentifier:"), ident);
+            return v;
+        }
+    }
+    log.error("-[NSTableView makeViewWithIdentifier:owner:]: the cell view nib has no top-level view");
+    return 0;
+}
 public extern "C" u64 quasar_NSTableView_makeViewWithIdentifier(u64 t, u64 cmd, u64 ident, u64 owner) {
     if (ident == 0) return 0;
     u64 q = msg.send1(base.load64(t + T_REUSE), sel("objectForKey:"), ident);
-    if (count_of(q) == 0) return 0;
+    if (count_of(q) == 0) return view_from_nib(t, ident, owner);
     u64 v = fbase.retain(msg.send0(q, sel("lastObject")));
     u64 x = msg.send0(q, sel("removeLastObject"));
     return fbase.ar(v);
@@ -1873,6 +1922,8 @@ public void install() {
     fbase.im(tv, "columnAtPoint:", "q32@0:8{CGPoint=dd}16", base.fn_addr(quasar_NSTableView_columnAtPoint));
     fbase.im(tv, "rowsInRect:", "{_NSRange=QQ}48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16", base.fn_addr(quasar_NSTableView_rowsInRect));
     fbase.im(tv, "makeViewWithIdentifier:owner:", "@32@0:8@16@24", base.fn_addr(quasar_NSTableView_makeViewWithIdentifier));
+    fbase.im(tv, "registerNib:forIdentifier:", "v32@0:8@16@24", base.fn_addr(quasar_NSTableView_registerNib));
+    fbase.im(tv, "registeredNibsByIdentifier", "@16@0:8", base.fn_addr(quasar_NSTableView_registeredNibsByIdentifier));
     fbase.im(tv, "rowViewAtRow:makeIfNecessary:", "@28@0:8q16c24", base.fn_addr(quasar_NSTableView_rowViewAtRow));
     fbase.im(tv, "viewAtColumn:row:makeIfNecessary:", "@36@0:8q16q24c32", base.fn_addr(quasar_NSTableView_viewAtColumn));
     fbase.im(tv, "rowForView:", "q24@0:8@16", base.fn_addr(quasar_NSTableView_rowForView));

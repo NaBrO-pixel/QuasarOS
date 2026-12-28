@@ -12,7 +12,9 @@ import alloc.vec.{Vec};
 import emulator.cocoa.container;
 import emulator.cocoa.layout;
 import emulator.cocoa.menu;
+import emulator.cocoa.msg;
 import emulator.cocoa.nibcoder;
+import emulator.cocoa.nibload;
 import emulator.cocoa.nscolor;
 import emulator.cocoa.nsimage;
 import emulator.cocoa.view;
@@ -32,6 +34,7 @@ import emulator.objc.dispatch;
 import emulator.objc.fbase;
 import emulator.objc.nsobject;
 import emulator.tests.support.check;
+import emulator.tests.support.nibframe.{Frame, frame_new, string_class, nsstring, head};
 import emulator.tests.support.nibwrite as nw;
 import emulator.tests.support.nibwrite.{W, w_new, key, class, v_int, v_bool, v_double, v_float, v_data, v_nil, v_ref, finish};
 
@@ -187,82 +190,6 @@ void define_classes() {
 }
 
 // ---- nibs ------------------------------------------------------------------------------------
-
-// The nib's frame: #0 NSObject { IB.objectdata #1, IB.systemFontUpdateVersion },
-// #1 NSIBObjectData { NSRoot #2, NSObjectsKeys #3, NSObjectsValues #4,
-// NSConnections #5, NSVisibleWindows #6, NSOidsKeys #3, NSOidsValues #4 },
-// #2 the owner (NSCustomObject QOwner), #3 [#7], #4 [#2], #5 the
-// connections, #6 an empty set, #7 the object under test; the rest
-// follows. damage: 0 none; 1 NSIBObjectData without NSRoot; 2 a root
-// without IB.objectdata; 3 an extra NSIBObjectData key.
-struct Frame {
-    W w;
-    u32 c_obj;
-    u32 c_data;
-    u32 c_custom;
-    u32 c_arr;
-    u32 c_marr;
-    u32 c_mset;
-    u32 k_objdata;
-    u32 k_font;
-    u32 k_root;
-    u32 k_keys;
-    u32 k_vals;
-    u32 k_conns;
-    u32 k_vis;
-    u32 k_oidk;
-    u32 k_oidv;
-    u32 k_name;
-    u32 k_elem;
-    u32 k_inl;
-}
-Frame frame_new() {
-    W w = w_new();
-    Frame f = Frame{w, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    f.c_obj = class(&mut f.w, "NSObject");
-    f.c_data = class(&mut f.w, "NSIBObjectData");
-    f.c_custom = class(&mut f.w, "NSCustomObject");
-    f.c_arr = class(&mut f.w, "NSArray");
-    f.c_marr = class(&mut f.w, "NSMutableArray");
-    f.c_mset = class(&mut f.w, "NSMutableSet");
-    f.k_objdata = key(&mut f.w, "IB.objectdata");
-    f.k_font = key(&mut f.w, "IB.systemFontUpdateVersion");
-    f.k_root = key(&mut f.w, "NSRoot");
-    f.k_keys = key(&mut f.w, "NSObjectsKeys");
-    f.k_vals = key(&mut f.w, "NSObjectsValues");
-    f.k_conns = key(&mut f.w, "NSConnections");
-    f.k_vis = key(&mut f.w, "NSVisibleWindows");
-    f.k_oidk = key(&mut f.w, "NSOidsKeys");
-    f.k_oidv = key(&mut f.w, "NSOidsValues");
-    f.k_name = key(&mut f.w, "NSClassName");
-    f.k_elem = key(&mut f.w, "UINibEncoderEmptyKey");
-    f.k_inl = key(&mut f.w, "NSInlinedValue");
-    return f;
-}
-u32 string_class(Frame& f) { return class(&mut f->w, "NSString"); }
-// An NSString object (#next) with text s, in the next object slot.
-void nsstring(Frame& f, u32 cs, u32 kb, str s) {
-    nw.object(&mut f->w, cs, 1);
-    v_data(&mut f->w, kb, s);
-}
-// The frame's objects #0–#6; conns: the elements of #5 (object numbers).
-void head(Frame& f, u32 damage) {
-    nw.object(&mut f->w, f->c_obj, damage == 2 ? 1 : 2);
-    if (damage != 2) v_ref(&mut f->w, f->k_objdata, 1);
-    v_int(&mut f->w, f->k_font, 1);
-    nw.object(&mut f->w, f->c_data, damage == 1 ? 6 : (damage == 3 ? 8 : 7));
-    if (damage != 1) v_ref(&mut f->w, f->k_root, 2);
-    v_ref(&mut f->w, f->k_keys, 3);
-    v_ref(&mut f->w, f->k_vals, 4);
-    v_ref(&mut f->w, f->k_conns, 5);
-    v_ref(&mut f->w, f->k_vis, 6);
-    v_ref(&mut f->w, f->k_oidk, 3);
-    v_ref(&mut f->w, f->k_oidv, 4);
-    if (damage == 3) {
-        u32 stray = key(&mut f->w, "NSStrayKey");
-        v_int(&mut f->w, stray, 1);
-    }
-}
 
 // QThing's keys.
 struct TK { u32 title; u32 child; u32 count; u32 ratio; u32 flag; u32 frame; u32 extra; u32 flt; u32 bytes; u32 big; }
@@ -2001,6 +1928,7 @@ Vec<u8, Heap> tables_nib(u32 v) {
     u32 k_NSMinize = key(&mut f.w, "NSMinize");
     u32 k_NSMoreFlags = key(&mut f.w, "NSMoreFlags");
     u32 k_NSNibFileData = key(&mut f.w, "NSNibFileData");
+    u32 k_NSNibFileIsKeyed = key(&mut f.w, "NSNibFileIsKeyed");
     u32 k_NSOriginalClassName = key(&mut f.w, "NSOriginalClassName");
     u32 k_NSPanGestureRecognizer_buttonMask = key(&mut f.w, "NSPanGestureRecognizer.buttonMask");
     u32 k_NSPanGestureRecognizer_numberOfTouchesRequired = key(&mut f.w, "NSPanGestureRecognizer.numberOfTouchesRequired");
@@ -2121,7 +2049,7 @@ Vec<u8, Heap> tables_nib(u32 v) {
     v_ref(&mut f.w, k_NSDocView, 23);
     nw.object(&mut f.w, c__NSCornerView, 1);  // #18 corner
     v_ref(&mut f.w, k_NSFrameSize, 56);
-    nw.object(&mut f.w, c_NSTableView, 16 + (v != 516 ? 1 : 0) + (v == 517 ? 1 : 0));  // #19 table
+    nw.object(&mut f.w, c_NSTableView, 16 + (v != 516 ? 1 : 0) + (v == 517 || v == 518 ? 1 : 0));  // #19 table
     v_ref(&mut f.w, k_NSFrame, 57);
     v_int(&mut f.w, k_NSTvFlags, v == 508 ? -759169023 : -759169024);
     v_ref(&mut f.w, k_NSTableColumns, 22);
@@ -2139,13 +2067,14 @@ Vec<u8, Heap> tables_nib(u32 v) {
     v_bool(&mut f.w, k_NSEnabled, true);
     v_int(&mut f.w, k_NSControlSize, 0);
     v_ref(&mut f.w, k_NSSuperview, 12);
-    if (v == 517) v_ref(&mut f.w, k_NSTableViewArchivedReusableViewsKey, 20);
+    if (v == 517 || v == 518) v_ref(&mut f.w, k_NSTableViewArchivedReusableViewsKey, 20);
     nw.object(&mut f.w, c_NSDictionary, 3);  // #20 reuse
     v_bool(&mut f.w, f.k_inl, true);
     v_ref(&mut f.w, f.k_elem, 60);
     v_ref(&mut f.w, f.k_elem, 21);
-    nw.object(&mut f.w, c_NSNib, 1);  // #21 cellnib
+    nw.object(&mut f.w, c_NSNib, v == 518 ? 2 : 1);  // #21 cellnib
     v_data(&mut f.w, k_NSNibFileData, "x");
+    if (v == 518) v_bool(&mut f.w, k_NSNibFileIsKeyed, true);
     nw.object(&mut f.w, f.c_marr, 3);  // #22 cols
     v_bool(&mut f.w, f.k_inl, true);
     v_ref(&mut f.w, f.k_elem, 24);
@@ -2388,7 +2317,20 @@ void table_tests() {
     refused_tbl(513, "class NSTextViewSharedData: NSDefaultParagraphStyle holds an object, which Quasar does not read", "a default paragraph style");
     refused_tbl(514, "class NSTextContainer: a text container that does not track its text view's width", "a fixed-width text container");
     refused_tbl(515, "class NSCursor: NSCursorType gives a cursor Quasar does not read", "a cursor type not read");
-    refused_tbl(517, "class NSNib is not available", "a view-based table's cell nibs (A9d)");
+    refused_tbl(517, "class NSNib: a nib that is not a keyed archive (NSNibFileIsKeyed)", "an archived cell nib that is not keyed");
+    // 518: the table's archived cell nib, registered for its identifier.
+    u64 r8 = 0;
+    u64 why8 = 0;
+    Vec<u8, Heap> b8 = tables_nib(518);
+    u64 top8 = first_of(&b8, &mut r8, &mut why8);
+    u64 t8 = 0;
+    if (r8 != 0 && top8 != 0 && array.count(top8) == 2) t8 = m0(m0(array.value(top8, 0), "contentView"), "documentView");
+    u64 nibs8 = t8 != 0 ? m0(t8, "registeredNibsByIdentifier") : 0;
+    u64 one8 = nibs8 != 0 && m0(nibs8, "count") == 1 ? m0(m0(nibs8, "allKeys"), "lastObject") : 0;
+    check.that(one8 != 0 && str_is(one8, "name") && classes.isa(m1(nibs8, "objectForKey:", one8)) == classes.find_class("NSNib"),
+               "a table's archived cell nibs: registered for their identifiers (NSTableViewArchivedReusableViewsKey)");
+    if (r8 != 0) fbase.release(r8);
+    if (why8 != 0) object.release(why8);
 }
 
 // The A9c4b nib: #3 the records' objects [#7, a stack view container read
@@ -2850,6 +2792,553 @@ u64 QBUTTON_class() { unsafe { return QBUTTON; } }
 
 extern "C" c_int setenv(const i8* n, const i8* v, c_int o);
 
+// The A9d nibs:
+Vec<u8, Heap> load_nib(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    u32 c_NSButton = class(&mut f.w, "NSButton");
+    u32 c_NSButtonCell = class(&mut f.w, "NSButtonCell");
+    u32 c_NSIBHelpConnector = class(&mut f.w, "NSIBHelpConnector");
+    u32 c_NSIBUserDefinedRuntimeAttributesConnector = class(&mut f.w, "NSIBUserDefinedRuntimeAttributesConnector");
+    u32 c_NSMenu = class(&mut f.w, "NSMenu");
+    u32 c_NSMenuItem = class(&mut f.w, "NSMenuItem");
+    u32 c_NSNibBindingConnector = class(&mut f.w, "NSNibBindingConnector");
+    u32 c_NSNibConnector = class(&mut f.w, "NSNibConnector");
+    u32 c_NSNibControlConnector = class(&mut f.w, "NSNibControlConnector");
+    u32 c_NSNibOutletConnector = class(&mut f.w, "NSNibOutletConnector");
+    u32 c_NSView = class(&mut f.w, "NSView");
+    u32 c_NSWindowTemplate = class(&mut f.w, "NSWindowTemplate");
+    u32 k_NSBinding = key(&mut f.w, "NSBinding");
+    u32 k_NSCell = key(&mut f.w, "NSCell");
+    u32 k_NSContents = key(&mut f.w, "NSContents");
+    u32 k_NSControlView = key(&mut f.w, "NSControlView");
+    u32 k_NSDestination = key(&mut f.w, "NSDestination");
+    u32 k_NSFile = key(&mut f.w, "NSFile");
+    u32 k_NSFrame = key(&mut f.w, "NSFrame");
+    u32 k_NSFrameSize = key(&mut f.w, "NSFrameSize");
+    u32 k_NSKeyEquiv = key(&mut f.w, "NSKeyEquiv");
+    u32 k_NSKeyPath = key(&mut f.w, "NSKeyPath");
+    u32 k_NSKeyPaths = key(&mut f.w, "NSKeyPaths");
+    u32 k_NSLabel = key(&mut f.w, "NSLabel");
+    u32 k_NSMarker = key(&mut f.w, "NSMarker");
+    u32 k_NSMenu = key(&mut f.w, "NSMenu");
+    u32 k_NSMenuItems = key(&mut f.w, "NSMenuItems");
+    u32 k_NSName = key(&mut f.w, "NSName");
+    u32 k_NSNibBindingConnectorVersion = key(&mut f.w, "NSNibBindingConnectorVersion");
+    u32 k_NSObject = key(&mut f.w, "NSObject");
+    u32 k_NSScreenRect = key(&mut f.w, "NSScreenRect");
+    u32 k_NSSource = key(&mut f.w, "NSSource");
+    u32 k_NSSubviews = key(&mut f.w, "NSSubviews");
+    u32 k_NSSuperview = key(&mut f.w, "NSSuperview");
+    u32 k_NSTitle = key(&mut f.w, "NSTitle");
+    u32 k_NSValues = key(&mut f.w, "NSValues");
+    u32 k_NSWTFlags = key(&mut f.w, "NSWTFlags");
+    u32 k_NSWindowBacking = key(&mut f.w, "NSWindowBacking");
+    u32 k_NSWindowClass = key(&mut f.w, "NSWindowClass");
+    u32 k_NSWindowRect = key(&mut f.w, "NSWindowRect");
+    u32 k_NSWindowStyleMask = key(&mut f.w, "NSWindowStyleMask");
+    u32 k_NSWindowTitle = key(&mut f.w, "NSWindowTitle");
+    u32 k_NSWindowView = key(&mut f.w, "NSWindowView");
+    head(&mut f, 0);
+    nw.object(&mut f.w, f.c_custom, 1);  // #2 owner
+    v_ref(&mut f.w, f.k_name, 30);
+    nw.object(&mut f.w, f.c_arr, 9);  // #3 keys
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 7);
+    v_ref(&mut f.w, f.k_elem, 8);
+    v_ref(&mut f.w, f.k_elem, 10);
+    v_ref(&mut f.w, f.k_elem, 12);
+    v_ref(&mut f.w, f.k_elem, 14);
+    v_ref(&mut f.w, f.k_elem, 15);
+    v_ref(&mut f.w, f.k_elem, 16);
+    v_ref(&mut f.w, f.k_elem, 17);
+    nw.object(&mut f.w, f.c_arr, 9);  // #4 vals
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 2);
+    v_ref(&mut f.w, f.k_elem, 7);
+    v_ref(&mut f.w, f.k_elem, 8);
+    v_ref(&mut f.w, f.k_elem, 2);
+    v_ref(&mut f.w, f.k_elem, 12);
+    v_ref(&mut f.w, f.k_elem, 2);
+    v_ref(&mut f.w, f.k_elem, 15);
+    v_ref(&mut f.w, f.k_elem, 2);
+    nw.object(&mut f.w, f.c_marr, v == 701 || v == 702 ? 10 : 9);  // #5 conns
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 18);
+    v_ref(&mut f.w, f.k_elem, 19);
+    v_ref(&mut f.w, f.k_elem, 20);
+    v_ref(&mut f.w, f.k_elem, 21);
+    v_ref(&mut f.w, f.k_elem, 22);
+    v_ref(&mut f.w, f.k_elem, 23);
+    v_ref(&mut f.w, f.k_elem, 26);
+    v_ref(&mut f.w, f.k_elem, 27);
+    if (v == 701) v_ref(&mut f.w, f.k_elem, 28);
+    if (v == 702) v_ref(&mut f.w, f.k_elem, 29);
+    nw.object(&mut f.w, f.c_mset, v == 704 ? 1 : 2);  // #6 vis
+    v_bool(&mut f.w, f.k_inl, true);
+    if (v != 704) v_ref(&mut f.w, f.k_elem, 7);
+    nw.object(&mut f.w, c_NSWindowTemplate, 8);  // #7 win
+    v_ref(&mut f.w, k_NSWindowClass, 31);
+    v_ref(&mut f.w, k_NSWindowRect, 32);
+    v_int(&mut f.w, k_NSWindowStyleMask, 15);
+    v_int(&mut f.w, k_NSWindowBacking, 2);
+    v_int(&mut f.w, k_NSWTFlags, 0x60781000);
+    v_ref(&mut f.w, k_NSWindowTitle, 33);
+    v_ref(&mut f.w, k_NSWindowView, 8);
+    v_ref(&mut f.w, k_NSScreenRect, 34);
+    nw.object(&mut f.w, c_NSView, 2);  // #8 cview
+    v_ref(&mut f.w, k_NSFrameSize, 35);
+    v_ref(&mut f.w, k_NSSubviews, 9);
+    nw.object(&mut f.w, f.c_marr, 2);  // #9 csubs
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 10);
+    nw.object(&mut f.w, c_NSButton, 3);  // #10 btn
+    v_ref(&mut f.w, k_NSFrame, 36);
+    v_ref(&mut f.w, k_NSCell, 11);
+    v_ref(&mut f.w, k_NSSuperview, 8);
+    nw.object(&mut f.w, c_NSButtonCell, 2);  // #11 bcell
+    v_ref(&mut f.w, k_NSContents, 37);
+    v_ref(&mut f.w, k_NSControlView, 10);
+    nw.object(&mut f.w, c_NSMenu, 3);  // #12 mnu
+    v_ref(&mut f.w, k_NSTitle, 38);
+    v_ref(&mut f.w, k_NSMenuItems, 13);
+    v_ref(&mut f.w, k_NSName, 39);
+    nw.object(&mut f.w, f.c_marr, 2);  // #13 items
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 14);
+    nw.object(&mut f.w, c_NSMenuItem, 3);  // #14 i_open
+    v_ref(&mut f.w, k_NSTitle, 40);
+    v_ref(&mut f.w, k_NSKeyEquiv, 41);
+    v_ref(&mut f.w, k_NSMenu, 12);
+    nw.object(&mut f.w, f.c_custom, 1);  // #15 qa
+    v_ref(&mut f.w, f.k_name, 42);
+    nw.object(&mut f.w, f.c_custom, 1);  // #16 qb
+    v_ref(&mut f.w, f.k_name, 42);
+    nw.object(&mut f.w, f.c_custom, 1);  // #17 fr
+    v_ref(&mut f.w, f.k_name, v == 703 ? 43 : 42);
+    nw.object(&mut f.w, c_NSNibOutletConnector, 3);  // #18 c_win
+    v_ref(&mut f.w, k_NSSource, 2);
+    v_ref(&mut f.w, k_NSDestination, 7);
+    v_ref(&mut f.w, k_NSLabel, 44);
+    nw.object(&mut f.w, c_NSNibOutletConnector, 3);  // #19 c_label
+    v_ref(&mut f.w, k_NSSource, 2);
+    v_ref(&mut f.w, k_NSDestination, 10);
+    v_ref(&mut f.w, k_NSLabel, 45);
+    nw.object(&mut f.w, c_NSNibOutletConnector, 3);  // #20 c_missing
+    v_ref(&mut f.w, k_NSSource, 2);
+    v_ref(&mut f.w, k_NSDestination, 10);
+    v_ref(&mut f.w, k_NSLabel, 46);
+    nw.object(&mut f.w, c_NSNibControlConnector, 3);  // #21 c_act
+    v_ref(&mut f.w, k_NSSource, 10);
+    v_ref(&mut f.w, k_NSDestination, 2);
+    v_ref(&mut f.w, k_NSLabel, 47);
+    nw.object(&mut f.w, c_NSNibControlConnector, 3);  // #22 c_first
+    v_ref(&mut f.w, k_NSSource, 14);
+    v_nil(&mut f.w, k_NSDestination);
+    v_ref(&mut f.w, k_NSLabel, 48);
+    nw.object(&mut f.w, c_NSIBUserDefinedRuntimeAttributesConnector, 3);  // #23 c_attr
+    v_ref(&mut f.w, k_NSObject, 15);
+    v_ref(&mut f.w, k_NSKeyPaths, 24);
+    v_ref(&mut f.w, k_NSValues, 25);
+    nw.object(&mut f.w, f.c_arr, 2);  // #24 apaths
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 49);
+    nw.object(&mut f.w, f.c_arr, 2);  // #25 avals
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 50);
+    nw.object(&mut f.w, c_NSNibConnector, 3);  // #26 c_plain
+    v_ref(&mut f.w, k_NSSource, 8);
+    v_ref(&mut f.w, k_NSDestination, 10);
+    v_ref(&mut f.w, k_NSLabel, 51);
+    nw.object(&mut f.w, c_NSNibOutletConnector, 3);  // #27 c_delegate
+    v_ref(&mut f.w, k_NSSource, 7);
+    v_ref(&mut f.w, k_NSDestination, 2);
+    v_ref(&mut f.w, k_NSLabel, 52);
+    nw.object(&mut f.w, c_NSNibBindingConnector, 6);  // #28 c_bind
+    v_ref(&mut f.w, k_NSSource, 10);
+    v_ref(&mut f.w, k_NSDestination, 2);
+    v_ref(&mut f.w, k_NSLabel, 53);
+    v_ref(&mut f.w, k_NSBinding, 54);
+    v_ref(&mut f.w, k_NSKeyPath, 55);
+    v_int(&mut f.w, k_NSNibBindingConnectorVersion, 2);
+    nw.object(&mut f.w, c_NSIBHelpConnector, 3);  // #29 c_help
+    v_ref(&mut f.w, k_NSDestination, 10);
+    v_ref(&mut f.w, k_NSFile, 56);
+    v_ref(&mut f.w, k_NSMarker, 37);
+    nsstring(&mut f, cs, kb, "QOwner");  // #30
+    nsstring(&mut f, cs, kb, "NSWindow");  // #31
+    nsstring(&mut f, cs, kb, "{{100, 200}, {300, 150}}");  // #32
+    nsstring(&mut f, cs, kb, "Loaded");  // #33
+    nsstring(&mut f, cs, kb, "{{0, 0}, {1280, 800}}");  // #34
+    nsstring(&mut f, cs, kb, "{300, 150}");  // #35
+    nsstring(&mut f, cs, kb, "{{5, 5}, {80, 18}}");  // #36
+    nsstring(&mut f, cs, kb, "Go");  // #37
+    nsstring(&mut f, cs, kb, "Main");  // #38
+    nsstring(&mut f, cs, kb, "_NSMainMenu");  // #39
+    nsstring(&mut f, cs, kb, "Open");  // #40
+    nsstring(&mut f, cs, kb, "o");  // #41
+    nsstring(&mut f, cs, kb, "QAwake");  // #42
+    nsstring(&mut f, cs, kb, "QNope");  // #43
+    nsstring(&mut f, cs, kb, "window");  // #44
+    nsstring(&mut f, cs, kb, "label");  // #45
+    nsstring(&mut f, cs, kb, "missing");  // #46
+    nsstring(&mut f, cs, kb, "doIt:");  // #47
+    nsstring(&mut f, cs, kb, "openIt:");  // #48
+    nsstring(&mut f, cs, kb, "name");  // #49
+    nsstring(&mut f, cs, kb, "Ann");  // #50
+    nsstring(&mut f, cs, kb, "Encoding NSStackView requires being decoded before other connections");  // #51
+    nsstring(&mut f, cs, kb, "delegate");  // #52
+    nsstring(&mut f, cs, kb, "enabled: self.ok");  // #53
+    nsstring(&mut f, cs, kb, "enabled");  // #54
+    nsstring(&mut f, cs, kb, "self.ok");  // #55
+    nsstring(&mut f, cs, kb, "NSToolTipHelpKey");  // #56
+    return finish(&f.w);
+}
+
+Vec<u8, Heap> cell_nib(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    u32 c_NSNibOutletConnector = class(&mut f.w, "NSNibOutletConnector");
+    u32 c_NSView = class(&mut f.w, "NSView");
+    u32 k_NSDestination = key(&mut f.w, "NSDestination");
+    u32 k_NSFrameSize = key(&mut f.w, "NSFrameSize");
+    u32 k_NSLabel = key(&mut f.w, "NSLabel");
+    u32 k_NSSource = key(&mut f.w, "NSSource");
+    head(&mut f, 0);
+    nw.object(&mut f.w, f.c_custom, 1);  // #2 owner
+    v_ref(&mut f.w, f.k_name, 9);
+    nw.object(&mut f.w, f.c_arr, 2);  // #3 keys
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 7);
+    nw.object(&mut f.w, f.c_arr, 2);  // #4 vals
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 2);
+    nw.object(&mut f.w, f.c_marr, 2);  // #5 conns
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 8);
+    nw.object(&mut f.w, f.c_mset, 1);  // #6 vis
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, c_NSView, 1);  // #7 cell
+    v_ref(&mut f.w, k_NSFrameSize, 10);
+    nw.object(&mut f.w, c_NSNibOutletConnector, 3);  // #8 c_view
+    v_ref(&mut f.w, k_NSSource, 2);
+    v_ref(&mut f.w, k_NSDestination, 7);
+    v_ref(&mut f.w, k_NSLabel, 11);
+    nsstring(&mut f, cs, kb, "QOwner");  // #9
+    nsstring(&mut f, cs, kb, "{100, 20}");  // #10
+    nsstring(&mut f, cs, kb, "view");  // #11
+    return finish(&f.w);
+}
+
+// ---- loading (A9d) ----------------------------------------------------------------------------
+
+// QOwner (File's Owner): an object variable _label (an outlet made
+// directly), setWindow: (records the window), awakeFromNib (counts);
+// QAwake: _name (set by a runtime attribute), awakeFromNib (records the
+// order).
+static u64 OWNER_CLS = 0;
+static u64 AWAKE_CLS = 0;
+static u64 SET_WINDOW = 0;
+static u64 OWNER_AWAKE = 0;
+static u64 ORDER = 0;
+extern "C" void t_owner_setWindow(u64 o, u64 cmd, u64 w) { unsafe { SET_WINDOW = w; } }
+extern "C" void t_owner_awake(u64 o, u64 cmd) {
+    unsafe { OWNER_AWAKE = OWNER_AWAKE + 1; }
+    array.append(order(), o);
+}
+extern "C" void t_awake_awake(u64 o, u64 cmd) { array.append(order(), o); }
+u64 order() {
+    unsafe {
+        if (ORDER == 0) ORDER = array.make(object.array_callbacks(), true);
+        return ORDER;
+    }
+}
+void reset_load() {
+    unsafe {
+        SET_WINDOW = 0;
+        OWNER_AWAKE = 0;
+        if (ORDER != 0) object.release(ORDER);
+        ORDER = 0;
+    }
+}
+u64 run_class(str name, str ivar) {
+    u64 k = api.quasar_objc_allocateClassPair(nsobject.class_object(), classes.copy_cstr(name), 0);
+    u8 ok = api.quasar_class_addIvar(k, classes.copy_cstr(ivar), 8, 3, classes.copy_cstr("@"));
+    api.quasar_objc_registerClassPair(k);
+    return k;
+}
+void define_load_classes() {
+    u64 o = run_class("QOwner", "_label");
+    u64 a = run_class("QAwake", "_name");
+    fbase.im(o, "setWindow:", "v24@0:8@16", base.fn_addr(t_owner_setWindow));
+    fbase.im(o, "awakeFromNib", "v16@0:8", base.fn_addr(t_owner_awake));
+    fbase.im(a, "awakeFromNib", "v16@0:8", base.fn_addr(t_awake_awake));
+    unsafe {
+        OWNER_CLS = o;
+        AWAKE_CLS = a;
+    }
+}
+u64 ivar_value(u64 o, str name) {
+    u64 v = api.quasar_class_getInstanceVariable(classes.isa(o), classes.copy_cstr(name));
+    if (v == 0) return 0;
+    return classes.rd(o + u64(api.quasar_ivar_getOffset(v)));
+}
+u64 new_owner() { unsafe { return m0(m0(OWNER_CLS, "alloc"), "init"); } }
+u64 nsdata_of(const Vec<u8, Heap>& v) {
+    return dispatch.send2(cls_named("NSData"), sel("dataWithBytes:length:"), u64(usize(addr(v->as_slice().as_ptr()))), u64(v->len()));
+}
+u64 nib_from(const Vec<u8, Heap>& v) {
+    return m0(dispatch.send2(m0(cls_named("NSNib"), "alloc"), sel("initWithNibData:bundle:"), nsdata_of(v), 0), "autorelease");
+}
+// Instantiates nib for owner; the top-level objects at *top.
+bool inst(u64 nib, u64 owner, u64 top_at) {
+    return (dispatch.send2(nib, sel("instantiateWithOwner:topLevelObjects:"), owner, top_at) & 0xff) != 0;
+}
+bool failure_is(str want) { return why_is(nibload.last_failure(), want); }
+u64 count_kind(u64 a, str cls) {
+    u64 n = 0;
+    for (u64 i = 0; i < m0(a, "count"); i++) {
+        if (isk(m1(a, "objectAtIndex:", i), cls)) n++;
+    }
+    return n;
+}
+bool same_sel(u64 a, str s) { return a == sel(s); }
+bool isk(u64 o, str c) { return o != 0 && (dispatch.send1(o, sel("isKindOfClass:"), cls_named(c)) & 0xff) != 0; }
+
+void load_tests() {
+    define_load_classes();
+    // 700: everything connected.
+    reset_load();
+    Vec<u8, Heap> b = load_nib(700);
+    u64 owner = new_owner();
+    u64 top = 0;
+    check.that(inst(nib_from(&b), owner, u64(usize(addr(&top)))), "a nib loads (NSNib instantiateWithOwner:topLevelObjects:)");
+    u64 win = 0;
+    u64 sw = 0;
+    unsafe { sw = SET_WINDOW; }
+    check.that(top != 0 && m0(top, "count") == 4 && count_kind(top, "NSWindow") == 1 && count_kind(top, "NSMenu") == 1 &&
+                   count_kind(top, "QAwake") == 2,
+               "the top-level objects: the window, the menu, the two custom objects (not their children)");
+    for (u64 i = 0; top != 0 && i < m0(top, "count"); i++) {
+        u64 o = m1(top, "objectAtIndex:", i);
+        if (isk(o, "NSWindow")) win = o;
+    }
+    check.that(win != 0 && sw == win, "an outlet through the owner's setter (setWindow:)");
+    u64 cv = win != 0 ? m0(win, "contentView") : 0;
+    u64 btn = cv != 0 && m0(m0(cv, "subviews"), "count") == 1 ? m1(m0(cv, "subviews"), "objectAtIndex:", 0) : 0;
+    check.that(btn != 0 && ivar_value(owner, "_label") == btn, "an outlet through the owner's instance variable (_label)");
+    check.that(btn != 0 && m0(btn, "target") == owner && same_sel(m0(btn, "action"), "doIt:"), "an action: the button's target and action");
+    check.that(win != 0 && m0(win, "delegate") == owner, "an outlet of another object (the window's delegate)");
+    u64 mnu = 0;
+    for (u64 i = 0; top != 0 && i < m0(top, "count"); i++) {
+        u64 o = m1(top, "objectAtIndex:", i);
+        if (isk(o, "NSMenu")) mnu = o;
+    }
+    u64 item = mnu != 0 ? m1(mnu, "itemAtIndex:", 0) : 0;
+    check.that(item != 0 && m0(item, "target") == 0 && same_sel(m0(item, "action"), "openIt:"), "an action to First Responder: no target");
+    u64 qa = 0;
+    u64 qb = 0;
+    u64 fr = 0;
+    u64 ord = order();
+    check.that(array.count(ord) == 4, "awakeFromNib: once to each custom object and to File's Owner");
+    if (array.count(ord) == 4) {
+        qa = array.value(ord, 0);
+        qb = array.value(ord, 1);
+        fr = array.value(ord, 2);
+        check.that(array.value(ord, 3) == owner && qa != qb && qb != fr, "awakeFromNib: the nib's order of its objects, then File's Owner");
+        check.that(str_is(ivar_value(qa, "_name"), "Ann") && ivar_value(qb, "_name") == 0, "a user-defined runtime attribute (setValue:forKeyPath:)");
+    }
+    check.that(win != 0 && (m0(win, "isVisible") & 0xff) != 0 && m0(cls_named("NSApplication"), "sharedApplication") != 0 &&
+                   m0(m0(cls_named("NSApplication"), "sharedApplication"), "keyWindow") == win,
+               "a window visible at launch: ordered front and key");
+    check.that(m0(m0(cls_named("NSApplication"), "sharedApplication"), "mainMenu") != mnu, "the main menu: not set for an owner that is not the application");
+    if (win != 0) u64 x = m0(win, "orderOut:");
+    // 704: no visible windows; the application as File's Owner.
+    reset_load();
+    Vec<u8, Heap> b4 = load_nib(704);
+    u64 app = m0(cls_named("NSApplication"), "sharedApplication");
+    top = 0;
+    check.that(inst(nib_from(&b4), app, u64(usize(addr(&top)))), "a nib loads for the application");
+    u64 win4 = 0;
+    for (u64 i = 0; top != 0 && i < m0(top, "count"); i++) {
+        u64 o = m1(top, "objectAtIndex:", i);
+        if (isk(o, "NSWindow")) win4 = o;
+        if (isk(o, "NSMenu")) mnu = o;
+    }
+    check.that(win4 != 0 && (m0(win4, "isVisible") & 0xff) == 0, "a window not visible at launch stays hidden");
+    check.that(m0(app, "mainMenu") == mnu, "the menu named _NSMainMenu becomes the application's main menu");
+    // Refusals: nothing connected, nothing awakened.
+    u64[3] vs = {701, 702, 703};
+    str<'static>[3] whys = {"the binding \"enabled: self.ok\" (NSNibBindingConnector): bindings are not available",
+                            "a help connector (NSIBHelpConnector): help anchors are not available",
+                            "class QNope (a custom object) is not available"};
+    for (usize i = 0; i < 3; i++) {
+        reset_load();
+        Vec<u8, Heap> br = load_nib(u32(vs[i]));
+        u64 o2 = new_owner();
+        top = 1;
+        bool ok = inst(nib_from(&br), o2, u64(usize(addr(&top))));
+        u64 sw2 = 0;
+        unsafe { sw2 = SET_WINDOW; }
+        check.that(!ok && top == 0 && failure_is(whys[i]) && sw2 == 0 && array.count(order()) == 0,
+                   "a refused nib: NO, no objects, nothing connected or awakened");
+        fbase.release(o2);
+    }
+    // Without topLevelObjects: still loads (the objects kept).
+    reset_load();
+    Vec<u8, Heap> b5 = load_nib(704);
+    u64 o3 = new_owner();
+    check.that((dispatch.send2(nib_from(&b5), sel("instantiateWithOwner:topLevelObjects:"), o3, 0) & 0xff) != 0, "loading without topLevelObjects");
+    unsafe { sw = SET_WINDOW; }
+    check.that(sw != 0 && (m0(sw, "isVisible") & 0xff) == 0 && m0(m0(sw, "contentView"), "window") == sw, "its window kept, outlets made");
+    // Nib data that is not a nib.
+    Vec<u8, Heap> junk = Vec::<u8, Heap>.with(Heap.new());
+    for (u32 i = 0; i < 40; i++) junk.push(u8(i));
+    top = 1;
+    check.that(!inst(nib_from(&junk), o3, u64(usize(addr(&top)))) && top == 0, "bytes that are not a nib: NO");
+    check.that(dispatch.send2(m0(cls_named("NSNib"), "alloc"), sel("initWithNibData:bundle:"), 0, 0) == 0, "initWithNibData: nil data gives nil");
+    // An owner without the outlet's setter or variable: logged, the rest made.
+    reset_load();
+    Vec<u8, Heap> b6 = load_nib(700);
+    u64 plain = m0(m0(cls_named("NSObject"), "alloc"), "init");
+    top = 0;
+    check.that(inst(nib_from(&b6), plain, u64(usize(addr(&top)))) && array.count(order()) == 3, "an owner without the outlets: loads, its outlets not made");
+    for (u64 i = 0; top != 0 && i < m0(top, "count"); i++) {
+        u64 o = m1(top, "objectAtIndex:", i);
+        if (isk(o, "NSWindow")) u64 x = m0(o, "orderOut:");
+    }
+    bundle_tests();
+    table_nib_tests();
+}
+
+// ---- bundles: names, .lproj, nib directories ---------------------------------------------------
+
+u64 cfs(str s) { return fbase.ar(string.from_str(s)); }
+void write_bytes(u64 path, const Vec<u8, Heap>& v) {
+    u64 x = dispatch.send2(nsdata_of(v), sel("writeToFile:atomically:"), path, 0);
+}
+u64 path_in(u64 dir, str name) { return m1(dir, "stringByAppendingPathComponent:", cfs(name)); }
+extern "C" u64 t_stub4(u64 o, u64 s, u64 a, u64 b, u64 c, u64 d) { return 0; }
+// [o s:a b:b c:c d:d] (integer and pointer arguments).
+u64 send4(u64 o, u64 s, u64 a, u64 b, u64 c, u64 d) {
+    @callconv(c) u64 fn(u64, u64, u64, u64, u64, u64) f = t_stub4;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
+        return f(o, s, a, b, c, d);
+    }
+}
+void mkdirs(u64 p) {
+    u64 fm = m0(cls_named("NSFileManager"), "defaultManager");
+    u64 x = send4(fm, sel("createDirectoryAtPath:withIntermediateDirectories:attributes:error:"), p, 1, 0, 0);
+}
+void bundle_tests() {
+    u64 fm = m0(cls_named("NSFileManager"), "defaultManager");
+    u64 root = path_in(m0(cls_named("NSProcessInfo"), "processInfo") != 0 ? cfs("/tmp") : cfs("/tmp"), "quasar-nibload-test.bundle");
+    u64 rm = dispatch.send2(fm, sel("removeItemAtPath:error:"), root, 0);
+    u64 res = path_in(path_in(root, "Contents"), "Resources");
+    u64 lp = path_in(res, "en.lproj");
+    mkdirs(lp);
+    u64 plist = cfs("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict><key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleIdentifier</key><string>org.quasar.nibtest</string></dict></plist>\n");
+    u64 x = msg.send3(plist, sel("writeToFile:atomically:encoding:error:"), path_in(path_in(root, "Contents"), "Info.plist"), 0, 4);
+    Vec<u8, Heap> nib = load_nib(704);
+    write_bytes(path_in(lp, "Load.nib"), &nib);
+    // A nib directory: keyedobjects-101300.nib is taken (110600 Quasar's
+    // version), keyedobjects-120000.nib (junk) is not.
+    u64 nd = path_in(res, "Dir.nib");
+    mkdirs(nd);
+    Vec<u8, Heap> cell = cell_nib(0);
+    write_bytes(path_in(nd, "keyedobjects-101300.nib"), &cell);
+    Vec<u8, Heap> junk = Vec::<u8, Heap>.with(Heap.new());
+    for (u32 i = 0; i < 40; i++) junk.push(u8(i));
+    write_bytes(path_in(nd, "keyedobjects-120000.nib"), &junk);
+    write_bytes(path_in(nd, "keyedobjects-100000.nib"), &junk);
+    // keyedobjects.nib before the numbered files.
+    u64 np = path_in(res, "Plain.nib");
+    mkdirs(np);
+    write_bytes(path_in(np, "keyedobjects.nib"), &cell);
+    write_bytes(path_in(np, "keyedobjects-101300.nib"), &junk);
+    u64 nd2 = path_in(res, "Late.nib");
+    mkdirs(nd2);
+    write_bytes(path_in(nd2, "keyedobjects-120000.nib"), &cell);
+    u64 b = m1(cls_named("NSBundle"), "bundleWithPath:", root);
+    check.that(b != 0, "the test bundle");
+    reset_load();
+    u64 owner = new_owner();
+    u64 top = 0;
+    bool ok = (msg.send3(b, sel("loadNibNamed:owner:topLevelObjects:"), cfs("Load"), owner, u64(usize(addr(&top)))) & 0xff) != 0;
+    u64 sw = 0;
+    unsafe { sw = SET_WINDOW; }
+    check.that(ok && top != 0 && m0(top, "count") == 4 && sw != 0, "loadNibNamed:owner:topLevelObjects: from the bundle's en.lproj");
+    top = 0;
+    ok = (msg.send3(b, sel("loadNibNamed:owner:topLevelObjects:"), cfs("Load.nib"), owner, u64(usize(addr(&top)))) & 0xff) != 0;
+    check.that(ok && top != 0, "a name with .nib");
+    top = 1;
+    ok = (msg.send3(b, sel("loadNibNamed:owner:topLevelObjects:"), cfs("Nope"), owner, u64(usize(addr(&top)))) & 0xff) != 0;
+    check.that(!ok && top == 0 && failure_is("the nib Nope is not in the bundle's resources"), "a nib that is not there: NO");
+    u64 dn = dispatch.send2(m0(cls_named("NSNib"), "alloc"), sel("initWithNibNamed:bundle:"), cfs("Dir"), b);
+    top = 0;
+    check.that(dn != 0 && inst(dn, owner, u64(usize(addr(&top)))) && top != 0 && m0(top, "count") == 1, "a nib directory: the newest keyedobjects file for Quasar's macOS version");
+    if (dn != 0) fbase.release(dn);
+    u64 pn = dispatch.send2(m0(cls_named("NSNib"), "alloc"), sel("initWithNibNamed:bundle:"), cfs("Plain"), b);
+    top = 0;
+    check.that(pn != 0 && inst(pn, owner, u64(usize(addr(&top)))) && top != 0 && m0(top, "count") == 1, "a nib directory: keyedobjects.nib first");
+    if (pn != 0) fbase.release(pn);
+    u64 ln = dispatch.send2(m0(cls_named("NSNib"), "alloc"), sel("initWithNibNamed:bundle:"), cfs("Late"), b);
+    check.that(ln == 0 && why_contains(nibload.last_failure(), "has no keyedobjects file for this macOS version"), "a nib directory only for later versions: nil");
+    check.that(dispatch.send2(m0(cls_named("NSNib"), "alloc"), sel("initWithNibNamed:bundle:"), cfs("Nope"), b) == 0, "initWithNibNamed: a nib that is not there gives nil");
+    // A view controller's nib: File's Owner's view outlet.
+    u64 vc = dispatch.send2(m0(cls_named("NSViewController"), "alloc"), sel("initWithNibName:bundle:"), cfs("Dir"), b);
+    u64 v = m0(vc, "view");
+    check.that(v != 0 && isk(v, "NSView") && view.frame(v).size.width == 100.0,
+               "NSViewController loads its nib (the view outlet)");
+    fbase.release(vc);
+    // A document's window nib: a window controller with the document as owner.
+    u64 rm2 = dispatch.send2(fm, sel("removeItemAtPath:error:"), root, 0);
+}
+bool why_contains(u64 why, str want) {
+    if (why == 0) return false;
+    buf.Buf b = buf.make();
+    string.utf8(why, &mut b);
+    str got = buf.view(&b);
+    bool r = false;
+    for (usize i = 0; !r && i + want.len <= got.len; i++) {
+        bool m = true;
+        for (usize j = 0; m && j < want.len; j++) m = got[i + j] == want[j];
+        r = m;
+    }
+    if (!r) io.println("      got '{}', want it to contain '{}'", got, want);
+    buf.release(&mut b);
+    return r;
+}
+
+// ---- a table's cell view nibs -------------------------------------------------------------------
+
+void table_nib_tests() {
+    u64 t = m0(m0(cls_named("NSTableView"), "alloc"), "init");
+    Vec<u8, Heap> cell = cell_nib(0);
+    u64 nib = nib_from(&cell);
+    u64 x = dispatch.send2(t, sel("registerNib:forIdentifier:"), nib, cfs("c"));
+    check.that(m0(m0(t, "registeredNibsByIdentifier"), "count") == 1 && m1(m0(t, "registeredNibsByIdentifier"), "objectForKey:", cfs("c")) == nib,
+               "registerNib:forIdentifier: and registeredNibsByIdentifier");
+    u64 v = dispatch.send2(t, sel("makeViewWithIdentifier:owner:"), cfs("c"), 0);
+    check.that(v != 0 && str_is(m0(v, "identifier"), "c") && view.frame(v).size.width == 100.0, "makeViewWithIdentifier:owner: from the registered nib, with the identifier");
+    u64 v2 = dispatch.send2(t, sel("makeViewWithIdentifier:owner:"), cfs("c"), 0);
+    check.that(v2 != 0 && v2 != v, "each call instantiates the nib again");
+    check.that(dispatch.send2(t, sel("makeViewWithIdentifier:owner:"), cfs("other"), 0) == 0, "an identifier with no nib: nil");
+    x = dispatch.send2(t, sel("registerNib:forIdentifier:"), 0, cfs("c"));
+    check.that(m0(m0(t, "registeredNibsByIdentifier"), "count") == 0 && dispatch.send2(t, sel("makeViewWithIdentifier:owner:"), cfs("c"), 0) == 0,
+               "registerNib:nil removes it");
+    // A nib with no top-level view.
+    Vec<u8, Heap> b = load_nib(704);
+    x = dispatch.send2(t, sel("registerNib:forIdentifier:"), nib_from(&b), cfs("w"));
+    reset_load();
+    u64 w = dispatch.send2(t, sel("makeViewWithIdentifier:owner:"), cfs("w"), new_owner());
+    check.that(w == 0, "a cell nib without a top-level view: nil");
+    fbase.release(t);
+}
+
 int main(void) {
     // The Application placeholder makes the shared application: offscreen
     // (docs/APPKIT.md AD-10).
@@ -2863,5 +3352,6 @@ int main(void) {
     window_tests();
     table_tests();
     stack_tests();
+    load_tests();
     return check.finish("test_nibcoder");
 }

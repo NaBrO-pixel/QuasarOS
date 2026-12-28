@@ -4,6 +4,7 @@
 #define QUASAR_NSTABLEVIEW_H
 
 #include <AppKit/NSControl.h>
+#include <AppKit/NSNib.h>
 #include <AppKit/NSTableColumn.h>
 #include <AppKit/NSTableCellView.h>
 #include <AppKit/NSTableRowView.h>
@@ -53,6 +54,8 @@ typedef NS_OPTIONS(NSUInteger, NSTableViewGridLineStyle) {
 - (NSInteger)columnAtPoint:(NSPoint)point;
 - (NSRange)rowsInRect:(NSRect)rect;
 - (__kindof NSView *)makeViewWithIdentifier:(NSUserInterfaceItemIdentifier)identifier owner:(id)owner;
+- (void)registerNib:(NSNib *)nib forIdentifier:(NSUserInterfaceItemIdentifier)identifier;
+@property (readonly, copy) NSDictionary *registeredNibsByIdentifier;
 - (__kindof NSTableRowView *)rowViewAtRow:(NSInteger)row makeIfNecessary:(BOOL)makeIfNecessary;
 - (__kindof NSView *)viewAtColumn:(NSInteger)column row:(NSInteger)row makeIfNecessary:(BOOL)makeIfNecessary;
 - (NSInteger)rowForView:(NSView *)view;

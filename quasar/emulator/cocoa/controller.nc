@@ -3,15 +3,19 @@
 // (docs/FRAMEWORKS.md §7g, docs/APPKIT.md A7), from AppKit's
 // documentation.
 //
-// Nib files are not provided (AD-11): a view controller makes its view in
-// loadView (a subclass overrides it, or the view is set), and a window
-// controller is given its window (initWithWindow: or setWindow:). A
-// controller initialised with a nib name raises
-// NSInternalInconsistencyException when it would load the nib.
+// Nibs (A9d, nibload.nc): a view controller with a nib name loads it in
+// loadView (its nibBundle, the main bundle when nil), File's Owner the
+// controller, whose view outlet sets the view; a window controller with a
+// window nib name loads it in loadWindow (the main bundle), File's Owner
+// its owner. A nib that does not load raises
+// NSInternalInconsistencyException with the loader's reason. Without a
+// nib, a view controller's view comes from loadView (a subclass overrides
+// it, or the view is set), and a window controller is given its window
+// (initWithWindow: or setWindow:).
 //
 // NSViewController: view loads the view on first use (loadView, then
-// viewDidLoad); NSViewController's own loadView raises (there is no nib to
-// load). A view controller is its view's next responder, and its own next
+// viewDidLoad); NSViewController's own loadView loads the nib, and raises
+// when there is none. A view controller is its view's next responder, and its own next
 // responder is what the view's was (its superview, or the window for a
 // content view). The view appears when it is in a visible window's view
 // hierarchy: viewWillAppear and viewDidAppear are sent when it joins one,
@@ -46,10 +50,12 @@
 // windowFrameAutosaveName is given to the window (A8: cocoa/window.nc).
 @mode(controlled) module emulator.cocoa.controller;
 import emulator.cocoa.msg;
+import emulator.cocoa.nibload;
 import emulator.cocoa.view;
 import emulator.cocoa.window;
 import emulator.graphics.geometry;
 import emulator.libraries.cf.base;
+import emulator.libraries.cf.buf;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.objc.arc;
@@ -143,11 +149,21 @@ public extern "C" void quasar_NSViewController_dealloc(u64 c, u64 cmd) {
     swap_retained(c, VC_BUNDLE, 0);
     nsobject.dispose(c);
 }
+// Raises name's exception with what + the loader's reason.
+void raise_nib(str what) {
+    buf.Buf b = buf.make();
+    buf.text(&mut b, what);
+    u64 why = nibload.last_failure();
+    if (why != 0) string.utf8(why, &mut b);
+    fbase.raise(fbase.INTERNAL_INCONSISTENCY, buf.view(&b));
+}
+// Loads the nib nibName from nibBundle (the main bundle when nil) with the
+// controller as File's Owner; its view outlet sets the view.
 public extern "C" void quasar_NSViewController_loadView(u64 c, u64 cmd) {
-    if (base.load64(c + VC_NIB) != 0) {
-        fbase.raise(fbase.INTERNAL_INCONSISTENCY, "-[NSViewController loadView]: could not load the nib: nib files are not provided (AD-11); override loadView or set the view");
-    }
-    fbase.raise(fbase.INTERNAL_INCONSISTENCY, "-[NSViewController loadView]: there is no nib to load: override loadView or set the view");
+    u64 n = base.load64(c + VC_NIB);
+    if (n == 0) fbase.raise(fbase.INTERNAL_INCONSISTENCY, "-[NSViewController loadView]: there is no nib to load: override loadView or set the view");
+    u64 d = nibload.named_data(n, base.load64(c + VC_BUNDLE));
+    if (d == 0 || !nibload.instantiate(d, c, 0)) raise_nib("-[NSViewController loadView]: could not load the nib: ");
 }
 public extern "C" u64 quasar_NSViewController_view(u64 c, u64 cmd) {
     if (base.load64(c + VC_VIEW) == 0 && base.load64(c + VC_LOADING) == 0) {
@@ -379,10 +395,14 @@ public extern "C" void quasar_NSWindowController_setAutosaveName(u64 c, u64 cmd,
         u64 x = msg.send1(w, sel("setFrameAutosaveName:"), n != 0 ? n : fbase.ar(string.from_str("")));
     }
 }
+// Loads the window nib from the main bundle with the owner (the
+// controller unless initWithWindowNibName:owner: named another) as File's
+// Owner; its window outlet sets the window.
 public extern "C" void quasar_NSWindowController_loadWindow(u64 c, u64 cmd) {
-    if (base.load64(c + WC_NIB) != 0) {
-        fbase.raise(fbase.INTERNAL_INCONSISTENCY, "-[NSWindowController loadWindow]: could not load the window nib: nib files are not provided (AD-11); use initWithWindow:");
-    }
+    u64 n = base.load64(c + WC_NIB);
+    if (n == 0 || base.load64(c + WC_WINDOW) != 0) return;
+    u64 d = nibload.named_data(n, 0);
+    if (d == 0 || !nibload.instantiate(d, base.load64(c + WC_OWNER), 0)) raise_nib("-[NSWindowController loadWindow]: could not load the window nib: ");
 }
 public extern "C" u64 quasar_NSWindowController_window(u64 c, u64 cmd) {
     if (base.load64(c + WC_WINDOW) == 0 && base.load64(c + WC_NIB) != 0 && base.load64(c + WC_TRIED) == 0) {

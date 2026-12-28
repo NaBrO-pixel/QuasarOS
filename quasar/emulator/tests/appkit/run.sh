@@ -1,5 +1,5 @@
 #!/bin/sh
-# The AppKit suite (docs/APPKIT.md §5): run.sh QUASAR SDK WORKDIR.
+# The AppKit suite (docs/APPKIT.md §5): run.sh QUASAR SDK WORKDIR [SNAPCMP [MAINNIB]].
 #
 # Each program in programs/ is built with the SDK's quasar-cc (clang and
 # ld64.lld, the SDK's headers and link stubs, no Apple SDK) under ARC with
@@ -20,6 +20,9 @@
 # with HOME set to a fresh directory.
 # dragdrop.m (A8): drag sessions between views and windows, driven by its
 # script: drops accepted, refused, failing, cancelled and outside.
+# nibapp.m (A9d): an application started from its main nib, built into
+# NibApp.app with nibapp.plist and a MainMenu.nib that mainnib (the fifth
+# argument) writes.
 # Needs clang and ld64.lld (LLVM 18 names first) on an x86_64 host.
 # Without them the script prints SKIP and exits 0.
 set -u
@@ -209,19 +212,45 @@ report: 0 documents, current nil, edited 0; files first.note (none), second.txt 
         bad "documents without types: '$out'"
     fi
 fi
-# A bundle whose Info.plist names NSMainNibFile is refused (status 5): nib
-# files are not loaded (APPKIT.md AD-11, A9 waits for AO-3).
-if [ -x Notes-O2.app/Contents/MacOS/Notes ]; then
-    rm -rf Nib.app
-    mkdir -p Nib.app/Contents/MacOS
-    cp Notes-O2.app/Contents/MacOS/Notes Nib.app/Contents/MacOS/Notes
-    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Notes</string><key>NSMainNibFile</key><string>MainMenu</string></dict></plist>\n' > Nib.app/Contents/Info.plist
-    HOME="$W/home-bare" QUASAR_APPKIT_BACKEND=offscreen "$Q" run ./Nib.app/Contents/MacOS/Notes >out.txt 2>err.txt
-    got=$?
-    if [ $got -eq 5 ] && [ ! -s out.txt ] && grep -q "Info.plist names NSMainNibFile, and loading nib files is not available" err.txt; then ok; else
-        bad "NSMainNibFile: status $got"
-        sed 's/^/  | /' err.txt | head -4
+# The nib application (A9d): NibApp.app, started from its main nib (en.lproj/
+# MainMenu.nib, written by mainnib), for macOS 11 at -O2 and -O0; its
+# delegate, window, button and main menu come from the nib. A main nib
+# with a class the program does not have, and one that is missing, end
+# the program with status 5 and the reason.
+MAINNIB=${5:-}
+if [ -n "$MAINNIB" ]; then
+    for v in O2 O0; do
+        app=NibApp-$v.app
+        rm -rf "$app"
+        mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/en.lproj" home-nib
+        build "$app/Contents/MacOS/NibApp" -target x86_64-apple-macos11 "-$v" $ARC "$P/nibapp.m"
+        cp "$P/nibapp.plist" "$app/Contents/Info.plist"
+        "$MAINNIB" "$app/Contents/Resources/en.lproj/MainMenu.nib" && ok || bad "mainnib"
+        [ -x "$app/Contents/MacOS/NibApp" ] || continue
+        expect "nibapp-$v" 0 "$E/nibapp.txt" -- env HOME="$W/home-nib" QUASAR_APPKIT_BACKEND=offscreen "$Q" run "./$app/Contents/MacOS/NibApp"
+        if [ -s err.txt ]; then bad "nibapp-$v: stderr"; sed 's/^/  | /' err.txt | head -5; else ok; fi
+    done
+    if [ -x NibApp-O2.app/Contents/MacOS/NibApp ]; then
+        rm -rf Bad.app
+        cp -R NibApp-O2.app Bad.app
+        "$MAINNIB" Bad.app/Contents/Resources/en.lproj/MainMenu.nib missing
+        HOME="$W/home-nib" QUASAR_APPKIT_BACKEND=offscreen "$Q" run ./Bad.app/Contents/MacOS/NibApp >out.txt 2>err.txt
+        got=$?
+        if [ $got -eq 5 ] && [ ! -s out.txt ] && grep -q "class NibMissingDelegate (a custom object) is not available" err.txt &&
+            grep -q "the main nib (NSMainNibFile) cannot be loaded: MainMenu" err.txt; then ok; else
+            bad "a main nib with a missing class: status $got"
+            sed 's/^/  | /' err.txt | head -4
+        fi
+        rm Bad.app/Contents/Resources/en.lproj/MainMenu.nib
+        HOME="$W/home-nib" QUASAR_APPKIT_BACKEND=offscreen "$Q" run ./Bad.app/Contents/MacOS/NibApp >out.txt 2>err.txt
+        got=$?
+        if [ $got -eq 5 ] && [ ! -s out.txt ] && grep -q "the nib MainMenu is not in the bundle's resources" err.txt; then ok; else
+            bad "a missing main nib: status $got"
+            sed 's/^/  | /' err.txt | head -4
+        fi
     fi
+else
+    echo "appkit tests: the nib application is skipped (give mainnib as the fifth argument)"
 fi
 
 # Drawing without a current context warns.

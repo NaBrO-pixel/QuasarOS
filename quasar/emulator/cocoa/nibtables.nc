@@ -256,8 +256,27 @@ extern "C" void quasar_nib_table_keys(u64 v, u64 c) {
     // Connected by the nib's connections (A9d), not here.
     must_be_nil(c, "NSDataSource", true);
     must_be_nil(c, "NSDelegate", true);
-    // The cell views' nibs of a view-based table (NSNib, A9d).
+    // The cell views' nibs of a view-based table: identifier to NSNib,
+    // registered as registerNib:forIdentifier: does (A9d).
     u64 reuse = nv.obj(c, "NSTableViewArchivedReusableViewsKey");
+    if (failed(c)) return;
+    if (reuse != 0) {
+        u64 keys = msg.send0(reuse, sel("allKeys"));
+        if (base.type_of(reuse) != base.TYPE_DICTIONARY || keys == 0) {
+            nv.fail_entry(c, "NSTableViewArchivedReusableViewsKey is not a dictionary");
+            return;
+        }
+        u64 nk = msg.send0(keys, sel("count"));
+        for (u64 i = 0; i < nk; i++) {
+            u64 k = msg.send1(keys, sel("objectAtIndex:"), i);
+            u64 nib = msg.send1(reuse, sel("objectForKey:"), k);
+            if (!nv.is_string(k) || nib == 0 || !msg.responds(nib, sel("instantiateWithOwner:topLevelObjects:"))) {
+                nv.fail_entry(c, "NSTableViewArchivedReusableViewsKey does not map identifiers to nibs");
+                return;
+            }
+            u64 x = msg.send2(v, sel("registerNib:forIdentifier:"), nib, k);
+        }
+    }
     // Read and not applied (NIBS.md §12).
     nv.skip(c, "NSGridColor");
     nv.skip(c, "NSColumnAutoresizingStyle");

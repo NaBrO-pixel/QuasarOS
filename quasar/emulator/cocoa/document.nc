@@ -51,6 +51,7 @@
 @mode(controlled) module emulator.cocoa.document;
 import emulator.cocoa.alert;
 import emulator.cocoa.application;
+import emulator.cocoa.controller;
 import emulator.cocoa.msg;
 import emulator.cocoa.window;
 import emulator.core.log;
@@ -276,10 +277,14 @@ public extern "C" void quasar_NSDocument_removeWindowController(u64 d, u64 cmd, 
     if (msg.send0(wc, sel("document")) == d) x = msg.send1(wc, sel("setDocument:"), 0);
     fbase.release(wc);
 }
+// With a windowNibName, one window controller for that nib, the document
+// as the nib's owner (Apple's documentation of makeWindowControllers).
 public extern "C" void quasar_NSDocument_makeWindowControllers(u64 d, u64 cmd) {
-    if (msg.send0(d, sel("windowNibName")) != 0) {
-        log.warn("-[NSDocument makeWindowControllers]: window nibs are not loaded (docs/APPKIT.md A9); override makeWindowControllers");
-    }
+    u64 n = msg.send0(d, sel("windowNibName"));
+    if (n == 0) return;
+    u64 wc = msg.send2(msg.send0(controller.cls(1), sel("alloc")), sel("initWithWindowNibName:owner:"), n, d);
+    u64 x = msg.send1(d, sel("addWindowController:"), wc);
+    fbase.release(wc);
 }
 public extern "C" u64 quasar_NSDocument_windowNibName(u64 d, u64 cmd) { return 0; }
 public extern "C" void quasar_NSDocument_showWindows(u64 d, u64 cmd) {

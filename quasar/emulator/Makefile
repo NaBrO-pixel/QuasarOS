@@ -122,8 +122,8 @@ objc-runtime-test: $(OUT)/quasar
 foundation-test: sdk
 	sh $(HERE)/tests/foundation/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/foundation)
 
-appkit-test: sdk $(OUT)/snapcmp
-	sh $(HERE)/tests/appkit/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/appkit) $(abspath $(OUT)/snapcmp)
+appkit-test: sdk $(OUT)/snapcmp $(OUT)/mainnib
+	sh $(HERE)/tests/appkit/run.sh $(abspath $(OUT)/quasar) $(abspath $(SDK_OUT)) $(abspath $(OUT)/appkit) $(abspath $(OUT)/snapcmp) $(abspath $(OUT)/mainnib)
 
 # The nib reader on the studied applications' nibs (docs/APPKIT.md A9b);
 # NIB_MATERIAL=DIR adds the GPL nibs that tests/appkit/nibs/fetch.sh DIR
@@ -237,6 +237,10 @@ $(OUT)/nibcheck: $(HERE)/tests/validate/nibcheck.nc $(SOURCES) $(GENERATED) | ch
 	$(NC) $< -o $@ $(LIBS)
 
 $(OUT)/nibobjects: $(HERE)/tests/validate/nibobjects.nc $(SOURCES) $(GENERATED) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@ $(LIBS)
+
+$(OUT)/mainnib: $(HERE)/tests/validate/mainnib.nc $(SOURCES) $(GENERATED) | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $< -o $@ $(LIBS)
 

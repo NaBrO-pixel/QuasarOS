@@ -28,7 +28,7 @@ both containers read into one graph, `support/nib.nc`); A9c (AD-13) in
 progress: **A9c done** (2026-12-28: A9c5 every nib compared with its
 `.xib`; A9c4 constraints, split and stack views, scroll views, tables,
 text views; A9c3 windows and menus; A9c2 views and controls; A9c1 the
-coder), A9d (loading) next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+coder); **A9d done** (2026-12-28: nib loading), A9e next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -1066,7 +1066,8 @@ A4 tests commit after it).**
   as working, partial (with what is missing) or missing, each with its
   test; the matrix is updated. `tests/appkit` checks that a bundle whose
   Info.plist names `NSMainNibFile` is refused with status 5 and the
-  message, not started without its interface (A9).
+  message, not started without its interface (A9; since A9d, the main
+  nib is loaded and only a nib that is missing or refused stops it).
 - The image test (A10c): graphical applications needed a change in the
   desktop first, DESKTOP.md DD-12. `quasar list --tsv` gains a seventh
   field, graphical when the executable loads AppKit or Cocoa (read from
@@ -1495,3 +1496,48 @@ A4 tests commit after it).**
   Mutants: the two of the split view's change caught; A9c4's 56, A9c3's
   18 and A9c2b's 13 as before.
 - Unit, SDK (339), Foundation (447), AppKit (280) and nib suites pass.
+
+**A9d, nib loading (2026-12-28).**
+- `cocoa/nibload.nc`: `NSNib` (`initWithNibNamed:bundle:`,
+  `initWithNibData:bundle:`, `instantiateWithOwner:topLevelObjects:`,
+  and `initWithCoder:` for a table's archived cell nibs), `-[NSBundle
+  loadNibNamed:owner:topLevelObjects:]`, `-[NSObject awakeFromNib]`
+  (nothing). Loading follows Apple's nib object life cycle: decode,
+  connect (outlets through the setter or the instance variable, actions,
+  user-defined runtime attributes), `awakeFromNib`, show the windows
+  visible at launch; NIBS.md §15 gives each connector and Quasar's
+  choices. Bindings and help connectors are refused before anything is
+  connected (planned with the controllers the binding nibs use).
+- `NSApplicationMain` loads `NSMainNibFile` with the application as
+  File's Owner (its `_NSMainMenu` the main menu); a missing or refused
+  main nib stops the program with status 5 and the reason; a
+  storyboard (`NSMainStoryboardFile`) too. `NSViewController loadView`,
+  `NSWindowController loadWindow` and `NSDocument makeWindowControllers`
+  load their nibs instead of raising or warning.
+- `NSTableView registerNib:forIdentifier:`, `registeredNibsByIdentifier`,
+  cell views made from a registered nib; a table's archived cell nibs
+  are registered.
+- Nibs found in the bundle's resources and `.lproj` directories; a nib
+  directory gives `keyedobjects.nib` or the `keyedobjects-N.nib` for
+  Quasar's macOS version.
+- SDK: `AppKit/NSNib.h`, `AppKit/NSNibLoading.h`, `registerNib:` in
+  `NSTableView.h`.
+- Tests: `test_nibcoder` 260 (loading with every connector kind, the
+  three refusals, the visible window and main menu, bundles with `.lproj`
+  and nib directories, a view controller's nib, a table's registered and
+  archived cell nibs); `tests/appkit` 289 (`NibApp.app` started from its
+  main nib for macOS 11 at -O2 and -O0, a main nib with a missing class
+  and a missing main nib refused with status 5); the nib suite 44, 92
+  with the material (each nib loaded for no owner: 17 of the 19 that
+  decode load, 2 are refused for bindings). The support module
+  `tests/support/nibframe.nc` (the test nibs' frame) is shared by the
+  unit test and `tests/validate/mainnib.nc`. Mutants: 27 of the loader,
+  the table's registration and the view controller, all caught.
+- Found on the way: the Foundation suite's archive fuzz made a binary
+  property list whose UID is beyond a signed 64-bit integer, and the
+  conversion to `{CF$UID = n}` stopped the program; such a UID is now
+  refused with the reason (`libraries/cf/plist.nc`, a test in
+  `test_frameworks`, its mutant caught).
+- Unit (`test_nibcoder` 260, `test_frameworks` 590), SDK (341),
+  Foundation (447), AppKit (289) and nib (44; 92 with the material)
+  suites pass.
