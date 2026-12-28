@@ -21,8 +21,9 @@ panels, alerts, modal sessions and sheets, file panels, `NSWorkspace`,
 frame autosave, documents, drag and drop within an application);
 **A10 done** (2026-12-27: SDK samples, the class-by-class report, an
 AppKit application on the QuasarOS desktop in the image test, the
-validation runs); A9 (interface files) is planned: the owner decided
-AO-3 on 2026-12-28 (§5, AD-11), A9a–A9e not started. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+validation runs); A9 (interface files) is in progress after owner
+decision AO-3 (2026-12-28, §5, AD-11): **A9a done** (2026-12-28: the
+material and the format notes, docs/NIBS.md); A9b–A9e next. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -1069,3 +1070,42 @@ A4 tests commit after it).**
   SDK, built from source with it. It still runs no general macOS
   application: applications built by Xcode load nibs or storyboards (A9,
   AO-3), and use frameworks and classes §2 leaves out.
+
+**A9a, the material and the notes (2026-12-28).**
+- Material, listed with where each file came from, its SHA-256, its
+  licence and its source revision in `tests/appkit/nibs/SOURCES.md`: 52
+  nibs from five open-source projects, each paired with the `.xib` it was
+  compiled from. Keyed archives: VLC 3.0.24 (27, GPL-2.0-or-later),
+  Sparkle 1.16.0 (4, MIT) and Breakpad 0.1.3 (1, BSD-3-Clause), all
+  from VLC's macOS build. NIBArchive: Cyberduck 9.7.0 (18, GPL-3.0) and
+  Sparkle 2.9.4 (2, MIT), from Cyberduck's build. Both builds are
+  downloaded from the projects' own servers (VLC's checksum matches
+  VideoLAN's published one); GitHub's release downloads are not
+  reachable from the development container.
+- Committed: the seven MIT and BSD nibs, with their `.xib` files and
+  licence texts (304 KB), and entries in `debian/copyright`. Not
+  committed: the 45 GPL nibs. GPL allows redistribution with the
+  corresponding source, but whether the repository, which has no licence
+  of its own yet, carries GPL test files is the owner's decision.
+  `tests/appkit/nibs/fetch.sh DIR` fetches them and checks the archives
+  and each extracted nib against recorded SHA-256 sums; tried with a
+  truncated archive in its cache (downloaded again), a wrong nib sum and
+  a wrong archive sum (both refused, nothing left behind).
+- docs/NIBS.md: where nibs are (files, and per-version files in a nib
+  directory with Quasar's rule for choosing), the two containers, the
+  NIBArchive tables and value types, the object graph both containers
+  share (`NSIBObjectData`, placeholders, class swappers, window
+  templates, connectors, resources), and how nibs differ from their
+  `.xib` (alignment-rectangle frames, compiler-made menu items). Each
+  statement was checked against the files with `tools/nibprobe.py`, a
+  Python study aid that is not built, installed or used by a test;
+  Quasar's reader is NovaC (A9b). Two guesses failed and were dropped:
+  objects' values in object order, and unsigned integers.
+- Checked: all 20 NIBArchive files parse exactly under the notes'
+  reading; changed header numbers and a truncated file are refused; the
+  buttons, text fields and menu items of all 52 nibs match their sources,
+  every difference explained.
+- Next, A9b: read both containers in NovaC into one object graph (the
+  keyed archive through F4d's reader), with the notes' checks, damaged
+  files refused, and the material in `tests/appkit` (the fetched part
+  when `fetch.sh` has run, with a message when it has not).
