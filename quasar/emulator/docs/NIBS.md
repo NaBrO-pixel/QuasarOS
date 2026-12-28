@@ -309,3 +309,135 @@ names, 18 are Quasar's system colours and 6 (`headerColor`,
 uses) take the fallback. 211 fonts. 126 resources, all images. A colour
 in another space, a catalog colour with neither, and a resource that is
 not an image fail.
+
+## 10. Cells and controls (APPKIT.md A9c2b)
+
+`cocoa/nibcontrols.nc`. A control decodes as a view (§9), set up first
+by its Quasar class's own setup (its `-initWithFrame:`, called as a
+function: decoding does not send `-initWithFrame:`, so a program's
+override is not run), then reads its own keys, superclasses first. Cells
+are set up the same way (their class's `-init`). Learned from 673 cells
+paired with their `.xib` elements (the control's frame finds the
+element, its `key="cell"` child the cell) and the 1,127 cells with a
+control in the whole material.
+
+**Where a control and its cell disagree, the cell is right.** 48 cells
+are disabled (`.xib` `enabled="NO"`) whose controls say `NSEnabled` true;
+the cell's alignment matches the `.xib` in all 673, the control's
+`NSControlTextAlignment` in 637: it has the `NSTextAlignment` values of
+the machine that built the nib, where right and centre are swapped
+(macOS gives them the iOS values on arm64). So the control's copies
+(`NSEnabled`, `NSControlTextAlignment`, `NSControlSize`,
+`NSControlLineBreakMode`, `NSControlUsesSingleLineMode`,
+`NSControlRefusesFirstResponder`) are read and not applied; the control
+applies `NSCell`, `NSControlContinuous` and `NSTag`.
+
+`NSCellFlags` (32 bits, stored signed):
+
+| Bit | Meaning | Evidence (`.xib`) | Applied |
+|---|---|---|---|
+| 0, 21 | selectable | `selectable="YES"`, both exactly | `setSelectable:` |
+| 20 | scrollable | `scrollable="YES"`, exactly | no setting in Quasar |
+| 22 | bezeled | text fields' `borderStyle="bezel"`, pop-ups' `borderAndBezel` | `setBezeled:` |
+| 28 | editable | `editable="YES"`, exactly | `setEditable:` |
+| 29 | disabled | `enabled="NO"`, exactly | `setEnabled:` |
+| 31 | state on | `state="on"`, exactly | `setState:` |
+| 6 | a line break mode is given | set exactly where the `.xib` has `lineBreakMode` | no (bits 9–11 of the second word) |
+| 26 | clear only in image cells and some slider and stepper cells | the cell type, not shown by the `.xib` | no |
+| 8, 18, 19 | the actions sent: dragged (sliders), mouse down (sliders, steppers), periodically (continuous buttons, steppers, text fields) | the control's `NSControlSendActionMask` | no (`NSControlContinuous`) |
+| 5, 23 | set in every stepper and action cell (5); segmented and table header cells (23) | not shown | no |
+
+`NSCellFlags2`:
+
+| Bit | Meaning | Evidence | Applied |
+|---|---|---|---|
+| 6 | single line mode | `usesSingleLineMode="YES"`, exactly | no setting |
+| 8 | truncates the last visible line | `truncatesLastVisibleLine` | no setting |
+| 9–11 | the line break mode (0 word wrap … 5 truncating middle) | `lineBreakMode`, 1,127 of 1,127 with the control's `NSControlLineBreakMode` | no setting (Quasar's cells have none) |
+| 12 | allowsUndo NO | `allowsUndo="NO"`, exactly | no setting |
+| 17–18 | control size: 1 small, 2 mini | `controlSize`, exactly | `setControlSize:` |
+| 22 | sendsActionOnEndEditing | exactly | text field cells |
+| 25 | refusesFirstResponder | exactly | `setRefusesFirstResponder:` |
+| 26–28 | alignment: 0 left, 1 right, 2 centre, 3 justified, 4 natural (Quasar's `NSTextAlignment` values) | `alignment`, 673 of 673 | `setAlignment:` |
+| 30 | allowsEditingTextAttributes | exactly | no setting |
+| 13, 15, 31 | action cells (13), 13 text field cells (15), one text field cell (31) | not shown | no |
+
+`NSButtonFlags` (button cells; pop-up cells in A9c3):
+
+| Bits | Meaning | Evidence | Applied |
+|---|---|---|---|
+| 19–22 | the image position: 0 none, 1 above, 5 right, 7 left, 8 only, 9 overlaps | `imagePosition`, exactly | `setImagePosition:` |
+| 23 | bordered | `borderStyle="border"` or `borderAndBezel`, exactly | `setBordered:` |
+| 25–31 | highlight and state masks: 31 pushIn, 30 changeContents, 28–29 changeGray and changeBackground, 27 lightByContents, 25–26 lightByGray and lightByBackground (each pair always together in the material, so which bit is which is not shown) | the `<behavior>` element, exactly | no (`NSAuxButtonType`, the type, gives them) |
+| 14 | inset 2 | `inset="2"` | no setting |
+| 15 | transparent | `transparent="YES"` (one button) | no setting (planned) |
+| 8, 12 | set exactly where the alternate image is an `NSButtonImageSource` | | no |
+| 18 | three check boxes | not shown | no |
+
+`NSButtonFlags2`: the bezel style is `(f & 7) | ((f & 0x20) >> 2)`
+(all eleven styles in the material, matching `NSBezelStyle` where both
+are present; a disagreement fails); bits 6–7 the image scaling (2
+proportionally down, 1 up or down, 3 axes independently; no setting on
+buttons); bit 3 is set in recessed cells only (not shown, not applied).
+`NSAuxButtonType` is the `NSButtonType`, applied first (`-setButtonType:`
+sets a check box's alignment, which the flags then give).
+
+Other cell keys: `NSContents` (a button's title, other cells' string, or
+an image), `NSSupport` (the font), `NSTag`, `NSAction` (a selector's
+name), `NSTarget`; for buttons `NSAlternateContents`, `NSKeyEquivalent`,
+`NSNormalImage`; `NSAlternateImage` and the `NSButtonImageSource` of
+check boxes and radio buttons (`NSSwitch`, `NSRadioButton`: the type's
+own image, which Quasar draws) are read and not applied; for text field
+cells `NSTextColor`, `NSBackgroundColor`, `NSDrawsBackground`,
+`NSPlaceholderString`, `NSTextBezelStyle`. Read and not applied:
+`NSControlView` (the control sets itself), `NSPeriodicDelay`,
+`NSPeriodicInterval`, `NSBezelTintColor`, `NSCellIdentifier`,
+`NSAccessibilityOverriddenAttributes`, `NSFormatter` (decoded; Quasar's
+cells have no formatter), `NSControlBorderShape`, `NSAllowedInputLocales`,
+`NSCharacterPickerEnabled`.
+
+**Cells their controls read.** Quasar's `NSSlider`, `NSStepper`,
+`NSSegmentedControl` and `NSImageView` keep their state themselves (A6b);
+there is no `NSSliderCell`, `NSStepperCell`, `NSSegmentedCell` or
+`NSImageCell`. The control reads its cell's entry (NIBS.md §8: such an
+entry becomes no object; a second reference to it, or a program's
+subclass of it, fails): the cell's flags (enabled, size,
+refusesFirstResponder), font and tag; sliders `NSMinValue`, `NSMaxValue`,
+`NSValue`, `NSAltIncValue`, `NSNumberOfTickMarks`,
+`NSAllowsTickMarkValuesOnly`, `NSVertical` (`NSTickMarkPosition`: no
+setting); steppers `NSMinValue`, `NSMaxValue`, `NSIncrement`, `NSValue`,
+`NSValueWraps`, `NSAutorepeat` (the control's `NSStepper*` copies are 0
+in all 41 and not applied); segmented controls `NSSegmentStyle`,
+`NSTrackingMode`, `NSSelectedSegment` and the `NSSegmentItem` entries of
+`NSSegmentImages` (label, image, width, tag, selected); image views
+`NSAlign`, `NSScale`, `NSStyle` (the documented `NSImageAlignment`,
+`NSImageScaling`, `NSImageFrameStyle` values), the image, and the
+control's `NSEditable` and `NSDragTypes`.
+
+`NSBox`: `NSBoxType`, `NSTitlePosition`, `NSTitleCell` (its string and
+font), `NSContentView`, `NSOffsets` (the margins), `NSTransparent`;
+`NSBorderType` is read and not applied (Quasar's boxes have no border
+type). `NSProgressIndicator`: `NSpiFlags` (bit 1 indeterminate, 12
+spinning style, 13 not displayed when stopped, 8 small; 0 bezeled, 2 and
+14 always set, 3 in two: not applied), `NSMinValue`, `NSMaxValue`,
+`NSProgressIndicatorDoubleValue`.
+
+Foundation's values: `NSNumberFormatter` from `NS.attributes` (the
+properties by name, through key-value coding; `formatterBehavior` must be
+1000, the 10.4 behaviour, as in all 28; `attributedStringForZero`,
+`formatWidth`, `generatesDecimalNumbers`, `paddingPosition`,
+`roundingIncrement` are read and not applied; any other name fails); the
+`NS.*` keys beside it repeat the settings in the 10.0 form and are not
+applied; `NS.rounding` (`NSDecimalNumberHandler`) is read by the
+formatter. `NSDecimalNumberPlaceholder` becomes an `NSNumber` of its
+value (mantissa × 10^exponent; Quasar has no `NSDecimalNumber`).
+`NSAttributedString`, `NSLocale` (`NS.identifier`), `NSParagraphStyle`
+(alignment, line break mode; tab stops fail).
+
+`NSImage` objects (four in VLC's nibs): `NSSize` and `NSReps`, pairs of
+a kind and an `NSBitmapImageRep` whose `NSTIFFRepresentation` is read by
+a baseline TIFF reader written from the TIFF 6.0 specification:
+uncompressed, 8 bits a sample, chunky, grey or RGB with or without alpha,
+in strips; anything else fails by name. The material's four are 1×1
+transparent grey images. `NSColor`, `NSImageFlags` and `NSResizingMode`
+are read and not applied.

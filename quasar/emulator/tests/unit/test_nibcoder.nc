@@ -11,6 +11,7 @@ import std.io;
 import alloc.vec.{Vec};
 import emulator.cocoa.nibcoder;
 import emulator.cocoa.nscolor;
+import emulator.cocoa.nsimage;
 import emulator.cocoa.view;
 import emulator.graphics.geometry;
 import emulator.libraries.frameworks;
@@ -934,6 +935,703 @@ void appkit_tests() {
     refused_appkit(131, "a resource that is not an image (NSCustomResource NSClassName)", "a resource that is not an image");
 }
 
+// ---- cells and controls (A9c2b) ----------------------------------------------------------------
+
+static u64 QBUTTON = 0;
+static u64 QBUTTON_INITS = 0;
+extern "C" u64 t_qbutton_initWithFrame(u64 v, u64 cmd, geometry.Rect r) {
+    unsafe { QBUTTON_INITS++; }
+    return view.quasar_NSView_initWithFrame(v, cmd, r);
+}
+void define_qbutton() {
+    classes.LOCK.lock();
+    u64 b = fbase.define("QButton", classes.find_class("NSButton"), 0, 2048);
+    fbase.im(b, "initWithFrame:", "@48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16", base.fn_addr(t_qbutton_initWithFrame));
+    classes.LOCK.unlock();
+    unsafe { QBUTTON = b; }
+}
+
+// The keys of the control variants.
+struct CK {
+    u32 frame;
+    u32 cell;
+    u32 cf1;
+    u32 cf2;
+    u32 contents;
+    u32 support;
+    u32 aux;
+    u32 bf1;
+    u32 bf2;
+    u32 bezel;
+    u32 alt;
+    u32 keyeq;
+    u32 tag;
+    u32 action;
+    u32 altimg;
+    u32 normimg;
+    u32 cview;
+    u32 pdelay;
+    u32 pint;
+    u32 cont;
+    u32 enabled;
+    u32 csize;
+    u32 vflags;
+    u32 weird;
+    u32 imgname;
+    u32 fname;
+    u32 fsize;
+}
+CK ctl_keys(Frame& f) {
+    CK k = CK{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    k.frame = key(&mut f->w, "NSFrame");
+    k.cell = key(&mut f->w, "NSCell");
+    k.cf1 = key(&mut f->w, "NSCellFlags");
+    k.cf2 = key(&mut f->w, "NSCellFlags2");
+    k.contents = key(&mut f->w, "NSContents");
+    k.support = key(&mut f->w, "NSSupport");
+    k.aux = key(&mut f->w, "NSAuxButtonType");
+    k.bf1 = key(&mut f->w, "NSButtonFlags");
+    k.bf2 = key(&mut f->w, "NSButtonFlags2");
+    k.bezel = key(&mut f->w, "NSBezelStyle");
+    k.alt = key(&mut f->w, "NSAlternateContents");
+    k.keyeq = key(&mut f->w, "NSKeyEquivalent");
+    k.tag = key(&mut f->w, "NSTag");
+    k.action = key(&mut f->w, "NSAction");
+    k.altimg = key(&mut f->w, "NSAlternateImage");
+    k.normimg = key(&mut f->w, "NSNormalImage");
+    k.cview = key(&mut f->w, "NSControlView");
+    k.pdelay = key(&mut f->w, "NSPeriodicDelay");
+    k.pint = key(&mut f->w, "NSPeriodicInterval");
+    k.cont = key(&mut f->w, "NSControlContinuous");
+    k.enabled = key(&mut f->w, "NSEnabled");
+    k.csize = key(&mut f->w, "NSControlSize");
+    k.vflags = key(&mut f->w, "NSvFlags");
+    k.weird = key(&mut f->w, "NSWeird");
+    k.imgname = key(&mut f->w, "NSImageName");
+    k.fname = key(&mut f->w, "NSName");
+    k.fsize = key(&mut f->w, "NSSize");
+    return k;
+}
+// The usual start (#0-#6) with #8 the owner's class name, the variant's
+// #7 written by the caller after this.
+void ctl_head(Frame& f) {
+    head(f, 0);
+    nw.object(&mut f->w, f->c_custom, 1);                // #2
+    v_ref(&mut f->w, f->k_name, 8);
+    nw.object(&mut f->w, f->c_arr, 2);                   // #3 [#7]
+    v_bool(&mut f->w, f->k_inl, true);
+    v_ref(&mut f->w, f->k_elem, 7);
+    nw.object(&mut f->w, f->c_arr, 2);                   // #4 [#2]
+    v_bool(&mut f->w, f->k_inl, true);
+    v_ref(&mut f->w, f->k_elem, 2);
+    nw.object(&mut f->w, f->c_marr, 1);                  // #5 []
+    v_bool(&mut f->w, f->k_inl, true);
+    nw.object(&mut f->w, f->c_mset, 1);                  // #6
+    v_bool(&mut f->w, f->k_inl, true);
+}
+void arr(Frame& f, bool mutable, u32 a, u32 b, u32 cc, u32 d, u32 e, u32 g, u32 n) {
+    nw.object(&mut f->w, mutable ? f->c_marr : f->c_arr, n + 1);
+    v_bool(&mut f->w, f->k_inl, true);
+    u32[6] els = {a, b, cc, d, e, g};
+    for (usize i = 0; i < usize(n); i++) v_ref(&mut f->w, f->k_elem, els[i]);
+}
+str<'static> tiff_rgb() { return "II\x2a\x00\x08\x00\x00\x00\x08\x00\x00\x01\x03\x00\x01\x00\x00\x00\x02\x00\x00\x00\x01\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x01\x03\x00\x03\x00\x00\x00\x6e\x00\x00\x00\x03\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x06\x01\x03\x00\x01\x00\x00\x00\x02\x00\x00\x00\x11\x01\x04\x00\x01\x00\x00\x00\x74\x00\x00\x00\x15\x01\x03\x00\x01\x00\x00\x00\x03\x00\x00\x00\x17\x01\x04\x00\x01\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00\x08\x00\x08\x00\x08\x00\xff\x00\x00\x00\x80\xff"; }
+str<'static> tiff_lzw() { return "II\x2a\x00\x08\x00\x00\x00\x08\x00\x00\x01\x03\x00\x01\x00\x00\x00\x02\x00\x00\x00\x01\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00\x02\x01\x03\x00\x03\x00\x00\x00\x6e\x00\x00\x00\x03\x01\x03\x00\x01\x00\x00\x00\x05\x00\x00\x00\x06\x01\x03\x00\x01\x00\x00\x00\x02\x00\x00\x00\x11\x01\x04\x00\x01\x00\x00\x00\x74\x00\x00\x00\x15\x01\x03\x00\x01\x00\x00\x00\x03\x00\x00\x00\x17\x01\x04\x00\x01\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00\x08\x00\x08\x00\x08\x00\xff\x00\x00\x00\x80\xff"; }
+
+Vec<u8, Heap> controls(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    CK k = ctl_keys(&mut f);
+    u32 c_button = class(&mut f.w, "NSButton");
+    u32 c_bcell = class(&mut f.w, "NSButtonCell");
+    u32 c_font = class(&mut f.w, "NSFont");
+    u32 c_isrc = class(&mut f.w, "NSButtonImageSource");
+    u32 c_swap = class(&mut f.w, "NSClassSwapper");
+    u32 c_slider = class(&mut f.w, "NSSlider");
+    u32 c_scell = class(&mut f.w, "NSSliderCell");
+    u32 c_nf = class(&mut f.w, "NSNumberFormatter");
+    u32 c_dict = class(&mut f.w, "NSDictionary");
+    u32 c_pi = class(&mut f.w, "NSProgressIndicator");
+    u32 c_ps = class(&mut f.w, "NSParagraphStyle");
+    u32 c_img = class(&mut f.w, "NSImage");
+    u32 c_rep = class(&mut f.w, "NSBitmapImageRep");
+    u32 korig = key(&mut f.w, "NSOriginalClassName");
+    u32 kmin = key(&mut f.w, "NSMinValue");
+    u32 kattrs = key(&mut f.w, "NS.attributes");
+    u32 kpi = key(&mut f.w, "NSpiFlags");
+    u32 ktabs = key(&mut f.w, "NSTabStops");
+    u32 ksize = key(&mut f.w, "NSSize");
+    u32 kreps = key(&mut f.w, "NSReps");
+    u32 ktiff = key(&mut f.w, "NSTIFFRepresentation");
+    ctl_head(&mut f);
+    if (v == 300) {
+        nw.object(&mut f.w, c_button, 7);                // #7
+        v_ref(&mut f.w, k.frame, 9);
+        v_ref(&mut f.w, k.cell, 10);
+        v_bool(&mut f.w, k.cont, true);
+        v_int(&mut f.w, k.tag, 7);
+        v_bool(&mut f.w, k.enabled, true);
+        v_int(&mut f.w, k.csize, 0);
+        v_int(&mut f.w, k.vflags, 268);
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        nsstring(&mut f, cs, kb, "{{1, 2}, {80, 30}}");  // #9
+        nw.object(&mut f.w, c_bcell, 15);                // #10
+        v_int(&mut f.w, k.cf1, -1543503872);             // 0xa4000000: on, text, disabled
+        v_int(&mut f.w, k.cf2, 0x8020000);               // centre (2), small
+        v_ref(&mut f.w, k.contents, 11);
+        v_ref(&mut f.w, k.support, 12);
+        v_int(&mut f.w, k.aux, 3);
+        v_int(&mut f.w, k.bf1, 0xb84000);                // left (7), bordered, inset
+        v_int(&mut f.w, k.bf2, 2);
+        v_ref(&mut f.w, k.alt, 13);
+        v_ref(&mut f.w, k.keyeq, 14);
+        v_int(&mut f.w, k.tag, 5);
+        v_ref(&mut f.w, k.action, 15);
+        v_ref(&mut f.w, k.altimg, 16);
+        v_ref(&mut f.w, k.cview, 7);
+        v_int(&mut f.w, k.pdelay, 400);
+        v_int(&mut f.w, k.pint, 75);
+        nsstring(&mut f, cs, kb, "Go");                  // #11
+        nw.object(&mut f.w, c_font, 2);                  // #12
+        v_ref(&mut f.w, k.fname, 17);
+        v_double(&mut f.w, k.fsize, 11.0);
+        nsstring(&mut f, cs, kb, "Alt");                 // #13
+        nsstring(&mut f, cs, kb, "\r");                  // #14
+        nsstring(&mut f, cs, kb, "doIt:");               // #15
+        nw.object(&mut f.w, c_isrc, 1);                  // #16
+        v_ref(&mut f.w, k.imgname, 18);
+        nsstring(&mut f, cs, kb, ".AppleSystemUIFont");  // #17
+        nsstring(&mut f, cs, kb, "NSSwitch");            // #18
+    } else if (v == 301) {
+        nw.object(&mut f.w, c_swap, 4);                  // #7
+        v_ref(&mut f.w, f.k_name, 9);
+        v_ref(&mut f.w, korig, 10);
+        v_ref(&mut f.w, k.frame, 11);
+        v_ref(&mut f.w, k.cell, 12);
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        nsstring(&mut f, cs, kb, "QButton");             // #9
+        nsstring(&mut f, cs, kb, "NSButton");            // #10
+        nsstring(&mut f, cs, kb, "{{3, 4}, {50, 20}}");  // #11
+        nw.object(&mut f.w, c_bcell, 1);                 // #12
+        v_ref(&mut f.w, k.contents, 13);
+        nsstring(&mut f, cs, kb, "Q");                   // #13
+    } else if (v >= 310 && v <= 313) {
+        nw.object(&mut f.w, c_bcell, v == 313 ? 2 : 1);  // #7
+        if (v == 310) v_int(&mut f.w, k.cf1, 2);
+        if (v == 311) v_int(&mut f.w, k.bf1, 3 << 19);
+        if (v == 312) v_int(&mut f.w, k.aux, 9);
+        if (v == 313) {
+            v_int(&mut f.w, k.bf2, 1);
+            v_int(&mut f.w, k.bezel, 2);
+        }
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+    } else if (v == 324) {
+        arr(&mut f, false, 9, 12, 0, 0, 0, 0, 2);        // #7
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        nw.object(&mut f.w, c_slider, 2);                // #9
+        v_ref(&mut f.w, k.frame, 10);
+        v_ref(&mut f.w, k.cell, 11);
+        nsstring(&mut f, cs, kb, "{{0, 0}, {100, 20}}"); // #10
+        nw.object(&mut f.w, c_scell, 1);                 // #11
+        v_double(&mut f.w, kmin, 1.0);
+        nw.object(&mut f.w, c_slider, 2);                // #12
+        v_ref(&mut f.w, k.frame, 10);
+        v_ref(&mut f.w, k.cell, 11);
+    } else if (v >= 314 && v <= 316 || v == 322) {
+        if (v == 314) arr(&mut f, false, 9, 11, 0, 0, 0, 0, 2);
+        else arr(&mut f, false, 9, 0, 0, 0, 0, 0, 1);  // #7
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        nw.object(&mut f.w, c_slider, 2);                // #9
+        v_ref(&mut f.w, k.frame, 10);
+        v_ref(&mut f.w, k.cell, 11);
+        nsstring(&mut f, cs, kb, "{{0, 0}, {100, 20}}"); // #10
+        if (v == 315) {
+            nw.object(&mut f.w, c_swap, 2);              // #11
+            v_ref(&mut f.w, f.k_name, 12);
+            v_ref(&mut f.w, korig, 13);
+            nsstring(&mut f, cs, kb, "QSliderCell");     // #12
+            nsstring(&mut f, cs, kb, "NSSliderCell");    // #13
+        } else if (v == 316) {
+            nw.object(&mut f.w, c_bcell, 0);             // #11
+        } else {
+            nw.object(&mut f.w, c_scell, v == 322 ? 2 : 1);  // #11
+            v_double(&mut f.w, kmin, 1.0);
+            if (v == 322) v_int(&mut f.w, k.weird, 1);
+        }
+    } else if (v == 317) {
+        nw.object(&mut f.w, c_nf, 1);                    // #7
+        v_ref(&mut f.w, kattrs, 9);
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        nw.object(&mut f.w, c_dict, 3);                  // #9 {fooBar: 1}
+        v_bool(&mut f.w, f.k_inl, true);
+        v_ref(&mut f.w, f.k_elem, 10);
+        v_int(&mut f.w, f.k_elem, 1);
+        nsstring(&mut f, cs, kb, "fooBar");              // #10
+    } else if (v == 304 || v == 318) {
+        nw.object(&mut f.w, c_img, 2);                   // #7
+        v_ref(&mut f.w, ksize, 9);
+        v_ref(&mut f.w, kreps, 10);
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        nsstring(&mut f, cs, kb, "{2, 1}");              // #9
+        arr(&mut f, true, 11, 0, 0, 0, 0, 0, 1);     // #10
+        nw.object(&mut f.w, f.c_arr, 3);                 // #11 [0, #12]
+        v_bool(&mut f.w, f.k_inl, true);
+        v_int(&mut f.w, f.k_elem, 0);
+        v_ref(&mut f.w, f.k_elem, 12);
+        nw.object(&mut f.w, c_rep, 1);                   // #12
+        v_data(&mut f.w, ktiff, v == 304 ? tiff_rgb() : tiff_lzw());
+    } else if (v == 319) {
+        nw.object(&mut f.w, c_pi, 1);                    // #7
+        v_int(&mut f.w, kpi, 0x10000);
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+    } else if (v == 320) {
+        nw.object(&mut f.w, c_bcell, 1);                 // #7
+        v_ref(&mut f.w, k.normimg, 9);
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        nw.object(&mut f.w, c_isrc, 1);                  // #9
+        v_ref(&mut f.w, k.imgname, 10);
+        nsstring(&mut f, cs, kb, "NSFoo");               // #10
+    } else if (v == 321) {
+        nw.object(&mut f.w, c_ps, 1);                    // #7
+        v_ref(&mut f.w, ktabs, 9);
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        arr(&mut f, false, 0, 0, 0, 0, 0, 0, 0);       // #9 []
+    } else if (v == 323) {
+        nw.object(&mut f.w, c_button, 2);                // #7
+        v_ref(&mut f.w, k.frame, 9);
+        v_int(&mut f.w, k.weird, 1);
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        nsstring(&mut f, cs, kb, "{{0, 0}, {10, 10}}");  // #9
+    }
+    return finish(&f.w);
+}
+
+// The text field, formatter and Foundation values (#7 an array of six).
+Vec<u8, Heap> fields_nib() {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    CK k = ctl_keys(&mut f);
+    u32 c_tf = class(&mut f.w, "NSTextField");
+    u32 c_tfc = class(&mut f.w, "NSTextFieldCell");
+    u32 c_color = class(&mut f.w, "NSColor");
+    u32 c_nf = class(&mut f.w, "NSNumberFormatter");
+    u32 c_dict = class(&mut f.w, "NSDictionary");
+    u32 c_hnd = class(&mut f.w, "NSDecimalNumberHandler");
+    u32 c_dec = class(&mut f.w, "NSDecimalNumberPlaceholder");
+    u32 c_as = class(&mut f.w, "NSAttributedString");
+    u32 c_loc = class(&mut f.w, "NSLocale");
+    u32 c_ps = class(&mut f.w, "NSParagraphStyle");
+    u32 kinsets = key(&mut f.w, "NSTextFieldAlignmentRectInsetsVersion");
+    u32 kwt = key(&mut f.w, "NSAllowsWritingTools");
+    u32 ktc = key(&mut f.w, "NSTextColor");
+    u32 kph = key(&mut f.w, "NSPlaceholderString");
+    u32 kdb = key(&mut f.w, "NSDrawsBackground");
+    u32 kfm = key(&mut f.w, "NSFormatter");
+    u32 kspace = key(&mut f.w, "NSColorSpace");
+    u32 kwhite = key(&mut f.w, "NSWhite");
+    u32 kattrs = key(&mut f.w, "NS.attributes");
+    u32 kround = key(&mut f.w, "NS.rounding");
+    u32 kaf = key(&mut f.w, "NS.allowsfloats");
+    u32 kmax = key(&mut f.w, "NS.max");
+    u32 krm = key(&mut f.w, "NS.roundingmode");
+    u32 kro = key(&mut f.w, "NS.raise.overflow");
+    u32 kman = key(&mut f.w, "NS.mantissa");
+    u32 kbo = key(&mut f.w, "NS.mantissa.bo");
+    u32 kexp = key(&mut f.w, "NS.exponent");
+    u32 klen = key(&mut f.w, "NS.length");
+    u32 kneg = key(&mut f.w, "NS.negative");
+    u32 kcomp = key(&mut f.w, "NS.compact");
+    u32 kstr = key(&mut f.w, "NSString");
+    u32 katt = key(&mut f.w, "NSAttributes");
+    u32 kid = key(&mut f.w, "NS.identifier");
+    u32 kal = key(&mut f.w, "NSAlignment");
+    u32 klb = key(&mut f.w, "NSLineBreakMode");
+    u32 ktabs = key(&mut f.w, "NSTabStops");
+    ctl_head(&mut f);
+    arr(&mut f, false, 9, 14, 17, 22, 23, 24, 6);      // #7
+    nsstring(&mut f, cs, kb, "QPlain");                  // #8
+    nw.object(&mut f.w, c_tf, 4);                        // #9
+    v_ref(&mut f.w, k.frame, 10);
+    v_ref(&mut f.w, k.cell, 11);
+    v_int(&mut f.w, kinsets, 2);
+    v_bool(&mut f.w, kwt, true);
+    nsstring(&mut f, cs, kb, "{{0, 0}, {100, 22}}");     // #10
+    nw.object(&mut f.w, c_tfc, 8);                       // #11
+    v_int(&mut f.w, k.cf1, 0x14700000);                  // editable, selectable, bezeled, scrollable, text
+    v_int(&mut f.w, k.cf2, 0x4400000);                   // right (1), sends on end editing
+    v_ref(&mut f.w, k.contents, 12);
+    v_ref(&mut f.w, ktc, 13);
+    v_ref(&mut f.w, kph, 28);
+    v_bool(&mut f.w, kdb, true);
+    v_ref(&mut f.w, kfm, 14);
+    v_ref(&mut f.w, k.cview, 9);
+    nsstring(&mut f, cs, kb, "hello");                   // #12
+    nw.object(&mut f.w, c_color, 2);                     // #13
+    v_int(&mut f.w, kspace, 3);
+    v_data(&mut f.w, kwhite, "0.5\x00");
+    nw.object(&mut f.w, c_nf, 4);                        // #14
+    v_ref(&mut f.w, kattrs, 15);
+    v_ref(&mut f.w, kround, 16);
+    v_bool(&mut f.w, kaf, false);
+    v_ref(&mut f.w, kmax, 17);
+    nw.object(&mut f.w, c_dict, 9);                      // #15
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 18);
+    v_int(&mut f.w, f.k_elem, 10);
+    v_ref(&mut f.w, f.k_elem, 19);
+    v_bool(&mut f.w, f.k_elem, false);
+    v_ref(&mut f.w, f.k_elem, 20);
+    v_int(&mut f.w, f.k_elem, 1000);
+    v_ref(&mut f.w, f.k_elem, 21);
+    v_ref(&mut f.w, f.k_elem, 23);
+    nw.object(&mut f.w, c_hnd, 2);                       // #16
+    v_int(&mut f.w, krm, 3);
+    v_bool(&mut f.w, kro, true);
+    nw.object(&mut f.w, c_dec, 6);                       // #17 -1.25
+    v_data(&mut f.w, kman, "\x7d\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00");
+    v_int(&mut f.w, kbo, 1);
+    v_int(&mut f.w, kexp, -2);
+    v_int(&mut f.w, klen, 1);
+    v_bool(&mut f.w, kneg, true);
+    v_bool(&mut f.w, kcomp, true);
+    nsstring(&mut f, cs, kb, "maximum");                 // #18
+    nsstring(&mut f, cs, kb, "allowsFloats");            // #19
+    nsstring(&mut f, cs, kb, "formatterBehavior");       // #20
+    nsstring(&mut f, cs, kb, "locale");                  // #21
+    nw.object(&mut f.w, c_as, 2);                        // #22
+    v_ref(&mut f.w, kstr, 25);
+    v_ref(&mut f.w, katt, 26);
+    nw.object(&mut f.w, c_loc, 1);                       // #23
+    v_ref(&mut f.w, kid, 29);
+    nw.object(&mut f.w, c_ps, 3);                        // #24
+    v_int(&mut f.w, kal, 2);
+    v_int(&mut f.w, klb, 4);
+    v_nil(&mut f.w, ktabs);
+    nsstring(&mut f, cs, kb, "NaN");                     // #25
+    nw.object(&mut f.w, c_dict, 3);                      // #26
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 27);
+    v_ref(&mut f.w, f.k_elem, 24);
+    nsstring(&mut f, cs, kb, "NSParagraphStyle");        // #27
+    nsstring(&mut f, cs, kb, "type");                    // #28
+    nsstring(&mut f, cs, kb, "en_US");                   // #29
+    return finish(&f.w);
+}
+
+// The controls that read their cells, a box and a progress indicator (#7
+// an array of six).
+Vec<u8, Heap> owners_nib() {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    CK k = ctl_keys(&mut f);
+    u32 c_slider = class(&mut f.w, "NSSlider");
+    u32 c_scell = class(&mut f.w, "NSSliderCell");
+    u32 c_stepper = class(&mut f.w, "NSStepper");
+    u32 c_stcell = class(&mut f.w, "NSStepperCell");
+    u32 c_seg = class(&mut f.w, "NSSegmentedControl");
+    u32 c_segcell = class(&mut f.w, "NSSegmentedCell");
+    u32 c_item = class(&mut f.w, "NSSegmentItem");
+    u32 c_iv = class(&mut f.w, "NSImageView");
+    u32 c_icell = class(&mut f.w, "NSImageCell");
+    u32 c_box = class(&mut f.w, "NSBox");
+    u32 c_view = class(&mut f.w, "NSView");
+    u32 c_tfc = class(&mut f.w, "NSTextFieldCell");
+    u32 c_pi = class(&mut f.w, "NSProgressIndicator");
+    u32 c_font = class(&mut f.w, "NSFont");
+    u32 kmin = key(&mut f.w, "NSMinValue");
+    u32 kmax = key(&mut f.w, "NSMaxValue");
+    u32 kval = key(&mut f.w, "NSValue");
+    u32 kticks = key(&mut f.w, "NSNumberOfTickMarks");
+    u32 kvert = key(&mut f.w, "NSVertical");
+    u32 ktpos = key(&mut f.w, "NSTickMarkPosition");
+    u32 ksmax = key(&mut f.w, "NSStepperMaxValue");
+    u32 kinc = key(&mut f.w, "NSIncrement");
+    u32 kwraps = key(&mut f.w, "NSValueWraps");
+    u32 krep = key(&mut f.w, "NSAutorepeat");
+    u32 kstyle = key(&mut f.w, "NSSegmentStyle");
+    u32 ktrack = key(&mut f.w, "NSTrackingMode");
+    u32 kimgs = key(&mut f.w, "NSSegmentImages");
+    u32 ksel = key(&mut f.w, "NSSelectedSegment");
+    u32 klabel = key(&mut f.w, "NSSegmentItemLabel");
+    u32 kitag = key(&mut f.w, "NSSegmentItemTag");
+    u32 kwidth = key(&mut f.w, "NSSegmentItemWidth");
+    u32 kiscale = key(&mut f.w, "NSSegmentItemImageScaling");
+    u32 kedit = key(&mut f.w, "NSEditable");
+    u32 kalign = key(&mut f.w, "NSAlign");
+    u32 kscale = key(&mut f.w, "NSScale");
+    u32 kfstyle = key(&mut f.w, "NSStyle");
+    u32 kanim = key(&mut f.w, "NSAnimates");
+    u32 ksubs = key(&mut f.w, "NSSubviews");
+    u32 kcv = key(&mut f.w, "NSContentView");
+    u32 ktcell = key(&mut f.w, "NSTitleCell");
+    u32 kbtype = key(&mut f.w, "NSBoxType");
+    u32 ktitlepos = key(&mut f.w, "NSTitlePosition");
+    u32 koff = key(&mut f.w, "NSOffsets");
+    u32 kborder = key(&mut f.w, "NSBorderType");
+    u32 ktransp = key(&mut f.w, "NSTransparent");
+    u32 ksuper = key(&mut f.w, "NSSuperview");
+    u32 kpi = key(&mut f.w, "NSpiFlags");
+    u32 kpval = key(&mut f.w, "NSProgressIndicatorDoubleValue");
+    ctl_head(&mut f);
+    arr(&mut f, false, 9, 12, 15, 23, 26, 31, 6);      // #7
+    nsstring(&mut f, cs, kb, "QPlain");                  // #8
+    nw.object(&mut f.w, c_slider, 3);                    // #9
+    v_ref(&mut f.w, k.frame, 10);
+    v_ref(&mut f.w, k.cell, 11);
+    v_bool(&mut f.w, k.cont, true);
+    nsstring(&mut f, cs, kb, "{{0, 0}, {200, 20}}");     // #10
+    nw.object(&mut f.w, c_scell, 9);                     // #11
+    v_int(&mut f.w, k.cf1, 0x40100);
+    v_int(&mut f.w, k.cf2, 0);
+    v_double(&mut f.w, kmin, 0.0);
+    v_double(&mut f.w, kmax, 20.0);
+    v_double(&mut f.w, kval, 5.0);
+    v_int(&mut f.w, kticks, 9);
+    v_bool(&mut f.w, kvert, false);
+    v_ref(&mut f.w, k.cview, 9);
+    v_int(&mut f.w, ktpos, 1);
+    nw.object(&mut f.w, c_stepper, 3);                   // #12
+    v_ref(&mut f.w, k.frame, 13);
+    v_ref(&mut f.w, k.cell, 14);
+    v_int(&mut f.w, ksmax, 0);
+    nsstring(&mut f, cs, kb, "{{0, 0}, {19, 28}}");      // #13
+    nw.object(&mut f.w, c_stcell, 8);                    // #14
+    v_int(&mut f.w, k.cf1, 0xc0020);
+    v_double(&mut f.w, kmin, 1.0);
+    v_double(&mut f.w, kmax, 10.0);
+    v_double(&mut f.w, kinc, 0.5);
+    v_double(&mut f.w, kval, 4.0);
+    v_bool(&mut f.w, kwraps, true);
+    v_bool(&mut f.w, krep, true);
+    v_ref(&mut f.w, k.cview, 12);
+    nw.object(&mut f.w, c_seg, 2);                       // #15
+    v_ref(&mut f.w, k.frame, 16);
+    v_ref(&mut f.w, k.cell, 17);
+    nsstring(&mut f, cs, kb, "{{0, 0}, {120, 24}}");     // #16
+    nw.object(&mut f.w, c_segcell, 6);                   // #17
+    v_int(&mut f.w, k.cf1, 0x4800000);
+    v_int(&mut f.w, kstyle, 1);
+    v_int(&mut f.w, ktrack, 0);
+    v_ref(&mut f.w, kimgs, 18);
+    v_int(&mut f.w, ksel, 1);
+    v_ref(&mut f.w, k.cview, 15);
+    arr(&mut f, true, 19, 20, 0, 0, 0, 0, 2);        // #18
+    nw.object(&mut f.w, c_item, 3);                      // #19
+    v_ref(&mut f.w, klabel, 21);
+    v_int(&mut f.w, kitag, 3);
+    v_double(&mut f.w, kwidth, 50.0);
+    nw.object(&mut f.w, c_item, 3);                      // #20
+    v_ref(&mut f.w, klabel, 22);
+    v_int(&mut f.w, kitag, 4);
+    v_int(&mut f.w, kiscale, 0);
+    nsstring(&mut f, cs, kb, "One");                     // #21
+    nsstring(&mut f, cs, kb, "Two");                     // #22
+    nw.object(&mut f.w, c_iv, 3);                        // #23
+    v_ref(&mut f.w, k.frame, 24);
+    v_ref(&mut f.w, k.cell, 25);
+    v_bool(&mut f.w, kedit, true);
+    nsstring(&mut f, cs, kb, "{{0, 0}, {32, 32}}");      // #24
+    nw.object(&mut f.w, c_icell, 7);                     // #25
+    v_int(&mut f.w, k.cf1, 0);
+    v_int(&mut f.w, k.cf2, 0x2000000);
+    v_int(&mut f.w, kalign, 2);
+    v_int(&mut f.w, kscale, 3);
+    v_int(&mut f.w, kfstyle, 0);
+    v_bool(&mut f.w, kanim, false);
+    v_ref(&mut f.w, k.cview, 23);
+    nw.object(&mut f.w, c_box, 9);                       // #26
+    v_ref(&mut f.w, k.frame, 27);
+    v_ref(&mut f.w, ksubs, 28);
+    v_ref(&mut f.w, kcv, 29);
+    v_ref(&mut f.w, ktcell, 30);
+    v_int(&mut f.w, kbtype, 0);
+    v_int(&mut f.w, ktitlepos, 2);
+    v_ref(&mut f.w, koff, 33);
+    v_int(&mut f.w, kborder, 3);
+    v_bool(&mut f.w, ktransp, false);
+    nsstring(&mut f, cs, kb, "{{0, 0}, {200, 100}}");    // #27
+    arr(&mut f, true, 29, 0, 0, 0, 0, 0, 1);         // #28
+    nw.object(&mut f.w, c_view, 2);                      // #29
+    v_ref(&mut f.w, k.frame, 34);
+    v_ref(&mut f.w, ksuper, 26);
+    nw.object(&mut f.w, c_tfc, 2);                       // #30
+    v_ref(&mut f.w, k.contents, 35);
+    v_ref(&mut f.w, k.support, 36);
+    nw.object(&mut f.w, c_pi, 5);                        // #31
+    v_ref(&mut f.w, k.frame, 32);
+    v_int(&mut f.w, kpi, 0x7106);
+    v_double(&mut f.w, kmin, 0.0);
+    v_double(&mut f.w, kmax, 50.0);
+    v_double(&mut f.w, kpval, 10.0);
+    nsstring(&mut f, cs, kb, "{{0, 0}, {16, 16}}");      // #32
+    nsstring(&mut f, cs, kb, "{5, 5}");                  // #33
+    nsstring(&mut f, cs, kb, "{{5, 5}, {190, 70}}");     // #34
+    nsstring(&mut f, cs, kb, "Box");                     // #35
+    nw.object(&mut f.w, c_font, 2);                      // #36
+    v_ref(&mut f.w, k.fname, 37);
+    v_double(&mut f.w, k.fsize, 11.0);
+    nsstring(&mut f, cs, kb, ".AppleSystemUIFont");      // #37
+    return finish(&f.w);
+}
+
+u64 first_of(const Vec<u8, Heap>& b, u64& r, u64& why) {
+    *r = decode_bytes(b, 0, why);
+    if (*r == 0) return 0;
+    u64 objs = nibcoder.data_objects(*r);
+    return objs != 0 && array.count(objs) > 0 ? array.value(objs, 0) : 0;
+}
+void refused_ctl(u32 v, str want, str what) {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = controls(v);
+    u64 o = first_of(&b, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, want), what);
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+}
+bool str_is(u64 s, str t) {
+    if (s == 0 || base.type_of(s) != base.TYPE_STRING) return false;
+    u64 x = string.from_str(t);
+    bool e = string.equal(s, x);
+    object.release(x);
+    return e;
+}
+u64 m1(u64 o, str s, u64 a) { return dispatch.send1(o, sel(s), a); }
+bool b0(u64 o, str s) { return (m0(o, s) & 0xff) != 0; }
+extern "C" geometry.Size stub_size0(u64 o, u64 s) { return geometry.Size{0.0, 0.0}; }
+geometry.Size size0(u64 o, str s) {
+    @callconv(c) geometry.Size fn(u64, u64) f = stub_size0;
+    u64 sl = sel(s);
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, sl);
+        return f(o, sl);
+    }
+}
+
+void control_tests() {
+    define_qbutton();
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b1 = controls(300);
+    u64 btn = first_of(&b1, &mut r, &mut why);
+    check.that(r != 0 && btn != 0 && classes.isa(btn) == classes.find_class("NSButton"), "a button decodes");
+    if (btn != 0) {
+        u64 cell = m0(btn, "cell");
+        check.that(cell != 0 && classes.isa(cell) == classes.find_class("NSButtonCell") && m0(cell, "controlView") == btn,
+                   "its cell, with the button as control view");
+        check.that(frame_is(btn, 1.0, 2.0, 80.0, 30.0), "the button's frame");
+        check.that(str_is(m0(btn, "title"), "Go") && str_is(m0(btn, "alternateTitle"), "Alt") && str_is(m0(btn, "keyEquivalent"), "\r"),
+                   "title, alternate title, key equivalent");
+        check.that(m0(btn, "state") == 1 && !b0(btn, "isEnabled"), "NSCellFlags: state on, disabled");
+        check.that(m0(btn, "controlSize") == 1 && m0(btn, "alignment") == 2, "NSCellFlags2: small, centred");
+        check.that(m0(btn, "imagePosition") == 2 && b0(btn, "isBordered"), "NSButtonFlags: image left, bordered");
+        check.that(m0(btn, "tag") == 7 && m0(btn, "action") == sel("doIt:") && b0(btn, "isContinuous"), "tag, action, continuous");
+        check.that(d0(m0(btn, "font"), "pointSize") == 11.0, "the cell's font");
+    }
+    if (r != 0) fbase.release(r);
+
+    Vec<u8, Heap> b2 = controls(301);
+    u64 qb = first_of(&b2, &mut r, &mut why);
+    check.that(qb != 0 && classes.isa(qb) == QBUTTON_class() && str_is(m0(qb, "title"), "Q") && frame_is(qb, 3.0, 4.0, 50.0, 20.0),
+               "a program's button subclass decodes with its cell");
+    unsafe { check.that(QBUTTON_INITS == 0, "its -initWithFrame: override is not run"); }
+    if (r != 0) fbase.release(r);
+
+    Vec<u8, Heap> b3 = fields_nib();
+    u64 list = first_of(&b3, &mut r, &mut why);
+    check.that(r != 0 && list != 0 && array.count(list) == 6, "a text field, a formatter and values decode");
+    if (r != 0 && list != 0) {
+        u64 tf = array.value(list, 0);
+        check.that(str_is(m0(tf, "stringValue"), "hello") && b0(tf, "isEditable") && b0(tf, "isSelectable") && b0(tf, "isBezeled"),
+                   "a text field: value, editable, selectable, bezeled");
+        check.that(m0(tf, "alignment") == 1 && str_is(m0(tf, "placeholderString"), "type") && b0(tf, "drawsBackground"),
+                   "a text field: right aligned, placeholder, background");
+        check.that(b0(m0(tf, "cell"), "sendsActionOnEndEditing") && d0(m0(tf, "textColor"), "whiteComponent") == 0.5,
+                   "a text field: sends on end editing, text colour");
+        u64 fm = array.value(list, 1);
+        check.that(m0(m0(fm, "maximum"), "integerValue") == 10 && !b0(fm, "allowsFloats") &&
+                   str_is(m0(m0(fm, "locale"), "localeIdentifier"), "en_US"),
+                   "a number formatter from NS.attributes");
+        check.that(d0(array.value(list, 2), "doubleValue") == -1.25, "an NSDecimalNumberPlaceholder as its value");
+        u64 ats = array.value(list, 3);
+        u64 ps = array.value(list, 5);
+        check.that(str_is(m0(ats, "string"), "NaN") && m0(ps, "alignment") == 2 && m0(ps, "lineBreakMode") == 4,
+                   "an attributed string; a paragraph style");
+        check.that(str_is(m0(array.value(list, 4), "localeIdentifier"), "en_US"), "a locale");
+    }
+    if (r != 0) fbase.release(r);
+
+    Vec<u8, Heap> b4 = owners_nib();
+    u64 own = first_of(&b4, &mut r, &mut why);
+    check.that(r != 0 && own != 0 && array.count(own) == 6, "controls that read their cells, a box, a progress indicator");
+    if (r != 0 && own != 0) {
+        u64 sl = array.value(own, 0);
+        check.that(d0(sl, "doubleValue") == 5.0 && d0(sl, "maxValue") == 20.0 && m0(sl, "numberOfTickMarks") == 9 && !b0(sl, "isVertical"),
+                   "a slider from its NSSliderCell");
+        u64 st = array.value(own, 1);
+        check.that(d0(st, "doubleValue") == 4.0 && d0(st, "maxValue") == 10.0 && d0(st, "increment") == 0.5 && b0(st, "valueWraps"),
+                   "a stepper from its NSStepperCell");
+        u64 sg = array.value(own, 2);
+        check.that(m0(sg, "segmentCount") == 2 && str_is(m1(sg, "labelForSegment:", 1), "Two") && m1(sg, "tagForSegment:", 0) == 3 &&
+                   m0(sg, "selectedSegment") == 1 && m0(sg, "segmentStyle") == 1,
+                   "a segmented control from its NSSegmentedCell and NSSegmentItems");
+        u64 iv = array.value(own, 3);
+        check.that(m0(iv, "imageAlignment") == 2 && m0(iv, "imageScaling") == 3 && b0(iv, "isEditable") && b0(iv, "refusesFirstResponder"),
+                   "an image view from its NSImageCell");
+        u64 bx = array.value(own, 4);
+        geometry.Size mg = size0(bx, "contentViewMargins");
+        u64 bsubs = m0(bx, "subviews");
+        check.that(str_is(m0(bx, "title"), "Box") && m0(bx, "titlePosition") == 2 && m0(bx, "contentView") != 0 &&
+                   mg.width == 5.0 && mg.height == 5.0 && bsubs != 0 && array.count(bsubs) == 1,
+                   "a box: title, position, content view (once), margins");
+        u64 pi = array.value(own, 5);
+        check.that(b0(pi, "isIndeterminate") && m0(pi, "style") == 1 && !b0(pi, "isDisplayedWhenStopped") && m0(pi, "controlSize") == 1 &&
+                   d0(pi, "maxValue") == 50.0 && d0(pi, "doubleValue") == 10.0,
+                   "a progress indicator from NSpiFlags and its values");
+    }
+    if (r != 0) fbase.release(r);
+
+    Vec<u8, Heap> b5 = controls(304);
+    u64 img = first_of(&b5, &mut r, &mut why);
+    check.that(r != 0 && img != 0 && nsimage.is_image(img), "an image with a TIFF rep decodes");
+    if (img != 0) {
+        u64 reps = m0(img, "representations");
+        u64 rep = reps != 0 && array.count(reps) == 1 ? array.value(reps, 0) : 0;
+        u64[4] px = {0, 0, 0, 0};
+        u64[4] px2 = {0, 0, 0, 0};
+        if (rep != 0) {
+            unsafe {
+                nsimage.quasar_NSBitmapImageRep_getPixel(rep, 0, u64(usize(addr(&mut px[0]))), 0, 0);
+                nsimage.quasar_NSBitmapImageRep_getPixel(rep, 0, u64(usize(addr(&mut px2[0]))), 1, 0);
+            }
+        }
+        check.that(rep != 0 && nsimage.rep_width(rep) == 2 && nsimage.rep_height(rep) == 1 &&
+                   px[0] == 255 && px[1] == 0 && px[2] == 0 && px[3] == 255 && px2[1] == 128 && px2[2] == 255,
+                   "the TIFF's pixels");
+    }
+    if (r != 0) fbase.release(r);
+
+    refused_ctl(310, "class NSButtonCell: NSCellFlags has bits Quasar does not read", "cell flag bits not read");
+    refused_ctl(311, "class NSButtonCell: NSButtonFlags has an image position Quasar does not read", "an image position not read");
+    refused_ctl(312, "class NSButtonCell: NSAuxButtonType is not a button type", "a button type not read");
+    refused_ctl(313, "class NSButtonCell: NSBezelStyle and NSButtonFlags2 give different bezel styles", "bezel styles that disagree");
+    refused_ctl(314, "class NSSliderCell: an entry its owner reads is referenced more than once", "an owned cell referenced twice");
+    refused_ctl(315, "class QSliderCell (a subclass of NSSliderCell) is not available", "a subclass of a cell Quasar does not have");
+    refused_ctl(316, "class NSButtonCell where NSSliderCell belongs", "a slider's cell of another class");
+    refused_ctl(317, "class NSNumberFormatter: attribute fooBar is not read", "a formatter attribute not read");
+    refused_ctl(318, "class NSBitmapImageRep: compressed or planar TIFF data, which Quasar does not read", "compressed TIFF");
+    refused_ctl(319, "class NSProgressIndicator: NSpiFlags has bits Quasar does not read", "progress flag bits not read");
+    refused_ctl(320, "class NSButtonImageSource: an image name Quasar does not read (NSImageName)", "an image source not read");
+    refused_ctl(321, "class NSParagraphStyle: tab stops (NSTabStops), which Quasar does not read", "tab stops");
+    refused_ctl(324, "class NSSliderCell: an entry its owner reads is referenced more than once", "two controls sharing one owned cell");
+    refused_ctl(322, "class NSSliderCell: key NSWeird is not read", "an owned cell's key nothing reads");
+    refused_ctl(323, "class NSButton: key NSWeird is not read", "a control key nothing reads");
+}
+u64 QBUTTON_class() { unsafe { return QBUTTON; } }
+
 extern "C" c_int setenv(const i8* n, const i8* v, c_int o);
 
 int main(void) {
@@ -945,5 +1643,6 @@ int main(void) {
     sample_tests();
     refusal_tests();
     appkit_tests();
+    control_tests();
     return check.finish("test_nibcoder");
 }

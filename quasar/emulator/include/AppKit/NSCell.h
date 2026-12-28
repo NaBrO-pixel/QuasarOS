@@ -39,6 +39,9 @@ typedef NS_ENUM(NSUInteger, NSImageScaling) {
 };
 
 @interface NSCell : NSObject
+/* Decoding from a nib (APPKIT.md A9c2b, NIBS.md §10); encoding is
+ * not implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 - (id)copyWithZone:(NSZone *)zone;
 - (instancetype)init;
 - (instancetype)initTextCell:(NSString *)string;

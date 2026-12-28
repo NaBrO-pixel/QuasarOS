@@ -560,7 +560,7 @@ void apply_style(u64 o, i64 s) {
     if (s == S_SPELLOUT) wri(o, MAX_FRAC, 10);
 }
 
-extern "C" u64 quasar_NSNumberFormatter_init(u64 o, u64 cmd) {
+public extern "C" u64 quasar_NSNumberFormatter_init(u64 o, u64 cmd) {
     set_lit(o, DEC_SEP, ".");
     set_lit(o, GRP_SEP, ",");
     set_lit(o, CUR_SYM, "$");

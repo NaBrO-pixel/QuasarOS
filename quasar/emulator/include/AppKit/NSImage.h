@@ -14,6 +14,9 @@
 typedef NSString *NSImageName;
 
 @interface NSImage : NSObject
+/* Decoding from a nib (APPKIT.md A9c2b, NIBS.md §10); encoding is
+ * not implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 /* Looks in the main bundle's resources (name, or with .png, .jpg, .jpeg). */
 + (NSImage *)imageNamed:(NSImageName)name;
 + (instancetype)imageWithSize:(NSSize)size flipped:(BOOL)drawingHandlerShouldBeCalledWithFlippedContext drawingHandler:(BOOL (^)(NSRect dstRect))drawingHandler;

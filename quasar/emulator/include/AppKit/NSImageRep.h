@@ -25,6 +25,9 @@ extern NSBitmapImageRepPropertyKey const NSImageCompressionFactor;
 typedef NSUInteger NSBitmapFormat;
 
 @interface NSBitmapImageRep : NSImageRep
+/* Decoding from a nib (APPKIT.md A9c2b, NIBS.md §10); encoding is
+ * not implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 - (instancetype)initWithCGImage:(CGImageRef)cgImage;
 - (instancetype)initWithData:(NSData *)data;
 + (instancetype)imageRepWithData:(NSData *)data;

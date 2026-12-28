@@ -35,7 +35,12 @@ enum {
     NSNumberFormatterRoundHalfUp = 6
 };
 
+@class NSCoder;
+
 @interface NSNumberFormatter : NSFormatter
+/* Decoding from a nib (APPKIT.md A9c2b, NIBS.md §10); encoding is
+ * not implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 + (NSString *)localizedStringFromNumber:(NSNumber *)num numberStyle:(NSNumberFormatterStyle)nstyle;
 - (NSString *)stringFromNumber:(NSNumber *)number;
 - (NSNumber *)numberFromString:(NSString *)string;

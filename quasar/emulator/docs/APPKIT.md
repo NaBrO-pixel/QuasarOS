@@ -25,9 +25,9 @@ validation runs); A9 (interface files) is in progress after owner
 decision AO-3 (2026-12-28, §5, AD-11): **A9a done** (2026-12-28: the
 material and the format notes, docs/NIBS.md); **A9b done** (2026-12-28:
 both containers read into one graph, `support/nib.nc`); A9c (AD-13) in
-progress: **A9c2a done** (2026-12-28: views, custom views, colours,
-fonts, image resources; A9c1, the coder, before it), A9c2b (cells and
-controls) and A9c3–A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+progress: **A9c2 done** (2026-12-28: views, colours, fonts, images
+(A9c2a); cells and controls (A9c2b); A9c1, the coder, before them),
+A9c3–A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -1277,3 +1277,57 @@ A4 tests commit after it).**
   `NSLayoutConstraint` (A9c4), 4 at a control's key `NSEnabled` and 1 at
   `NSTextFieldAlignmentRectInsetsVersion` (A9c2b), VLC's `MainMenu` at
   `NSFontManager`. No view was refused for its flags.
+
+**A9c2b, cells and controls (2026-12-28).**
+- Learned from the material first (NIBS.md §10): the four flag words
+  bit by bit against 673 cells paired with their `.xib` elements, and
+  the finding that the control's copies of its cell's settings are not
+  reliable (48 disabled cells under controls marked enabled; the
+  control's alignment uses the building machine's `NSTextAlignment`
+  values), so the cell's flags are applied.
+- `cocoa/nibcontrols.nc`: `-initWithCoder:` for `NSCell` (and its Quasar
+  subclasses), the keys of `NSControl`, `NSButton`, `NSTextField`,
+  `NSSlider`, `NSStepper`, `NSSegmentedControl`, `NSImageView`, `NSBox`,
+  `NSProgressIndicator`; `NSNumberFormatter`, `NSParagraphStyle`,
+  `NSImage` and `NSBitmapImageRep` (with a TIFF reader for the
+  uncompressed images the material has); entries for
+  `NSDecimalNumberPlaceholder`, `NSAttributedString`, `NSLocale`.
+  `nibviews.nc` gains a registry: a decoded view is set up by its Quasar
+  class's own setup function (not by sending `-initWithFrame:`, which a
+  program may override) and each class reads its own keys.
+  `nibcoder.nc` gains entries read by their owner (the cells of the
+  controls that keep their state themselves, segments, image sources,
+  rounding handlers). The SDK declares `-initWithCoder:` on `NSCell`,
+  `NSImage`, `NSBitmapImageRep`, `NSParagraphStyle` and
+  `NSNumberFormatter`.
+- Not applied, as Quasar has no setting for them (planned where they
+  matter): line break modes, cells' formatters, alternate images,
+  transparent buttons, tick mark positions, box border types.
+- Tests: `test_nibcoder` 123 (43 new): a button and its cell (title,
+  alternate title, key equivalent, state, disabled, size, alignment,
+  image position, bordered, tag, action, continuous, font), a program's
+  button subclass (its `-initWithFrame:` not run), a text field, a number
+  formatter, a decimal number, an attributed string, a locale, a
+  paragraph style, a slider, a stepper, a segmented control with its
+  segments, an image view, a box (its content view once), a progress
+  indicator, an image from TIFF (its pixels); 15 refusals: flag bits not
+  read in three words, an image position, a button type, bezel styles
+  that disagree, an owned cell referenced twice or shared by two
+  controls, a program subclass of a cell Quasar does not have, a cell of
+  the wrong class, a formatter attribute, compressed TIFF, an image
+  source name, tab stops, keys nothing reads.
+- The first run found two faults the design had: `install()` runs under
+  the class lock, which `objc_getClass` takes (a deadlock: classes are
+  now looked up with the lock held), and `-setButtonType:` reset the
+  alignment the flags had set (the type is now applied first). The test
+  found a third: centre and right were swapped, from the assumption that
+  the cell used other values than Quasar's SDK.
+- Mutants: 13 of `nibcontrols.nc`, `nibviews.nc` and `nibcoder.nc`; 12
+  caught at first; the survivor (an owned entry taken twice) needed a
+  test of two controls sharing a cell; one mutant was equivalent (the box
+  removing its content view before adding it again, which
+  `-addSubview:` does) and the line was removed. 13 of 13.
+- Unit, SDK (339) and Foundation (447) suites pass.
+- The studied nibs: still all refused; the ones not stopped at a window
+  now get past their controls and stop at pop-up buttons and menus
+  (A9c3), constraints (A9c4) or `NSSearchField` (outside §2).

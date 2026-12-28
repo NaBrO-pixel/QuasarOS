@@ -36,6 +36,9 @@ enum {
 };
 
 @interface NSParagraphStyle : NSObject
+/* Decoding from a nib (APPKIT.md A9c2b, NIBS.md §10); encoding is
+ * not implemented. */
+- (instancetype)initWithCoder:(NSCoder *)coder;
 + (NSParagraphStyle *)defaultParagraphStyle;
 @property(readonly) CGFloat lineSpacing;
 @property(readonly) CGFloat paragraphSpacing;

@@ -139,7 +139,7 @@ u64 field_str(u64 b, u64 o, str key) {
 
 // isa; +8 the graph; +16 the objects made (u64 each, retained); +24 their
 // states (u8 each: 0 not made, 1 a collection being made, 2 made, 3
-// being initialized); +32 the fields asked for (u8 each); +40 the object
+// being initialized, 4 read by its owner); +32 the fields asked for (u8 each); +40 the object
 // being decoded + 1 (0: none); +48 flags; +56 the failure (CF string,
 // +1); +64 the owner (retained); +72 the depth; +80 the root entry (File's
 // Owner) + 1.
@@ -520,6 +520,126 @@ public void coder_fail_text(u64 c, u64 why) {
         fail(c, why);
     }
 }
+// ---- entries their owner reads (AD-13) --------------------------------------------------------
+//
+// Some entries are read by the object that holds them, as part of it: the
+// cells of controls that keep their state themselves in Quasar (NSSlider,
+// NSStepper, NSSegmentedControl, NSImageView), their segments, a button's
+// NSButtonImageSource, a number formatter's rounding handler. Such an
+// entry becomes no object (state 4); a second reference to it fails.
+
+// The entry (+ 1) that key of the entry being decoded refers to; 0 when
+// the key is absent or nil. A value that is not a reference fails.
+public u64 owned_entry(u64 c, str key) {
+    if (!is_nib_coder(c) || failed(c)) return 0;
+    u64 cur = rd(c, 40);
+    if (cur == 0) return 0;
+    u64 g = graph(c);
+    u64 f = field_str(g, cur - 1, key);
+    if (f == 0xffffffffffffffff) return 0;
+    ask(c, f);
+    u64 k = field_word(g, f, 1);
+    if (k == nib.V_NIL) return 0;
+    if (k != nib.V_REF || field_word(g, f, 2) >= g_objects(g)) {
+        u64 cn = cname(c, cur - 1);
+        u64 kt = string.from_str(key);
+        fail(c, text5("class ", cn, ": ", kt, " is not a reference to an entry"));
+        object.release(cn);
+        object.release(kt);
+        return 0;
+    }
+    return field_word(g, f, 2) + 1;
+}
+// Takes entry e (+ 1) for its owner: it must not have been made or taken.
+bool take(u64 c, u64 e) {
+    u8 st = state(c, e - 1);
+    if (st != 0) {
+        u64 cn = cname(c, e - 1);
+        fail(c, text5("class ", cn, ": an entry its owner reads is referenced more than once", 0, ""));
+        object.release(cn);
+        return false;
+    }
+    set_state(c, e - 1, 4);
+    return true;
+}
+// The number of elements of array entry e (+ 1), which the owner takes;
+// 0 on a failure (see failed through coder_failed).
+public u64 owned_count(u64 c, u64 e) {
+    if (!is_nib_coder(c) || failed(c) || e == 0) return 0;
+    u64 g = graph(c);
+    u64 o = e - 1;
+    if (!named(g, o, "NSArray") && !named(g, o, "NSMutableArray")) {
+        u64 cn = cname(c, o);
+        fail(c, text5("class ", cn, " where an array of entries belongs", 0, ""));
+        object.release(cn);
+        return 0;
+    }
+    u64 fo = field_str(g, o, "NS.objects");
+    if (fo == 0xffffffffffffffff || nfields(g, o) != 1 || field_word(g, fo, 1) != nib.V_LIST) {
+        fail_str(c, "a collection whose fields are not its elements");
+        return 0;
+    }
+    if (!take(c, e)) return 0;
+    ask(c, fo);
+    return field_word(g, fo, 3);
+}
+// Element i of array entry e (+ 1): the entry it refers to (+ 1), or 0
+// with a failure.
+public u64 owned_element(u64 c, u64 e, u64 i) {
+    if (!is_nib_coder(c) || failed(c) || e == 0) return 0;
+    u64 g = graph(c);
+    u64 fo = field_str(g, e - 1, "NS.objects");
+    if (fo == 0xffffffffffffffff || i >= field_word(g, fo, 3)) return 0;
+    u64 it = field_word(g, fo, 2) + i;
+    if (item_word(g, it, 0) != nib.V_REF || item_word(g, it, 1) >= g_objects(g)) {
+        fail_str(c, "an array of entries holding a value");
+        return 0;
+    }
+    return item_word(g, it, 1) + 1;
+}
+extern "C" void quasar_nib_owned_stub(u64 c, u64 arg) {}
+// Reads entry e (+ 1), of class cls, as part of the object being decoded:
+// f(coder, arg) asks for its keys; then its keys are checked. A class
+// swapper (a program's subclass of cls) fails: cls is not a class Quasar
+// has. False on a failure.
+public bool owned_read(u64 c, u64 e, str cls, u64 f, u64 arg) {
+    if (!is_nib_coder(c) || failed(c) || e == 0) return false;
+    u64 g = graph(c);
+    u64 o = e - 1;
+    if (named(g, o, "NSClassSwapper")) {
+        u64 n = own_string(c, o, "NSClassName");
+        u64 orig = own_string(c, o, "NSOriginalClassName");
+        if (failed(c)) return false;
+        fail(c, text5("class ", n, " (a subclass of ", orig, ") is not available"));
+        return false;
+    }
+    if (!named(g, o, cls)) {
+        u64 cn = cname(c, o);
+        u64 want = string.from_str(cls);
+        fail(c, text5("class ", cn, " where ", want, " belongs"));
+        object.release(cn);
+        object.release(want);
+        return false;
+    }
+    if (!take(c, e)) return false;
+    u64 saved = rd(c, 40);
+    wr(c, 40, e);
+    @callconv(c) void fn(u64, u64) call = quasar_nib_owned_stub;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut call)) = f;
+        call(c, arg);
+    }
+    wr(c, 40, saved);
+    check_keys(c, o, 0);
+    return !failed(c);
+}
+// Whether entry e (+ 1) is of class cls.
+public bool owned_is(u64 c, u64 e, str cls) {
+    if (!is_nib_coder(c) || e == 0) return false;
+    return named(graph(c), e - 1, cls);
+}
+// Whether the decoding has failed (c the nib coder).
+public bool coder_failed(u64 c) { return is_nib_coder(c) && failed(c); }
 // The class name of the entry being decoded (+1), for messages.
 public u64 entry_class_name(u64 c) {
     if (!is_nib_coder(c) || rd(c, 40) == 0) return 0;
@@ -703,6 +823,12 @@ public u64 decode_index(u64 d, u64 o) {
     if (st == 2 || st == 3) return slot(d, o);
     if (st == 1) {
         fail_str(d, "a collection that contains itself");
+        return 0;
+    }
+    if (st == 4) {
+        u64 cn = cname(d, o);
+        fail(d, text5("class ", cn, ": an entry its owner reads is referenced more than once", 0, ""));
+        object.release(cn);
         return 0;
     }
     u64 depth = rd(d, 72);

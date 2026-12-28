@@ -59,8 +59,8 @@ u64 sel(str s) { return fbase.sel(s); }
 
 // ---- the coder's messages, by key ------------------------------------------------------------
 
-u64 cf_key(str k) { return string.from_str(k); }
-u64 obj(u64 c, str k) {
+public u64 cf_key(str k) { return string.from_str(k); }
+public u64 obj(u64 c, str k) {
     u64 kk = cf_key(k);
     u64 r = dispatch.send1(c, sel("decodeObjectForKey:"), kk);
     object.release(kk);
@@ -68,27 +68,27 @@ u64 obj(u64 c, str k) {
 }
 // Asks for key k and does not apply it (a key read and not applied, or
 // one another object applies).
-void skip(u64 c, str k) { bool ignored = has(c, k); }
-bool has(u64 c, str k) {
+public void skip(u64 c, str k) { bool ignored = has(c, k); }
+public bool has(u64 c, str k) {
     u64 kk = cf_key(k);
     bool r = (dispatch.send1(c, sel("containsValueForKey:"), kk) & 0xff) != 0;
     object.release(kk);
     return r;
 }
-i64 int64(u64 c, str k) {
+public i64 int64(u64 c, str k) {
     u64 kk = cf_key(k);
     i64 r = base.int64(dispatch.send1(c, sel("decodeInt64ForKey:"), kk));
     object.release(kk);
     return r;
 }
-bool boolean(u64 c, str k) {
+public bool boolean(u64 c, str k) {
     u64 kk = cf_key(k);
     bool r = (dispatch.send1(c, sel("decodeBoolForKey:"), kk) & 0xff) != 0;
     object.release(kk);
     return r;
 }
 extern "C" f64 quasar_nibviews_stub_d(u64 o, u64 s, u64 a) { return 0.0; }
-f64 real(u64 c, str k) {
+public f64 real(u64 c, str k) {
     @callconv(c) f64 fn(u64, u64, u64) f = quasar_nibviews_stub_d;
     u64 kk = cf_key(k);
     u64 sl = sel("decodeDoubleForKey:");
@@ -101,23 +101,23 @@ f64 real(u64 c, str k) {
     return r;
 }
 // A string value as geometry (0 when absent or not a string).
-geometry.Rect rect(u64 c, str k) {
+public geometry.Rect rect(u64 c, str k) {
     u64 s = obj(c, k);
     if (s == 0 || base.type_of(s) != base.TYPE_STRING) return geometry.Rect{geometry.Point{0.0, 0.0}, geometry.Size{0.0, 0.0}};
     return fgeometry.quasar_NSRectFromString(s);
 }
-geometry.Size size(u64 c, str k) {
+public geometry.Size size(u64 c, str k) {
     u64 s = obj(c, k);
     if (s == 0 || base.type_of(s) != base.TYPE_STRING) return geometry.Size{0.0, 0.0};
     return fgeometry.quasar_NSSizeFromString(s);
 }
-geometry.Point point(u64 c, str k) {
+public geometry.Point point(u64 c, str k) {
     u64 s = obj(c, k);
     if (s == 0 || base.type_of(s) != base.TYPE_STRING) return geometry.Point{0.0, 0.0};
     return fgeometry.quasar_NSPointFromString(s);
 }
-bool is_string(u64 v) { return v != 0 && base.type_of(v) == base.TYPE_STRING; }
-bool text_is(u64 s, str t) {
+public bool is_string(u64 v) { return v != 0 && base.type_of(v) == base.TYPE_STRING; }
+public bool text_is(u64 s, str t) {
     if (!is_string(s)) return false;
     u64 x = string.from_str(t);
     bool r = string.equal(s, x);
@@ -125,7 +125,7 @@ bool text_is(u64 s, str t) {
     return r;
 }
 // "what <the entry's class>: rest" as a failure.
-void fail_entry(u64 c, str what) {
+public void fail_entry(u64 c, str what) {
     u64 cn = nibcoder.entry_class_name(c);
     u64 m = string.empty_mutable();
     string.append_str(m, "class ");
@@ -220,12 +220,79 @@ void view_keys(u64 v, u64 c) {
     }
 }
 
+// Quasar's view classes that decode more than the view keys: each gives
+// the function that sets up its instances (its own -initWithFrame:, called
+// directly so that a program's override is not run, as decoding does not
+// send -initWithFrame:) and the function that reads its own keys
+// (void f(u64 view, u64 coder)) after the view keys and its superclasses'.
+static u64[48] VIEW_CLASSES = {};
+static u64[48] VIEW_INITS = {};
+static u64[48] VIEW_KEYS = {};
+static u32 NVIEWS = 0;
+public void register_view(u64 k, u64 init_fn, u64 keys_fn) {
+    unsafe {
+        if (NVIEWS >= 48 || k == 0) return;
+        VIEW_CLASSES[usize(NVIEWS)] = k;
+        VIEW_INITS[usize(NVIEWS)] = init_fn;
+        VIEW_KEYS[usize(NVIEWS)] = keys_fn;
+        NVIEWS++;
+    }
+}
+i32 registered(u64 k) {
+    unsafe {
+        for (u32 i = 0; i < NVIEWS; i++) {
+            if (VIEW_CLASSES[usize(i)] == k) return i32(i);
+        }
+    }
+    return -1;
+}
+extern "C" void quasar_nibviews_stub_keys(u64 v, u64 c) {}
+extern "C" u64 quasar_nibviews_stub_init(u64 o, u64 s, geometry.Rect r) { return 0; }
+// Runs the key functions of k's registered classes, superclasses first.
+void class_keys(u64 v, u64 c, u64 k, u32 depth) {
+    if (k == 0 || depth > 64) return;
+    class_keys(v, c, classes.superclass(k), depth + 1);
+    if (nibcoder.coder_failed(c)) return;
+    i32 i = registered(k);
+    if (i < 0) return;
+    u64 f = 0;
+    unsafe { f = VIEW_KEYS[usize(i)]; }
+    if (f == 0) return;
+    @callconv(c) void fn(u64, u64) call = quasar_nibviews_stub_keys;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut call)) = f;
+        call(v, c);
+    }
+}
+// Sets up view v (of class k) with frame r: the nearest registered class's
+// setup function, else NSView's.
+u64 set_up(u64 v, u64 k, geometry.Rect r) {
+    u64 x = k;
+    for (u32 g = 0; x != 0 && g < 64; g++) {
+        i32 i = registered(x);
+        u64 f = 0;
+        if (i >= 0) unsafe { f = VIEW_INITS[usize(i)]; }
+        if (f != 0) {
+            @callconv(c) u64 fn(u64, u64, geometry.Rect) call = quasar_nibviews_stub_init;
+            unsafe {
+                *ptr_from_addr::<u64>(addr(&mut call)) = f;
+                return call(v, 0, r);
+            }
+        }
+        x = classes.superclass(x);
+    }
+    return view.quasar_NSView_initWithFrame(v, 0, r);
+}
+
 public extern "C" u64 quasar_NSView_initWithCoder(u64 v, u64 cmd, u64 c) {
     geometry.Rect r = view_frame(c);
-    view.put_rect(v, view.V_FRAME, r);
-    view.put_rect(v, view.V_BOUNDS, geometry.Rect{geometry.Point{0.0, 0.0}, r.size});
-    base.store64(v + view.V_READY, 1);
+    u64 x = set_up(v, classes.isa(v), r);
+    if (x == 0) {
+        nibcoder.coder_fail(c, "a view that could not be set up");
+        return 0;
+    }
     view_keys(v, c);
+    class_keys(v, c, classes.isa(v), 0);
     return v;
 }
 
@@ -271,6 +338,7 @@ extern "C" u64 quasar_nib_custom_view(u64 c) {
         return 0;
     }
     view_keys(v, c);
+    class_keys(v, c, classes.isa(v), 0);
     return v;
 }
 
