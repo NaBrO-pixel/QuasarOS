@@ -21,8 +21,8 @@ panels, alerts, modal sessions and sheets, file panels, `NSWorkspace`,
 frame autosave, documents, drag and drop within an application);
 **A10 done** (2026-12-27: SDK samples, the class-by-class report, an
 AppKit application on the QuasarOS desktop in the image test, the
-validation runs); A9 (interface files) waits for owner decision AO-3
-(§5) and stays planned. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+validation runs); A9 (interface files) is planned: the owner decided
+AO-3 on 2026-12-28 (§5, AD-11), A9a–A9e not started. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -310,6 +310,32 @@ whose `Info.plist` names `NSMainNibFile` stop with an error saying nib
 loading is not available (status 5 at the point of loading, with the
 file's name).
 
+*Decided (AO-3, 2026-12-28):* nib loading is pursued, learned from the
+compiled nibs of open-source macOS applications whose licences allow
+study. The rules that follow from it:
+- Material: compiled nibs from released builds of open-source
+  applications (MIT, BSD, Apache-2.0, MPL-2.0, GPL and LGPL licences),
+  each with its interface source (`.xib` or `.storyboard`) public in
+  the same project, so a nib can be checked against what it was compiled
+  from. Every file is listed in `tests/appkit/nibs/SOURCES.md` with the
+  application, version, download URL, SHA-256, licence and the licence's
+  terms for redistribution; a file whose licence does not allow
+  redistribution is studied and tested where it is fetched, never
+  committed. No nib from a proprietary application, Xcode, Apple's SDKs
+  or Apple's own applications, and no Apple framework's nibs.
+- Not read: Apple's code, Xcode's or `ibtool`'s binaries, and other
+  implementations of AppKit or of nib loading (GNUstep, Cocotron,
+  Darling and the like), as for every milestone. A third-party
+  description of the format that is read is listed in `SOURCES.md` with
+  its licence, and what Quasar takes from it is noted where it is used.
+- Behaviour that the files cannot show (the order of `awakeFromNib`,
+  outlet setting through accessors or instance variables, top-level
+  object ownership) comes from Apple's documentation of `NSNib`,
+  `NSBundle`'s AppKit additions and the Resource Programming Guide.
+- What the studied files do not use is not guessed: a class or key
+  Quasar cannot read is logged with its name, and loading fails as
+  `loadNibNamed:` documents, not with a half-built interface.
+
 **AD-12. Class layouts and subclassing.** Programs subclass `NSView`,
 `NSWindow`, `NSApplication`, `NSDocument`, controls and cells, and
 override drawing, event and layout methods. As in Foundation, Quasar's
@@ -340,7 +366,7 @@ the leak check FOUNDATION.md F1e introduced.
 | A6 Controls and menus | §2's controls, target and action, the field editor, the key view loop, focus rings, `NSMenu` and `NSMenuItem`, key equivalents, menu validation, context menus, AD-8's in-window menu bar, AD-9's Command mapping. All controls drawn in the QuasarOS look in light and dark. | Each control driven by script: clicks, keys and the space bar toggling buttons, radio groups, sliders by drag and keys, pop-up menus choosing items, text fields editing, selecting, cutting and pasting and ending with Return and Tab; actions sent to the first responder that answers; disabled controls and menu items refusing input; key equivalents found in the menu and in the window; snapshots of every control in both appearances. |
 | A7 Containers, layout and text views | §2's scroll views, tables and outlines, split, tab and stack views, Auto Layout with a solver in NovaC, view and window controllers, `NSTextView` with TextKit 1. | A table of 10,000 rows scrolling and drawing only visible rows, sorting by clicked column, selection by keys and clicks; outline expansion; constraints solved to the expected frames, priorities breaking ties, unsatisfiable sets logged and broken as documented; a text view editing, wrapping, scrolling to the caret, undoing and redoing through the window's undo manager; snapshots. |
 | A8 Panels, sheets and documents | `NSAlert`, sheets, modal sessions, `NSOpenPanel` and `NSSavePanel` (GTK's file dialog; with the offscreen backend, a scripted answer), `NSDocument` and `NSDocumentController` (new, open, save, save as, revert, the dirty state, closing with unsaved changes), frame autosave, `NSWorkspace` (opening files and URLs with the host's handlers through GIO), drag and drop. | A document-based sample: create, edit, save, close with the "save changes" sheet answered each way, reopen and find the content; panels returning chosen paths; modal loops ending with each response; a drag from one view to another delivering the data; `openURL:` of a file handled by the host's handler (checked with a test handler). |
-| A9 Interface files | Planned after owner decision AO-3 (AD-11): nib loading, outlets and actions, `NSMainNibFile`. | Decided with AO-3. |
+| A9 Interface files | AO-3 decided (AD-11): (A9a) the material, chosen, fetched and listed with its licences, and Quasar's notes on the format written from it; (A9b) the two containers, keyed archives (F4d) and the binary NIBArchive format, read into one object graph, with bounds checks; (A9c) `NSCoding` decoding for §2's classes as the nibs encode them: windows and their templates, views, controls and cells, menus, tables, scroll and split views, constraints, the custom-object and placeholder entries (File's Owner, First Responder, the application); (A9d) loading: `NSNib`, `loadNibNamed:owner:topLevelObjects:`, outlet and action connections, `awakeFromNib`, `NSMainNibFile` and the main menu in `NSApplicationMain`, localized nibs in `.lproj`, storyboards' compiled form if the material has them; (A9e) tests, mutants, docs, the record. | Each studied nib loaded and its objects, frames, titles, connections and menus compared with its `.xib` source; the applications whose code Quasar can otherwise run started from their own nibs offscreen and snapshotted; nibs built into `tests/appkit` programs from Quasar's own test material; damaged nibs (truncated, bad counts and offsets, cycles, wrong types, unknown classes) refused with the documented failure, in VALIDATION.md's robustness runs; the status-5 refusal replaced by loading, and kept for a bundle whose nib is missing. |
 | A10 Validation | SDK headers and samples for A1–A8; COMPATIBILITY_REPORT.md and API_COMPATIBILITY_MATRIX.md updated with each class's status and test; an AppKit `.app` in the image test, started from the launcher, driven by keys and clicks through the compositor, checked by screen dumps in both themes; VALIDATION.md's stability and robustness runs over the new programs and image files. | The SDK builds and runs the samples; the image test passes; the report lists every class of §2 as working, partial (with what is missing) or missing, each with its test. |
 
 ## 5. Owner decisions
@@ -355,7 +381,8 @@ the leak check FOUNDATION.md F1e introduced.
   from which material: keyed-archive nibs written by Quasar's own tool
   from documented structures only, nibs from applications whose licenses
   allow study, or none (programs must build their interfaces in code).
-  Until decided, A9 is planned and A10 does not wait for it.
+  **Decided 2026-12-28: nibs from open-source applications whose
+  licences allow study**, with the rules in AD-11; A9 follows it.
 - **AO-4. A global menu** (AD-8 (b)): whether the desktop gets a global
   menu applet later.
 - **AO-5. Input methods**: the image has no input-method framework.

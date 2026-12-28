@@ -17,7 +17,7 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
   tested under a headless compositor), and so do the controls, menus,
   tables, text views, alerts, panels and documents of A6–A8, class by
   class as §2c lists them. Interfaces are built in code: nibs are not
-  loaded (A9 waits for owner decision AO-3).
+  loaded (A9 is planned; owner decision AO-3 was taken on 2026-12-28).
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
   or NovaC, built with clang and ld64.lld, either:
   - against Quasar's SDK;
@@ -242,7 +242,7 @@ XPC, AppleScript, Spotlight, iCloud, `NSXMLDocument`,
 ## 2c. AppKit classes (2026-12-27, APPKIT.md A10)
 
 Every area and class of APPKIT.md §2, after milestones A1–A8 (A9, nibs,
-waits for owner decision AO-3). "Working", "partial" and "missing" mean
+is planned, AO-3 decided). "Working", "partial" and "missing" mean
 what they mean in §2b; what is missing is recorded as planned in the
 milestone's record (APPKIT.md §7) and in FRAMEWORKS.md §7–§7i. The tests
 are `test_frameworks` (`tests/frameworks`, the C layer), the
@@ -293,7 +293,7 @@ images, not against a Mac.
 | `NSDocument`, `NSDocumentController` | partial | autosaving and versions, the recent documents list, reviewing unsaved documents at termination, `NSFileWrapper` | documents.m |
 | Drag and drop (`NSDraggingSource`, `NSDraggingDestination`, sessions and items) | partial | drags between applications and between an application's windows on the desktop, the dragging image, file promises | dragdrop.m |
 | `NSSound` | missing | (planned) | — |
-| Interface files (`NSNib`, `loadNibNamed:owner:topLevelObjects:`, `NSMainNibFile`) | missing | owner decision AO-3 (A9) | `tests/appkit` (an Info.plist naming `NSMainNibFile` is refused with status 5) |
+| Interface files (`NSNib`, `loadNibNamed:owner:topLevelObjects:`, `NSMainNibFile`) | missing | planned: APPKIT.md A9 (AO-3 decided) | `tests/appkit` (an Info.plist naming `NSMainNibFile` is refused with status 5) |
 
 ## 3. What does not work
 
@@ -457,7 +457,7 @@ finding; no fix is made without a reproduction.
   1. the planned parts of Foundation (§2b; FOUNDATION.md F1–F8 are
      done, OBJC_RUNTIME.md O5 and O6 before them), and locale data
      beyond en_US_POSIX;
-  2. AppKit's nibs (APPKIT.md A9, owner decision AO-3) and the parts
+  2. AppKit's nibs (APPKIT.md A9, planned after AO-3) and the parts
      §2c lists as partial or missing;
   3. thread-local variables;
   4. libc++;
