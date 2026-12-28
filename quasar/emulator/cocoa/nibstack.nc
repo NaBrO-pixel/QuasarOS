@@ -118,8 +118,8 @@ extern "C" void quasar_nib_split_view_keys(u64 v, u64 c) {
         nv.fail_entry(c, "NSDividerStyle is not a divider style");
         return;
     }
-    nc.set_int(v, "setDividerStyle:", st);
-    nc.set_bool(v, "setVertical:", nv.boolean(c, "NSIsVertical"));
+    // Without adjusting the subviews: they keep their archived frames.
+    container.nib_set(v, nv.boolean(c, "NSIsVertical"), st);
     // arrangesAllSubviews NO with every subview arranged (the one such
     // split view) lays out as YES, which Quasar does; any other set fails.
     u64 arr = nv.obj(c, "NSArrangedSubviews");

@@ -2687,6 +2687,9 @@ void stack_tests() {
                    layout.quasar_NSLayoutConstraint_priority(c4, 0) == 1000.0, "a multiplier and a relation; the priority required when absent");
         check.that(container.quasar_NSSplitView_isVertical(split, 0) != 0 && container.quasar_NSSplitView_dividerStyle(split, 0) == 2 &&
                    array.count(m0(split, "subviews")) == 2, "the split view: vertical, thin dividers, both subviews arranged");
+        geometry.Rect pb = view.frame(array.value(m0(split, "subviews"), 1));
+        check.that(pb.origin.x == 100.0 && pb.size.width == 100.0 && pb.size.height == 200.0,
+                   "the split view's subviews keep their archived frames (not divided again)");
         u64 arr = container.quasar_NSStackView_arrangedSubviews(stack, 0);
         check.that(arr != 0 && array.count(arr) == 2 && array.count(m0(stack, "subviews")) == 2, "the stack view's two arranged views, its subviews once");
         check.that(container.quasar_NSStackView_orientation(stack, 0) == 1 && container.quasar_NSStackView_alignment(stack, 0) == layout.LEADING &&

@@ -743,3 +743,54 @@ fail.
 entry's object before its keys are read, so that its constraints can
 name it (6 nibs, whose root view is a custom view with constraints to
 itself, were refused as a cycle until this was done).
+
+## 14. Every nib compared with its `.xib` (APPKIT.md A9c5)
+
+Each of the 52 nibs is decoded by Quasar (`tests/validate/nibobjects`,
+offscreen, with a home of its own so that no saved window frame applies)
+and either decodes whole or is refused with one reason, recorded in
+`tests/appkit/nibs/expected/decoding.txt` (the 7 committed nibs) and
+`decoding-material.txt` (the 45 fetched ones: paths and class names
+only). 19 decode: Sparkle's `SUStatus`, 9 of Cyberduck's and 9 of VLC's.
+The other 33 are refused at a program's class (18), a class outside §2
+(13), or a baseline constraint (2); APPKIT.md's A9c4b record lists them.
+
+A decoded nib's objects are printed in a canonical form, and
+`tools/xibobjects.py` (a study aid in Python, like `nibprobe.py`) prints
+its `.xib` in the same form:
+
+- the top-level objects other than the placeholders, sorted;
+- a window's class, title and content size, then its content view's
+  subviews;
+- a view's class, frame, `hidden`, and title (a button's, a box's, a
+  pop-up's selected item's, a text field's string), then its subviews,
+  sorted; a scroll view's document view, a tab view's items with their
+  views' subviews, a stack view's arranged views, a box's content view's
+  subviews, a table's columns (identifier, title);
+- a menu's title and items (title, key equivalent, separator, submenu).
+
+Where the nib compiler changes what the `.xib` says, the form leaves it
+out, as the archive is what Quasar reads:
+
+| Left out | Why (seen in the material) |
+|---|---|
+| sibling order | the nib's `NSSubviews` are not in the `.xib`'s order (Cyberduck's `Task`: reversed) |
+| a window's position | the compiler places windows for the building machine's screen (`NSScreenRect` {3008, 1667} in Cyberduck's nibs, where the `.xib` has its own) |
+| the frames of views laid out by Auto Layout | `translatesAutoresizingMaskIntoConstraints="NO"`: the nib stores the frame Interface Builder computed for macOS's control sizes (Cyberduck's `Connection`: a push button {421, 13, 86, 32} in the `.xib`, {421, 20, 86, 24} in the nib) |
+| a scroll view's document view's frame | sized by its scroll view and its content: AppKit when it tiles, Quasar's tables and text views already when they are decoded (VLC's `AddonManager`: the table 199 high archived, 204 in Quasar, its clip view's height) |
+
+With those rules, 18 of the 19 decoded nibs give the same text as their
+`.xib`. Cyberduck's `Edit` differs in one line: its root view is {0, 0,
+400, 48} in the `.xib` and {0, -8, 400, 56} in the nib (the compiler's
+adjustment for the stack view inside it), which Quasar decodes as
+archived. `SUStatus`, the one committed nib that decodes, is compared by
+the suite (`expected/sparkle-1.16.0_SUStatus.objects.txt`, written by
+the tool from the committed `.xib`); the fetched material by
+`tests/appkit/nibs/compare.sh`, which needs the projects' sources (not
+fetched, as they are not committed either).
+
+Two decoding faults the comparison found, both fixed: a split view
+divided its subviews again when its direction was decoded (AppKit keeps
+the archived frames until the split view is laid out), and nothing kept
+a decoded window from taking a frame an earlier run had saved under its
+autosave name (the suite now gives each run a home of its own).

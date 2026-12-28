@@ -523,6 +523,14 @@ public extern "C" u64 quasar_NSSplitView_initWithFrame(u64 s, u64 cmd, geometry.
     return s;
 }
 public extern "C" u8 quasar_NSSplitView_isFlipped(u64 s, u64 cmd) { return 1; }
+// A split view's direction and divider style as a nib archives them: set
+// without adjusting the subviews, which keep their archived frames until
+// the split view is resized or laid out (APPKIT.md A9c5).
+public void nib_set(u64 s, bool vertical, i64 style) {
+    base.store64(s + SP_VERTICAL, vertical ? 1 : 0);
+    base.store64(s + SP_STYLE, u64(style));
+    reset_cursors(s);
+}
 public extern "C" u8 quasar_NSSplitView_isVertical(u64 s, u64 cmd) { return base.load64(s + SP_VERTICAL) != 0 ? 1 : 0; }
 public extern "C" void quasar_NSSplitView_setVertical(u64 s, u64 cmd, u8 b) {
     base.store64(s + SP_VERTICAL, b != 0 ? 1 : 0);

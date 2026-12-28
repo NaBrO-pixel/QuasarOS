@@ -128,7 +128,7 @@ appkit-test: sdk $(OUT)/snapcmp
 # The nib reader on the studied applications' nibs (docs/APPKIT.md A9b);
 # NIB_MATERIAL=DIR adds the GPL nibs that tests/appkit/nibs/fetch.sh DIR
 # fetched (not committed).
-nib-test: $(OUT)/nibcheck
+nib-test: $(OUT)/nibcheck $(OUT)/nibobjects
 	sh $(HERE)/tests/appkit/nibs/run.sh $(abspath $(OUT)/nibcheck) $(abspath $(OUT)/nibs) $(NIB_MATERIAL)
 
 # AppKit on the desktop (docs/APPKIT.md A5): GTK windows under a headless
@@ -233,6 +233,10 @@ $(OUT)/imagecheck: $(HERE)/tests/validate/imagecheck.nc $(SOURCES) $(GENERATED) 
 	$(NC) $< -o $@ $(LIBS)
 
 $(OUT)/nibcheck: $(HERE)/tests/validate/nibcheck.nc $(SOURCES) $(GENERATED) | check-ncc
+	@mkdir -p $(OUT)
+	$(NC) $< -o $@ $(LIBS)
+
+$(OUT)/nibobjects: $(HERE)/tests/validate/nibobjects.nc $(SOURCES) $(GENERATED) | check-ncc
 	@mkdir -p $(OUT)
 	$(NC) $< -o $@ $(LIBS)
 

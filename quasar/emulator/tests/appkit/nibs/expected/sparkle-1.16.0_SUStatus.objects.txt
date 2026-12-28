@@ -1,0 +1,6 @@
+window NSWindow "Set in Code" {400 107}
+  NSButton {272 12 114 32} "Button"
+  NSImageView {24 28 64 64}
+  NSProgressIndicator {107 47 275 20}
+  NSTextField {106 22 167 17} "Small System Font Text"
+  NSTextField {106 75 277 17} "Status Text (set by loc. string in code)"

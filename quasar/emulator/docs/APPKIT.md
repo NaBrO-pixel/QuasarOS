@@ -25,10 +25,10 @@ validation runs); A9 (interface files) is in progress after owner
 decision AO-3 (2026-12-28, §5, AD-11): **A9a done** (2026-12-28: the
 material and the format notes, docs/NIBS.md); **A9b done** (2026-12-28:
 both containers read into one graph, `support/nib.nc`); A9c (AD-13) in
-progress: **A9c4 done** (2026-12-28: A9c4b constraints, split and stack
-views; A9c4a scroll views, tables, outlines, text views; A9c3 windows
-and menus, A9c2 views and controls, and A9c1 the coder before them),
-A9c5 next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
+progress: **A9c done** (2026-12-28: A9c5 every nib compared with its
+`.xib`; A9c4 constraints, split and stack views, scroll views, tables,
+text views; A9c3 windows and menus; A9c2 views and controls; A9c1 the
+coder), A9d (loading) next; A9d–A9e after. Milestones A1–A10 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
 change that either. Most applications distributed for macOS are also:
@@ -1469,3 +1469,29 @@ A4 tests commit after it).**
   §2 (13: `NSArrayController` and `NSUserDefaultsController` 3 each,
   `WebView` 2, `NSToolbar`, `NSTokenField`, `NSSearchField`, `NSMatrix`,
   `NSFontManager`) and baseline constraints (2).
+
+**A9c5, every nib compared with its `.xib` (2026-12-28).**
+- `tests/validate/nibobjects.nc` (built as `nibobjects`, used by the
+  nib suite): decodes a nib with Quasar's AppKit and prints its objects
+  in a canonical form; `tools/xibobjects.py` (a study aid in Python, as
+  `nibprobe.py` is) prints a `.xib` in the same form; NIBS.md §14 gives
+  the form and the four things it leaves out because the nib compiler
+  changes them (sibling order, window positions, Auto Layout frames,
+  document views' frames).
+- The nib suite: each of the 52 nibs decodes or is refused with the
+  reason recorded in `expected/decoding.txt` and
+  `decoding-material.txt` (19 decode, 33 refused by name); the committed
+  `SUStatus` has its `.xib`'s objects; the damaged copies are refused by
+  the decoder with status 1. `compare.sh` compares the fetched material
+  with its sources: 18 of the 19 decoded nibs give their `.xib`'s text,
+  Cyberduck's `Edit` differs only in its archived root frame.
+- Faults the comparison found, fixed: a split view divided its subviews
+  again when its direction was decoded (now set without adjusting,
+  `container.nib_set`), and runs shared the home where windows save
+  their frames, so a decoded window took an earlier run's frame (each
+  run now has its own home).
+- Tests: `test_nibcoder` 221 (a split view's subviews keep their
+  archived frames); nib suite 43 without the material, 90 with it.
+  Mutants: the two of the split view's change caught; A9c4's 56, A9c3's
+  18 and A9c2b's 13 as before.
+- Unit, SDK (339), Foundation (447), AppKit (280) and nib suites pass.

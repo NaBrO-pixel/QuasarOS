@@ -16,12 +16,20 @@
 #   same dump;
 # - damaged copies (cut, a changed header, a changed archiver, nothing
 #   but zeros) are refused with a reason;
-# - with MATERIAL: its 45 nibs read and pass the same checks.
+# - with MATERIAL: its 45 nibs read and pass the same checks;
+# - decoding (APPKIT.md A9c5): each nib decodes with Quasar's AppKit
+#   (nibobjects, built beside NIBCHECK), or is refused with the reason
+#   recorded in expected/decoding.txt (decoding-material.txt for the
+#   material); a committed nib that decodes has the objects of its .xib
+#   (expected/NAME.objects.txt, written from the .xib by
+#   tools/xibobjects.py; the material's are compared by compare.sh, as
+#   their .xib files are not here); damaged copies are refused.
 set -u
 NIBCHECK=$1
 WORK=$2
 MATERIAL=${3:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
+NIBOBJECTS=$(dirname "$NIBCHECK")/nibobjects
 rm -rf "$WORK"
 mkdir -p "$WORK"
 cd "$WORK" || exit 1
@@ -43,6 +51,7 @@ for f in $(cd "$HERE" && find . -name '*.nib' -type f | sort); do
 done
 # Every expected summary belongs to a nib.
 for e in "$HERE"/expected/*.txt; do
+    case $(basename "$e") in decoding*.txt|*.objects.txt) continue ;; esac
     [ -f "$(basename "$e")" ] && ok || bad "expected/$(basename "$e") has no nib"
 done
 
@@ -81,6 +90,44 @@ head -c 4096 /dev/zero > zeros.nib
 refused zeros.nib "zeros" ""
 if "$NIBCHECK" zeros.nib 2>err.txt; then ok; else bad "nibcheck on a refused file: $(cat err.txt)"; fi
 
+# Decoding. Each run has a home of its own: a window with an autosave name
+# would otherwise take a frame saved by an earlier run.
+# decoded FILE LABEL: "LABEL: decoded" or "LABEL: refused: REASON"; the
+# objects in objects.txt.
+decoded() {
+    h=$(mktemp -d)
+    if HOME=$h "$NIBOBJECTS" "$1" > objects.txt 2> err.txt; then
+        echo "$2: decoded"
+    else
+        echo "$2: refused: $(sed -n 's/^nibobjects: .*: refused: //p' err.txt)"
+    fi
+    rm -rf "$h"
+}
+: > decoding.txt
+for f in $(cd "$HERE" && find . -name '*.nib' -type f | sort); do
+    f=${f#./}
+    name=$(echo "$f" | sed 's|/|_|g; s|\.nib$||')
+    decoded "$HERE/$f" "$f" >> decoding.txt
+    if [ -f "$HERE/expected/$name.objects.txt" ]; then
+        cp objects.txt "$name.objects.txt"
+        cmp -s "$name.objects.txt" "$HERE/expected/$name.objects.txt" && ok ||
+            { bad "$f: its objects differ from its .xib's (expected/$name.objects.txt)"; diff "$HERE/expected/$name.objects.txt" "$name.objects.txt" | head -10; }
+    fi
+done
+for e in "$HERE"/expected/*.objects.txt; do
+    [ -f "$(basename "$e")" ] && ok || bad "expected/$(basename "$e") has no nib"
+done
+cmp -s decoding.txt "$HERE/expected/decoding.txt" && ok ||
+    { bad "the committed nibs' decoding differs from expected/decoding.txt"; diff "$HERE/expected/decoding.txt" decoding.txt; }
+# Damaged copies: refused by the decoder too, with status 1.
+for f in cut.nib cut1.nib header.nib version.nib cutk.nib archiver.nib zeros.nib; do
+    h=$(mktemp -d)
+    HOME=$h "$NIBOBJECTS" "$f" > /dev/null 2> err.txt
+    st=$?
+    rm -rf "$h"
+    [ "$st" -eq 1 ] && grep -q "refused: " err.txt && ok || bad "nibobjects on $f: status $st, $(tail -1 err.txt)"
+done
+
 # The fetched material.
 if [ -z "$MATERIAL" ] || [ ! -d "$MATERIAL/cyberduck-9.7.0" ] || [ ! -d "$MATERIAL/vlc-3.0.24" ]; then
     echo "nib tests: the fetched material is skipped (run tests/appkit/nibs/fetch.sh DIR and give DIR)"
@@ -91,6 +138,12 @@ else
         if "$NIBCHECK" "$f" 2>err.txt; then ok; else bad "$f: $(cat err.txt)"; fi
     done
     [ "$n" -eq 45 ] && ok || bad "the material has $n nibs, not 45"
+    : > decoding-material.txt
+    for f in $(cd "$MATERIAL" && find cyberduck-9.7.0 vlc-3.0.24 -name '*.nib' -type f | sort); do
+        decoded "$MATERIAL/$f" "$f" >> decoding-material.txt
+    done
+    cmp -s decoding-material.txt "$HERE/expected/decoding-material.txt" && ok ||
+        { bad "the material's decoding differs from expected/decoding-material.txt"; diff "$HERE/expected/decoding-material.txt" decoding-material.txt; }
 fi
 
 echo "nib tests: $pass passed, $fail failed"

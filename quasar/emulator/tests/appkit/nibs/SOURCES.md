@@ -97,3 +97,7 @@ Each of the 52 nibs was paired with its `.xib`, and its buttons, text
 fields and menu items counted against the source's; every difference is
 explained in docs/NIBS.md §5. Every NIBArchive nib passes
 `tools/nibprobe.py`'s checks.
+
+Decoded by Quasar (APPKIT.md A9c5, NIBS.md §14), the 19 nibs that decode
+were compared with their `.xib` sources' objects (`tools/xibobjects.py`,
+`compare.sh`): 18 the same, one with an explained difference.
