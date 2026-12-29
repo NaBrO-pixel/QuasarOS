@@ -1,5 +1,5 @@
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Activity.nib: decoded
-cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Host.nib: refused: "class NSTokenField is not available"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Host.nib: decoded
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Navigation.nib: decoded
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Profile.nib: decoded
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Progress.nib: decoded
@@ -36,7 +36,7 @@ vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PopupPanel.nib: decoded
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Preferences.nib: decoded
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ResumeDialog.nib: refused: "class VLCWrappableTextField (a subclass of NSTextField) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SimplePreferences.nib: refused: "class NSWindowTemplate: class VLCSimplePrefsWindow (NSWindowClass) is not available"
-vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/StreamOutput.nib: refused: "class NSMatrix is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/StreamOutput.nib: refused: "class NSComboBox is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SyncTracks.nib: refused: "class VLCHUDTextFieldCell (a subclass of NSTextFieldCell) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/TextfieldPanel.nib: decoded
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/TimeSelectionPanel.nib: decoded

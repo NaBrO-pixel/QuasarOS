@@ -38,7 +38,8 @@ tables' bindings); **A11 done** (2026-12-28, A11d the record below).
 A12 (the studied nibs' remaining AppKit classes, AD-15) is in progress:
 **A12a done** (2026-12-29: loading with stand-ins, the plan);
 **A12b done** (2026-12-29: baseline constraints, `NSTableView`'s style);
-**A12c done** (2026-12-29: `NSSearchField`, the `predicate` binding).
+**A12c done** (2026-12-29: `NSSearchField`, the `predicate` binding);
+**A12d done** (2026-12-29: `NSMatrix`, `NSTokenField`).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -2039,3 +2040,85 @@ record).
 - Not done (planned): the search menu (`searchMenuTemplate`) and the
   recents menu, `centersPlaceholder`, `NSSearchToolbarItem`, the
   `recentSearches` and `recentsAutosaveName` bindings.
+
+**A12d, the matrix and the token field (2026-12-29).**
+- `cocoa/matrix.nc`: `NSMatrix`, written from AppKit's documentation of
+  the class (FRAMEWORKS.md §7e): a grid of cells (row by row) of one
+  `cellSize` with `intercellSpacing`, flipped; cells made from
+  `prototype` or `cellClass`; rows and columns added, inserted, removed,
+  renewed; cells put in, found by point, cell and tag; `sizeToCells`,
+  `autosizesCells`; the radio, highlight, list and track modes with
+  their selection rules (`allowsEmptySelection`, `selectionByRect`,
+  Shift and Command clicks, drags); `sendAction`, `sendDoubleAction`;
+  the arrows and the space bar; the value methods from the selected
+  cell; drawing (button cells as buttons with the key cell's focus ring,
+  other cells their title, highlighted on the accent colour).
+  `cocoa/control.nc` lends it the button drawing with an explicit focus.
+  Quasar's choices: `initWithFrame:`'s cell size 100 × 17 and spacing
+  1 × 1; `allowsEmptySelection` YES by default (Interface Builder's).
+- `cocoa/tokens.nc`: `NSTokenFieldCell` (a text field cell) and
+  `NSTokenField` (a text field), from AppKit's documentation of the two
+  classes and `NSTokenFieldDelegate`: the value an array of represented
+  objects drawn as tokens before the text being typed; typed text
+  tokenized at `tokenizingCharacterSet` (the comma by default) and when
+  the editing ends (Return, before the action; Tab; a click), each piece
+  through the delegate's represented object and `shouldAddObjects:`;
+  display strings and styles from the delegate or `tokenStyle`;
+  `completionDelay` kept. Quasar's choices: `stringValue` joins the
+  display strings with ", "; Delete with nothing before the caret removes
+  the last token; `+defaultCompletionDelay` is 0. `cocoa/fields.nc`'s
+  edit hook became a list (search and token fields each add theirs) with
+  two more moments: Delete at the start, and the editing about to end.
+- Nibs (`cocoa/nibcontrols.nc`, NIBS.md §10): `NSMatrix` (`NSMatrixFlags`
+  as the seven studied radio matrices have them, 0x44000000 with the
+  autosizing bit 0x00800000; other flags, a cell class Quasar lacks, a
+  prototype that is no cell, a cell count other than rows × columns or
+  an entry that is no cell fail; the cell that is on is selected when
+  -1 is archived); `NSTokenField` (`NSTokenFieldVersion` 2,
+  `NSDragTypes`; a cell that is not an `NSTokenFieldCell` fails) and
+  `NSTokenFieldCell` (`NSTokenStyle` 0 to 4, `NSCompletionDelay`,
+  `NS.representedObjects` an array; otherwise it fails).
+- SDK: `AppKit/NSMatrix.h`, `AppKit/NSTokenField.h` (with
+  `NSTokenFieldDelegate`), `AppKit/NSTokenFieldCell.h` (`NSTokenStyle`).
+- Tests: `matrix.m` checks the grid (frames, spacing, hit testing, adding,
+  inserting, removing and renewing rows and columns, the selection kept
+  or cleared), the modes' selection, the actions and the refusals, then
+  drives a radio matrix (clicks, a disabled row, a drag, a double click,
+  the arrows), a list matrix (a Shift click selecting the rectangle, a
+  Command click, a double click, a disabled cell) and a highlight matrix
+  by `matrix.script`; `tokens.m` checks the value (arrays, strings, an
+  object, nil), the tokenizing set, the delegate's objects, display
+  strings and refusals, copies and the refusals, then types into three
+  fields by `tokens.script` (a token at a comma, the rest on Return before
+  the action, a refused and a filtered token, Delete, Tab ending the
+  editing, a field without delegate, a paste holding two commas);
+  snapshots of both in both
+  appearances (the token field's tokens have empty display strings, in
+  four styles). `test_nibcoder` (314): a radio matrix nib (its cells,
+  the derived selection, `NSCellClass`, `NSProtoCell`) and its five
+  refusals; a token field nib after Host's (style, delay, represented
+  objects, drag types) and its four refusals. `test_frameworks` (599)
+  resolves the three classes.
+- The studied nibs: Cyberduck's `Host` now loads (28 of 52; 34 with
+  stand-ins); `Bookmark`'s token field class swapper is refused for its
+  text field cell; VLC's four nibs with matrices now stop later
+  (`StreamOutput` at `NSComboBox`, `ConvertAndSave` at a binding that
+  needs its owner, `SimplePreferences` at an `NSTextFieldCell`'s
+  `NSContents`; expected/*-material.txt).
+- Mutants: 22 over `matrix.nc` against `matrix.m` (one, the selection
+  derived from a nib, against `test_nibcoder`), 7 over the matrix's nib
+  code and 7 over the token field's against `test_nibcoder`, 18 over
+  `tokens.nc` against `tokens.m` with its snapshots: all caught. The
+  first runs left seven: a removed column's selection, a disabled cell
+  in list mode, the selection by rectangle, the double action, a plain
+  cell in highlight mode, the nib selection, and tokenizing at every
+  comma of a paste; `matrix.m`, `matrix.script` and `tokens.script`
+  gained the checks that catch them.
+- Suites: unit (`test_nibcoder` 314, `test_frameworks` 599), SDK (352),
+  Foundation, AppKit (369), nib (97 with the material) pass.
+- Not done (planned): for `NSMatrix`, `tabKeyTraversesCells` (kept),
+  editing text cells in place, `NSMatrixDelegate`, autoscrolling, tool
+  tips by cell, `setSelectionFrom:to:anchor:highlight:`; for
+  `NSTokenField`, completions, selecting and editing tokens, tokens'
+  menus, the delegate's pasteboard methods, drops, wrapping tokens to
+  more lines, `NSTokenFieldCellDelegate`.

@@ -313,9 +313,10 @@ void start_timer(u64 v) {
     wr(v, F_TIMER, t);
     runloop.quasar_CFRunLoopAddTimer(runloop.quasar_CFRunLoopGetMain(), t, runloop.common_modes());
 }
-// fields.nc's hook: 1 the text changed while edited, 2 Return.
+// fields.nc's hook: 1 the text changed while edited, 2 Return (3 and 4,
+// A12d's, are not the search field's).
 extern "C" void quasar_search_edit_hook(u64 v, u64 what) {
-    if (!is_search_field(v) || !search_cell(v)) return;
+    if (!is_search_field(v) || !search_cell(v) || what > 2) return;
     u64 c = cell_of(v);
     if (what == 2) {
         search(v, true);

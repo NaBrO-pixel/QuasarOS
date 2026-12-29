@@ -46,6 +46,8 @@ CF_EXTERN_C_END
 #include <AppKit/NSTextField.h>
 #include <AppKit/NSSearchFieldCell.h>
 #include <AppKit/NSSearchField.h>
+#include <AppKit/NSMatrix.h>
+#include <AppKit/NSTokenField.h>
 #include <AppKit/NSSlider.h>
 #include <AppKit/NSStepper.h>
 #include <AppKit/NSSegmentedControl.h>

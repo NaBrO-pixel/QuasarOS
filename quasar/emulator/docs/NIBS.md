@@ -426,6 +426,34 @@ in all five; Apple documents no meaning for them, so other bytes fail);
 are read and not applied (Quasar's fields complete nothing).
 `NSSearchField` is a text field's keys.
 
+`NSMatrix` (A12d; seven in VLC's `Open`, `ConvertAndSave`,
+`SimplePreferences` and `StreamOutput`): the control's keys, then
+`NSMatrixFlags`, `NSCellClass` (a class name: a cell class Quasar has),
+`NSProtoCell` (a cell, or nil), `NSNumRows`, `NSNumCols`, `NSCells`
+(exactly rows × columns cells, row by row), `NSCellSize`,
+`NSIntercellSpacing`, `NSBackgroundColor`, `NSCellBackgroundColor`,
+`NSSelectedRow`, `NSSelectedCol`; `NSCellIsDiscardable` is read and not
+applied. All seven are radio matrices with `allowsEmptySelection="NO"`
+in their `.xib`; their `NSMatrixFlags` are 0x44000000, with 0x00800000
+where the `.xib` keeps `autosizesCells` (YES by default: the three that
+do not set it NO). Quasar reads those two values as that (radio mode, no
+empty selection, autosizing by the bit); others fail, as Apple documents
+no bits. All seven archive -1 as the selected row and column with one
+cell on (`NSCellFlags` with the state bit); Quasar takes that cell as the
+selected one. The matrix's own `NSCell` (an `NSActionCell`) is its cell,
+which holds its target and action.
+
+`NSTokenField` (A12d; Cyberduck's `Host`, and `Bookmark`'s class
+swapper): a text field's keys, then `NSTokenFieldVersion` (2, Host's;
+others fail) and `NSDragTypes` (registered); the cell must be an
+`NSTokenFieldCell` (Bookmark's swapper turns a text field whose cell is
+an `NSTextFieldCell` into a token field, which Apple's documentation
+does not describe: it fails by name). `NSTokenFieldCell`: a text field
+cell's keys, `NSTokenStyle` (0 to 4, else it fails), `NSCompletionDelay`,
+`NS.representedObjects` (an array: the tokens; else it fails);
+`NSAutomaticTextCompletionDisabled` and `...Stored` are read and not
+applied. Host's cell is not editable (its `.xib` does not make it so).
+
 `NSBox`: `NSBoxType`, `NSTitlePosition`, `NSTitleCell` (its string and
 font), `NSContentView`, `NSOffsets` (the margins), `NSTransparent`;
 `NSBorderType` is read and not applied (Quasar's boxes have no border
@@ -998,13 +1026,14 @@ A stand-in answers nil for keys it does not have and ignores values set
 for them, as the stand-in owner does (bindings to it can be made); the
 outlets the application's class would have are logged as not made. A
 class whose name begins with NS is never stood in (VLC's `NSFontManager`
-custom object, Cyberduck's `NSTokenField` class swapper stay refused),
+custom object, Cyberduck's `NSTokenField` class swapper stay refused:
+the swapper is refused for its cell since A12d),
 nor a plain unknown class (`WebView`), nor one whose base Quasar does
 not have as a class (subclasses of `NSSliderCell` and `NSSegmentedCell`:
 Quasar's cells of those controls are read into the control, A9c2). The
 results are `tests/appkit/nibs/expected/standins.txt` and
 `standins-material.txt`: 28 of the 52 nibs load so (A12a), 30 since
-A12b, 33 since A12c; APPKIT.md's
+A12b, 33 since A12c, 34 since A12d; APPKIT.md's
 AD-15 lists what stops the rest. A nib loaded with stand-ins is not its
 application's interface: the stand-ins have none of the application's
 behaviour.

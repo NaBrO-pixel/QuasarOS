@@ -23,6 +23,12 @@
 # search.m (A12c): search fields driven by search.script (incremental,
 # immediate and whole-string searches, the buttons, the delegate, the
 # predicate binding), with a fresh HOME; snapshots in both appearances.
+# matrix.m (A12d): NSMatrix's grid, selection, actions and refusals, then
+# radio, list and highlight matrices driven by matrix.script; snapshots
+# in both appearances.
+# tokens.m (A12d): NSTokenField's value, tokenizing characters, delegate
+# and refusals, then typing tokenized by tokens.script; snapshots of
+# tokens in four styles (empty display strings), both appearances.
 # controllers.m (A11c): object and array controllers, table bindings;
 # Sparkle's SUUpdatePermissionPrompt nibs (1.16.0, and 2.9.4's macOS 11
 # and 10.13 variants; the 10.13 one loads since A12b reads NSTableViewStyle).
@@ -116,7 +122,7 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop bindings controllers search; do
+for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop bindings controllers search matrix tokens; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -175,7 +181,7 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
             expect "$prog-$v" 0 "$E/$prog.txt" -- env $(handler_env) QUASAR_APPKIT_SCRIPT="$P/$prog.script" "$Q" run "./$prog-$v"
             continue
         fi
-        if [ "$prog" = controls ] || [ "$prog" = fields ] || [ "$prog" = menus ] || [ "$prog" = scroll ] || [ "$prog" = tables ] || [ "$prog" = layout ] || [ "$prog" = containers ] || [ "$prog" = textview ] || [ "$prog" = modal ]; then
+        if [ "$prog" = controls ] || [ "$prog" = fields ] || [ "$prog" = menus ] || [ "$prog" = scroll ] || [ "$prog" = tables ] || [ "$prog" = layout ] || [ "$prog" = containers ] || [ "$prog" = textview ] || [ "$prog" = modal ] || [ "$prog" = matrix ] || [ "$prog" = tokens ]; then
             # Driven by their scripts; the snapshots (light, then dark)
             # have no text (textview's is drawn in the clear colour), so
             # they are compared exactly.

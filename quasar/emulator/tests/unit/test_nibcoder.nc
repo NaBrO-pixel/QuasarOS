@@ -1539,6 +1539,7 @@ bool str_is(u64 s, str t) {
     return e;
 }
 u64 m1(u64 o, str s, u64 a) { return dispatch.send1(o, sel(s), a); }
+u64 m2(u64 o, str s, u64 a, u64 b) { return dispatch.send2(o, sel(s), a, b); }
 bool b0(u64 o, str s) { return (m0(o, s) & 0xff) != 0; }
 extern "C" geometry.Size stub_size0(u64 o, u64 s) { return geometry.Size{0.0, 0.0}; }
 geometry.Size size0(u64 o, str s) {
@@ -3352,6 +3353,235 @@ void search_tests() {
     refused_search(803, "class NSSearchFieldCell: a search field button that is not an NSButtonCell", "a cancel button that is not a button cell");
 }
 
+// The A12d matrix nib: #7 a radio NSMatrix of 2 rows × 1 column, its
+// cells #9 and #10 (radio button cells, the second on, as VLC's), #11 the
+// prototype. v 900 whole (NSMatrixFlags 0x44800000: autosizing); 901
+// flags with another bit; 902 one cell for 2 × 1; 903 NSCellClass
+// NSString; 904 a string as the prototype; 905 a string among the cells.
+Vec<u8, Heap> matrix_nib(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    u32 c_NSActionCell = class(&mut f.w, "NSActionCell");
+    u32 c_NSButtonCell = class(&mut f.w, "NSButtonCell");
+    u32 c_NSMatrix = class(&mut f.w, "NSMatrix");
+    u32 k_NSAuxButtonType = key(&mut f.w, "NSAuxButtonType");
+    u32 k_NSButtonFlags = key(&mut f.w, "NSButtonFlags");
+    u32 k_NSButtonFlags2 = key(&mut f.w, "NSButtonFlags2");
+    u32 k_NSCell = key(&mut f.w, "NSCell");
+    u32 k_NSCellClass = key(&mut f.w, "NSCellClass");
+    u32 k_NSCellFlags = key(&mut f.w, "NSCellFlags");
+    u32 k_NSCellFlags2 = key(&mut f.w, "NSCellFlags2");
+    u32 k_NSCellIsDiscardable = key(&mut f.w, "NSCellIsDiscardable");
+    u32 k_NSCellSize = key(&mut f.w, "NSCellSize");
+    u32 k_NSCells = key(&mut f.w, "NSCells");
+    u32 k_NSContents = key(&mut f.w, "NSContents");
+    u32 k_NSFrame = key(&mut f.w, "NSFrame");
+    u32 k_NSIntercellSpacing = key(&mut f.w, "NSIntercellSpacing");
+    u32 k_NSMatrixFlags = key(&mut f.w, "NSMatrixFlags");
+    u32 k_NSNumCols = key(&mut f.w, "NSNumCols");
+    u32 k_NSNumRows = key(&mut f.w, "NSNumRows");
+    u32 k_NSProtoCell = key(&mut f.w, "NSProtoCell");
+    u32 k_NSSelectedCol = key(&mut f.w, "NSSelectedCol");
+    u32 k_NSSelectedRow = key(&mut f.w, "NSSelectedRow");
+    u32 k_NSTag = key(&mut f.w, "NSTag");
+    head(&mut f, 0);
+    nw.object(&mut f.w, f.c_custom, 1);  // #2 owner
+    v_ref(&mut f.w, f.k_name, 13);
+    nw.object(&mut f.w, f.c_arr, 2);  // #3 keys
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 7);
+    nw.object(&mut f.w, f.c_arr, 2);  // #4 vals
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 2);
+    nw.object(&mut f.w, f.c_marr, 1);  // #5 conns
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, f.c_mset, 1);  // #6 vis
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, c_NSMatrix, 13);  // #7 matrix
+    v_ref(&mut f.w, k_NSFrame, 14);
+    v_ref(&mut f.w, k_NSCell, 8);
+    v_ref(&mut f.w, k_NSCellClass, v == 903 ? 20 : 15);
+    v_bool(&mut f.w, k_NSCellIsDiscardable, true);
+    v_ref(&mut f.w, k_NSCellSize, 16);
+    v_ref(&mut f.w, k_NSCells, 12);
+    v_ref(&mut f.w, k_NSIntercellSpacing, 17);
+    v_int(&mut f.w, k_NSMatrixFlags, v == 901 ? 1149239297 : 1149239296);
+    v_int(&mut f.w, k_NSNumCols, 1);
+    v_int(&mut f.w, k_NSNumRows, 2);
+    v_ref(&mut f.w, k_NSProtoCell, v == 904 ? 18 : 11);
+    v_int(&mut f.w, k_NSSelectedCol, -1);
+    v_int(&mut f.w, k_NSSelectedRow, -1);
+    nw.object(&mut f.w, c_NSActionCell, 2);  // #8 the matrix's own cell
+    v_int(&mut f.w, k_NSCellFlags, 32);
+    v_int(&mut f.w, k_NSCellFlags2, 8192);
+    for (u32 i = 0; i < 3; i++) {
+        nw.object(&mut f.w, c_NSButtonCell, 7);  // #9, #10 the cells, #11 the prototype
+        v_ref(&mut f.w, k_NSContents, i == 2 ? 19 : 18);
+        v_int(&mut f.w, k_NSAuxButtonType, 4);
+        v_int(&mut f.w, k_NSButtonFlags, 1211650304);
+        v_int(&mut f.w, k_NSButtonFlags2, 0);
+        v_int(&mut f.w, k_NSCellFlags, i == 1 ? -2080374784 : 67108864);
+        v_int(&mut f.w, k_NSCellFlags2, 0);
+        v_int(&mut f.w, k_NSTag, i64(i));
+    }
+    nw.object(&mut f.w, f.c_marr, v == 902 ? 2 : 3);  // #12 the cells
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, v == 905 ? 18 : 9);
+    if (v != 902) v_ref(&mut f.w, f.k_elem, 10);
+    nsstring(&mut f, cs, kb, "QOwner");  // #13
+    nsstring(&mut f, cs, kb, "{{20, 30}, {120, 48}}");  // #14
+    nsstring(&mut f, cs, kb, "NSActionCell");  // #15
+    nsstring(&mut f, cs, kb, "{112, 18}");  // #16
+    nsstring(&mut f, cs, kb, "{4, 12}");  // #17
+    nsstring(&mut f, cs, kb, "Unicast");  // #18
+    nsstring(&mut f, cs, kb, "Radio");  // #19
+    nsstring(&mut f, cs, kb, "NSString");  // #20
+    return finish(&f.w);
+}
+void refused_matrix(u32 v, str want, str what) {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = matrix_nib(v);
+    u64 o = first_of(&b, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, want), what);
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+}
+// (A12d) A token field after Cyberduck's Host.nib: 950 as studied (with
+// two represented objects, style 3, a completion delay); 951
+// NSTokenFieldVersion 3; 952 a text field cell (as Bookmark.nib's class
+// swapper has); 953 NSTokenStyle 5; 954 NS.representedObjects a string.
+Vec<u8, Heap> token_nib(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    u32 c_NSTokenField = class(&mut f.w, "NSTokenField");
+    u32 c_NSTokenFieldCell = class(&mut f.w, "NSTokenFieldCell");
+    u32 c_NSTextFieldCell = class(&mut f.w, "NSTextFieldCell");
+    u32 k_NSCell = key(&mut f.w, "NSCell");
+    u32 k_NSCellFlags = key(&mut f.w, "NSCellFlags");
+    u32 k_NSCellFlags2 = key(&mut f.w, "NSCellFlags2");
+    u32 k_NSCompletionDelay = key(&mut f.w, "NSCompletionDelay");
+    u32 k_NSContents = key(&mut f.w, "NSContents");
+    u32 k_NSControlView = key(&mut f.w, "NSControlView");
+    u32 k_NSDragTypes = key(&mut f.w, "NSDragTypes");
+    u32 k_NSFrame = key(&mut f.w, "NSFrame");
+    u32 k_NSTokenFieldVersion = key(&mut f.w, "NSTokenFieldVersion");
+    u32 k_NSTokenStyle = key(&mut f.w, "NSTokenStyle");
+    u32 k_objs = key(&mut f.w, "NS.representedObjects");
+    u32 k_compl = key(&mut f.w, "NSAutomaticTextCompletionDisabled");
+    head(&mut f, 0);
+    nw.object(&mut f.w, f.c_custom, 1);  // #2 owner
+    v_ref(&mut f.w, f.k_name, 16);
+    nw.object(&mut f.w, f.c_arr, 2);  // #3 keys
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 7);
+    nw.object(&mut f.w, f.c_arr, 2);  // #4 vals
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 2);
+    nw.object(&mut f.w, f.c_marr, 1);  // #5 conns
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, f.c_mset, 1);  // #6 vis
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, c_NSTokenField, 4);  // #7 field
+    v_ref(&mut f.w, k_NSFrame, 12);
+    v_ref(&mut f.w, k_NSCell, 8);
+    v_int(&mut f.w, k_NSTokenFieldVersion, v == 951 ? 3 : 2);
+    v_ref(&mut f.w, k_NSDragTypes, 11);
+    // Host.nib's cell flags.
+    if (v == 952) {
+        nw.object(&mut f.w, c_NSTextFieldCell, 4);  // #8 cell
+    } else {
+        nw.object(&mut f.w, c_NSTokenFieldCell, 8);  // #8 cell
+    }
+    v_int(&mut f.w, k_NSCellFlags, 67108928);
+    v_int(&mut f.w, k_NSCellFlags2, 1073744448);
+    v_ref(&mut f.w, k_NSContents, 13);
+    v_ref(&mut f.w, k_NSControlView, 7);
+    if (v != 952) {
+        v_int(&mut f.w, k_NSTokenStyle, v == 953 ? 5 : 3);
+        v_double(&mut f.w, k_NSCompletionDelay, 0.25);
+        v_ref(&mut f.w, k_objs, v == 954 ? 13 : 9);
+        v_bool(&mut f.w, k_compl, true);
+    }
+    nw.object(&mut f.w, f.c_arr, 3);  // #9 represented objects
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 10);
+    v_ref(&mut f.w, f.k_elem, 14);
+    nsstring(&mut f, cs, kb, "alpha");  // #10
+    nw.object(&mut f.w, f.c_mset, 2);  // #11 drag types
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 15);
+    nsstring(&mut f, cs, kb, "{{1, 2}, {150, 22}}");  // #12
+    nsstring(&mut f, cs, kb, "");  // #13
+    nsstring(&mut f, cs, kb, "beta");  // #14
+    nsstring(&mut f, cs, kb, "NSStringPboardType");  // #15
+    nsstring(&mut f, cs, kb, "QOwner");  // #16
+    return finish(&f.w);
+}
+void refused_token(u32 v, str want, str what) {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = token_nib(v);
+    u64 o = first_of(&b, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, want), what);
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+}
+void token_tests() {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = token_nib(950);
+    u64 t = first_of(&b, &mut r, &mut why);
+    if (r == 0 && why != 0) why_is(why, "");
+    u64 c = t != 0 ? m0(t, "cell") : 0;
+    check.that(t != 0 && isk(t, "NSTokenField") && c != 0 && isk(c, "NSTokenFieldCell") && m0(t, "tokenStyle") == 3 &&
+                   send_double(t, "completionDelay", 0) == 0.25,
+               "a token field and its cell decode (NSTokenStyle 3, NSCompletionDelay)");
+    u64 objs = t != 0 ? m0(t, "objectValue") : 0;
+    check.that(objs != 0 && m0(objs, "count") == 2 && str_is(m1(objs, "objectAtIndex:", 1), "beta") &&
+                   str_is(m0(t, "stringValue"), "alpha, beta"),
+               "NS.representedObjects are its tokens");
+    u64 types = t != 0 ? m0(t, "registeredDraggedTypes") : 0;
+    // Host.xib's token field cell is not editable (Host.nib's flags).
+    check.that(c != 0 && (m0(c, "isEditable") & 0xff) == 0 && types != 0 && m0(types, "count") == 1,
+               "not editable (as Host.xib), with its drag types");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    refused_token(951, "class NSTokenField: NSTokenFieldVersion other than the studied nib's 2", "another token field version");
+    refused_token(952, "class NSTokenField: an NSTokenField whose cell is not an NSTokenFieldCell", "a token field with a text field cell");
+    refused_token(953, "class NSTokenFieldCell: NSTokenStyle that is not an NSTokenStyle (0 to 4)", "a token style out of range");
+    refused_token(954, "class NSTokenFieldCell: NS.representedObjects that is not an array", "represented objects that are not an array");
+}
+
+void matrix_tests() {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = matrix_nib(900);
+    u64 m = first_of(&b, &mut r, &mut why);
+    if (r == 0 && why != 0) why_is(why, "");
+    check.that(m != 0 && isk(m, "NSMatrix") && m0(m, "mode") == 0 && (m0(m, "allowsEmptySelection") & 0xff) == 0 &&
+                   (m0(m, "autosizesCells") & 0xff) != 0 && m0(m, "numberOfRows") == 2 && m0(m, "numberOfColumns") == 1,
+               "a radio matrix decodes (2 × 1, no empty selection, autosizing)");
+    u64 c0 = m != 0 ? m2(m, "cellAtRow:column:", 0, 0) : 0;
+    u64 c1 = m != 0 ? m2(m, "cellAtRow:column:", 1, 0) : 0;
+    check.that(c0 != 0 && c1 != 0 && isk(c1, "NSButtonCell") && m0(c1, "tag") == 1 && m0(c1, "controlView") == m,
+               "its cells, in order, their control view the matrix");
+    check.that(m != 0 && m0(m, "selectedRow") == 1 && m0(m, "selectedCell") == c1 && m0(c0, "state") == 0,
+               "without an archived selection, the cell that is on is selected");
+    check.that(m != 0 && m0(m, "cellClass") == classes.find_class("NSActionCell") && isk(m0(m, "prototype"), "NSButtonCell") &&
+                   m0(m0(m, "prototype"), "tag") == 2,
+               "NSCellClass and NSProtoCell");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    refused_matrix(901, "class NSMatrix: NSMatrixFlags other than the studied nibs' radio matrices (44000000, 44800000)", "matrix flags not read");
+    refused_matrix(902, "class NSMatrix: NSCells that are not NSNumRows × NSNumCols cells", "a matrix with too few cells");
+    refused_matrix(903, "class NSMatrix: NSCellClass that is not a cell class Quasar has", "a cell class that is not a cell");
+    refused_matrix(904, "class NSMatrix: NSProtoCell that is not a cell", "a prototype that is not a cell");
+    refused_matrix(905, "class NSMatrix: NSCells with an entry that is not a cell", "a matrix entry that is not a cell");
+}
+
 // ---- loading (A9d) ----------------------------------------------------------------------------
 
 // QOwner (File's Owner): an object variable _label (an outlet made
@@ -3779,6 +4009,8 @@ int main(void) {
     table_tests();
     stack_tests();
     search_tests();
+    matrix_tests();
+    token_tests();
     load_tests();
     return check.finish("test_nibcoder");
 }

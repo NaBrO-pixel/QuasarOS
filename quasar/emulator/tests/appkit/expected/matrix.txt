@@ -1,0 +1,48 @@
+plain: mode 0, cell class NSActionCell, 0x0, empty selection 1, autosizes 0, by rect 1, flipped 1, selected -1 -1
+addRow on an empty matrix: 1x1, a NSActionCell whose control view is the matrix 1
+prototype: 3x2, copies 1 1, NSButtonCell titled Option, out of range nil 1
+frames: (0 0 60 20) (64 44 60 20)
+point (70 25): 1 row 1 column 1; in the spacing (62 5): 0; outside (500 5): 0
+sizeToCells: (0 0 124 64)
+autosized to (128 68): cell size 62 21.3333; turned off, kept: 62 21.3333
+selected (1 1): states 00/01/00, selectedCell tag 13, row 1 column 1
+then (2 0): 00/00/10; no empty selection, deselect and -1: 00/00/10; allowed: 00/00/00, selected row -1
+selectCellWithTag: 13 1 (00/01/00), 99 0; cellWithTag: 14 at 2 0; a cell not in it 0
+setState on (0 0) in radio mode: 10/00/00, selected tag 10
+insertRow:0: 4x2, selected row 3 (tag 14), new cell tag 0
+removeRow:0, removeColumn:0: 3x1, tags 11,13,15, selected row -1 column -1
+removeColumn:1 before the selected column 2: selected column 1; removing the selected column: -1
+addColumn, renewRows:2 columns:3: 2x3, tags kept 11 13
+putCell: 1, its control view 1
+addRowWithCells: 3x3
+selectCellAtRow:9: NSRangeException
+removeRow:9: NSRangeException
+insertColumn:-1: NSRangeException
+addRowWithCells: of 2: NSInvalidArgumentException
+addRowWithCells: with a string: NSInvalidArgumentException
+putCell: a string: NSInvalidArgumentException
+setMode:7: NSInvalidArgumentException
+setCellClass: NSString: NSInvalidArgumentException
+setPrototype: a string: NSInvalidArgumentException
+after the refusals: 3x3
+cellClass: NSActionCell, list mode 2
+selectAll: 11/11, selected cells 0,1,2,3; then (1 0): 00/10, selected 2, stringValue v2, integer 2
+setStringValue: the selected cell's changed
+selectAll in radio mode does nothing: 000/000/000
+sendAction: matrix; with the cell's action: cell; sendDoubleAction: matrix (3)
+radio: row 1, states 0/1/0/0
+radio: row 2, states 0/0/1/0
+radio: row 1, states 0/1/0/0
+radio: double click on row 1
+radio: row 0, states 1/0/0/0
+radio: row 1, states 0/1/0/0
+radio: row 2, states 0/0/1/0
+list: selected 1, key row 0 column 1
+list: selected 0,1,2,3, key row 1 column 0
+list: selected 0,2,3, key row 1 column 0
+list: selected 2, key row 1 column 0
+list: double click on 2
+checks: 10, clicked 0
+checks: 00, clicked 0
+checks: 01, clicked 1
+end: radio 0/0/1/0, list 00/10, checks 01

@@ -20,7 +20,7 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
   nibs (A9: the classes NIBS.md lists; with the controls' bindings,
   `NSUserDefaultsController`, the object and array controllers and the
   tables' bindings, A11a–A11c); of the 52 studied nibs of
-  open-source applications, 27 load whole (A12c), and the
+  open-source applications, 28 load whole (A12d), and the
   applications themselves do not run here (their own classes are
   program code Quasar does not have: VLC needs libvlc, Cyberduck Java).
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
@@ -283,8 +283,10 @@ images, not against a Mac.
 | `NSImage`, `NSBitmapImageRep` | partial | TIFF, PDF and EPS representations, several representations an image, template tinting, cap insets | drawing.m, pasteboard.m |
 | `NSScreen`, `NSCursor`, `NSAppearance` | partial | more than one screen; scale factors above 1 | views.m, events.m, tests/window |
 | `NSPasteboard` | partial | `NSPasteboardItem`, property lists, promised data, RTF | pasteboard.m, tests/window |
-| `NSControl`, `NSCell`, `NSButton`, `NSBox`, `NSImageView`, `NSProgressIndicator` | partial | `NSMatrix`, small and mini control sizes (drawn as regular), the bezel styles' own shapes, cell drawing methods | controls.m, checklist.m |
+| `NSControl`, `NSCell`, `NSButton`, `NSBox`, `NSImageView`, `NSProgressIndicator` | partial | small and mini control sizes (drawn as regular), the bezel styles' own shapes, cell drawing methods | controls.m, checklist.m |
 | `NSTextField`, `NSSecureTextField` | partial | undo in fields (each keeps its own field editor) | fields.m, checklist.m |
+| `NSMatrix` (A12d) | partial | `tabKeyTraversesCells`, editing text cells in place, `NSMatrixDelegate`, autoscrolling | matrix.m, test_nibcoder |
+| `NSTokenField`, `NSTokenFieldCell` (A12d) | partial | completions, selecting and editing tokens, drops, wrapping tokens to more lines | tokens.m, test_nibcoder |
 | `NSSearchField`, `NSSearchFieldCell` (A12c) | partial | the search menu (`searchMenuTemplate`) and the recents menu, `centersPlaceholder`, `NSSearchToolbarItem` | search.m, test_nibcoder |
 | `NSSlider`, `NSStepper`, `NSSegmentedControl`, `NSPopUpButton` | working | — | controls.m, fields.m, menus.m |
 | `NSColorWell` | missing | (planned, with the colour panel) | — |

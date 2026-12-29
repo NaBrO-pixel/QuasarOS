@@ -1048,8 +1048,77 @@ default buttons, selections and progress, and a focus ring in
 - Not done: menus in windows of their own, menus taller than their
   window (not scrolled), alternate items, attributed titles, typing to
   select an item, `NSMenuItem` views, the services and windows menus,
-  a global menu (AO-4); `NSMatrix`, `NSColorWell`, the small and mini
+  a global menu (AO-4); `NSColorWell`, the small and mini
   control sizes (kept, drawn as regular), the bezel styles' own shapes.
+- **`NSMatrix`** (APPKIT.md A12d, `cocoa/matrix.nc`; header
+  `AppKit/NSMatrix.h`): a control holding a grid of cells (row by row) of
+  one `cellSize` with `intercellSpacing`, flipped (row 0 at the top). New
+  cells are copies of `prototype` or instances of `cellClass`
+  (`NSActionCell`; `makeCellAtRow:column:`); `initWithFrame:` makes none
+  and has Quasar's cell size of 100 × 17 (the other initializers take the
+  prototype's or a new cell's `cellSize`). Rows and columns added,
+  inserted, removed (out of range: `NSRangeException`), renewed (cells
+  kept where they fit), cells put in or given as rows and columns (one
+  for each column or row, else `NSInvalidArgumentException`);
+  `cellFrameAtRow:column:`, `getRow:column:forPoint:` (the spacing is no
+  cell), `getRow:column:ofCell:`, `cellWithTag:`, `sizeToCells`,
+  `autosizesCells` (the bounds shared out; turned off, the cells keep
+  that size). Modes: radio (one cell on; `allowsEmptySelection`, YES by
+  default in Quasar as in Interface Builder, decides whether the
+  selection may be cleared), highlight (a click changes the cell's state
+  as a button of its type would), list (selected cells highlighted and
+  on; Shift extends from the anchor, by rectangle with `selectionByRect`
+  or in reading order, Command toggles one, a drag extends), track (as
+  highlight without the highlight). `selectCellAtRow:column:` (-1
+  clears), `selectCellWithTag:`, `selectAll:` (not in radio mode),
+  `deselectAllCells`, `deselectSelectedCell`, `setState:atRow:column:`
+  (on in radio mode selects), `selectedCell(s)`, `selectedRow`,
+  `selectedColumn`, `keyCell`. A click released over an enabled cell
+  sends `sendAction` (the cell's action to its target if it has one,
+  else the matrix's), a double click `sendDoubleAction`; the arrows move
+  the key cell (selecting it in radio and list modes), the space bar
+  clicks it. The value methods are the selected cell's. Drawn: button
+  cells as buttons (the key cell with the focus ring), other cells their
+  title, highlighted on the accent colour, the backgrounds when asked.
+- Not done (planned): `tabKeyTraversesCells` (kept), editing text cells
+  in a matrix, `NSMatrixDelegate`, autoscrolling, tool tips by cell,
+  `setSelectionFrom:to:anchor:highlight:`.
+- **`NSTokenField`, `NSTokenFieldCell`** (APPKIT.md A12d,
+  `cocoa/tokens.nc`; headers `AppKit/NSTokenField.h`,
+  `NSTokenFieldCell.h`): a text field (its field editor, delegate,
+  notifications, the action on Return) whose value is an array of
+  represented objects, drawn as tokens in one line before the text being
+  typed. `objectValue` is that array (a copy); `setObjectValue:` takes an
+  array, a string (tokenized as typed text, without asking
+  `tokenField:shouldAddObjects:atIndex:`), any other object (one token)
+  or nil; `setStringValue:` is `setObjectValue:`. `stringValue` is the
+  tokens' display strings joined by ", " (Quasar's choice: Apple's
+  documentation gives none). Typing a character of
+  `tokenizingCharacterSet` (by default `+defaultTokenizingCharacterSet`,
+  the comma; set to nil, the default again; not a character set:
+  `NSInvalidArgumentException`) makes tokens of the text before it: each
+  piece between such characters, trimmed of white space and not empty,
+  becomes the delegate's `tokenField:representedObjectForEditingString:`
+  (none: the string; nil: no token), then
+  `tokenField:shouldAddObjects:atIndex:` may change or refuse them. The
+  end of the editing (Return, before the action; Tab; a click elsewhere)
+  tokenizes what is left. Delete with nothing typed before the caret
+  removes the last token (Quasar's choice). Tokens show
+  `tokenField:displayStringForRepresentedObject:` (none or nil: the
+  object if a string, else its description) in the style of
+  `tokenField:styleForRepresentedObject:`, else `tokenStyle`
+  (`NSTokenStyle` 0 to 4, others `NSInvalidArgumentException`; default
+  and rounded: a rounded token, squared, plain squared without border,
+  none: the text alone). `completionDelay` is kept
+  (`+defaultCompletionDelay` is 0 in Quasar, the value the studied nib
+  archives).
+- Not done (planned): completions
+  (`tokenField:completionsForSubstring:indexOfToken:indexOfSelectedItem:`
+  is not called), selecting tokens with the mouse or keys, editing a
+  token (`tokenField:editingStringForRepresentedObject:`), tokens' menus,
+  the delegate's pasteboard methods, drops (the drag types are
+  registered, nothing is taken), wrapping tokens to more lines,
+  `NSTokenFieldCellDelegate`.
 - **`NSSearchField`, `NSSearchFieldCell`** (APPKIT.md A12c,
   `cocoa/search.nc`; headers `AppKit/NSSearchField.h`,
   `NSSearchFieldCell.h`): a text field (its field editor, delegate and

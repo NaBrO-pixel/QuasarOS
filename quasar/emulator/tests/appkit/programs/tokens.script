@@ -1,0 +1,26 @@
+# The AD-10 script for tokens.m: window coordinates of the content
+# (300x200, origin at the bottom left). Token fields 1-3 (20 to 280 wide)
+# at y 150, 110 and 70 (22 high); field 1's delegate upper-cases tokens,
+# refuses "bad" and filters "SKIP" out; field 3 shows five empty tokens.
+# Field 1: a token at the comma, the rest on Return (before the action).
+click 100 161
+type one,two thr
+key return
+# "bad" is refused, "skip" filtered out, "ok" added.
+type bad,skip,ok,
+# Delete with nothing typed removes the last token ("OK").
+key delete
+# Typed text tokenized when Tab ends the editing (field 2 is next).
+type four
+key tab
+# Field 2 (no delegate): the strings themselves.
+type a, b c ,
+# A paste of "m,n,o": two tokens at once, "o" left typed.
+key cmd+v
+# The button at the bottom right prints and empties fields 1 and 2.
+click 260 20
+snapshot tokens-light
+# The view at the bottom left switches to the dark appearance.
+click 30 20
+snapshot tokens-dark
+quit

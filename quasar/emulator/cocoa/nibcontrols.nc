@@ -33,11 +33,13 @@
 @mode(controlled) module emulator.cocoa.nibcontrols;
 import emulator.cocoa.control;
 import emulator.cocoa.fields;
+import emulator.cocoa.matrix;
 import emulator.cocoa.msg;
 import emulator.cocoa.nibcoder;
 import emulator.cocoa.nibviews as nv;
 import emulator.cocoa.nsimage;
 import emulator.cocoa.search;
+import emulator.cocoa.tokens;
 import emulator.cocoa.textkit;
 import emulator.cocoa.view;
 import emulator.graphics.geometry;
@@ -318,6 +320,31 @@ void search_cell_keys(u64 o, u64 c) {
     nv.skip(c, "NSAutomaticTextCompletionDisabled");
 }
 
+// (A12d) NSTokenFieldCell: NSTokenStyle (an NSTokenStyle, 0 to 4),
+// NSCompletionDelay, NS.representedObjects (the tokens, an array). Text
+// completion is not provided, so its keys are skipped.
+void token_cell_keys(u64 o, u64 c) {
+    if (nv.has(c, "NSTokenStyle")) {
+        i64 st = nv.int64(c, "NSTokenStyle");
+        if (st < tokens.STYLE_DEFAULT || st > tokens.STYLE_PLAIN_SQUARED) {
+            nv.fail_entry(c, "NSTokenStyle that is not an NSTokenStyle (0 to 4)");
+            return;
+        }
+        set_int(o, "setTokenStyle:", st);
+    }
+    if (nv.has(c, "NSCompletionDelay")) set_double(o, "setCompletionDelay:", nv.real(c, "NSCompletionDelay"));
+    u64 objs = nv.obj(c, "NS.representedObjects");
+    if (objs != 0) {
+        if (base.type_of(objs) != base.TYPE_ARRAY) {
+            nv.fail_entry(c, "NS.representedObjects that is not an array");
+            return;
+        }
+        tokens.set_tokens(o, objs);
+    }
+    nv.skip(c, "NSAutomaticTextCompletionDisabled");
+    nv.skip(c, "NSAutomaticTextCompletionStored");
+}
+
 public extern "C" u64 quasar_NSCell_initWithCoder(u64 o, u64 cmd, u64 c) {
     u64 x = cell_set_up(o);
     if (x == 0) return 0;
@@ -362,6 +389,7 @@ public extern "C" u64 quasar_NSCell_initWithCoder(u64 o, u64 cmd, u64 c) {
     if (is_button) button_cell_keys(o, c);
     else if (kind(o, tf_cell_class())) text_cell_keys(o, c, f2);
     if (!failed(c) && search.is_search_cell(o)) search_cell_keys(o, c);
+    if (!failed(c) && tokens.is_token_cell(o)) token_cell_keys(o, c);
     return o;
 }
 
@@ -410,6 +438,84 @@ extern "C" void quasar_nib_text_field_keys(u64 v, u64 c) {
     nv.skip(c, "NSTextFieldAllowsWritingToolsAffordance");
     nv.skip(c, "NS.resolvesNaturalAlignmentWithBaseWritingDirection");
     nv.skip(c, "NSPreferredMaxLayoutWidth");
+}
+// (A12d) NSTokenField: NSTokenFieldVersion 2 (the studied nib's),
+// NSDragTypes; its cell must be an NSTokenFieldCell (Cyberduck's Bookmark.nib swaps a text
+// field with a text field cell to NSTokenField, which Apple's
+// documentation does not describe).
+extern "C" void quasar_nib_token_field_keys(u64 v, u64 c) {
+    if (!tokens.is_token_cell(control.cell_of(v))) {
+        nv.fail_entry(c, "an NSTokenField whose cell is not an NSTokenFieldCell");
+        return;
+    }
+    if (nv.int64(c, "NSTokenFieldVersion") != 2) {
+        nv.fail_entry(c, "NSTokenFieldVersion other than the studied nib's 2");
+        return;
+    }
+    // Registered as archived (Quasar's token field does not take drops).
+    u64 types = nv.obj(c, "NSDragTypes");
+    if (types != 0) {
+        u64 all = msg.send0(types, sel("allObjects"));
+        if (all != 0 && array.count(all) > 0) set_obj(v, "registerForDraggedTypes:", all);
+    }
+}
+
+// (A12d) NSMatrix. NSMatrixFlags: the studied nibs' 7 matrices are radio
+// matrices without empty selection, 0x44000000, with 0x00800000 where the
+// .xib autosizes the cells; Apple documents no bits, so other values fail.
+public constexpr u64 MATRIX_FLAGS = 0x44000000;
+public constexpr u64 MATRIX_AUTOSIZE = 0x00800000;
+void send_size(u64 o, str s, geometry.Size z) { msg.send_size(o, sel(s), z); }
+extern "C" void quasar_nib_matrix_keys(u64 v, u64 c) {
+    u64 f = bitcast::<u64>(nv.int64(c, "NSMatrixFlags")) & 0xffffffff;
+    if ((f & ~MATRIX_AUTOSIZE) != MATRIX_FLAGS) {
+        nv.fail_entry(c, "NSMatrixFlags other than the studied nibs' radio matrices (44000000, 44800000)");
+        return;
+    }
+    set_int(v, "setMode:", i64(matrix.RADIO));
+    set_bool(v, "setAllowsEmptySelection:", false);
+    set_bool(v, "setAutosizesCells:", (f & MATRIX_AUTOSIZE) != 0);
+    if (nv.has(c, "NSCellClass")) {
+        u64 n = nv.obj(c, "NSCellClass");
+        u64 k = nv.is_string(n) ? nibcoder.class_for_name(n) : 0;
+        if (k == 0 || !matrix.is_cell_class(k)) {
+            nv.fail_entry(c, "NSCellClass that is not a cell class Quasar has");
+            return;
+        }
+        set_obj(v, "setCellClass:", k);
+    }
+    u64 p = nv.obj(c, "NSProtoCell");
+    if (p != 0) {
+        if (!matrix.is_cell_object(p)) {
+            nv.fail_entry(c, "NSProtoCell that is not a cell");
+            return;
+        }
+        set_obj(v, "setPrototype:", p);
+    }
+    i64 nr = nv.int64(c, "NSNumRows");
+    i64 nc = nv.int64(c, "NSNumCols");
+    u64 a = nv.obj(c, "NSCells");
+    u64 n = a != 0 && msg.responds(a, msg.get(msg.COUNT)) ? msg.send0(a, msg.get(msg.COUNT)) : 0;
+    if (nr < 0 || nc < 0 || bitcast::<i64>(n) != nr * nc) {
+        nv.fail_entry(c, "NSCells that are not NSNumRows × NSNumCols cells");
+        return;
+    }
+    for (u64 i = 0; i < n; i++) {
+        if (!matrix.is_cell_object(msg.send1(a, msg.get(msg.OBJECT_AT_INDEX), i))) {
+            nv.fail_entry(c, "NSCells with an entry that is not a cell");
+            return;
+        }
+    }
+    matrix.nib_cells(v, a, nr, nc);
+    if (nv.has(c, "NSCellSize")) send_size(v, "setCellSize:", nv.size(c, "NSCellSize"));
+    if (nv.has(c, "NSIntercellSpacing")) send_size(v, "setIntercellSpacing:", nv.size(c, "NSIntercellSpacing"));
+    u64 bg = nv.obj(c, "NSBackgroundColor");
+    if (bg != 0) set_obj(v, "setBackgroundColor:", bg);
+    u64 cbg = nv.obj(c, "NSCellBackgroundColor");
+    if (cbg != 0) set_obj(v, "setCellBackgroundColor:", cbg);
+    matrix.nib_selection(v, nv.has(c, "NSSelectedRow") ? nv.int64(c, "NSSelectedRow") : -1,
+                         nv.has(c, "NSSelectedCol") ? nv.int64(c, "NSSelectedCol") : -1);
+    nv.skip(c, "NSCellIsDiscardable");
 }
 
 // The cell entry a control reads itself, of class cls, by f(coder, control).
@@ -987,6 +1093,7 @@ public void install() {
     register_cell(tfcell, base.fn_addr(fields.quasar_NSTextFieldCell_init));
     register_cell(scell, base.fn_addr(fields.quasar_NSSecureTextFieldCell_init));
     register_cell(search.cell_class(), base.fn_addr(search.quasar_NSSearchFieldCell_init));
+    register_cell(tokens.cell_class(), base.fn_addr(tokens.quasar_NSTokenFieldCell_init));
     fbase.im(cell, "initWithCoder:", "@24@0:8@16", base.fn_addr(quasar_NSCell_initWithCoder));
 
     u64 ctl = control.cls(control.C_CONTROL);
@@ -998,6 +1105,8 @@ public void install() {
     nv.register_view(segmented_class(), 0, base.fn_addr(quasar_nib_segmented_keys));
     nv.register_view(control.cls(control.C_IMAGE_VIEW), 0, base.fn_addr(quasar_nib_image_view_keys));
     nv.register_view(control.cls(control.C_BOX), base.fn_addr(control.quasar_NSBox_initWithFrame), base.fn_addr(quasar_nib_box_keys));
+    nv.register_view(tokens.field_class(), 0, base.fn_addr(quasar_nib_token_field_keys));
+    nv.register_view(matrix.matrix_class(), base.fn_addr(matrix.quasar_NSMatrix_initWithFrame), base.fn_addr(quasar_nib_matrix_keys));
     nv.register_view(control.cls(control.C_PROGRESS), base.fn_addr(control.quasar_NSProgressIndicator_initWithFrame), base.fn_addr(quasar_nib_progress_keys));
 
     fbase.im(classes.find_class("NSNumberFormatter"), "initWithCoder:", "@24@0:8@16", base.fn_addr(quasar_NSNumberFormatter_initWithCoder));

@@ -1,0 +1,17 @@
+cell NSTokenFieldCell (a text field cell 1), editable 1, style 0, delay 0 (default 0), set is the default 1, comma 1, semicolon 0, value __NSCFArray
+an array: 2 tokens, stringValue "a, b", wider 1
+a string: x|y|z
+an object: 5 (5); nil: 0
+tokenizing at semicolons: p|q,r; set to nil: the default 1
+delay 0.5, style 3 (the cell's 3)
+tokenStyle 7: NSInvalidArgumentException
+a tokenizing set that is not a set: NSInvalidArgumentException
+with a delegate: ONE|SKIP, shown "<ONE>, <SKIP>", shouldAddObjects asked 0
+a copy of the cell keeps its tokens: ONE|SKIP (the field now 0)
+shouldAddObjects ONE at 0
+shouldAddObjects TWO THR at 1
+action 1: ONE|TWO THR
+shouldAddObjects SKIP at 2
+shouldAddObjects OK at 2
+shouldAddObjects FOUR at 2
+before clearing: 1 ONE|TWO THR|FOUR; 2 a|b c|m|n

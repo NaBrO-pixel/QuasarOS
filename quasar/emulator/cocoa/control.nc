@@ -50,7 +50,8 @@
 //
 // Not done (planned or left out): NSCell's drawing methods
 // (drawWithFrame:inView: and the rest: controls draw themselves), cell
-// editing (A6b's field editor is the control's), NSMatrix, attributed
+// editing (A6b's field editor is the control's; NSMatrix, A12d, draws its
+// cells with draw_button_focus), attributed
 // titles, sound, the small and mini control sizes (controlSize is kept;
 // regular is drawn), the bezel styles' own shapes (all draw the rounded
 // bezel; NSBezelStyleInline and the borderless styles draw none).
@@ -549,7 +550,10 @@ public geometry.Size cell_size(u64 c) {
 }
 
 // Draws a button (cell c of control v) in bounds b.
-public void draw_button(u64 v, u64 c, geometry.Rect b) {
+public void draw_button(u64 v, u64 c, geometry.Rect b) { draw_button_focus(v, c, b, shows_focus(v)); }
+// The same with the focus ring drawn or not (an NSMatrix rings its key
+// cell only).
+public void draw_button_focus(u64 v, u64 c, geometry.Rect b, bool focus) {
     u64 g = cg();
     if (g == 0) return;
     bool enabled = base.load64(c + L_DISABLED) == 0;
@@ -564,7 +568,6 @@ public void draw_button(u64 v, u64 c, geometry.Rect b) {
         u64 alt = base.load64(c + L_ALT_TITLE);
         if (alt != 0 && string.quasar_CFStringGetLength(alt) > 0) title = alt;
     }
-    bool focus = shows_focus(v);
     if (type == SWITCH || type == RADIO) {
         f64 box = 14.0;
         geometry.Rect r = rect(b.origin.x + 3.0, b.origin.y + (b.size.height - box) / 2.0, box, box);

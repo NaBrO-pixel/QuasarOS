@@ -327,6 +327,19 @@ public extern "C" void quasar_NSTextField_validateEditing(u64 v, u64 cmd) {
     object.release(s);
 }
 
+// (A12d) For a subclass: whether the field is edited, the editor's text,
+// and replacing it (the caret at the end; no notification).
+public bool is_editing(u64 v) { return editing(v); }
+public u64 editor_text(u64 v) { return text(v); }
+public void set_editor_text(u64 v, u64 s) {
+    u64 old = text(v);
+    base.store64(v + F_TEXT, string.quasar_CFStringCreateMutableCopy(0, 0, s));
+    if (old != 0) object.release(old);
+    select(v, text_len(v), 0);
+    base.store64(v + F_ANCHOR, bitcast::<u64>(text_len(v)));
+    redisplay(v);
+}
+
 // The editor: starts with the cell's string, everything selected.
 void restart(u64 v) {
     u64 old = text(v);
@@ -363,6 +376,7 @@ public extern "C" u8 quasar_NSTextField_resignFirstResponder(u64 v, u64 cmd) {
 // Ends the editing: the cell gets the text, the delegate and observers
 // hear of it, and (with sendsActionOnEndEditing) the action is sent.
 void end_editing(u64 v, i64 movement) {
+    edit_hook(v, 4);
     quasar_NSTextField_validateEditing(v, 0);
     base.store64(v + F_EDITING, 0);
     u64 t = text(v);
@@ -535,16 +549,32 @@ public geometry.Rect text_rect(u64 v) {
     return rect(r.origin.x + l, r.origin.y, w < 0.0 ? 0.0 : w, r.size.height);
 }
 // (A12c) A subclass's hook, f(v, what): what 1 after the text changed
-// while edited, 2 when Return is about to send the action.
-static u64 EDIT_HOOK = 0;
-public void set_edit_hook(u64 f) { unsafe { EDIT_HOOK = f; } }
+// while edited, 2 when Return is about to send the action; (A12d) 3 when
+// Delete is pressed with the caret at the start and nothing selected, 4
+// when the editing is about to end (by Return too, before 2).
+// Each subclass adds its own (they check the field's class).
+static u64[4] EDIT_HOOKS = {};
+public void set_edit_hook(u64 f) {
+    unsafe {
+        for (usize i = 0; i < 4; i++) {
+            if (EDIT_HOOKS[i] == 0 || EDIT_HOOKS[i] == f) {
+                EDIT_HOOKS[i] = f;
+                return;
+            }
+        }
+    }
+}
 extern "C" void quasar_fields_stub_hook(u64 v, u64 what) {}
 void edit_hook(u64 v, u64 what) {
-    unsafe {
-        if (EDIT_HOOK == 0) return;
+    for (usize i = 0; i < 4; i++) {
+        u64 h = 0;
+        unsafe { h = EDIT_HOOKS[i]; }
+        if (h == 0) return;
         @callconv(c) void fn(u64, u64) f = quasar_fields_stub_hook;
-        *ptr_from_addr::<u64>(addr(&mut f)) = EDIT_HOOK;
-        f(v, what);
+        unsafe {
+            *ptr_from_addr::<u64>(addr(&mut f)) = h;
+            f(v, what);
+        }
     }
 }
 u64 display_string(u64 v) { return shown(cell(v), editing(v) ? text(v) : control.string_value(cell(v))); }
@@ -633,6 +663,7 @@ public extern "C" void quasar_NSTextField_keyDown(u64 v, u64 cmd, u64 e) {
         return;
     }
     if (k == 127 || k == 8) {
+        if (sel_len(v) == 0 && sel_loc(v) == 0) edit_hook(v, 3);
         if (sel_len(v) > 0) delete_range(v, sel_loc(v), sel_len(v));
         else {
             i64 a = step_index(text(v), sel_loc(v), false);

@@ -1,0 +1,45 @@
+# The AD-10 script for matrix.m: window coordinates of the content
+# (300x200, origin at the bottom left). The radio matrix (20 to 120, y 80
+# to 175; rows of 20 every 25, flipped: row 0 at y 155-175, row 3, which
+# is disabled, at 80-100); the list matrix (2x2 cells of 50x20, x 150 and
+# 205, y 135 and 110); the highlight matrix (x 150 and 205, y 40 to 60).
+# Radio: a click on row 1.
+click 30 140
+# Pressed on row 0, moved to row 2, released there: row 2.
+down 30 165
+drag 30 115
+up 30 115
+# Pressed on row 0, released outside: nothing.
+down 30 165
+drag 200 20
+up 200 20
+# The disabled row: nothing.
+click 30 90
+# A double click on row 1: selected (the action), then the double action.
+doubleclick 30 140
+# The radio matrix is first responder: up selects row 0, down row 1,
+# down again row 2.
+key up
+key down
+key down
+# Row 3 is disabled: the key cell stays.
+key down
+# List: a click on (0 1), a Shift click on (1 0) (the rectangle between:
+# all four; in reading order it would be two), a Command click (one cell
+# toggled off).
+click 230 145
+click 175 120 shift
+click 230 145 cmd
+# A double click: one cell, then the double action.
+doubleclick 175 120
+# The double action disabled (0 0): a click there does nothing.
+click 175 145
+# Highlight mode: the check box on and off again, the plain cell on.
+click 175 50
+click 175 50
+click 230 50
+snapshot matrix-light
+# The view at the bottom left switches to the dark appearance.
+click 30 20
+snapshot matrix-dark
+quit
