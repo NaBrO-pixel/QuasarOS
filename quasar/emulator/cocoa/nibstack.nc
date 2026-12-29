@@ -69,7 +69,7 @@ public extern "C" u64 quasar_NSLayoutConstraint_initWithCoder(u64 o, u64 cmd, u6
     str why = "";
     if (a == 0 || !kind(a, view.view_class()) || (b != 0 && !kind(b, view.view_class()))) { bad = true; why = "a constraint item that is not a view"; }
     else if (!layout.known(aa) || (b != 0 && !layout.known(ba)) || (b == 0 && ba != 0)) {
-        { bad = true; why = "a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY)"; }
+        { bad = true; why = "a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY, lastBaseline, firstBaseline)"; }
     } else if (b == 0 && !layout.is_size(aa)) { bad = true; why = "a location constrained to a constant"; }
     else if (b != 0 && !((layout.is_x(aa) && layout.is_x(ba)) || (layout.is_y(aa) && layout.is_y(ba)) || (layout.is_size(aa) && layout.is_size(ba)))) {
         { bad = true; why = "a constraint pairing attributes of different axes"; }
@@ -86,6 +86,14 @@ public extern "C" u64 quasar_NSLayoutConstraint_initWithCoder(u64 o, u64 cmd, u6
     if (sym != 0) {
         if (!nv.is_string(sym) || !nv.text_is(sym, "NSSpace") || nv.has(c, "NSConstant") || b == 0) {
             nv.fail_entry(c, "NSSymbolicConstant is not the standard space between two items");
+            fbase.release(o);
+            return 0;
+        }
+        // (A12b) Quasar's standard spaces are between edges; between
+        // baselines it would depend on the fonts (none of the studied
+        // nibs' 46 baseline constraints has one).
+        if (aa == layout.FIRST_BASELINE || aa == layout.LAST_BASELINE || ba == layout.FIRST_BASELINE || ba == layout.LAST_BASELINE) {
+            nv.fail_entry(c, "NSSymbolicConstant on a baseline (Quasar's standard spaces are between edges)");
             fbase.release(o);
             return 0;
         }
@@ -194,8 +202,8 @@ extern "C" void quasar_nib_stack_view_keys(u64 s, u64 c) {
     }
     container.quasar_NSStackView_setOrientation(s, 0, o);
     // The alignment is an NSLayoutAttribute; Quasar's stack view aligns by
-    // the ones its A7c layout provides and stores the others (12,
-    // firstBaseline, in 15 of the 27) aligning nothing.
+    // the ones its layout provides (firstBaseline, 12, in 15 of the 27:
+    // since A12b, in a row) and stores the others aligning nothing.
     if (nv.has(c, "NSStackViewAlignment")) container.quasar_NSStackView_setAlignment(s, 0, nv.int64(c, "NSStackViewAlignment"));
     i64 d = nv.int64(c, "NSStackViewdistribution");
     if (d < container.GRAVITY || d > container.EQUAL_CENTERING) {

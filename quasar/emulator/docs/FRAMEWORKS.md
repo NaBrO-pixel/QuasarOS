@@ -1144,7 +1144,11 @@ look (DESKTOP.md DD-6) in the view's effective appearance.
     `backgroundStyle` emphasized.
   - `usesAlternatingRowBackgroundColors`, `gridStyleMask` (vertical and
     horizontal solid lines), `backgroundColor`,
-    `selectionHighlightStyle` (regular or none).
+    `selectionHighlightStyle` (regular or none); `style`
+    (`NSTableViewStyle`, A12b: kept, and rows drawn full width in every
+    style; a value outside 0 to 4 raises `NSInvalidArgumentException`)
+    and `effectiveStyle` (automatic resolves to full width, Quasar's
+    drawing; Apple's documentation does not give macOS's rule).
   - **`NSTableHeaderView`** (`headerView`; nil for none): the columns'
     titles, the sort indicator; a click in a column with a
     `sortDescriptorPrototype` makes it the first sort descriptor (a
@@ -1196,16 +1200,17 @@ and `cocoa/controller.nc`, drawn in QuasarOS's look (DESKTOP.md DD-6).
 - **`NSLayoutConstraint`**:
   `constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:`
   (left, right, top, bottom, leading, trailing, width, height, centerX,
-  centerY; leading and trailing are left and right: left-to-right only),
+  centerY, lastBaseline (`NSLayoutAttributeBaseline`) and firstBaseline
+  (A12b); leading and trailing are left and right: left-to-right only),
   `active`, `activateConstraints:`, `deactivateConstraints:`,
   `constant`, `priority`, `identifier`, the items, attributes, relation
   and multiplier, `description`. Activating installs on the nearest
-  common ancestor (none: `NSGenericException`); a baseline or margin
-  attribute, a non-view item, a required priority changed on an
+  common ancestor (none: `NSGenericException`); a margin attribute, a non-view item, a required priority changed on an
   installed constraint, raise `NSInvalidArgumentException` or
   `NSInternalInconsistencyException` as documented.
 - **Anchors**: `NSLayoutXAxisAnchor`, `NSLayoutYAxisAnchor` and
-  `NSLayoutDimension` from NSView's `leadingAnchor` ... `centerYAnchor`;
+  `NSLayoutDimension` from NSView's `leadingAnchor` ... `centerYAnchor`,
+  `firstBaselineAnchor` and `lastBaselineAnchor` (y anchors);
   the equal, at-least and at-most constraints with constants and (for
   dimensions) multipliers. Mixing axes raises.
 - **`NSView`**: `translatesAutoresizingMaskIntoConstraints` (a view that
@@ -1220,21 +1225,36 @@ and `cocoa/controller.nc`, drawn in QuasarOS's look (DESKTOP.md DD-6).
   `needsUpdateConstraints`, `updateConstraints`,
   `updateConstraintsForSubtreeIfNeeded`, `fittingSize` (the smallest
   size the constraints allow), `requiresConstraintBasedLayout` (NO).
+  Baselines (A12b): `firstBaselineOffsetFromTop`,
+  `lastBaselineOffsetFromBottom` and `baselineOffsetFromBottom` (the
+  last); 0 for a view without text (its first baseline its top, its last
+  its bottom, as `NSView` documents). Text fields, buttons of every type
+  and pop-up buttons draw one line of their cell's font centred in their
+  bounds, so their baselines are that line's: half the height down, less
+  half the line's height, plus its ascent ("Xg" measured in the cell's
+  font; a title drawn by a fallback font of other metrics sits a little
+  off it). In the solver a baseline is the top plus half the height plus
+  a constant, so it follows the solved height. A class that overrides
+  either offset is asked when a layout starts (the value then held for
+  that layout). `viewForFirstBaselineLayout` and
+  `viewForLastBaselineLayout` are not provided.
   `NSWindow`: `layoutIfNeeded`, `updateConstraintsIfNeeded`; a window
   lays out before it displays. The layout root is a window's content
   view (sized by the window: constraints do not size windows) or the
   topmost view. Frames are rounded to whole points by their edges.
   Unsatisfiable constraints are logged as AppKit logs them ("Unable to
   simultaneously satisfy constraints ...") and one is broken. Not done:
-  the visual format language, layout guides and margins, baselines,
-  alignment rects, right-to-left, ambiguity checks, animation.
+  the visual format language, layout guides and margins,
+  alignment rects, multi-line text fields' baselines (their first and
+  last line are one line's, centred), right-to-left, ambiguity checks, animation.
 - **`NSStackView`**: `stackViewWithViews:`, `arrangedSubviews`,
   `addArrangedSubview:`, `insertArrangedSubview:atIndex:`,
   `removeArrangedSubview:` (the view stays a subview; removing it from
   the superview also takes it out), `orientation`
   (`NSUserInterfaceLayoutOrientation`), `alignment` (top, bottom,
-  centerY in a row; leading, trailing, left, right, centerX in a column;
-  other values align nothing), `spacing` (8), `distribution` (gravity
+  centerY, and since A12b firstBaseline and lastBaseline (each view's
+  baseline on the first's) in a row; leading, trailing, left, right,
+  centerX in a column; other values align nothing), `spacing` (8), `distribution` (gravity
   areas, fill, fill equally, fill proportionally, equal spacing, equal
   centering), `edgeInsets`, `detachesHiddenViews` (YES),
   `setCustomSpacing:afterView:` and `customSpacingAfterView:`

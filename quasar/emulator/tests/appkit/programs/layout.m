@@ -1,7 +1,9 @@
 /* AppKit A7c: Auto Layout - NSLayoutConstraint, the anchors, intrinsic
  * content sizes, priorities, unsatisfiable constraints, fittingSize,
  * updateConstraints (docs/FRAMEWORKS.md §7g). The scripted part resizes
- * the window; the snapshots (light, then dark) have no text. */
+ * the window; the snapshots (light, then dark) have no text. A12b:
+ * baseline constraints and offsets, a row stack view aligned by first
+ * baseline, NSTableView's style. */
 #include <AppKit/AppKit.h>
 #include <stdio.h>
 
@@ -220,6 +222,106 @@ static void model(void) {
     [w close];
 }
 
+/* A12b: baselines. A view's first baseline is firstBaselineOffsetFromTop
+ * below its top, its last lastBaselineOffsetFromBottom above its bottom
+ * (unflipped: y grows up here). */
+@interface Offset : NSView
+@end
+@implementation Offset
+- (CGFloat)firstBaselineOffsetFromTop { return 7; }
+- (CGFloat)lastBaselineOffsetFromBottom { return 4; }
+@end
+static double first_y(NSView *v) { return NSMaxY(v.frame) - v.firstBaselineOffsetFromTop; }
+static double last_y(NSView *v) { return NSMinY(v.frame) + v.lastBaselineOffsetFromBottom; }
+static int near(double a, double b) { return a - b < 0.01 && b - a < 0.01; }
+/* Frames are rounded to whole points by their edges: baselines solved
+ * equal are within half a point. */
+static int line(double a, double b) { return a - b <= 0.5 && b - a <= 0.5; }
+static NSTextField *label(NSString *s, CGFloat size) {
+    NSTextField *t = [NSTextField labelWithString:s];
+    t.font = [NSFont systemFontOfSize:size];
+    t.translatesAutoresizingMaskIntoConstraints = NO;
+    return t;
+}
+static void baselines(void) {
+    NSView *h = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 500, 400)];
+    NSTextField *small = label(@"Small", 11), *big = label(@"Big", 30);
+    NSButton *button = [NSButton buttonWithTitle:@"Button" target:nil action:NULL];
+    button.font = [NSFont systemFontOfSize:18];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    Box *plain = box(1);
+    Offset *off = [[Offset alloc] initWithFrame:NSZeroRect];
+    off.translatesAutoresizingMaskIntoConstraints = NO;
+    for (NSView *v in @[ small, big, button, plain, off ]) [h addSubview:v];
+    [NSLayoutConstraint activateConstraints:@[
+        [big.leadingAnchor constraintEqualToAnchor:h.leadingAnchor constant:10], [big.topAnchor constraintEqualToAnchor:h.topAnchor constant:20],
+        [small.leadingAnchor constraintEqualToAnchor:big.trailingAnchor constant:8],
+        [small.firstBaselineAnchor constraintEqualToAnchor:big.firstBaselineAnchor],
+        [button.leadingAnchor constraintEqualToAnchor:small.trailingAnchor constant:8],
+        [NSLayoutConstraint constraintWithItem:button attribute:NSLayoutAttributeBaseline relatedBy:NSLayoutRelationEqual toItem:big
+                                     attribute:NSLayoutAttributeLastBaseline multiplier:1 constant:0],
+        [plain.leadingAnchor constraintEqualToAnchor:h.leadingAnchor constant:10], [plain.widthAnchor constraintEqualToConstant:20],
+        [plain.heightAnchor constraintEqualToConstant:20], [plain.firstBaselineAnchor constraintEqualToAnchor:big.lastBaselineAnchor constant:30],
+        [off.leadingAnchor constraintEqualToAnchor:plain.trailingAnchor constant:8], [off.widthAnchor constraintEqualToConstant:20],
+        [off.heightAnchor constraintEqualToConstant:20], [off.lastBaselineAnchor constraintEqualToAnchor:plain.lastBaselineAnchor]
+    ]];
+    [h layoutSubtreeIfNeeded];
+    printf("baselines: big's top at 20 %d, heights differ %d, first baselines equal %d (tops differ %d)\n", near(NSMaxY(big.frame), 380),
+           !near(big.frame.size.height, small.frame.size.height), line(first_y(small), first_y(big)), !near(NSMaxY(small.frame), NSMaxY(big.frame)));
+    printf("a text field's baseline is inside it %d %d, the first is its last %d, baselineOffsetFromBottom %d\n",
+           big.firstBaselineOffsetFromTop > 0 && big.firstBaselineOffsetFromTop < big.frame.size.height,
+           button.lastBaselineOffsetFromBottom > 0 && button.lastBaselineOffsetFromBottom < button.frame.size.height,
+           near(first_y(big), last_y(big)), near(big.baselineOffsetFromBottom, big.lastBaselineOffsetFromBottom));
+    printf("a button's (NSLayoutAttributeBaseline %ld) on big's last baseline %d\n", (long)NSLayoutAttributeBaseline, line(last_y(button), last_y(big)));
+    printf("a plain view: offsets %g %g, its top 30 below big's baseline %d\n", plain.firstBaselineOffsetFromTop,
+           plain.lastBaselineOffsetFromBottom, line(NSMaxY(plain.frame), last_y(big) - 30));
+    printf("overridden offsets: bottom 4 below the plain view's %d\n", near(NSMinY(off.frame) + 4, NSMinY(plain.frame)));
+    /* The offset follows the height: a field 20 taller has its baseline 10 lower. */
+    CGFloat before = big.firstBaselineOffsetFromTop;
+    NSLayoutConstraint *tall = [big.heightAnchor constraintEqualToConstant:big.frame.size.height + 20];
+    tall.active = YES;
+    [h layoutSubtreeIfNeeded];
+    printf("20 taller: offset +%g, baselines still equal %d\n", big.firstBaselineOffsetFromTop - before, line(first_y(small), first_y(big)));
+    NSLayoutConstraint *fc = [small.firstBaselineAnchor constraintEqualToAnchor:big.firstBaselineAnchor];
+    printf("description mentions firstBaseline %d, attributes %ld %ld\n", [fc.description containsString:@"firstBaseline"],
+           (long)fc.firstAttribute, (long)NSLayoutAttributeFirstBaseline);
+
+    /* A row stack view aligned by first baseline. */
+    NSTextField *s1 = label(@"One", 12), *s2 = label(@"Two", 26), *s3 = label(@"Three", 16);
+    NSStackView *row = [NSStackView stackViewWithViews:@[ s1, s2, s3 ]];
+    row.alignment = NSLayoutAttributeFirstBaseline;
+    row.translatesAutoresizingMaskIntoConstraints = NO;
+    [h addSubview:row];
+    [NSLayoutConstraint activateConstraints:@[
+        [row.leadingAnchor constraintEqualToAnchor:h.leadingAnchor], [row.bottomAnchor constraintEqualToAnchor:h.bottomAnchor]
+    ]];
+    [h layoutSubtreeIfNeeded];
+    printf("a row by first baseline: equal %d %d, tops differ %d\n", line(first_y(s1), first_y(s2)), line(first_y(s3), first_y(s2)),
+           !near(NSMaxY(s1.frame), NSMaxY(s2.frame)));
+
+    raises("a baseline paired with a width", ^{
+        (void)[NSLayoutConstraint constraintWithItem:small attribute:NSLayoutAttributeFirstBaseline relatedBy:NSLayoutRelationEqual
+                                              toItem:big attribute:NSLayoutAttributeWidth multiplier:1 constant:0];
+    });
+    raises("a baseline paired with leading", ^{ (void)[small.firstBaselineAnchor constraintEqualToAnchor:(id)big.leadingAnchor]; });
+    raises("a baseline constrained to a constant", ^{
+        (void)[NSLayoutConstraint constraintWithItem:small attribute:NSLayoutAttributeLastBaseline relatedBy:NSLayoutRelationEqual
+                                              toItem:nil attribute:NSLayoutAttributeNotAnAttribute multiplier:1 constant:5];
+    });
+    raises("attribute 13 (leftMargin)", ^{
+        (void)[NSLayoutConstraint constraintWithItem:small attribute:(NSLayoutAttribute)13 relatedBy:NSLayoutRelationEqual
+                                              toItem:big attribute:NSLayoutAttributeLeft multiplier:1 constant:0];
+    });
+
+    /* NSTableView's style. */
+    NSTableView *tv = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    printf("table style %ld effective %ld", (long)tv.style, (long)tv.effectiveStyle);
+    tv.style = NSTableViewStyleInset;
+    printf(", inset %ld effective %ld\n", (long)tv.style, (long)tv.effectiveStyle);
+    raises("table style 9", ^{ tv.style = (NSTableViewStyle)9; });
+    printf("style kept after the refusal %ld\n", (long)tv.style);
+}
+
 @interface App : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property (strong) NSWindow *window;
 @end
@@ -249,6 +351,7 @@ static App *APP;
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
         model();
+        baselines();
         fflush(stdout);
         APP = [App new];
         [NSApplication sharedApplication].delegate = APP;

@@ -3,5 +3,5 @@ sparkle-1.16.0/SUStatus.nib: loaded: 1 top-level objects
 sparkle-1.16.0/en.lproj/SUAutomaticUpdateAlert.nib: loaded: 2 top-level objects
 sparkle-1.16.0/en.lproj/SUUpdateAlert.nib: refused: "class WebView is not available"
 sparkle-1.16.0/en.lproj/SUUpdatePermissionPrompt.nib: loaded: 4 top-level objects
-sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-101300.nib: refused: "class NSTableView: key NSTableViewStyle is not read"
+sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-101300.nib: loaded: 9 top-level objects
 sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-110000.nib: loaded: 9 top-level objects

@@ -1,6 +1,6 @@
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Activity.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Host.nib: refused: "class NSTokenField is not available"
-cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Navigation.nib: refused: "class NSLayoutConstraint: a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY)"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Navigation.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Profile.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Progress.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Status.nib: loaded: 1 top-level objects
@@ -29,7 +29,7 @@ vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/LogMessageWindow.nib: refuse
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MainMenu.nib: loaded: 6 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MainWindow.nib: refused: "class NSWindowTemplate: class VLCMainWindow (NSWindowClass) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MediaInfo.nib: refused: "class VLCHUDTextFieldCell (a subclass of NSTextFieldCell) is not available"
-vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Open.nib: refused: "class NSLayoutConstraint: a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY)"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Open.nib: refused: "class VLCOpenTextField (a subclass of NSTextField) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PlaylistAccessoryView.nib: loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PlaylistMenu.nib: loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PopupPanel.nib: loaded: 1 top-level objects

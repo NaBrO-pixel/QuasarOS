@@ -1950,7 +1950,7 @@ void window_tests() {
 // The A9c4a nib: #3 the records' objects [#7, a header cell, a gesture
 // recognizer: both read by their owners], #7 [a hidden scroll view with a
 // table of two columns, a scroll view with a text view] and their entries;
-// v 500 is whole, 502-517 change one thing each (table_tests).
+// v 500 is whole, 502-520 change one thing each (table_tests).
 Vec<u8, Heap> tables_nib(u32 v) {
     Frame f = frame_new();
     u32 cs = string_class(&mut f);
@@ -2055,6 +2055,7 @@ Vec<u8, Heap> tables_nib(u32 v) {
     u32 k_NSTableView = key(&mut f.w, "NSTableView");
     u32 k_NSTableViewArchivedReusableViewsKey = key(&mut f.w, "NSTableViewArchivedReusableViewsKey");
     u32 k_NSTableViewGroupRowStyle = key(&mut f.w, "NSTableViewGroupRowStyle");
+    u32 k_NSTableViewStyle = key(&mut f.w, "NSTableViewStyle");
     u32 k_NSTarget = key(&mut f.w, "NSTarget");
     u32 k_NSTextCheckingTypes = key(&mut f.w, "NSTextCheckingTypes");
     u32 k_NSTextContainer = key(&mut f.w, "NSTextContainer");
@@ -2156,7 +2157,7 @@ Vec<u8, Heap> tables_nib(u32 v) {
     v_ref(&mut f.w, k_NSDocView, 23);
     nw.object(&mut f.w, c__NSCornerView, 1);  // #18 corner
     v_ref(&mut f.w, k_NSFrameSize, 56);
-    nw.object(&mut f.w, c_NSTableView, 16 + (v != 516 ? 1 : 0) + (v == 517 || v == 518 ? 1 : 0));  // #19 table
+    nw.object(&mut f.w, c_NSTableView, 16 + (v != 516 ? 1 : 0) + (v == 517 || v == 518 || v == 519 || v == 520 ? 1 : 0));  // #19 table
     v_ref(&mut f.w, k_NSFrame, 57);
     v_int(&mut f.w, k_NSTvFlags, v == 508 ? -759169023 : -759169024);
     v_ref(&mut f.w, k_NSTableColumns, 22);
@@ -2175,6 +2176,8 @@ Vec<u8, Heap> tables_nib(u32 v) {
     v_int(&mut f.w, k_NSControlSize, 0);
     v_ref(&mut f.w, k_NSSuperview, 12);
     if (v == 517 || v == 518) v_ref(&mut f.w, k_NSTableViewArchivedReusableViewsKey, 20);
+    // (A12b) 519: the inset style; 520: not a style.
+    if (v == 519 || v == 520) v_int(&mut f.w, k_NSTableViewStyle, v == 519 ? 2 : 7);
     nw.object(&mut f.w, c_NSDictionary, 3);  // #20 reuse
     v_bool(&mut f.w, f.k_inl, true);
     v_ref(&mut f.w, f.k_elem, 60);
@@ -2408,6 +2411,12 @@ void table_tests() {
     top = first_of(&b, &mut r, &mut why);
     u64 t2 = r != 0 && top != 0 ? m0(array.value(top, 0), "documentView") : 0;
     check.that(t2 != 0 && m0(t2, "headerView") == 0, "a table archived without a header view has none");
+    check.that(t2 != 0 && m0(t2, "style") == 0 && m0(t2, "effectiveStyle") == 1, "a table without NSTableViewStyle: automatic, full width in effect");
+    if (r != 0) fbase.release(r);
+    b = tables_nib(519);
+    top = first_of(&b, &mut r, &mut why);
+    u64 t3 = r != 0 && top != 0 ? m0(array.value(top, 0), "documentView") : 0;
+    check.that(t3 != 0 && m0(t3, "style") == 2 && m0(t3, "effectiveStyle") == 2, "NSTableViewStyle: the inset style");
     if (r != 0) fbase.release(r);
     if (why != 0) object.release(why);
     refused_tbl(502, "class NSScrollView: NSsFlags has bits Quasar does not read", "scroll view flag bits not read");
@@ -2424,6 +2433,7 @@ void table_tests() {
     refused_tbl(513, "class NSTextViewSharedData: NSDefaultParagraphStyle holds an object, which Quasar does not read", "a default paragraph style");
     refused_tbl(514, "class NSTextContainer: a text container that does not track its text view's width", "a fixed-width text container");
     refused_tbl(515, "class NSCursor: NSCursorType gives a cursor Quasar does not read", "a cursor type not read");
+    refused_tbl(520, "class NSTableView: NSTableViewStyle is not an NSTableViewStyle (0 to 4)", "a table style out of range");
     refused_tbl(517, "class NSNib: a nib that is not a keyed archive (NSNibFileIsKeyed)", "an archived cell nib that is not keyed");
     // 518: the table's archived cell nib, registered for its identifier.
     u64 r8 = 0;
@@ -2443,7 +2453,7 @@ void table_tests() {
 // The A9c4b nib: #3 the records' objects [#7, a stack view container read
 // by its stack view], #7 [a custom view (NSView) with a view, a split view
 // and a stack view, and four constraints, two of them on the standard
-// space]; v 600 is whole, 601-616 change one thing each (stack_tests).
+// space]; v 600 is whole, 601-618 change one thing each (stack_tests).
 Vec<u8, Heap> stack_nib(u32 v) {
     Frame f = frame_new();
     u32 cs = string_class(&mut f);
@@ -2538,8 +2548,8 @@ Vec<u8, Heap> stack_nib(u32 v) {
     v_ref(&mut f.w, f.k_elem, 14);
     nw.object(&mut f.w, c_NSLayoutConstraint, 8);  // #11 c1
     v_ref(&mut f.w, k_NSFirstItem, 16);
-    v_int(&mut f.w, k_NSFirstAttribute, v == 601 ? 11 : 5);
-    v_int(&mut f.w, k_NSFirstAttributeV2, v == 601 ? 11 : 5);
+    v_int(&mut f.w, k_NSFirstAttribute, v == 601 ? 13 : 5);
+    v_int(&mut f.w, k_NSFirstAttributeV2, v == 601 ? 13 : 5);
     v_ref(&mut f.w, k_NSSecondItem, 8);
     v_int(&mut f.w, k_NSSecondAttribute, 5);
     v_int(&mut f.w, k_NSSecondAttributeV2, 5);
@@ -2554,14 +2564,16 @@ Vec<u8, Heap> stack_nib(u32 v) {
     v_int(&mut f.w, k_NSPriority, v == 614 ? 0 : 750);
     v_ref(&mut f.w, k_NSLayoutIdentifier, 38);
     v_bool(&mut f.w, k_NSShouldBeArchived, true);
-    nw.object(&mut f.w, c_NSLayoutConstraint, 8);  // #13 c3
+    // 617: c3 by baselines with the standard space (refused); 618: by
+    // baselines with no constant.
+    nw.object(&mut f.w, c_NSLayoutConstraint, v == 618 ? 7 : 8);  // #13 c3
     v_ref(&mut f.w, k_NSFirstItem, 25);
-    v_int(&mut f.w, k_NSFirstAttribute, 3);
-    v_int(&mut f.w, k_NSFirstAttributeV2, 3);
+    v_int(&mut f.w, k_NSFirstAttribute, v >= 617 ? 12 : 3);
+    v_int(&mut f.w, k_NSFirstAttributeV2, v >= 617 ? 12 : 3);
     v_ref(&mut f.w, k_NSSecondItem, 16);
-    v_int(&mut f.w, k_NSSecondAttribute, 4);
-    v_int(&mut f.w, k_NSSecondAttributeV2, 4);
-    v_ref(&mut f.w, k_NSSymbolicConstant, 37);
+    v_int(&mut f.w, k_NSSecondAttribute, v >= 617 ? 11 : 4);
+    v_int(&mut f.w, k_NSSecondAttributeV2, v >= 617 ? 11 : 4);
+    if (v != 618) v_ref(&mut f.w, k_NSSymbolicConstant, 37);
     v_bool(&mut f.w, k_NSShouldBeArchived, true);
     nw.object(&mut f.w, c_NSLayoutConstraint, 9);  // #14 c4
     v_ref(&mut f.w, k_NSFirstItem, 17);
@@ -2759,7 +2771,16 @@ void stack_tests() {
     check.that(sp != 0 && container.quasar_NSSplitView_dividerStyle(sp, 0) == 1, "a split view without NSDividerStyle has thick dividers");
     if (r != 0) fbase.release(r);
     if (why != 0) object.release(why);
-    refused_stk(601, "class NSLayoutConstraint: a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY)", "a baseline constraint");
+    refused_stk(601, "class NSLayoutConstraint: a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY, lastBaseline, firstBaseline)", "a margin constraint (leftMargin)");
+    refused_stk(617, "class NSLayoutConstraint: NSSymbolicConstant on a baseline (Quasar's standard spaces are between edges)", "the standard space between baselines");
+    b = stack_nib(618);
+    top = first_of(&b, &mut r, &mut why);
+    if (r == 0 && why != 0) why_is(why, "");
+    u64 bc = r != 0 && top != 0 ? constraint_of(array.value(top, 0), array.value(m0(array.value(top, 0), "subviews"), 2), layout.FIRST_BASELINE) : 0;
+    check.that(bc != 0 && layout.quasar_NSLayoutConstraint_secondAttribute(bc, 0) == layout.LAST_BASELINE && layout.quasar_NSLayoutConstraint_constant(bc, 0) == 0.0 &&
+               layout.quasar_NSLayoutConstraint_secondItem(bc, 0) == array.value(m0(array.value(top, 0), "subviews"), 0),
+               "a constraint between baselines (firstBaseline to lastBaseline, no constant) decodes");
+    if (r != 0) fbase.release(r);
     refused_stk(602, "class NSLayoutConstraint: the constraint's archived attributes or constants disagree", "constants archived twice that disagree");
     refused_stk(603, "class NSLayoutConstraint: NSSymbolicConstant is not the standard space between two items", "a symbolic constant not read");
     refused_stk(604, "class NSLayoutConstraint: NSRelation is not a relation", "a relation");

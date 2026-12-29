@@ -1,5 +1,6 @@
 SUUpdatePermissionPrompt.nib: loaded 1, an array controller 1 (editable 0, avoids empty 0, preserves 0, selects inserted 0, clears filter 1), arranged 2; table 2 rows; "Operating system" = "Debian"; "CPU type" = "x86_64"; the owner's array changed: 1 rows, "8 GB"
 keyedobjects-110000.nib: loaded 1, an array controller 1 (editable 0, avoids empty 0, preserves 0, selects inserted 0, clears filter 1), arranged 2; table 2 rows; "Operating system" = "Debian"; "CPU type" = "x86_64"; the owner's array changed: 1 rows, "8 GB"
+keyedobjects-101300.nib: loaded 1, an array controller 1 (editable 0, avoids empty 0, preserves 0, selects inserted 0, clears filter 1), arranged 2; table 2 rows; "Operating system" = "Debian"; "CPU type" = "x86_64"; the owner's array changed: 1 rows, "8 GB"
 object controller: content (nil), editable 1, prepares 0, canAdd 1, canRemove 0, a controller 1
 no content: selection.name NSNoSelectionMarker, NSIsControllerMarker 1, selectedObjects 0
 content Ada: selection.name Ada, selection.age 36, canRemove 1

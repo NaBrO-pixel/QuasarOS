@@ -250,6 +250,15 @@ extern "C" void quasar_nib_table_keys(u64 v, u64 c) {
     if (nv.has(c, "NSTableViewSelectionHighlightStyle")) {
         nc.set_int(v, "setSelectionHighlightStyle:", nv.int64(c, "NSTableViewSelectionHighlightStyle"));
     }
+    // (A12b) NSTableViewStyle: an NSTableViewStyle, 0 to 4.
+    if (nv.has(c, "NSTableViewStyle")) {
+        i64 st = nv.int64(c, "NSTableViewStyle");
+        if (st < 0 || st > 4) {
+            nv.fail_entry(c, "NSTableViewStyle is not an NSTableViewStyle (0 to 4)");
+            return;
+        }
+        nc.set_int(v, "setStyle:", st);
+    }
     if (nv.has(c, "NSOutlineViewIndentationPerLevelKey")) {
         set_double(v, "setIndentationPerLevel:", nv.real(c, "NSOutlineViewIndentationPerLevelKey"));
     }

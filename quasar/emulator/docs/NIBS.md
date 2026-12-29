@@ -604,7 +604,8 @@ Applied: `NSTableColumns` (each an `NSTableColumn`), `NSHeaderView` (an
 `NSTableHeaderView`; a table without one has no header),
 `NSRowHeight`, `NSIntercellSpacingWidth` and `NSIntercellSpacingHeight`,
 `NSBackgroundColor`, `NSGridStyleMask`,
-`NSTableViewSelectionHighlightStyle`,
+`NSTableViewSelectionHighlightStyle`, `NSTableViewStyle` (A12b: 0 to 4,
+another value fails; Sparkle 2.9.4's 10.13 variant has 4, plain),
 `NSOutlineViewIndentationPerLevelKey`. `NSDataSource` and `NSDelegate`
 are connections (A9d) and must not be archived as objects: absent, nil,
 or the string `$null` (VLC's keyed archives point at a second `$null`
@@ -685,8 +686,11 @@ and `NSPriority` (absent: required, 1000); `NSLayoutIdentifier`. The
 attributes and the constant are archived twice (`NSFirstAttributeV2`,
 `NSSecondAttributeV2`, `NSConstantV2`, equal in all 3,200); copies that
 disagree fail. The items must be views, the attributes ones A7c provides
-(left to centerY: `lastBaseline`, attribute 11, in 44 constraints of 6
-VLC nibs, fails, as A7c does not lay out baselines), paired on one axis.
+(left to centerY; and since A12b `lastBaseline` and `firstBaseline`,
+11 and 12: they are in 46 constraints of 7 studied nibs, Cyberduck's
+`Navigation`, 5 of VLC's and Sparkle's `SUUpdateAlert`, all with
+constant 0 and none with the standard space, which on a baseline fails as
+Quasar's standard spaces are between edges), paired on one axis.
 `NSShouldBeArchived` (YES in all) is read and not applied. A view's
 `NSViewConstraints` are installed on it after its class's own keys (a
 stack view's arranged views are its subviews only then), each with its
@@ -721,7 +725,8 @@ not 250), `NSAutosaveName`. A split view's subviews are its
 
 **Stack views.** `NSStackViewOrientation`, `NSStackViewAlignment` (an
 `NSLayoutAttribute`: 12, firstBaseline, in 15 of the 27, which Quasar's
-stack view keeps and does not align by, A7c), `NSStackViewdistribution`
+stack view aligns by in a row since A12b; in a column it keeps it and
+aligns nothing), `NSStackViewdistribution`
 (the archive's spelling), `NSStackViewSpacing`,
 `NSStackViewEdgeInsets.top`/`.left`/`.bottom`/`.right`,
 `NSStackViewDetachesHiddenViews`, `NSStackViewHorizontalHugging`,
@@ -949,8 +954,9 @@ an application's own class (Breakpad's `LengthLimitingTextField`,
 Cyberduck's `CDListView`, VLC's `VLCHUDSegmentedCell` in two nibs,
 `VLCDragDropView`, `VLCFSPanelDraggableView`), `WebView` (Sparkle's
 `SUUpdateAlert`), `NSToolbar` (VLC's `LogMessageWindow`),
-`NSTableViewStyle` (Sparkle 2.9.4's 10.13 variant), or a constraint
-attribute (VLC's `Open`). Their bindings, read from the decoded graph
+`NSTableViewStyle` (Sparkle 2.9.4's 10.13 variant; loaded since A12b),
+or a constraint attribute (VLC's `Open`; since A12b it stops at its own
+classes). Their bindings, read from the decoded graph
 (`nibcheck --dump`), are all ones Quasar provides (`value`, `hidden`,
 `contentArray`, a table's `content` and `selectionIndexes`, a column's
 `value`), with options and transformers it knows (`NSValueTransformerName`

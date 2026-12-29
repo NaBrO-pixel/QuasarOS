@@ -351,7 +351,8 @@ public extern "C" void quasar_NSTableRowView_drawRect(u64 v, u64 cmd, geometry.R
 // NSMutableData of n + 1 doubles, or 0), +112 the clicked row, +120 the
 // clicked column, +128 the double action, +136 the sort descriptors (an
 // NSArray), +144 the anchor row, +152 the selection highlight style,
-// +160 the background colour (retained, or 0), +168 1 while laying out.
+// +160 the background colour (retained, or 0), +168 1 while laying out,
+// +176 the style (NSTableViewStyle, A12b).
 constexpr u64 T_COLUMNS = 256;
 constexpr u64 T_SOURCE = 264;
 constexpr u64 T_DELEGATE = 272;
@@ -374,7 +375,8 @@ constexpr u64 T_ANCHOR = 400;
 constexpr u64 T_HIGHLIGHT = 408;
 constexpr u64 T_BG = 416;
 constexpr u64 T_LAYING_OUT = 424;
-constexpr u32 TABLE_SIZE = 432;
+constexpr u64 T_STYLE = 432;
+constexpr u32 TABLE_SIZE = 440;
 // Flags.
 constexpr u64 MULTIPLE = 1;
 constexpr u64 NO_EMPTY = 2;
@@ -1023,6 +1025,20 @@ public extern "C" i64 quasar_NSTableView_highlightStyle(u64 t, u64 cmd) { return
 public extern "C" void quasar_NSTableView_setHighlightStyle(u64 t, u64 cmd, i64 s) {
     seti(t, T_HIGHLIGHT, s);
     layout_rows(t, true);
+}
+// The style (A12b): NSTableViewStyleAutomatic 0 (the default),
+// FullWidth 1, Inset 2, SourceList 3, Plain 4. Kept and returned; Quasar
+// draws rows the same in every style (full width, as A7a drew them).
+// effectiveStyle resolves automatic to full width, the way Quasar draws
+// (Apple's documentation does not give macOS's rule).
+public extern "C" i64 quasar_NSTableView_style(u64 t, u64 cmd) { return geti(t, T_STYLE); }
+public extern "C" void quasar_NSTableView_setStyle(u64 t, u64 cmd, i64 s) {
+    if (s < 0 || s > 4) fbase.raise(fbase.INVALID_ARGUMENT, "-[NSTableView setStyle:]: not an NSTableViewStyle (0 to 4)");
+    seti(t, T_STYLE, s);
+}
+public extern "C" i64 quasar_NSTableView_effectiveStyle(u64 t, u64 cmd) {
+    i64 s = geti(t, T_STYLE);
+    return s != 0 ? s : 1;
 }
 public extern "C" u64 quasar_NSTableView_backgroundColor(u64 t, u64 cmd) {
     u64 c = base.load64(t + T_BG);
@@ -1924,6 +1940,8 @@ public void install() {
     getset(tv, "allowsMultipleSelection", "setAllowsMultipleSelection:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSTableView_allowsMultipleSelection), base.fn_addr(quasar_NSTableView_setAllowsMultipleSelection));
     getset(tv, "allowsEmptySelection", "setAllowsEmptySelection:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSTableView_allowsEmptySelection), base.fn_addr(quasar_NSTableView_setAllowsEmptySelection));
     getset(tv, "allowsColumnSelection", "setAllowsColumnSelection:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSTableView_allowsColumnSelection), base.fn_addr(quasar_NSTableView_setAllowsColumnSelection));
+    getset(tv, "style", "setStyle:", "q16@0:8", "v24@0:8q16", base.fn_addr(quasar_NSTableView_style), base.fn_addr(quasar_NSTableView_setStyle));
+    fbase.im(tv, "effectiveStyle", "q16@0:8", base.fn_addr(quasar_NSTableView_effectiveStyle));
     getset(tv, "selectionHighlightStyle", "setSelectionHighlightStyle:", "q16@0:8", "v24@0:8q16", base.fn_addr(quasar_NSTableView_highlightStyle), base.fn_addr(quasar_NSTableView_setHighlightStyle));
     getset(tv, "backgroundColor", "setBackgroundColor:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSTableView_backgroundColor), base.fn_addr(quasar_NSTableView_setBackgroundColor));
     getset(tv, "headerView", "setHeaderView:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSTableView_headerView), base.fn_addr(quasar_NSTableView_setHeaderView));

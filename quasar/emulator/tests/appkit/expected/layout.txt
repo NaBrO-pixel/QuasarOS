@@ -22,5 +22,20 @@ no common ancestor: NSGenericException
 addConstraint: outside the receiver's subtree: NSGenericException
 a constant constraint: first 1 attr 7 rel 1 second (nil) attr 0 multiplier 3 constant 7 active 0
 description mentions: 1 1
+baselines: big's top at 20 1, heights differ 1, first baselines equal 1 (tops differ 1)
+a text field's baseline is inside it 1 1, the first is its last 1, baselineOffsetFromBottom 1
+a button's (NSLayoutAttributeBaseline 11) on big's last baseline 1
+a plain view: offsets 0 0, its top 30 below big's baseline 1
+overridden offsets: bottom 4 below the plain view's 1
+20 taller: offset +10, baselines still equal 1
+description mentions firstBaseline 1, attributes 12 12
+a row by first baseline: equal 1 1, tops differ 1
+a baseline paired with a width: NSInvalidArgumentException
+a baseline paired with leading: NSInvalidArgumentException
+a baseline constrained to a constant: NSInvalidArgumentException
+attribute 13 (leftMargin): NSInvalidArgumentException
+table style 0 effective 1, inset 2 effective 2
+table style 9: NSInvalidArgumentException
+style kept after the refusal 2
 layout: (100 50 190 140)
 layout: (100 50 290 200)

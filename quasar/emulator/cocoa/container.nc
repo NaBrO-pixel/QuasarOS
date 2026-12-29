@@ -27,8 +27,9 @@
 //   EqualCentering (4): their centres are equally far apart (gaps at
 //     least spacing).
 // Across the axis each view stays inside the insets and is aligned by the
-// alignment: top, bottom or centerY (NSLayoutAttributeCenterY, the
-// default) in a row; leading, trailing, left, right or centerX (the
+// alignment: top, bottom, centerY (NSLayoutAttributeCenterY, the
+// default), firstBaseline or lastBaseline (A12b: each view's baseline on
+// the first's) in a row; leading, trailing, left, right or centerX (the
 // default) in a column; any other value aligns nothing. Setting the
 // orientation turns a centre alignment into the other axis's centre. The
 // stack is as wide (or high) across as its widest view plus the insets, at
@@ -467,6 +468,9 @@ void rebuild(u64 s) {
         if (al == xlead) made(s, v, xlead, layout.EQUAL, s, xlead, in_xlead, req);
         else if (al == xtrail) made(s, v, xtrail, layout.EQUAL, s, xtrail, 0.0 - in_xtrail, req);
         else if (al == xcentre) made(s, v, xcentre, layout.EQUAL, s, xcentre, (in_xlead - in_xtrail) / 2.0, req);
+        // (A12b) In a row, firstBaseline or lastBaseline: each view's
+        // baseline on the first view's.
+        else if (!vert && (al == layout.FIRST_BASELINE || al == layout.LAST_BASELINE) && i > 0) made(s, v, al, layout.EQUAL, at(views, 0), al, 0.0, req);
         // The stack hugs its widest view.
         made(s, s, xsize, layout.EQUAL, v, xsize, in_xlead + in_xtrail, xhug);
     }

@@ -290,9 +290,9 @@ images, not against a Mac.
 | `NSColorWell` | missing | (planned, with the colour panel) | — |
 | `NSMenu`, `NSMenuItem`, validation, key equivalents, context menus | partial | menus in windows of their own and taller than their window, alternate items, item views, the services and windows menus, a global menu (AO-4) | menus.m, checklist.m, tests/window |
 | `NSScrollView`, `NSClipView`, `NSScroller` | partial | rulers, magnification, elastic scrolling, the live-scroll notifications | scroll.m |
-| `NSTableView` and its column, header, row and cell views | partial | cell-based tables, column resizing and moving by the user, editing in place, drag and drop, type select, group rows, animations | tables.m, checklist.m |
+| `NSTableView` and its column, header, row and cell views | partial | cell-based tables, column resizing and moving by the user, editing in place, drag and drop, type select, group rows, animations, drawing by `style` (kept, A12b) | tables.m, checklist.m, layout.m |
 | `NSOutlineView` | partial | autosaving expanded items, `NSTreeController` | tables.m |
-| Auto Layout (`NSLayoutConstraint`, anchors) | partial | the visual format language, layout guides and margins, baselines, right-to-left | layout.m |
+| Auto Layout (`NSLayoutConstraint`, anchors) | partial | the visual format language, layout guides and margins, multi-line text's baselines, right-to-left (baselines since A12b) | layout.m |
 | `NSStackView`, `NSSplitView`, `NSTabView` | partial | gravity areas other than leading, holding priorities, autosaving, tab images and keyboard navigation | layout.m, containers.m |
 | `NSViewController`, `NSWindowController` | partial | presentations, segues, storyboards; their nibs are loaded (A9d) | containers.m, documents.m |
 | `NSTextView`, `NSTextStorage`, `NSLayoutManager`, `NSTextContainer` | partial | find, spelling, marked text and input methods' composition, links and attachments, rich pasteboard types, several containers | textview.m |

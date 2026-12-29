@@ -36,7 +36,8 @@ done** (2026-12-28: `NSController`, `NSUserDefaultsController`); **A11c
 done** (2026-12-28: `NSObjectController`, `NSArrayController`, the
 tables' bindings); **A11 done** (2026-12-28, A11d the record below).
 A12 (the studied nibs' remaining AppKit classes, AD-15) is in progress:
-**A12a done** (2026-12-29: loading with stand-ins, the plan).
+**A12a done** (2026-12-29: loading with stand-ins, the plan);
+**A12b done** (2026-12-29: baseline constraints, `NSTableView`'s style).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -1919,3 +1920,57 @@ record).
   by the nib suite; the first two only by the material's comparison (no
   committed nib has a custom view or an NS-named custom object).
 - Suites: nib (97 with the material) passes; nothing else changed.
+
+**A12b, baselines and the table style (2026-12-29).**
+- `cocoa/layout.nc`: `NSLayoutAttributeLastBaseline` (11, also
+  `NSLayoutAttributeBaseline`) and `NSLayoutAttributeFirstBaseline` (12)
+  are y attributes in constraints and anchors (`firstBaselineAnchor`,
+  `lastBaselineAnchor`). In the solver a baseline is the view's top plus a
+  factor of its height plus a constant (`lsolve.add_constant`): 0 and 0
+  for a view's first baseline and 1 and 0 for its last when it has no
+  text (`NSView`'s documented offsets of 0); for text fields, buttons and
+  pop-up buttons, which draw one line of their cell's font centred in
+  their bounds, half the height and the line's ascent less half its
+  height ("Xg" laid out in the cell's font, `textkit.line_block`). A class
+  overriding `firstBaselineOffsetFromTop` or
+  `lastBaselineOffsetFromBottom` is asked at the start of each layout.
+  `NSView` answers both, and `baselineOffsetFromBottom`, from the same
+  forms (FRAMEWORKS.md §7g).
+- `NSStackView`: a row aligned by firstBaseline or lastBaseline puts each
+  arranged view's baseline on the first view's (`cocoa/container.nc`).
+- Nibs (`cocoa/nibstack.nc`): constraints with attributes 11 and 12
+  decode; the standard space (`NSSymbolicConstant`) on a baseline fails by
+  name, as Quasar's standard spaces are between edges (none of the 46
+  baseline constraints of the studied nibs has one).
+- `NSTableView`'s `style` (`NSTableViewStyle` 0 to 4, another value
+  raises) and `effectiveStyle` (automatic is full width); kept, and rows
+  are drawn as before in every style. The nib key `NSTableViewStyle` is
+  read (0 to 4; another value fails).
+- SDK: the attributes, anchors and offsets in `NSLayoutConstraint.h`;
+  `NSTableViewStyle`, `style`, `effectiveStyle` in `NSTableView.h`.
+- Tests: `layout.m` (in its five builds) solves baselines between text
+  fields of 11 and 30 points, a button of 18 on a label's last baseline,
+  a plain view and a class with its own offsets, the offset following a
+  height constraint (+10 for 20 taller), a row stack view aligned by first
+  baseline across three fonts, the refusals (a baseline with a width,
+  with leading, with a constant, attribute 13) and the table's style.
+  Frames are rounded to whole points, so baselines solved equal are
+  checked to half a point. `test_nibcoder` (289): a baseline constraint
+  decoded, the standard space on one refused, the margin attribute 13
+  refused, the table style read, an out-of-range style refused.
+  `controllers.m` loads Sparkle 2.9.4's 10.13 `SUUpdatePermissionPrompt`
+  variant too.
+- The studied nibs: Sparkle 2.9.4's 10.13 variant and Cyberduck's
+  `Navigation` now load (26 of 52; 30 with stand-ins); VLC's `Open` stops at its own classes
+  and, with stand-ins, at a text field cell whose `NSContents` is neither
+  a string nor an image; `MediaInfo` with stand-ins stops at
+  `VLCHUDSegmentedCell` (expected/*.txt).
+- Mutants: 14 over the layout code against `layout.m` (13 caught; the
+  one left, the first baseline taken from the last line, is equivalent
+  for the one-line sample Quasar measures) and 3 over the nib code
+  against `test_nibcoder` (all caught).
+- Suites: unit (`test_nibcoder` 289, `test_frameworks` 596), SDK (347),
+  Foundation (449), AppKit (309), nib (97 with the material) pass.
+- Not done: `viewForFirstBaselineLayout`/`viewForLastBaselineLayout`;
+  the baselines of multi-line text fields (taken as one line's); drawing
+  by table style; the standard space between baselines.

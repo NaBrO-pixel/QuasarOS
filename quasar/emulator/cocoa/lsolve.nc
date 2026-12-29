@@ -100,6 +100,13 @@ public void term(u64 s, u64 i, u64 v, f64 coef) {
     u64 c = base.load64(row_at(s, i) + 24);
     wr(c, v, rd(c, v) + coef);
 }
+// Adds k to constraint i's constant (a term with a constant part: a
+// baseline, layout.nc).
+public void add_constant(u64 s, u64 i, f64 k) {
+    if (i >= count(s)) return;
+    u64 r = row_at(s, i);
+    base.store64(r + 16, bitcast::<u64>(bitcast::<f64>(base.load64(r + 16)) + k));
+}
 public bool broken(u64 s, u64 i) { return i < count(s) && base.load64(row_at(s, i) + 32) != 0; }
 public f64 value(u64 s, u64 v) { return v < variables(s) ? rd(base.load64(s + S_VALUES), v) : 0.0; }
 f64 prio(u64 s, u64 i) { return bitcast::<f64>(base.load64(row_at(s, i) + 8)); }

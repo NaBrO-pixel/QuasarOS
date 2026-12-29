@@ -22,7 +22,7 @@
 # script: drops accepted, refused, failing, cancelled and outside.
 # controllers.m (A11c): object and array controllers, table bindings;
 # Sparkle's SUUpdatePermissionPrompt nibs (1.16.0, and 2.9.4's macOS 11
-# variant; its 10.13 variant stops at an NSTableView key A9 does not read).
+# and 10.13 variants; the 10.13 one loads since A12b reads NSTableViewStyle).
 # bindings.m (A11a, A11b): Sparkle's SUStatus.nib and
 # SUAutomaticUpdateAlert.nib loaded for owners whose properties their
 # bindings show; value transformers, validation, bindings, the user
@@ -149,7 +149,7 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
             continue
         fi
         if [ "$prog" = controllers ]; then
-            expect "$prog-$v" 0 "$E/$prog.txt" -- "$Q" run "./$prog-$v" "$HERE/nibs/sparkle-1.16.0/en.lproj/SUUpdatePermissionPrompt.nib" "$HERE/nibs/sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-110000.nib"
+            expect "$prog-$v" 0 "$E/$prog.txt" -- "$Q" run "./$prog-$v" "$HERE/nibs/sparkle-1.16.0/en.lproj/SUUpdatePermissionPrompt.nib" "$HERE/nibs/sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-110000.nib" "$HERE/nibs/sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-101300.nib"
             continue
         fi
         if [ "$prog" = panels ]; then

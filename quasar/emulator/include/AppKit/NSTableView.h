@@ -18,6 +18,14 @@ typedef NS_OPTIONS(NSUInteger, NSTableViewGridLineStyle) {
     NSTableViewSolidHorizontalGridLineMask = 1 << 1
 };
 
+typedef NS_ENUM(NSInteger, NSTableViewStyle) {
+    NSTableViewStyleAutomatic = 0,
+    NSTableViewStyleFullWidth = 1,
+    NSTableViewStyleInset = 2,
+    NSTableViewStyleSourceList = 3,
+    NSTableViewStylePlain = 4
+};
+
 @interface NSTableView : NSControl
 @property (weak) id<NSTableViewDataSource> dataSource;
 @property (weak) id<NSTableViewDelegate> delegate;
@@ -41,6 +49,10 @@ typedef NS_OPTIONS(NSUInteger, NSTableViewGridLineStyle) {
 @property BOOL allowsEmptySelection;
 @property BOOL allowsColumnSelection;
 @property NSTableViewSelectionHighlightStyle selectionHighlightStyle;
+/* Kept; Quasar draws rows full width in every style. effectiveStyle
+ * resolves automatic to full width. */
+@property NSTableViewStyle style;
+@property (readonly) NSTableViewStyle effectiveStyle;
 @property (copy) NSColor *backgroundColor;
 @property (strong) NSTableHeaderView *headerView;
 @property SEL doubleAction;

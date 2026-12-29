@@ -1,7 +1,7 @@
 /* Quasar SDK: Auto Layout (docs/FRAMEWORKS.md §7g). Written for Quasar
- * from Apple's public documentation; not an Apple header. The baseline
- * and margin attributes, the visual format language and layout guides are
- * not provided. */
+ * from Apple's public documentation; not an Apple header. The margin
+ * attributes, the visual format language and layout guides are not
+ * provided. */
 #ifndef QUASAR_NSLAYOUTCONSTRAINT_H
 #define QUASAR_NSLAYOUTCONSTRAINT_H
 
@@ -41,6 +41,9 @@ typedef NS_ENUM(NSInteger, NSLayoutAttribute) {
     NSLayoutAttributeHeight,
     NSLayoutAttributeCenterX,
     NSLayoutAttributeCenterY,
+    NSLayoutAttributeLastBaseline,
+    NSLayoutAttributeBaseline = NSLayoutAttributeLastBaseline,
+    NSLayoutAttributeFirstBaseline,
     NSLayoutAttributeNotAnAttribute = 0
 };
 
@@ -76,6 +79,14 @@ static const CGFloat NSViewNoIntrinsicMetric = -1;
 @property (readonly, strong) NSLayoutDimension *heightAnchor;
 @property (readonly, strong) NSLayoutXAxisAnchor *centerXAnchor;
 @property (readonly, strong) NSLayoutYAxisAnchor *centerYAnchor;
+@property (readonly, strong) NSLayoutYAxisAnchor *firstBaselineAnchor;
+@property (readonly, strong) NSLayoutYAxisAnchor *lastBaselineAnchor;
+/* A text field's, button's or pop-up button's: where its title's line is
+ * drawn; other views: 0 (their first baseline is their top and their last
+ * their bottom). */
+@property (readonly) CGFloat firstBaselineOffsetFromTop;
+@property (readonly) CGFloat lastBaselineOffsetFromBottom;
+@property (readonly) CGFloat baselineOffsetFromBottom;
 @property (readonly, copy) NSArray *constraints;
 - (void)addConstraint:(NSLayoutConstraint *)constraint;
 - (void)addConstraints:(NSArray *)constraints;

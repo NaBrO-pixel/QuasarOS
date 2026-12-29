@@ -426,6 +426,23 @@ void draw(u64 astr, f64 x, f64 y, f64 width, f64 height, str what) {
     base.mem_free(s.tops);
 }
 
+// One line of astr as drawAtPoint: lays it out (A12b): the distance from
+// the top of its block down to its first and to its last baseline, and
+// the block's height, in out[0..3]. False (out unchanged) without text.
+public bool line_block(u64 astr, f64[3]& out) {
+    if (!line.text_ready("baselines")) return false;
+    frame.Set s = frame.set_lines(astr, 0, 0, -1.0, -1.0);
+    bool ok = s.count > 0;
+    if (ok) {
+        (*out)[0] = getf(s.origins, 8);
+        (*out)[1] = getf(s.origins, u64(s.count - 1) * 16 + 8);
+        (*out)[2] = s.height;
+    }
+    object.release(s.lines);
+    base.mem_free(s.origins);
+    base.mem_free(s.tops);
+    return ok;
+}
 geometry.Size measure(u64 astr) {
     if (!line.text_ready("sizeWithAttributes:")) return geometry.Size{0.0, 0.0};
     frame.Set s = frame.set_lines(astr, 0, 0, -1.0, -1.0);

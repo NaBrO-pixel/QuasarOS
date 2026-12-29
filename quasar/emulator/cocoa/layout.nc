@@ -9,8 +9,26 @@
 // + constant, with a priority (1..1000; 1000 required). Attributes are in
 // the layout's coordinates: x grows to the right and y DOWN (top is less
 // than bottom), whatever the views' flippedness, as in AppKit: leading and
-// trailing are left and right (left-to-right only). Baselines and the
-// margin attributes are not provided (a constraint with one raises).
+// trailing are left and right (left-to-right only). The margin
+// attributes are not provided (a constraint with one raises).
+//
+// Baselines (A12b): lastBaseline (11, also NSLayoutAttributeBaseline) and
+// firstBaseline (12) are y attributes. A view's are at
+// firstBaselineOffsetFromTop below its top and lastBaselineOffsetFromBottom
+// above its bottom. A view with no text has its first baseline at its top
+// and its last at its bottom (both offsets 0, NSView's documented
+// default). Quasar's text fields, buttons (every type) and pop-up buttons
+// draw one line of their cell's font centred in a rectangle centred in
+// their bounds (control.nc's draw_text): their baselines are where that
+// line's are, half their height down less half the line's height, plus
+// the line's ascent ("Xg" in the cell's font: a title whose characters
+// come from a fallback font of other metrics is drawn a little off it),
+// so in the solver a baseline is top + 0.5 * height + a constant, and it
+// follows the height the solution gives. A class that overrides
+// firstBaselineOffsetFromTop or lastBaselineOffsetFromBottom is asked
+// when the layout starts (its offset then fixed for that layout).
+// viewForFirstBaselineLayout and viewForLastBaselineLayout are not
+// provided (a view's baselines are its own).
 //
 // Activating a constraint installs it on the nearest common ancestor of
 // its items (the item itself for one item); without one it raises
@@ -49,7 +67,7 @@
 // view's subtree with its own size free, as small as the constraints
 // allow (the size at priority 50, NSLayoutPriorityFittingSizeCompression).
 //
-// Not done: the visual format language, alignment rects, baselines,
+// Not done: the visual format language, alignment rects,
 // right-to-left, layout guides, constraint animation, window sizes from
 // constraints, ambiguity checking (an ambiguous layout gets some answer).
 @mode(controlled) module emulator.cocoa.layout;
@@ -58,6 +76,8 @@ import emulator.cocoa.fields;
 import emulator.cocoa.lsolve;
 import emulator.cocoa.menu;
 import emulator.cocoa.msg;
+import emulator.cocoa.nscolor;
+import emulator.cocoa.textkit;
 import emulator.cocoa.view;
 import emulator.cocoa.window;
 import emulator.graphics.geometry;
@@ -80,6 +100,8 @@ public constexpr i64 WIDTH = 7;
 public constexpr i64 HEIGHT = 8;
 public constexpr i64 CENTER_X = 9;
 public constexpr i64 CENTER_Y = 10;
+public constexpr i64 LAST_BASELINE = 11;
+public constexpr i64 FIRST_BASELINE = 12;
 public constexpr i64 LESS = -1;
 public constexpr i64 EQUAL = 0;
 public constexpr i64 GREATER = 1;
@@ -125,14 +147,14 @@ constexpr u64 K_NEXTRA = 104;
 constexpr u32 CONSTRAINT_SIZE = 112;
 
 public bool is_x(i64 a) { return a == LEFT || a == RIGHT || a == LEADING || a == TRAILING || a == CENTER_X; }
-public bool is_y(i64 a) { return a == TOP || a == BOTTOM || a == CENTER_Y; }
+public bool is_y(i64 a) { return a == TOP || a == BOTTOM || a == CENTER_Y || a == LAST_BASELINE || a == FIRST_BASELINE; }
 public bool is_size(i64 a) { return a == WIDTH || a == HEIGHT; }
 public bool known(i64 a) { return is_x(a) || is_y(a) || is_size(a); }
 
 public extern "C" u64 quasar_NSLayoutConstraint_make(u64 c, u64 cmd, u64 a, i64 aa, i64 rel, u64 b, i64 ba, f64 mult, f64 k) {
     if (a == 0) fbase.raise(fbase.INVALID_ARGUMENT, "+[NSLayoutConstraint constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:]: the first item is nil");
     if (!known(aa) || (b != 0 && !known(ba)) || (b == 0 && ba != 0)) {
-        fbase.raise(fbase.INVALID_ARGUMENT, "+[NSLayoutConstraint constraintWithItem:...]: an attribute is not one Quasar provides (left, right, top, bottom, leading, trailing, width, height, centerX, centerY), or the second item and attribute do not match");
+        fbase.raise(fbase.INVALID_ARGUMENT, "+[NSLayoutConstraint constraintWithItem:...]: an attribute is not one Quasar provides (left, right, top, bottom, leading, trailing, width, height, centerX, centerY, lastBaseline, firstBaseline), or the second item and attribute do not match");
     }
     if (b == 0 && !is_size(aa)) fbase.raise(fbase.INVALID_ARGUMENT, "+[NSLayoutConstraint constraintWithItem:...]: a location attribute cannot be constrained to a constant");
     if (b != 0 && !((is_x(aa) && is_x(ba)) || (is_y(aa) && is_y(ba)) || (is_size(aa) && is_size(ba)))) {
@@ -285,6 +307,8 @@ str<'static> attr_name(i64 a) {
         case 8: return "height";
         case 9: return "centerX";
         case 10: return "centerY";
+        case 11: return "lastBaseline";
+        case 12: return "firstBaseline";
         default: return "notAnAttribute";
     }
 }
@@ -402,6 +426,57 @@ public extern "C" u64 quasar_NSView_widthAnchor(u64 v, u64 cmd) { return anchor(
 public extern "C" u64 quasar_NSView_heightAnchor(u64 v, u64 cmd) { return anchor(v, HEIGHT); }
 public extern "C" u64 quasar_NSView_centerXAnchor(u64 v, u64 cmd) { return anchor(v, CENTER_X); }
 public extern "C" u64 quasar_NSView_centerYAnchor(u64 v, u64 cmd) { return anchor(v, CENTER_Y); }
+public extern "C" u64 quasar_NSView_firstBaselineAnchor(u64 v, u64 cmd) { return anchor(v, FIRST_BASELINE); }
+public extern "C" u64 quasar_NSView_lastBaselineAnchor(u64 v, u64 cmd) { return anchor(v, LAST_BASELINE); }
+
+// ---- baselines (A12b) ------------------------------------------------------------------------------
+
+// Whether v draws a line of its cell's font centred in its bounds.
+bool textual(u64 v) {
+    if (!control.is_control(v)) return false;
+    u64 c = control.cell_of(v);
+    return c != 0 && (control.is_button_cell(c) || fields.is_text_field(v));
+}
+// Quasar's own form of v's first (or last) baseline, from its top:
+// form[0] * height + form[1].
+void own_form(u64 v, bool first, f64[2]& form) {
+    (*form)[0] = 0.0;
+    (*form)[1] = 0.0;
+    if (!first) (*form)[0] = 1.0;
+    if (!textual(v)) return;
+    u64 attrs = control.attributes(control.cell_font(control.cell_of(v)), nscolor.system_color(control.P_TEXT));
+    u64 a = msg.send2(msg.send0(fbase.cls(fbase.NSATTRIBUTEDSTRING), msg.get(msg.ALLOC)), sel("initWithString:attributes:"), fbase.ar(string.from_str("Xg")), attrs);
+    f64[3] m = {0.0, 0.0, 0.0};
+    bool ok = textkit.line_block(a, &mut m);
+    fbase.release(a);
+    if (!ok) return;
+    (*form)[0] = 0.5;
+    (*form)[1] = (first ? m[0] : m[1]) - m[2] / 2.0;
+}
+// v's form, from the methods when its class overrides them.
+void baseline_form(u64 v, bool first, f64[2]& form) {
+    str<'static> name = first ? "firstBaselineOffsetFromTop" : "lastBaselineOffsetFromBottom";
+    u64 own = first ? base.fn_addr(quasar_NSView_firstBaselineOffsetFromTop) : base.fn_addr(quasar_NSView_lastBaselineOffsetFromBottom);
+    if (msg.imp(v, sel(name)) == own) {
+        own_form(v, first, form);
+        return;
+    }
+    f64 off = msg.send_ret_double(v, sel(name));
+    (*form)[0] = first ? 0.0 : 1.0;
+    (*form)[1] = first ? off : 0.0 - off;
+}
+public extern "C" f64 quasar_NSView_firstBaselineOffsetFromTop(u64 v, u64 cmd) {
+    f64[2] form = {0.0, 0.0};
+    own_form(v, true, &mut form);
+    return form[0] * view.frame(v).size.height + form[1];
+}
+public extern "C" f64 quasar_NSView_lastBaselineOffsetFromBottom(u64 v, u64 cmd) {
+    f64[2] form = {0.0, 0.0};
+    own_form(v, false, &mut form);
+    f64 h = view.frame(v).size.height;
+    return h - (form[0] * h + form[1]);
+}
+public extern "C" f64 quasar_NSView_baselineOffsetFromBottom(u64 v, u64 cmd) { return msg.send_ret_double(v, sel("lastBaselineOffsetFromBottom")); }
 
 u64 kind_of_anchor(u64 o) {
     for (u32 k = 2; k <= 4; k++) {
@@ -733,6 +808,12 @@ void terms(u64 s, u64 i, u64 item, i64 a, f64 f) {
     } else if (a == CENTER_Y) {
         lsolve.term(s, i, b + 1, f);
         lsolve.term(s, i, b + 3, f * 0.5);
+    } else if (a == FIRST_BASELINE || a == LAST_BASELINE) {
+        f64[2] form = {0.0, 0.0};
+        baseline_form(item, a == FIRST_BASELINE, &mut form);
+        lsolve.term(s, i, b + 1, f);
+        if (form[0] != 0.0) lsolve.term(s, i, b + 3, f * form[0]);
+        lsolve.add_constant(s, i, f * form[1]);
     }
 }
 // x[var] = value, required.
@@ -1126,6 +1207,11 @@ public void install() {
     fbase.im(nv, "heightAnchor", "@16@0:8", base.fn_addr(quasar_NSView_heightAnchor));
     fbase.im(nv, "centerXAnchor", "@16@0:8", base.fn_addr(quasar_NSView_centerXAnchor));
     fbase.im(nv, "centerYAnchor", "@16@0:8", base.fn_addr(quasar_NSView_centerYAnchor));
+    fbase.im(nv, "firstBaselineAnchor", "@16@0:8", base.fn_addr(quasar_NSView_firstBaselineAnchor));
+    fbase.im(nv, "lastBaselineAnchor", "@16@0:8", base.fn_addr(quasar_NSView_lastBaselineAnchor));
+    fbase.im(nv, "firstBaselineOffsetFromTop", "d16@0:8", base.fn_addr(quasar_NSView_firstBaselineOffsetFromTop));
+    fbase.im(nv, "lastBaselineOffsetFromBottom", "d16@0:8", base.fn_addr(quasar_NSView_lastBaselineOffsetFromBottom));
+    fbase.im(nv, "baselineOffsetFromBottom", "d16@0:8", base.fn_addr(quasar_NSView_baselineOffsetFromBottom));
     getset(nv, "translatesAutoresizingMaskIntoConstraints", "setTranslatesAutoresizingMaskIntoConstraints:", "c16@0:8", "v20@0:8c16",
            base.fn_addr(quasar_NSView_translates), base.fn_addr(quasar_NSView_setTranslates));
     fbase.im(nv, "constraints", "@16@0:8", base.fn_addr(quasar_NSView_constraints));

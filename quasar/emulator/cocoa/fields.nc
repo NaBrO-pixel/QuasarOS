@@ -240,7 +240,7 @@ public constexpr i64 MOVE_RETURN = 0x10;
 public constexpr i64 MOVE_TAB = 0x11;
 public constexpr i64 MOVE_BACKTAB = 0x12;
 
-bool is_text_field(u64 v) { return v != 0 && fbase.kind_of(v, cls(C_TEXT_FIELD)); }
+public bool is_text_field(u64 v) { return v != 0 && fbase.kind_of(v, cls(C_TEXT_FIELD)); }
 u64 cell(u64 v) { return control.cell_of(v); }
 bool editing(u64 v) { return base.load64(v + F_EDITING) != 0; }
 u64 text(u64 v) { return base.load64(v + F_TEXT); }
