@@ -1,0 +1,45 @@
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Activity.nib: loaded: 1 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Host.nib: refused: "class NSTokenField is not available"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Navigation.nib: refused: "class NSLayoutConstraint: a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY)"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Profile.nib: loaded: 1 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Progress.nib: loaded: 1 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Status.nib: loaded: 1 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Task.nib: loaded: 1 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Transfer.nib: stand-ins CDListView (NSTableView); refused: "class NSSearchField is not available"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Bookmark.nib: stand-ins AutofillDisabledSecureTextField (NSTextField); refused: "class NSTokenField (a subclass of NSTextField) is not available"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Browser.nib: stand-ins CDListView (NSTableView), CDOutlineView (NSTableView); refused: "class NSSearchField is not available"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Command.nib: loaded: 1 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Connection.nib: loaded: 1 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Edit.nib: loaded: 2 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Info.nib: stand-ins CDListView (NSTableView); refused: "a help connector (NSIBHelpConnector): help anchors are not available"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Main.nib: loaded: 2 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Preferences.nib: loaded: 15 top-level objects
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Profiles.nib: refused: "class NSSearchField is not available"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Prompt.nib: stand-ins CDOutlineView (NSTableView); loaded: 2 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/About.nib: stand-ins VLCScrollingClipView (NSClipView); loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/AddonManager.nib: loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/AudioEffects.nib: refused: "class VLCHUDSegmentedCell (a subclass of NSSegmentedCell) is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Bookmarks.nib: stand-ins VLCHUDButtonCell (NSButtonCell), VLCHUDTableView (NSTableView), VLCHUDScroller (NSScroller), VLCHUDTextFieldCell (NSTextFieldCell); loaded: 2 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ConvertAndSave.nib: stand-ins VLCDragDropView (NSView), VLCDropDisabledImageView (NSImageView); refused: "class NSMatrix is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/CoreDialogs.nib: loaded: 2 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/DetachedVideoWindow.nib: stand-ins VLCDetachedVideoWindow (NSWindow), VLCMainWindowTitleView (NSView), VLCWindowTitleTextField (NSTextField), VLCCustomWindowFullscreenButton (NSButton), VLCWindowButtonCell (NSButtonCell), VLCCustomWindowZoomButton (NSButton), VLCCustomWindowMinimizeButton (NSButton), VLCCustomWindowCloseButton (NSButton), VLCBottomBarView (NSView), VLCDragDropView (NSView), VLCTimeField (NSTextField), VLCSlider (NSSlider); refused: "class VLCSliderCell (a subclass of NSSliderCell) is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ErrorPanel.nib: loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Help.nib: refused: "class WebView is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/LogMessageWindow.nib: refused: "class NSToolbar is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MainMenu.nib: loaded: 6 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MainWindow.nib: stand-ins VLCMainWindow (NSWindow), VLCMainWindowTitleView (NSView), VLCCustomWindowFullscreenButton (NSButton), VLCWindowButtonCell (NSButtonCell), VLCWindowTitleTextField (NSTextField), VLCCustomWindowZoomButton (NSButton), VLCCustomWindowMinimizeButton (NSButton), VLCCustomWindowCloseButton (NSButton), VLCMainWindowSplitView (NSSplitView), PXSourceList (NSOutlineView), VLCPlaylistView (NSOutlineView), VLCDragDropView (NSView), VLCDropDisabledImageView (NSImageView); refused: "class NSSearchField is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MediaInfo.nib: stand-ins VLCHUDTextFieldCell (NSTextFieldCell), VLCHUDButtonCell (NSButtonCell); refused: "class NSLayoutConstraint: a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY)"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Open.nib: refused: "class NSLayoutConstraint: a constraint attribute Quasar does not provide (it provides left, right, top, bottom, leading, trailing, width, height, centerX, centerY)"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PlaylistAccessoryView.nib: loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PlaylistMenu.nib: loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PopupPanel.nib: loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Preferences.nib: loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ResumeDialog.nib: stand-ins VLCWrappableTextField (NSTextField); loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SimplePreferences.nib: stand-ins VLCSimplePrefsWindow (NSWindow), VLCSimplePrefsClipView (NSClipView); refused: "class NSMatrix is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/StreamOutput.nib: refused: "class NSMatrix is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SyncTracks.nib: stand-ins VLCHUDTextFieldCell (NSTextFieldCell); refused: "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior)"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/TextfieldPanel.nib: loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/TimeSelectionPanel.nib: loaded: 1 top-level objects
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/VLCFullScreenPanel.nib: stand-ins VLCFSPanelDraggableView (NSView), VLCTimeField (NSTextField), VLCImageButton (NSButton), VLCTintedImageButtonCell (NSButtonCell), VLCDefaultValueSlider (NSSlider); refused: "class VLCDefaultValueSliderCell (a subclass of NSSliderCell) is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/VLCStatusBarIconMainMenu.nib: refused: "class NSFontManager (a custom object) is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/VideoEffects.nib: refused: "class VLCHUDSegmentedCell (a subclass of NSSegmentedCell) is not available"

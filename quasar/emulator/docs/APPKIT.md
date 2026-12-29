@@ -30,11 +30,13 @@ progress: **A9c done** (2026-12-28: A9c5 every nib compared with its
 text views; A9c3 windows and menus; A9c2 views and controls; A9c1 the
 coder); **A9d done** (2026-12-28: nib loading); **A9 done** (2026-12-28,
 A9e the record below). **A1–A10 are done.** A11 (Cocoa bindings,
-AD-14) is in progress: **A11a done** (2026-12-28: the binding core,
+AD-14): **A11a done** (2026-12-28: the binding core,
 the controls' bindings, value transformers, bindings in nibs); **A11b
 done** (2026-12-28: `NSController`, `NSUserDefaultsController`); **A11c
 done** (2026-12-28: `NSObjectController`, `NSArrayController`, the
 tables' bindings); **A11 done** (2026-12-28, A11d the record below).
+A12 (the studied nibs' remaining AppKit classes, AD-15) is in progress:
+**A12a done** (2026-12-29: loading with stand-ins, the plan).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -422,6 +424,39 @@ binding options' placeholders replace. A binding Quasar does not
 provide is refused by name when a nib is loaded (AD-11), and a program
 that calls `bind:` with it gets NSObject's default.
 
+**AD-15. What comes after A11 (A12).** With A1–A11 done, 24 of the 52
+studied nibs load; most of the others stop first at a class of their
+application (`CDListView`, `VLCHUDSegmentedCell` ...), which only the
+application's program can give, so the first refusal hides what the
+nib needs of AppKit itself. A12a's loading with stand-ins (an empty
+subclass, of the base class the nib records, for each application
+class; never for a class of AppKit; NIBS.md §17) shows it: 28 nibs load
+so, and the others stop at (the number of nibs whose first remaining
+stop it is, and those it stops later): `NSSearchField` 4 (and 1),
+subclasses of `NSSegmentedCell` and `NSSliderCell` 4 (Quasar's cells
+of those controls are not classes a program can subclass), baseline
+constraints 3 (and 4), `NSMatrix` 3 (and 1), `NSTokenField` 2,
+`WebView` 2 (WebKit), and once each `NSToolbar`, `NSFontManager`,
+`NSTableViewStyle`, a help anchor, an `NSButtonFlags` bit and a formatter
+of the 10.0 behaviour. Options for A12:
+1. *The standard classes the studied nibs need, by the nibs they reach*:
+   baseline constraints and `NSTableViewStyle`, `NSSearchField`,
+   `NSMatrix` and `NSTokenField`; measured by loading with stand-ins.
+2. *The rest of §2's classes, whether the material uses them or not*:
+   breadth, with nothing in the material to check the decoding against.
+3. *Cell subclasses first*: `NSSegmentedCell` and `NSSliderCell` (and
+   the other cells) as classes programs subclass, the controls drawing
+   through them. It reworks A6's controls, and the 4 nibs it reaches are
+   VLC's own drawing (HUD cells) that only VLC's program has.
+
+*Decided: 1.* A12 adds what reaches most nibs and is AppKit's own;
+cell subclasses (3), `NSToolbar`, `NSFontManager`, help anchors,
+formatters of the 10.0 behaviour and the `NSButtonFlags` bit stay
+planned (§7's A12 records), and `WebView` belongs to WebKit, which
+Quasar does not provide. Loading with stand-ins is a measure of what
+Quasar decodes; a nib loaded so is not an application's interface (its
+application classes have none of the application's behaviour).
+
 ## 4. Milestones
 
 In order; each ends with code, SDK headers for exactly what it
@@ -446,6 +481,7 @@ the leak check FOUNDATION.md F1e introduced.
 | A9 Interface files | AO-3 decided (AD-11): (A9a) the material, chosen, fetched and listed with its licences, and Quasar's notes on the format written from it; (A9b) the two containers, keyed archives (F4d) and the binary NIBArchive format, read into one object graph, with bounds checks; (A9c, AD-13) `NSCoding` decoding for §2's classes as the nibs encode them, in five parts: (A9c1) the coder, the nib's own entries (`NSIBObjectData`, custom objects and placeholders: File's Owner, First Responder, the application; class swappers, custom views and resources, connectors kept for A9d), Foundation's values, the key check; (A9c2) views, colours, fonts, images, cells and controls; (A9c3) windows from their templates, menus, tab views; (A9c4) scroll views, tables and outlines, text views, split and stack views, constraints; (A9c5) every studied nib decoded and compared with its `.xib`, the nibs that use classes outside §2 refused with the class named, damaged graphs refused, mutants, docs; (A9d) loading: `NSNib`, `loadNibNamed:owner:topLevelObjects:`, outlet and action connections, `awakeFromNib`, `NSMainNibFile` and the main menu in `NSApplicationMain`, localized nibs in `.lproj`, storyboards' compiled form if the material has them; (A9e) tests, mutants, docs, the record. | Each studied nib loaded and its objects, frames, titles, connections and menus compared with its `.xib` source; the applications whose code Quasar can otherwise run started from their own nibs offscreen and snapshotted; nibs built into `tests/appkit` programs from Quasar's own test material; damaged nibs (truncated, bad counts and offsets, cycles, wrong types, unknown classes) refused with the documented failure, in VALIDATION.md's robustness runs; the status-5 refusal replaced by loading, and kept for a bundle whose nib is missing. |
 | A10 Validation | SDK headers and samples for A1–A8; COMPATIBILITY_REPORT.md and API_COMPATIBILITY_MATRIX.md updated with each class's status and test; an AppKit `.app` in the image test, started from the launcher, driven by keys and clicks through the compositor, checked by screen dumps in both themes; VALIDATION.md's stability and robustness runs over the new programs and image files. | The SDK builds and runs the samples; the image test passes; the report lists every class of §2 as working, partial (with what is missing) or missing, each with its test. |
 | A11 Cocoa bindings | AD-14: (A11a) `NSKeyValueBindingCreation` on `NSObject` (bind, unbind, the binding's info, exposed bindings), the bindings of the controls (`value`, `hidden`, `enabled`, `editable`, `title`, `toolTip`, `maxValue`, `minValue`) with their options (placeholders, value transformers, continuous updates, immediate validation, conditionally set editable and enabled), `NSValueTransformer` and its named transformers, key-value validation, the markers, `NSNibBindingConnector` in nibs; (A11b) `NSUserDefaultsController` (`values`, initial values, applying immediately or on `save:`, `revert:`) and its nib decoding; (A11c) `NSObjectController` and `NSArrayController` (content, `contentArray`, `arrangedObjects`, the selection with its markers, `selectionIndexes`, adding and removing, sorting and filtering) with their nib decoding, the tables' `content` and `selectionIndexes` bindings and the cell views' `objectValue`; (A11d) the material surveyed again, mutants, docs, the record. | Programs binding controls to models through the SDK, driven by scripts (model to view, view to model, placeholders, transformers, validation, unbinding, the exceptions); the unit tests' nibs with bindings (made in the nib's order after their previous connector) and with every refusal (a binding, an option or a transformer Quasar does not have, a binding to no owner); the studied nibs that bind loaded and their bound controls checked against an owner (Sparkle's `SUStatus.nib`); mutants. |
+| A12 The studied nibs' remaining classes | AD-15: (A12a) loading with stand-ins (`nibobjects --stand-ins`, the nib suite) and this plan; (A12b) baseline constraints (`NSLayoutAttributeFirstBaseline`, `LastBaseline`) in the solver with the views' baseline offsets, `NSTableView`'s `style` (`NSTableViewStyle`); (A12c) `NSSearchField` and `NSSearchFieldCell` (search and cancel buttons, placeholder, sending the search string immediately or whole, recent searches), its delegate, the `predicate` binding; (A12d) `NSMatrix` (radio, list, highlight and track modes, cells, selection, target and action) and `NSTokenField` (tokens from the tokenizing characters, the object value an array, the delegate's represented objects and display strings); each with nib decoding; (A12e) the material surveyed again, mutants, docs, the record. | Programs driving each class by script (clicks, keys, the field editor) with snapshots in both appearances; solved frames for baseline constraints against text of several fonts; the unit tests' nibs with each class and its refusals; the studied nibs reached loaded with stand-ins (expected/standins*.txt) and, where nothing else stops them, loaded as they are; mutants. |
 
 ## 5. Owner decisions
 
@@ -1860,3 +1896,26 @@ record).
   `selectedObject`, `sortDescriptors`; `optionDescriptionsForBinding:`;
   `NSUnarchiveFromData` and `NSSecureUnarchiveFromData`; weak instance
   variables set by key-value coding and outlets (ivar layouts).
+
+**A12a, loading with stand-ins, the plan (2026-12-29).**
+- AD-15 and A12 in §4: the next milestone chosen from what the studied
+  nibs need of AppKit once their applications' own classes are stood
+  in.
+- `tests/validate/nibobjects.nc`: `--stand-ins FILE` loads FILE as
+  `--load` does; when the loader refuses an application class with its
+  base class (a class swapper's "(a subclass of Y)", a custom object, a
+  custom view, a window template's `NSWindowClass`), an empty subclass of
+  that base is registered with the runtime (it answers nil for keys it
+  does not have and ignores values set for them) and the nib is loaded
+  again. A name beginning with NS is never stood in, nor a class whose
+  base Quasar does not have (VLC's `VLCSliderCell`: Quasar has no
+  `NSSliderCell` class). NIBS.md §17.
+- The nib suite: each nib loaded with stand-ins, against
+  `expected/standins.txt` and `standins-material.txt`; damaged copies
+  refused with nothing stood in. 28 of the 52 studied nibs load with
+  stand-ins (24 without); what stops the other 24 is AD-15's list.
+- Mutants: 3 over the stand-ins (a name beginning with NS stood in, a
+  custom view stood in as an `NSObject`, no stand-in made), all caught
+  by the nib suite; the first two only by the material's comparison (no
+  committed nib has a custom view or an NS-named custom object).
+- Suites: nib (97 with the material) passes; nothing else changed.

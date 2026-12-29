@@ -3,6 +3,7 @@
 //
 //   nibobjects FILE
 //   nibobjects --load FILE
+//   nibobjects --stand-ins FILE
 //
 // Decodes FILE with Quasar's AppKit (offscreen) and prints its objects in
 // the canonical form that tools/xibobjects.py prints for the nib's .xib
@@ -33,6 +34,23 @@
 // a stand-in (NibobjectsOwner) that answers nil for every key and ignores
 // values set, so that bindings to File's Owner can be made (A11a); its
 // outlets and actions are logged as not made.
+//
+// With --stand-ins (APPKIT.md A12a), FILE is loaded as with --load, but
+// an application's own class that the nib names, and that Quasar cannot
+// have (it is the application's program code), is given a stand-in: an
+// empty subclass, registered with the runtime, of the base class the nib
+// itself records for it: the class swapper's original class ("class X
+// (a subclass of Y) is not available"), NSObject for a custom object,
+// NSView for a custom view, NSWindow for a window template's class. Like
+// the owner, a stand-in answers nil for keys it does not have and ignores
+// values set for them. The nib is then loaded again, until it loads or is
+// refused for something else; each stand-in is printed ("stand-in: X
+// (Y)") before the result. Names beginning with NS are AppKit's or
+// Foundation's and never stood in: a class of AppKit that Quasar lacks
+// stays a refusal. This shows what the studied nibs need of Quasar beyond
+// the first application class they name; it does not make them an
+// application's interface (their classes have none of the application's
+// behaviour).
 @mode(controlled) module emulator.tests.validate.nibobjects;
 import std.io;
 import std.env;
@@ -346,6 +364,105 @@ u64 stand_in_owner() {
     fbase.im(c, "setValue:forUndefinedKey:", "v32@0:8@16@24", base.fn_addr(nibobjects_owner_set));
     return msg.send0(msg.send0(c, msg.sel("alloc")), msg.sel("init"));
 }
+// The stand-in for the refusal why, if it names an application's class
+// with its base class: registers it (+ prints it to out) and returns
+// true.
+bool stand_in(u64 why, Vec<u8, Heap>& out) {
+    if (why == 0) return false;
+    buf.Buf b = buf.make();
+    string.utf8(why, &mut b);
+    Vec<u8, Heap> m = Vec::<u8, Heap>.with(Heap.new());
+    for (usize i = 0; i < b.len; i++) m.push(base.load8(b.p + u64(i)));
+    buf.release(&mut b);
+    slice<const u8> t = m.as_slice();
+    // "class X (" somewhere: X up to the space.
+    usize at = find(t, "class ", 0);
+    // A window template's refusal starts with the template's own class.
+    usize w = find(t, " (NSWindowClass) is not available", 0);
+    if (w != NONE) at = find(t, ": class ", 0) + 2;
+    if (at == NONE) return false;
+    usize x0 = at + 6;
+    usize x1 = x0;
+    while (x1 < t.len && t[x1] != u8(' ')) x1++;
+    if (x1 >= t.len || x1 == x0) return false;
+    if (x1 - x0 >= 2 && t[x0] == u8('N') && t[x0 + 1] == u8('S')) return false;
+    Vec<u8, Heap> base_name = Vec::<u8, Heap>.with(Heap.new());
+    if (w != NONE && w == x1) {
+        text(&mut base_name, "NSWindow");
+    } else if (starts_at(t, x1, " (a custom object) is not available")) {
+        text(&mut base_name, "NSObject");
+    } else if (starts_at(t, x1, " (a custom view) is not available")) {
+        text(&mut base_name, "NSView");
+    } else if (starts_at(t, x1, " (a subclass of ")) {
+        usize y0 = x1 + 16;
+        usize y1 = y0;
+        while (y1 < t.len && t[y1] != u8(')')) y1++;
+        if (y1 >= t.len || !starts_at(t, y1, ") is not available")) return false;
+        for (usize i = y0; i < y1; i++) base_name.push(t[i]);
+    } else {
+        return false;
+    }
+    Vec<u8, Heap> name = Vec::<u8, Heap>.with(Heap.new());
+    for (usize i = x0; i < x1; i++) name.push(t[i]);
+    base_name.push(0);
+    name.push(0);
+    u64 sup = 0;
+    u64 known = 0;
+    unsafe {
+        sup = api.quasar_objc_getClass(u64(usize(addr(base_name.as_slice().as_ptr()))));
+        known = api.quasar_objc_getClass(u64(usize(addr(name.as_slice().as_ptr()))));
+    }
+    if (sup == 0 || known != 0) return false;
+    u64 c = 0;
+    unsafe { c = api.quasar_objc_allocateClassPair(sup, u64(usize(addr(name.as_slice().as_ptr()))), 0); }
+    if (c == 0) return false;
+    api.quasar_objc_registerClassPair(c);
+    fbase.im(c, "valueForUndefinedKey:", "@24@0:8@16", base.fn_addr(nibobjects_owner_value));
+    fbase.im(c, "setValue:forUndefinedKey:", "v32@0:8@16@24", base.fn_addr(nibobjects_owner_set));
+    text(out, "stand-in: ");
+    for (usize i = x0; i < x1; i++) out->push(t[i]);
+    text(out, " (");
+    slice<const u8> bn = base_name.as_slice();
+    for (usize i = 0; i + 1 < bn.len; i++) out->push(bn[i]);
+    text(out, ")\n");
+    return true;
+}
+constexpr usize NONE = 0xffffffffffffffff;
+bool starts_at(slice<const u8> t, usize i, str p) {
+    if (i + p.len > t.len) return false;
+    for (usize k = 0; k < p.len; k++) {
+        if (t[i + k] != p[k]) return false;
+    }
+    return true;
+}
+usize find(slice<const u8> t, str p, usize from) {
+    for (usize i = from; i + p.len <= t.len; i++) {
+        if (starts_at(t, i, p)) return i;
+    }
+    return NONE;
+}
+int load_with_stand_ins(str path) {
+    if (fs.read_to_string(path) is ok(t)) {
+        u64 d = 0;
+        unsafe { d = cfdata.quasar_CFDataCreate(0, u64(usize(addr(t.as_str().as_ptr()))), i64(t.len())); }
+        Vec<u8, Heap> w = Vec::<u8, Heap>.with(Heap.new());
+        for (u32 tries = 0; tries < 64; tries++) {
+            u64 top = 0;
+            if (nibload.instantiate(d, stand_in_owner(), u64(usize(addr(&top))))) {
+                text(&mut w, "loaded: ");
+                number(&mut w, f64(count_ns(top)));
+                text(&mut w, " top-level objects\n");
+                unsafe { c_int x = write(1, w.as_slice().as_ptr(), w.len()); }
+                return 0;
+            }
+            if (!stand_in(nibload.last_failure(), &mut w)) break;
+        }
+        unsafe { c_int x = write(1, w.as_slice().as_ptr(), w.len()); }
+        return refused(path, nibload.last_failure());
+    }
+    io.eprintln("nibobjects: cannot read {}", path);
+    return 2;
+}
 int load_file(str path) {
     if (fs.read_to_string(path) is ok(t)) {
         u64 d = 0;
@@ -366,14 +483,16 @@ u64 count_ns(u64 a) { return a == 0 ? 0 : msg.send0(a, msg.sel("count")); }
 
 int main(void) {
     bool load = env.args_len() == 3 && env.arg(1).unwrap().len == 6 && env.arg(1).unwrap()[2] == u8('l');
-    if (env.args_len() != 2 && !load) {
-        io.eprintln("usage: nibobjects [--load] FILE");
+    bool stand_ins = env.args_len() == 3 && env.arg(1).unwrap().len == 11 && env.arg(1).unwrap()[2] == u8('s');
+    if (env.args_len() != 2 && !load && !stand_ins) {
+        io.eprintln("usage: nibobjects [--load | --stand-ins] FILE");
         return 2;
     }
     unsafe { setenv(c"QUASAR_APPKIT_BACKEND", c"offscreen", 1); }
     frameworks.init();
-    str path = env.arg(load ? 2 : 1).unwrap();
+    str path = env.arg(load || stand_ins ? 2 : 1).unwrap();
     if (load) return load_file(path);
+    if (stand_ins) return load_with_stand_ins(path);
     if (fs.read_to_string(path) is ok(t)) {
         u64 why = 0;
         u64 r = 0;

@@ -27,7 +27,13 @@
 # - loading (A9d, A11a): each nib loads for a stand-in owner (nibobjects
 #   --load: bindings to File's Owner can be made) with
 #   the number of top-level objects, or is refused with the reason, as
-#   expected/loading.txt (loading-material.txt) records.
+#   expected/loading.txt (loading-material.txt) records;
+# - loading with stand-ins (A12a, AD-15): each nib loads again with an
+#   empty subclass standing in for each application class it names
+#   (nibobjects --stand-ins; never for a class of AppKit), and the
+#   stand-ins and the result are as expected/standins.txt
+#   (standins-material.txt) records: what the nibs need of Quasar beyond
+#   their applications' own classes.
 set -u
 NIBCHECK=$1
 WORK=$2
@@ -55,7 +61,7 @@ for f in $(cd "$HERE" && find . -name '*.nib' -type f | sort); do
 done
 # Every expected summary belongs to a nib.
 for e in "$HERE"/expected/*.txt; do
-    case $(basename "$e") in decoding*.txt|loading*.txt|*.objects.txt) continue ;; esac
+    case $(basename "$e") in decoding*.txt|loading*.txt|standins*.txt|*.objects.txt) continue ;; esac
     [ -f "$(basename "$e")" ] && ok || bad "expected/$(basename "$e") has no nib"
 done
 
@@ -117,13 +123,30 @@ loaded() {
     fi
     rm -rf "$h"
 }
+# stood FILE LABEL: the same with stand-ins (nibobjects --stand-ins, A12a):
+# "LABEL: [stand-ins A (B), C (D); ]loaded: ..." or "...refused: REASON".
+stood() {
+    h=$(mktemp -d)
+    HOME=$h "$NIBOBJECTS" --stand-ins "$1" > out.txt 2> err.txt
+    st=$?
+    rm -rf "$h"
+    si=$(sed -n 's/^stand-in: //p' out.txt | paste -sd, - | sed 's/,/, /g')
+    [ -n "$si" ] && si="stand-ins $si; "
+    if [ "$st" -eq 0 ]; then
+        echo "$2: $si$(grep '^loaded: ' out.txt)"
+    else
+        echo "$2: ${si}refused: $(sed -n 's/^nibobjects: .*: refused: //p' err.txt)"
+    fi
+}
 : > decoding.txt
 : > loading.txt
+: > standins.txt
 for f in $(cd "$HERE" && find . -name '*.nib' -type f | sort); do
     f=${f#./}
     name=$(echo "$f" | sed 's|/|_|g; s|\.nib$||')
     decoded "$HERE/$f" "$f" >> decoding.txt
     loaded "$HERE/$f" "$f" >> loading.txt
+    stood "$HERE/$f" "$f" >> standins.txt
     if [ -f "$HERE/expected/$name.objects.txt" ]; then
         cp objects.txt "$name.objects.txt"
         cmp -s "$name.objects.txt" "$HERE/expected/$name.objects.txt" && ok ||
@@ -137,6 +160,19 @@ cmp -s decoding.txt "$HERE/expected/decoding.txt" && ok ||
     { bad "the committed nibs' decoding differs from expected/decoding.txt"; diff "$HERE/expected/decoding.txt" decoding.txt; }
 cmp -s loading.txt "$HERE/expected/loading.txt" && ok ||
     { bad "the committed nibs' loading differs from expected/loading.txt"; diff "$HERE/expected/loading.txt" loading.txt; }
+cmp -s standins.txt "$HERE/expected/standins.txt" && ok ||
+    { bad "the committed nibs' loading with stand-ins differs from expected/standins.txt"; diff "$HERE/expected/standins.txt" standins.txt; }
+# Damaged copies with stand-ins: refused (status 1), nothing stood in.
+# (A class of AppKit is never stood in: SUUpdateAlert's WebView above, and
+# in the material VLC's NSFontManager custom object and Cyberduck's
+# NSTokenField class swapper.)
+for f in cut.nib header.nib zeros.nib; do
+    h=$(mktemp -d)
+    HOME=$h "$NIBOBJECTS" --stand-ins "$f" > out.txt 2> err.txt
+    st=$?
+    rm -rf "$h"
+    [ "$st" -eq 1 ] && grep -q "refused: " err.txt && ! grep -q "^stand-in" out.txt && ok || bad "nibobjects --stand-ins on $f: status $st"
+done
 # Damaged copies: refused by the decoder too, with status 1.
 for f in cut.nib cut1.nib header.nib version.nib cutk.nib archiver.nib zeros.nib; do
     h=$(mktemp -d)
@@ -158,14 +194,18 @@ else
     [ "$n" -eq 45 ] && ok || bad "the material has $n nibs, not 45"
     : > decoding-material.txt
     : > loading-material.txt
+    : > standins-material.txt
     for f in $(cd "$MATERIAL" && find cyberduck-9.7.0 vlc-3.0.24 -name '*.nib' -type f | sort); do
         decoded "$MATERIAL/$f" "$f" >> decoding-material.txt
         loaded "$MATERIAL/$f" "$f" >> loading-material.txt
+        stood "$MATERIAL/$f" "$f" >> standins-material.txt
     done
     cmp -s decoding-material.txt "$HERE/expected/decoding-material.txt" && ok ||
         { bad "the material's decoding differs from expected/decoding-material.txt"; diff "$HERE/expected/decoding-material.txt" decoding-material.txt; }
     cmp -s loading-material.txt "$HERE/expected/loading-material.txt" && ok ||
         { bad "the material's loading differs from expected/loading-material.txt"; diff "$HERE/expected/loading-material.txt" loading-material.txt; }
+    cmp -s standins-material.txt "$HERE/expected/standins-material.txt" && ok ||
+        { bad "the material's loading with stand-ins differs from expected/standins-material.txt"; diff "$HERE/expected/standins-material.txt" standins-material.txt; }
 fi
 
 echo "nib tests: $pass passed, $fail failed"

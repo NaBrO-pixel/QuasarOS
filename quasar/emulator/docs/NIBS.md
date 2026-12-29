@@ -960,3 +960,33 @@ with `NSNegateBoolean` or `NSIsNil`, `NSContinuouslyUpdatesValue`,
 except one: the `predicate` binding of `LogMessageWindow`'s
 `NSSearchField`, which would be refused by name (planned with the search
 field's bindings).
+
+## 17. Loading with stand-ins (APPKIT.md A12a, AD-15)
+
+Most studied nibs name classes of their application (Cyberduck's
+`CDListView`, VLC's `VLCHUDTextFieldCell` ...), which only the
+application's program defines, and the loader refuses the first one by
+name. To see what a nib needs of Quasar past those,
+`nibobjects --stand-ins FILE` loads it with an empty subclass standing
+in for each such class, of the base class the nib records for it:
+
+| The refusal | The stand-in's superclass |
+|---|---|
+| `class X (a subclass of Y) is not available` (an `NSClassSwapper`) | `Y` |
+| `class X (a custom object) is not available` | `NSObject` |
+| `class X (a custom view) is not available` | `NSView` |
+| `class X (NSWindowClass) is not available` (a window template) | `NSWindow` |
+
+A stand-in answers nil for keys it does not have and ignores values set
+for them, as the stand-in owner does (bindings to it can be made); the
+outlets the application's class would have are logged as not made. A
+class whose name begins with NS is never stood in (VLC's `NSFontManager`
+custom object, Cyberduck's `NSTokenField` class swapper stay refused),
+nor a plain unknown class (`WebView`), nor one whose base Quasar does
+not have as a class (subclasses of `NSSliderCell` and `NSSegmentedCell`:
+Quasar's cells of those controls are read into the control, A9c2). The
+results are `tests/appkit/nibs/expected/standins.txt` and
+`standins-material.txt`: 28 of the 52 nibs load so (A12a); APPKIT.md's
+AD-15 lists what stops the rest. A nib loaded with stand-ins is not its
+application's interface: the stand-ins have none of the application's
+behaviour.
