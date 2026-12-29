@@ -40,7 +40,8 @@ A12 (the studied nibs' remaining AppKit classes, AD-15):
 **A12b done** (2026-12-29: baseline constraints, `NSTableView`'s style);
 **A12c done** (2026-12-29: `NSSearchField`, the `predicate` binding);
 **A12d done** (2026-12-29: `NSMatrix`, `NSTokenField`); **A12 done**
-(2026-12-29, A12e the record below).
+(2026-12-29, A12e the record below). A13 (formatters, the slider and
+segmented cells, AD-16) is planned.
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -461,6 +462,57 @@ Quasar does not provide. Loading with stand-ins is a measure of what
 Quasar decodes; a nib loaded so is not an application's interface (its
 application classes have none of the application's behaviour).
 
+**AD-16. What comes after A12 (A13).** After A12, 28 of the 52 studied
+nibs load and 34 with stand-ins. A12e's survey, checked against the
+`.xib` sources (AD-11's material), found two defects in A9's decoding
+besides the classes still missing. (a) `formatterBehavior`: the `.xib`
+sources record `formatterBehavior="10_0"` where the nibs archive 1000
+(Cyberduck's `Bookmark`, VLC's `ConvertAndSave` and
+`SimplePreferences`: 10 formatters) and `custom10_4` or `default10_4`
+where they archive 1040 (VLC's `Open`, `SyncTracks`, `VideoEffects`: 18).
+Apple's documentation names the cases (`NSNumberFormatterBehavior10_0`,
+"as it existed prior to macOS 10.4", and `Behavior10_4`) without their
+numbers; the material shows which is which. A9 took 1000 for the 10.4
+behaviour: it applies a 10.0 formatter's `NS.attributes` as 10.4
+settings and refuses the 10.4 formatters, naming them "10.0" (A12e's
+record repeats the misnaming). (b) A cell's `NSFormatter` is decoded and
+dropped: Quasar's cells have no `formatter` (FRAMEWORKS.md §7e), so a
+text field cell whose `NSContents` is the number its formatter shows
+(`Open`'s 0 and 0, `SimplePreferences`' 5, 100 and 50, each with a
+formatter) fails as "neither a string nor an image". Then, as in AD-15,
+subclasses of `NSSliderCell` and `NSSegmentedCell` stop 6 nibs (VLC's HUD
+cells), because Quasar's slider and segmented control keep an
+`NSActionCell` and read their cell's entry themselves (AD-13), so there
+is no class to subclass. Options for A13:
+1. *Correct the formatters, give cells their formatter, then make the
+   slider and segmented cells classes*: the defects first, then `NSCell`'s
+   `formatter` (display through `stringForObjectValue:`, the edited
+   string through `getObjectValue:forString:errorDescription:`, a failure
+   through the delegate's `control:didFailToFormatString:errorDescription:`),
+   then `NSSliderCell` and `NSSegmentedCell` as `NSActionCell` subclasses
+   holding their control's state, asked by message send (AD-12), so the
+   applications' subclasses can be stood in and a program's overrides of
+   their state methods are reached.
+2. *`NSComboBox` and `NSToolbar`*: one nib each (`StreamOutput`,
+   `LogMessageWindow`), both outside §2.
+3. *The 10.0 behaviour itself* (format strings such as `#,##0.###`, the
+   `NS.*` keys): the three nibs with 10.0 formatters, for a behaviour
+   Apple's documentation calls the one before macOS 10.4.
+4. `NSFontManager`, help anchors, WebKit's `WebView`: outside §2 or a web
+   engine; left out as in AD-15.
+
+*Recommended and planned: 1* (A12e's recommendation, which the owner
+asked to plan). The defects come first because they make Quasar decode
+material wrongly, not only refuse it: after A13a a 10.0 formatter is
+refused by its right name (3 stays planned), and the 18 10.4 formatters
+are applied. A cell's formatter is §2's (`NSCell`) and needed by every
+text field with a number formatter. The cell classes reach the most
+nibs of what is left; drawing through the cells (`drawWithFrame:inView:`
+and the rest, A6's "not done") stays planned, so a subclass overriding
+drawing is not reached and that is recorded with A13c. How many nibs
+each part reaches is measured as it lands, not promised here: the nibs
+these parts unblock may stop next at something else.
+
 ## 4. Milestones
 
 In order; each ends with code, SDK headers for exactly what it
@@ -486,6 +538,7 @@ the leak check FOUNDATION.md F1e introduced.
 | A10 Validation | SDK headers and samples for A1–A8; COMPATIBILITY_REPORT.md and API_COMPATIBILITY_MATRIX.md updated with each class's status and test; an AppKit `.app` in the image test, started from the launcher, driven by keys and clicks through the compositor, checked by screen dumps in both themes; VALIDATION.md's stability and robustness runs over the new programs and image files. | The SDK builds and runs the samples; the image test passes; the report lists every class of §2 as working, partial (with what is missing) or missing, each with its test. |
 | A11 Cocoa bindings | AD-14: (A11a) `NSKeyValueBindingCreation` on `NSObject` (bind, unbind, the binding's info, exposed bindings), the bindings of the controls (`value`, `hidden`, `enabled`, `editable`, `title`, `toolTip`, `maxValue`, `minValue`) with their options (placeholders, value transformers, continuous updates, immediate validation, conditionally set editable and enabled), `NSValueTransformer` and its named transformers, key-value validation, the markers, `NSNibBindingConnector` in nibs; (A11b) `NSUserDefaultsController` (`values`, initial values, applying immediately or on `save:`, `revert:`) and its nib decoding; (A11c) `NSObjectController` and `NSArrayController` (content, `contentArray`, `arrangedObjects`, the selection with its markers, `selectionIndexes`, adding and removing, sorting and filtering) with their nib decoding, the tables' `content` and `selectionIndexes` bindings and the cell views' `objectValue`; (A11d) the material surveyed again, mutants, docs, the record. | Programs binding controls to models through the SDK, driven by scripts (model to view, view to model, placeholders, transformers, validation, unbinding, the exceptions); the unit tests' nibs with bindings (made in the nib's order after their previous connector) and with every refusal (a binding, an option or a transformer Quasar does not have, a binding to no owner); the studied nibs that bind loaded and their bound controls checked against an owner (Sparkle's `SUStatus.nib`); mutants. |
 | A12 The studied nibs' remaining classes | AD-15: (A12a) loading with stand-ins (`nibobjects --stand-ins`, the nib suite) and this plan; (A12b) baseline constraints (`NSLayoutAttributeFirstBaseline`, `LastBaseline`) in the solver with the views' baseline offsets, `NSTableView`'s `style` (`NSTableViewStyle`); (A12c) `NSSearchField` and `NSSearchFieldCell` (search and cancel buttons, placeholder, sending the search string immediately or whole, recent searches), its delegate, the `predicate` binding; (A12d) `NSMatrix` (radio, list, highlight and track modes, cells, selection, target and action) and `NSTokenField` (tokens from the tokenizing characters, the object value an array, the delegate's represented objects and display strings); each with nib decoding; (A12e) the material surveyed again, mutants, docs, the record. | Programs driving each class by script (clicks, keys, the field editor) with snapshots in both appearances; solved frames for baseline constraints against text of several fonts; the unit tests' nibs with each class and its refusals; the studied nibs reached loaded with stand-ins (expected/standins*.txt) and, where nothing else stops them, loaded as they are; mutants. |
+| A13 Formatters and the slider and segmented cells | AD-16: (A13a) `formatterBehavior` decoded by the material's evidence (1040, the 10.4 behaviour: `NS.attributes` applied; 1000, the 10.0 behaviour: refused by that name), the A9 decoding, its tests and NIBS.md corrected; (A13b) `NSCell`'s `formatter` (`setFormatter:` converting the current value as documented; the displayed string from `stringForObjectValue:`; the edited string converted by `getObjectValue:forString:errorDescription:` when the editing ends, a failure going to the delegate's `control:didFailToFormatString:errorDescription:`: YES keeps the string as the value, NO keeps the editing with the old value, Quasar's choice where Apple's documentation stops), `NSControl`'s `formatter`, text field cells' `NSFormatter` applied and `NSContents` that is a number taken as the value; (A13c) `NSSliderCell` and `NSSegmentedCell` as `NSActionCell` subclasses holding the slider's and segmented control's state, the controls asking them by message send, decoded as objects (no longer read by their control), the applications' subclasses stood in; a guest subclass overriding their state methods; (A13d) the material surveyed again, mutants, docs, the record. | `test_nibcoder`'s formatter nibs with both behaviours (1040 applied, 1000 refused by name) and a cell with a number and a formatter; a program with text fields whose formatters show numbers, edited by script (a valid string, an invalid one the delegate accepts and one it rejects), snapshots in both appearances; `controls.m` and `fields.m` unchanged with the new cell classes, plus a guest `NSSliderCell` and `NSSegmentedCell` subclass whose overrides are reached; the studied nibs (expected/*-material.txt) with each change explained; mutants. |
 
 ## 5. Owner decisions
 
@@ -2144,14 +2197,16 @@ record).
   (`VLCStatusBarIconMainMenu`), `WebView` 2 (VLC's `Help`, Sparkle
   1.16.0's `SUUpdateAlert`; WebKit), an `NSButtonFlags` bit Quasar does
   not read (Breakpad's `Breakpad`), a help anchor
-  (Cyberduck's `Info`), a formatter of the 10.0 behaviour (`SyncTracks`),
+  (Cyberduck's `Info`), a formatter refused as "of the 10.0 behaviour"
+  (`SyncTracks`; its `.xib` says 10.4: AD-16 corrects this),
   a binding to File's Owner that needs the real owner (`ConvertAndSave`),
   and Cyberduck's `Bookmark`, whose class swapper makes a token field of
   a text field with a text field cell (refused by name, A12d). Loading as
   they are, 24 do not load; 19 of them stop first at the applications'
   own classes (`CDListView`, `VLCHUDTextFieldCell` and the others in
   expected/loading*.txt).
-- Options after A12: (1) number contents of text field cells and the
+- Options after A12 (AD-16 replaces these, after checking them against
+  the `.xib` sources): (1) number contents of text field cells and the
   10.0 formatter behaviour (small, in the material: 3 nibs); (2)
   `NSComboBox` and `NSToolbar` (one nib each, both §2-adjacent standard
   classes); (3) subclassable slider and segmented cells (6 nibs, but it

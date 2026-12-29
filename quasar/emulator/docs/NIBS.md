@@ -464,7 +464,9 @@ spinning style, 13 not displayed when stopped, 8 small; 0 bezeled, 2 and
 
 Foundation's values: `NSNumberFormatter` from `NS.attributes` (the
 properties by name, through key-value coding; `formatterBehavior` must be
-1000, the 10.4 behaviour, as in all 28; `attributedStringForZero`,
+1000, which A9 took for the 10.4 behaviour (a defect: the material's
+`.xib` sources show 1000 is the 10.0 behaviour and 1040 the 10.4 one;
+APPKIT.md AD-16, corrected by A13a); `attributedStringForZero`,
 `formatWidth`, `generatesDecimalNumbers`, `paddingPosition`,
 `roundingIncrement` are read and not applied; any other name fails); the
 `NS.*` keys beside it repeat the settings in the 10.0 form and are not
