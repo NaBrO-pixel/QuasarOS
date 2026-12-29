@@ -32,5 +32,5 @@ action 2: ""
 3 ended searching
 action 3: ""
 field 1: "", recents abc
-field 2: "", recents 
+field 2: "", recents (none)
 field 3: "", recents q

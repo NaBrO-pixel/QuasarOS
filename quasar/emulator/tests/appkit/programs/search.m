@@ -20,7 +20,7 @@ static const char *R(NSRect r) {
     snprintf(buf[k], sizeof buf[k], "(%g %g %g %g)", r.origin.x, r.origin.y, r.size.width, r.size.height);
     return buf[k];
 }
-static const char *list(NSArray *a) { return [a componentsJoinedByString:@","].UTF8String; }
+static const char *list(NSArray *a) { return a.count ? [a componentsJoinedByString:@","].UTF8String : "(none)"; }
 static void raises_why(const char *what, void (^b)(void)) {
     @try {
         b();
