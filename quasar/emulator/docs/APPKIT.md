@@ -34,7 +34,7 @@ AD-14) is in progress: **A11a done** (2026-12-28: the binding core,
 the controls' bindings, value transformers, bindings in nibs); **A11b
 done** (2026-12-28: `NSController`, `NSUserDefaultsController`); **A11c
 done** (2026-12-28: `NSObjectController`, `NSArrayController`, the
-tables' bindings).
+tables' bindings); **A11 done** (2026-12-28, A11d the record below).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -1822,3 +1822,41 @@ record).
   and `sortDescriptors` bindings; arranging again when objects' values
   change (`automaticallyRearrangesObjects`); `NSFilterRestrictsInsertion`
   (kept, not applied); cell-based tables.
+
+**A11d, A11 closed (2026-12-28).**
+- The material surveyed again (NIBS.md §16): 17 of the 52 studied nibs
+  have bindings (95 connectors) or a controller; 7 load (Sparkle's
+  `SUStatus`, `SUAutomaticUpdateAlert`, two `SUUpdatePermissionPrompt`
+  variants; Cyberduck's `Preferences`; VLC's `MainMenu`,
+  `TimeSelectionPanel`); the other 10 stop before their bindings, at an
+  application's own class, `WebView`, `NSToolbar`, `NSTableViewStyle` or
+  a constraint attribute. Read from the decoded graph, every binding of
+  those 10 nibs is one Quasar provides, with options and transformers it
+  knows, except the `predicate` binding of VLC's search field. 24 of the
+  52 studied nibs load in all (A9d: 17; A11a–A11c: 7 more).
+- Mutants run again over the final code, because A11c changed
+  `bindings.nc`, `bindctl.nc` and `nibload.nc`: A11a's 35 (34 caught; the
+  one left is the equivalent A11a recorded) and 9 for nibs (8; the
+  equivalent recorded), A11b's 15 (13 against `bindings.m`, the
+  persistent domain's against `defaults.m notify`; the nib mutant no
+  longer applied, A11c having rewritten that code, and was restated as
+  3: every nib controller taken for the shared one,
+  `NSAppliesImmediately` ignored, `NSDeclaredKeys` not checked; all
+  caught by `test_nibcoder`). A11c's 20 are in its record.
+- Suites on the final tree: unit (`test_nibcoder` 284, `test_frameworks`
+  596), SDK (347), Foundation (449), AppKit (309), nib (92 with the
+  material) pass.
+- What A11 gives: Cocoa bindings in programs and nibs (AD-14) for the
+  controls, tables, text views and windows; value transformers and
+  key-value validation; `NSUserDefaultsController`, `NSObjectController`
+  and `NSArrayController` (FRAMEWORKS.md §7j). This does not make any
+  application run: the nibs that load are an application's interface
+  without its program code (COMPATIBILITY_REPORT.md).
+- Planned, not in A11: the controls as editors
+  (`NSEditorRegistration`); `NSTreeController`,
+  `NSDictionaryController`; the bindings of pop-up buttons, segmented
+  controls and search fields (`predicate`), `textColor`, `font`; the
+  controllers' `contentArrayForMultipleSelection`, `contentValues`,
+  `selectedObject`, `sortDescriptors`; `optionDescriptionsForBinding:`;
+  `NSUnarchiveFromData` and `NSSecureUnarchiveFromData`; weak instance
+  variables set by key-value coding and outlets (ivar layouts).

@@ -157,8 +157,9 @@ weak-refused).
 | superclass that is not an Objective-C class Quasar knows | 5 | `runtime.sh` (fake-base) |
 | damaged class list | 7 | `runtime.sh` (bad-classlist) |
 
-**Does not run, not tested:** nibs with object or array controllers and the
-bindings Quasar does not provide (APPKIT.md A11c, NIBS.md §16), help anchors, storyboards or
+**Does not run, not tested:** nibs with the bindings Quasar does not
+provide (a search field's `predicate`, NIBS.md §16, refused by name),
+tree and dictionary controllers, help anchors, storyboards or
 classes outside NIBS.md's list (APPKIT.md A9, refused with the reason), and the
 classes §2c lists as missing; AppKit at scale factors above 1 and on more than one screen; AppKit
 on a GPU-rendered or X11 desktop (tested only under labwc with pixman
@@ -321,7 +322,7 @@ images, not against a Mac.
   Foundation class or function Quasar does not have (§2b's missing row
   and FOUNDATION.md §6: networking, `NSXMLDocument` and the rest) are
   refused at load (status 5, naming the missing symbols).
-- AppKit beyond FRAMEWORKS.md §7–§7j (§2c: the object and array controllers, the font and colour
+- AppKit beyond FRAMEWORKS.md §7–§7j (§2c: the tree and dictionary controllers, the font and colour
   panels, `NSSound`, drags between applications and the rest it lists);
   Metal, OpenGL, Core Animation, audio and video frameworks.
   CoreText beyond FRAMEWORKS.md §6b's subset.
@@ -469,9 +470,9 @@ finding; no fix is made without a reproduction.
   1. the planned parts of Foundation (§2b; FOUNDATION.md F1–F8 are
      done, OBJC_RUNTIME.md O5 and O6 before them), and locale data
      beyond en_US_POSIX;
-  2. AppKit's object and array controllers and the bindings of tables,
-     pop-up buttons and search fields (APPKIT.md A11c; the nibs that
-     use them are refused) and the parts §2c lists as partial or missing;
+  2. the bindings of pop-up buttons and search fields, tree and
+     dictionary controllers (APPKIT.md A11; a nib that uses them is
+     refused by name) and the parts §2c lists as partial or missing;
   3. thread-local variables;
   4. libc++;
   5. arm64 code, which needs binary translation on x86_64 hosts or an

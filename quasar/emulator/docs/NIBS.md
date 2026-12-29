@@ -937,3 +937,26 @@ Quasar's tables are view-based: a column's `value` binding gives the
 cell view's `objectValue` and its text field's value; the cell-based
 nib's data cells are read and not drawn (A9c4). The tables' `content` and
 `selectionIndexes` bindings (VLC's) are made too.
+
+Survey (A11d, 2026-12-28): 17 of the 52 studied nibs have bindings (95
+connectors: 48 in 5 nibs of the material, 47 in 7 committed nibs) or a
+controller (`NSUserDefaultsController` in 14, `NSArrayController` in 4).
+7 of them load: Sparkle's `SUStatus`, `SUAutomaticUpdateAlert` and
+`SUUpdatePermissionPrompt` (1.16.0, and 2.9.4's macOS 11 variant),
+Cyberduck's `Preferences`, VLC's `MainMenu` and `TimeSelectionPanel`.
+The other 10 stop before their bindings are made, at something else:
+an application's own class (Breakpad's `LengthLimitingTextField`,
+Cyberduck's `CDListView`, VLC's `VLCHUDSegmentedCell` in two nibs,
+`VLCDragDropView`, `VLCFSPanelDraggableView`), `WebView` (Sparkle's
+`SUUpdateAlert`), `NSToolbar` (VLC's `LogMessageWindow`),
+`NSTableViewStyle` (Sparkle 2.9.4's 10.13 variant), or a constraint
+attribute (VLC's `Open`). Their bindings, read from the decoded graph
+(`nibcheck --dump`), are all ones Quasar provides (`value`, `hidden`,
+`contentArray`, a table's `content` and `selectionIndexes`, a column's
+`value`), with options and transformers it knows (`NSValueTransformerName`
+with `NSNegateBoolean` or `NSIsNil`, `NSContinuouslyUpdatesValue`,
+`NSNullPlaceholder`, `NSValidatesImmediately`, `NSNoSelectionPlaceholder`,
+`NSAllowsEditingMultipleValuesSelection`, `NSConditionallySetsEditable`),
+except one: the `predicate` binding of `LogMessageWindow`'s
+`NSSearchField`, which would be refused by name (planned with the search
+field's bindings).
