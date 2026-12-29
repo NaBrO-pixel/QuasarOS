@@ -35,11 +35,12 @@ the controls' bindings, value transformers, bindings in nibs); **A11b
 done** (2026-12-28: `NSController`, `NSUserDefaultsController`); **A11c
 done** (2026-12-28: `NSObjectController`, `NSArrayController`, the
 tables' bindings); **A11 done** (2026-12-28, A11d the record below).
-A12 (the studied nibs' remaining AppKit classes, AD-15) is in progress:
+A12 (the studied nibs' remaining AppKit classes, AD-15):
 **A12a done** (2026-12-29: loading with stand-ins, the plan);
 **A12b done** (2026-12-29: baseline constraints, `NSTableView`'s style);
 **A12c done** (2026-12-29: `NSSearchField`, the `predicate` binding);
-**A12d done** (2026-12-29: `NSMatrix`, `NSTokenField`).
+**A12d done** (2026-12-29: `NSMatrix`, `NSTokenField`); **A12 done**
+(2026-12-29, A12e the record below).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -2122,3 +2123,47 @@ record).
   `NSTokenField`, completions, selecting and editing tokens, tokens'
   menus, the delegate's pasteboard methods, drops, wrapping tokens to
   more lines, `NSTokenFieldCellDelegate`.
+
+**A12e, the material surveyed again; A12 closed (2026-12-29).**
+- AD-15 chose the standard classes the studied nibs need, measured by
+  loading with stand-ins. Over A12 the nibs that load as they are went
+  from 24 to 28 of 52 (A12b–A12d: Cyberduck's `Profiles` and `Host`
+  among them) and with stand-ins from 28 to 34; every class AD-15 named
+  (baseline constraints, `NSTableViewStyle`, `NSSearchField`, `NSMatrix`,
+  `NSTokenField`) is done, tested and decoded from the material.
+- What stops the 18 nibs that still do not load with stand-ins, first
+  stop each (expected/standins-material.txt): subclasses of
+  `NSSegmentedCell` and `NSSliderCell` 6 (VLC's `AudioEffects`,
+  `MediaInfo`, `VideoEffects`, `DetachedVideoWindow`, `MainWindow`,
+  `VLCFullScreenPanel`: Quasar reads those cells into their control, so
+  there is no cell class to subclass, A9c2); a text field cell whose
+  `NSContents` is a number 2 (VLC's `Open`, 0; `SimplePreferences`, 5 and
+  the decimal numbers 100 and 50, beside a formatter: Quasar's cells take
+  a string or an image there); and once each `NSComboBox`
+  (`StreamOutput`), `NSToolbar` (`LogMessageWindow`), `NSFontManager`
+  (`VLCStatusBarIconMainMenu`), `WebView` 2 (VLC's `Help`, Sparkle
+  1.16.0's `SUUpdateAlert`; WebKit), an `NSButtonFlags` bit Quasar does
+  not read (Breakpad's `Breakpad`), a help anchor
+  (Cyberduck's `Info`), a formatter of the 10.0 behaviour (`SyncTracks`),
+  a binding to File's Owner that needs the real owner (`ConvertAndSave`),
+  and Cyberduck's `Bookmark`, whose class swapper makes a token field of
+  a text field with a text field cell (refused by name, A12d). Loading as
+  they are, 24 do not load; 19 of them stop first at the applications'
+  own classes (`CDListView`, `VLCHUDTextFieldCell` and the others in
+  expected/loading*.txt).
+- Options after A12: (1) number contents of text field cells and the
+  10.0 formatter behaviour (small, in the material: 3 nibs); (2)
+  `NSComboBox` and `NSToolbar` (one nib each, both §2-adjacent standard
+  classes); (3) subclassable slider and segmented cells (6 nibs, but it
+  changes how A9c2 decodes those controls); (4) `NSFontManager`, help
+  anchors, WebKit (left out: outside §2, or a web engine). Recommended:
+  (1) then (3), which reach the most nibs for the least new surface; not
+  started (planned), as no milestone after A12 is set yet.
+- Mutants were run for each part (A12b–A12d records), all caught; no
+  code changed in A12e.
+- Suites at the close: unit (`test_nibcoder` 314, `test_frameworks`
+  599), SDK (352), Foundation (449), AppKit (369), nib (97 with the
+  material) pass (ad040f8).
+- Quasar still runs no general macOS application: the nibs load as
+  interfaces for stand-in owners; the applications' code (VLC needs
+  libvlc, Cyberduck Java) does not run here.
