@@ -104,7 +104,9 @@ f64 clampf(f64 x, f64 lo, f64 hi) {
 //
 // After NSCell: +0 text colour, +8 background colour (retained),
 // +16 drawsBackground, +24 bezel style, +32 sendsActionOnEndEditing,
-// +40 1 for a secure cell, +48 1 when it does not echo bullets.
+// +40 1 for a secure cell, +48 1 when it does not echo bullets, +56 and
+// +64 the room kept left and right of the text for a subclass's buttons
+// (a search field's, cocoa/search.nc; 0 here).
 constexpr u64 T_TEXT_COLOR = 248;
 constexpr u64 T_BG_COLOR = 256;
 constexpr u64 T_DRAWS_BG = 264;
@@ -112,7 +114,9 @@ constexpr u64 T_BEZEL_STYLE = 272;
 constexpr u64 T_SENDS_ON_END = 280;
 constexpr u64 T_SECURE = 288;
 constexpr u64 T_NO_ECHO = 296;
-constexpr u32 TF_CELL_SIZE = 304;
+public constexpr u64 T_INSET_LEFT = 304;
+public constexpr u64 T_INSET_RIGHT = 312;
+public constexpr u32 TF_CELL_SIZE = 320;
 
 bool is_tf_cell(u64 c) { return c != 0 && fbase.kind_of(c, cls(C_TF_CELL)); }
 public extern "C" u64 quasar_NSTextFieldCell_init(u64 c, u64 cmd) {
@@ -213,7 +217,7 @@ public extern "C" geometry.Size quasar_NSTextFieldCell_cellSize(u64 c, u64 cmd) 
     }
     geometry.Size t = control.text_size(shown(c, s), f);
     geometry.Size one = control.text_size(fbase.ar(string.from_str("Ag")), f);
-    return geometry.Size{t.width + 2.0 * pad_x(c) + 1.0, one.height + 2.0 * pad_y(c)};
+    return geometry.Size{t.width + 2.0 * pad_x(c) + 1.0 + getf(c, T_INSET_LEFT) + getf(c, T_INSET_RIGHT), one.height + 2.0 * pad_y(c)};
 }
 
 // ---- NSTextField and its field editor --------------------------------------------------------------
@@ -232,7 +236,7 @@ constexpr u64 F_SCROLL = 296;
 constexpr u64 F_DELEGATE = 304;
 constexpr u64 F_CHANGED = 312;
 constexpr u64 F_MOVEMENT = 320;
-constexpr u32 TEXT_FIELD_SIZE = 328;
+public constexpr u32 TEXT_FIELD_SIZE = 328;
 
 // NSTextMovement.
 public constexpr i64 MOVE_OTHER = 0;
@@ -478,6 +482,7 @@ void replace_selection(u64 v, u64 s) {
     object.release(ins);
     caret_to(v, loc + n);
     notify(v, N_CHANGE, 0);
+    edit_hook(v, 1);
 }
 void delete_range(u64 v, i64 loc, i64 len) {
     if (len <= 0) return;
@@ -487,6 +492,7 @@ void delete_range(u64 v, i64 loc, i64 len) {
     object.release(e);
     caret_to(v, loc);
     notify(v, N_CHANGE, 0);
+    edit_hook(v, 1);
 }
 // The index one character before or after i (surrogate pairs kept
 // together).
@@ -520,10 +526,26 @@ public i64 word_end(u64 s, i64 i) {
 }
 
 // Layout: the text's rectangle, its line, offsets and hit testing.
-geometry.Rect text_rect(u64 v) {
+public geometry.Rect text_rect(u64 v) {
     u64 c = cell(v);
     geometry.Rect b = view.bounds(v);
-    return control.inset(b, pad_x(c), pad_y(c));
+    geometry.Rect r = control.inset(b, pad_x(c), pad_y(c));
+    f64 l = getf(c, T_INSET_LEFT);
+    f64 w = r.size.width - l - getf(c, T_INSET_RIGHT);
+    return rect(r.origin.x + l, r.origin.y, w < 0.0 ? 0.0 : w, r.size.height);
+}
+// (A12c) A subclass's hook, f(v, what): what 1 after the text changed
+// while edited, 2 when Return is about to send the action.
+static u64 EDIT_HOOK = 0;
+public void set_edit_hook(u64 f) { unsafe { EDIT_HOOK = f; } }
+extern "C" void quasar_fields_stub_hook(u64 v, u64 what) {}
+void edit_hook(u64 v, u64 what) {
+    unsafe {
+        if (EDIT_HOOK == 0) return;
+        @callconv(c) void fn(u64, u64) f = quasar_fields_stub_hook;
+        *ptr_from_addr::<u64>(addr(&mut f)) = EDIT_HOOK;
+        f(v, what);
+    }
 }
 u64 display_string(u64 v) { return shown(cell(v), editing(v) ? text(v) : control.string_value(cell(v))); }
 u64 make_line(u64 v, u64 s) {
@@ -629,6 +651,7 @@ public extern "C" void quasar_NSTextField_keyDown(u64 v, u64 cmd, u64 e) {
         // being edited with its text selected.
         if (!ask_delegate(v, "control:textShouldEndEditing:")) return;
         end_editing(v, MOVE_RETURN);
+        edit_hook(v, 2);
         control.fire(v);
         if (view.window_of(v) != 0 && base.load64(view.window_of(v) + view.W_FIRST) == v) {
             base.store64(v + F_EDITING, 1);

@@ -20,7 +20,7 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
   nibs (A9: the classes NIBS.md lists; with the controls' bindings,
   `NSUserDefaultsController`, the object and array controllers and the
   tables' bindings, A11a–A11c); of the 52 studied nibs of
-  open-source applications, 24 load whole, and the
+  open-source applications, 27 load whole (A12c), and the
   applications themselves do not run here (their own classes are
   program code Quasar does not have: VLC needs libvlc, Cyberduck Java).
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
@@ -158,8 +158,7 @@ weak-refused).
 | damaged class list | 7 | `runtime.sh` (bad-classlist) |
 
 **Does not run, not tested:** nibs with the bindings Quasar does not
-provide (a search field's `predicate`, NIBS.md §16, refused by name),
-tree and dictionary controllers, help anchors, storyboards or
+provide (NIBS.md §16, refused by name), tree and dictionary controllers, help anchors, storyboards or
 classes outside NIBS.md's list (APPKIT.md A9, refused with the reason), and the
 classes §2c lists as missing; AppKit at scale factors above 1 and on more than one screen; AppKit
 on a GPU-rendered or X11 desktop (tested only under labwc with pixman
@@ -286,6 +285,7 @@ images, not against a Mac.
 | `NSPasteboard` | partial | `NSPasteboardItem`, property lists, promised data, RTF | pasteboard.m, tests/window |
 | `NSControl`, `NSCell`, `NSButton`, `NSBox`, `NSImageView`, `NSProgressIndicator` | partial | `NSMatrix`, small and mini control sizes (drawn as regular), the bezel styles' own shapes, cell drawing methods | controls.m, checklist.m |
 | `NSTextField`, `NSSecureTextField` | partial | undo in fields (each keeps its own field editor) | fields.m, checklist.m |
+| `NSSearchField`, `NSSearchFieldCell` (A12c) | partial | the search menu (`searchMenuTemplate`) and the recents menu, `centersPlaceholder`, `NSSearchToolbarItem` | search.m, test_nibcoder |
 | `NSSlider`, `NSStepper`, `NSSegmentedControl`, `NSPopUpButton` | working | — | controls.m, fields.m, menus.m |
 | `NSColorWell` | missing | (planned, with the colour panel) | — |
 | `NSMenu`, `NSMenuItem`, validation, key equivalents, context menus | partial | menus in windows of their own and taller than their window, alternate items, item views, the services and windows menus, a global menu (AO-4) | menus.m, checklist.m, tests/window |
@@ -304,7 +304,7 @@ images, not against a Mac.
 | Drag and drop (`NSDraggingSource`, `NSDraggingDestination`, sessions and items) | partial | drags between applications and between an application's windows on the desktop, the dragging image, file promises | dragdrop.m |
 | `NSSound` | missing | (planned) | — |
 | Interface files (`NSNib`, `loadNibNamed:owner:topLevelObjects:`, `NSMainNibFile`) | partial | help connectors (refused), the bindings Quasar does not provide (refused by name, NIBS.md §16), storyboards, classes outside NIBS.md's list (refused by name) | `test_nibcoder`, `tests/appkit` (`nibapp.m`: NibApp.app started from its main nib; a missing or refused main nib stops with status 5), `tests/appkit/nibs` (the 52 studied nibs decoded, compared with their `.xib`, loaded), VALIDATION.md's robustness runs |
-| Cocoa bindings (`NSKeyValueBindingCreation`: `bind:toObject:withKeyPath:options:`, `unbind:`, `infoForBinding:`, `exposedBindings`, `+exposeBinding:`, `valueClassForBinding:`; the markers, `NSIsControllerMarker`) | partial | the bindings of pop-up buttons, segmented controls, search fields, `textColor`, `font`; the controllers' `contentArrayForMultipleSelection`, `contentValues`, `sortDescriptors`; `optionDescriptionsForBinding:` | `tests/appkit` (`bindings.m`: transformers, validation, model to view and back through its script, Sparkle's `SUStatus.nib` and `SUAutomaticUpdateAlert.nib` with an owner), `test_nibcoder` (nibs with bindings and their refusals) |
+| Cocoa bindings (`NSKeyValueBindingCreation`: `bind:toObject:withKeyPath:options:`, `unbind:`, `infoForBinding:`, `exposedBindings`, `+exposeBinding:`, `valueClassForBinding:`; the markers, `NSIsControllerMarker`) | partial | the bindings of pop-up buttons and segmented controls, a search field's `recentSearches`, `textColor`, `font`; the controllers' `contentArrayForMultipleSelection`, `contentValues`, `sortDescriptors`; `optionDescriptionsForBinding:` | `tests/appkit` (`bindings.m`: transformers, validation, model to view and back through its script, Sparkle's `SUStatus.nib` and `SUAutomaticUpdateAlert.nib` with an owner), `test_nibcoder` (nibs with bindings and their refusals) |
 | `NSController`, `NSUserDefaultsController` (`values`, initial values, applying immediately or on `save:`, `revert:`, `revertToInitialValues:`, `hasUnappliedChanges`; the shared one in nibs) | partial | `NSController`'s `NSEditorRegistration` from the controls (the controls do not register as editors yet) | `tests/appkit` (`bindings.m`: a checkbox and a text field bound to `values.<key>`, changes made outside, Sparkle's `SUAutomaticUpdateAlert.nib`), `test_nibcoder` (the shared controller in a nib; one that is not shared a new controller, A11c; declared keys that are not strings refused) |
 | `NSObjectController`, `NSArrayController` (content, `arrangedObjects` sorted and filtered, the selection proxy with its markers, `selectionIndexes`, adding, inserting and removing, the flags; `contentObject`, `contentArray` and `content` bindings set back); the tables' `content`, `selectionIndexes` and column `value` bindings (view-based tables) | partial | `NSTreeController`, `NSDictionaryController`; `NSEditorRegistration` from the controls; add: deferred to the run loop as Apple does (Quasar adds at once); rearranging when the objects' values change; cell-based tables | `tests/appkit` (`controllers.m`: both controllers, a field bound to the selection, a table bound to an array controller, Sparkle's `SUUpdatePermissionPrompt` nibs with an owner), `test_nibcoder` (an array controller decoded; unknown keys, an array key on an object controller, declared keys, a class name and a managed proxy with a key refused) |
 
@@ -470,7 +470,7 @@ finding; no fix is made without a reproduction.
   1. the planned parts of Foundation (§2b; FOUNDATION.md F1–F8 are
      done, OBJC_RUNTIME.md O5 and O6 before them), and locale data
      beyond en_US_POSIX;
-  2. the bindings of pop-up buttons and search fields, tree and
+  2. the bindings of pop-up buttons and segmented controls, tree and
      dictionary controllers (APPKIT.md A11; a nib that uses them is
      refused by name) and the parts §2c lists as partial or missing;
   3. thread-local variables;

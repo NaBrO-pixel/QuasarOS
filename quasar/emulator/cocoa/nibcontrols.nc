@@ -37,6 +37,7 @@ import emulator.cocoa.msg;
 import emulator.cocoa.nibcoder;
 import emulator.cocoa.nibviews as nv;
 import emulator.cocoa.nsimage;
+import emulator.cocoa.search;
 import emulator.cocoa.textkit;
 import emulator.cocoa.view;
 import emulator.graphics.geometry;
@@ -275,6 +276,48 @@ void text_cell_keys(u64 o, u64 c, u64 f2) {
     nv.skip(c, "NSCharacterPickerEnabled");
 }
 
+// (A12c) NSSearchFieldCell: its two button cells (NSButtonCells aimed at
+// the search field cell with _searchFieldSearch: and _searchFieldCancel:,
+// as all 5 studied search fields have them), NSMaximumRecents. The
+// automatic text completion keys are read and not applied;
+// NSSearchFieldFlags must be 06 00 00 00, the value all 5 archive with
+// the defaults in their .xib (the meaning of its bits is not known).
+void search_button(u64 o, u64 c, str key, str action, str setter) {
+    u64 b = nv.obj(c, key);
+    if (b == 0) return;
+    if (!control.is_button_cell(b)) {
+        nv.fail_entry(c, "a search field button that is not an NSButtonCell");
+        return;
+    }
+    u64 a = msg.send0(b, sel("action"));
+    if (msg.send0(b, sel("target")) != o || a != sel(action)) {
+        nv.fail_entry(c, "a search field button with a target or action Quasar does not read");
+        return;
+    }
+    set_obj(o, setter, b);
+}
+void search_cell_keys(u64 o, u64 c) {
+    search_button(o, c, "NSSearchButtonCell", "_searchFieldSearch:", "setSearchButtonCell:");
+    if (failed(c)) return;
+    search_button(o, c, "NSCancelButtonCell", "_searchFieldCancel:", "setCancelButtonCell:");
+    if (failed(c)) return;
+    if (nv.has(c, "NSMaximumRecents")) set_int(o, "setMaximumRecents:", nv.int64(c, "NSMaximumRecents"));
+    u64 fl = nv.obj(c, "NSSearchFieldFlags");
+    if (fl != 0) {
+        bool ok = base.type_of(fl) == base.TYPE_DATA && cfdata.length(fl) == 4;
+        if (ok) {
+            u64 p = cfdata.bytes(fl);
+            ok = base.load8(p) == 6 && base.load8(p + 1) == 0 && base.load8(p + 2) == 0 && base.load8(p + 3) == 0;
+        }
+        if (!ok) {
+            nv.fail_entry(c, "NSSearchFieldFlags other than the studied nibs' 06 00 00 00");
+            return;
+        }
+    }
+    nv.skip(c, "NSAutomaticTextCompletionStored");
+    nv.skip(c, "NSAutomaticTextCompletionDisabled");
+}
+
 public extern "C" u64 quasar_NSCell_initWithCoder(u64 o, u64 cmd, u64 c) {
     u64 x = cell_set_up(o);
     if (x == 0) return 0;
@@ -318,6 +361,7 @@ public extern "C" u64 quasar_NSCell_initWithCoder(u64 o, u64 cmd, u64 c) {
     if (failed(c)) return o;
     if (is_button) button_cell_keys(o, c);
     else if (kind(o, tf_cell_class())) text_cell_keys(o, c, f2);
+    if (!failed(c) && search.is_search_cell(o)) search_cell_keys(o, c);
     return o;
 }
 
@@ -942,6 +986,7 @@ public void install() {
     register_cell(bcell, base.fn_addr(control.quasar_NSButtonCell_init));
     register_cell(tfcell, base.fn_addr(fields.quasar_NSTextFieldCell_init));
     register_cell(scell, base.fn_addr(fields.quasar_NSSecureTextFieldCell_init));
+    register_cell(search.cell_class(), base.fn_addr(search.quasar_NSSearchFieldCell_init));
     fbase.im(cell, "initWithCoder:", "@24@0:8@16", base.fn_addr(quasar_NSCell_initWithCoder));
 
     u64 ctl = control.cls(control.C_CONTROL);

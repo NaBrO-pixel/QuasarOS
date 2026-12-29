@@ -45,8 +45,14 @@
 //             selectionIndexes or sortDescriptors.
 // Not provided yet (planned, refused in nibs by name): the bindings of
 // pop-up buttons and segmented controls (selectedIndex, selectedObject,
-// content ...), of outline views, textColor, font, the predicate binding
-// of search fields.
+// content ...), of outline views, textColor, font.
+//   (A12c)
+//   predicate NSSearchField: when the field sends its search, the model is
+//             set to the NSPredicateFormat option's predicate (needed;
+//             parsed when bound) with $value replaced by the search
+//             string, or nil for an empty one; the model's value is not
+//             shown. NSDisplayName is kept. predicate2 ... (a search
+//             menu's choice of predicates) are not provided.
 //
 // The options (NSString keys, as Apple names them):
 //   NSValueTransformer / NSValueTransformerName: the value from the model
@@ -102,7 +108,7 @@ void wr(u64 o, u64 off, u64 v) { base.store64(o + off, v); }
 
 // ---- exported strings -------------------------------------------------------------------------
 
-constexpr u32 NSTR = 27;
+constexpr u32 NSTR = 30;
 constexpr u32 FIRST_OPTION = 8;
 constexpr u32 NOPTIONS = 12;
 constexpr u32 FIRST_INFO = 20;
@@ -134,7 +140,10 @@ str<'static> text_of(u32 i) {
         case 23: return "content";
         case 24: return "contentArray";
         case 25: return "contentObject";
-        default: return "selectionIndexes";
+        case 26: return "selectionIndexes";
+        case 27: return "predicate";
+        case 28: return "NSPredicateFormat";
+        default: return "NSDisplayName";
     }
 }
 str<'static> symbol_of(u32 i) {
@@ -165,11 +174,14 @@ str<'static> symbol_of(u32 i) {
         case 23: return "_NSContentBinding";
         case 24: return "_NSContentArrayBinding";
         case 25: return "_NSContentObjectBinding";
-        default: return "_NSSelectionIndexesBinding";
+        case 26: return "_NSSelectionIndexesBinding";
+        case 27: return "_NSPredicateBinding";
+        case 28: return "_NSPredicateFormatBindingOption";
+        default: return "_NSDisplayNameBindingOption";
     }
 }
-static u64[27] STRS = {};
-static u64[27] CELLS = {};
+static u64[30] STRS = {};
+static u64[30] CELLS = {};
 u64 s_at(u32 i) {
     unsafe {
         if (STRS[0] == 0) {
@@ -193,6 +205,8 @@ constexpr u32 O_NULL = 15;
 constexpr u32 O_VALIDATES = 17;
 constexpr u32 O_TRANSFORMER_NAME = 18;
 constexpr u32 O_TRANSFORMER = 19;
+constexpr u32 O_PREDICATE_FORMAT = 28;
+constexpr u32 O_DISPLAY_NAME = 29;
 
 public constexpr u32 OPTION_TRANSFORMER_NAME = O_TRANSFORMER_NAME;
 public u64 option_name(u32 which) { return s_at(which); }
@@ -203,7 +217,7 @@ public bool known_option(u64 key) {
     for (u32 i = FIRST_OPTION; i < FIRST_OPTION + NOPTIONS; i++) {
         if (string.equal(key, s_at(i))) return true;
     }
-    return false;
+    return string.equal(key, s_at(O_PREDICATE_FORMAT)) || string.equal(key, s_at(O_DISPLAY_NAME));
 }
 
 // ---- markers -----------------------------------------------------------------------------------
@@ -274,6 +288,7 @@ constexpr u64 K_MIN = 13;
 constexpr u64 K_CONTENT = 14;     // a controller's content, a table's content
 constexpr u64 K_SELECTION = 15;   // a table's selectionIndexes
 constexpr u64 K_COLUMN = 16;      // a table column's value
+constexpr u64 K_PREDICATE = 17;   // a search field's predicate (A12c)
 constexpr u64 K_NONE = 99;
 
 // The length of name without a trailing number of 2 or more (hidden2 ->
@@ -322,6 +337,11 @@ u64 kind_for(u64 o, u64 name) {
     if (named(name, 26, false)) {
         if (kind(o, "NSOutlineView")) return K_NONE;
         if (kind(o, "NSTableView")) return K_SELECTION;
+        if (kind(o, "NSView")) return K_NONE;
+        return K_GENERIC;
+    }
+    if (named(name, 27, false)) {
+        if (kind(o, "NSSearchField")) return K_PREDICATE;
         if (kind(o, "NSView")) return K_NONE;
         return K_GENERIC;
     }
@@ -612,6 +632,11 @@ public void update(u64 r) {
             if (t != 0) u64 x = msg.send0(t, sel("reloadData"));
             break;
         }
+        case K_PREDICATE: {
+            // The search field sets the model; the model's value is not
+            // shown in it (A12c).
+            break;
+        }
         default: {
             u64 x = msg.send2(o, sel("setValue:forKey:"), v, rd(r, 16));
         }
@@ -715,6 +740,22 @@ public void content_changed(u64 o) {
         u64 r = record_of(o, s_at(i));
         if (r != 0 && rd(r, 48) == K_CONTENT && rd(r, 64) == 0) commit(r);
     }
+}
+// (A12c) A search field searched for s (its action is about to be
+// sent): its predicate binding sets the model to the NSPredicateFormat
+// option's predicate with $value replaced by s, or to nil for an empty s.
+public void searched(u64 o, u64 s) {
+    u64 r = record_of(o, s_at(27));
+    if (r == 0 || rd(r, 48) != K_PREDICATE) return;
+    u64 v = 0;
+    if (s != 0 && string.length(s) > 0) {
+        u64 p = msg.send1(fbase.cls(fbase.NSPREDICATE), sel("predicateWithFormat:"), option(r, O_PREDICATE_FORMAT));
+        u64 vars = msg.send2(fbase.cls(fbase.NSDICTIONARY), sel("dictionaryWithObject:forKey:"), s, fbase.ar(string.from_str("value")));
+        v = msg.send1(p, sel("predicateWithSubstitutionVariables:"), vars);
+    }
+    wr(r, 64, 1);
+    u64 x = msg.send2(rd(r, 24), sel("setValue:forKeyPath:"), v, rd(r, 32));
+    wr(r, 64, 0);
 }
 // Whether o has a value binding.
 public bool value_bound(u64 o) { return value_record(o) != 0; }
@@ -831,6 +872,12 @@ public void bind(u64 o, u64 name, u64 observed, u64 path, u64 options) {
             }
         }
     }
+    // (A12c) A search field's predicate needs its format, which must parse.
+    if (kind_for(o, name) == K_PREDICATE) {
+        u64 f = options != 0 ? msg.send1(options, sel("objectForKey:"), s_at(O_PREDICATE_FORMAT)) : 0;
+        if (f == 0 || base.type_of(f) != base.TYPE_STRING) raise("-[NSObject bind:toObject:withKeyPath:options:]: the predicate binding needs an NSPredicateFormat string");
+        u64 p = msg.send1(fbase.cls(fbase.NSPREDICATE), sel("predicateWithFormat:"), f);
+    }
     unbind(o, name);
     u64 r = nsobject.create(record_class(), 0);
     wr(r, 8, o);
@@ -922,6 +969,7 @@ extern "C" u64 quasar_NSObject_valueClassForBinding(u64 o, u64 cmd, u64 name) {
         case K_TEXT, K_TEXTVIEW, K_TITLE, K_TOOLTIP: return fbase.cls(fbase.NSSTRING);
         case K_STATE, K_DOUBLE, K_PROGRESS, K_HIDDEN, K_ENABLED, K_EDITABLE, K_MAX, K_MIN: return fbase.cls(fbase.NSNUMBER);
         case K_IMAGE: return class_named("NSImage");
+        case K_PREDICATE: return class_named("NSPredicate");
         default: return 0;
     }
 }

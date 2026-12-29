@@ -1,0 +1,36 @@
+cell NSSearchFieldCell (a text field cell 1), editable 1, bezeled 1, maximumRecents 255, whole 0, immediately 0, recents 0
+search button NSButtonCell _searchFieldSearch: target the cell 1; cancel button _searchFieldCancel: target the cell 1
+rects: search (0 0 20 22) cancel (180 0 20 22) text (20 0 160 22); the field's (0 0 20 22) (180 0 20 22) (20 0 160 22)
+cell size: 40 wider than a text field cell's, as high 1
+recents: a,b,c; at most 2: a,b (the cell's a,b); -3: 0, 0 left
+a recent search that is not a string: NSInvalidArgumentException
+autosaved: one,two,three; another field named Q reads one,two,three; name Q
+a copy: its buttons aim at it 1 1 (not at the original 0), recents one,two,three
+own cancel button 1; reset: _searchFieldCancel: aimed at the cell 1
+a search button that is not a button cell: NSInvalidArgumentException
+exposes predicate 1, value class NSPredicate
+predicate without a format: NSInvalidArgumentException (-[NSObject bind:toObject:withKeyPath:options:]: the predicate binding needs an NSPredicateFormat string)
+predicate with a format that is not a string: NSInvalidArgumentException (-[NSObject bind:toObject:withKeyPath:options:]: the predicate binding needs an NSPredicateFormat string)
+not bound after them: 1
+predicate with a bad format: NSInvalidArgumentException
+bound: filter, options 2, model untouched 1
+unbound: 1
+1 started searching
+action 1: "ab", filter name CONTAINS[c] "ab"
+action 1: "abc", filter name CONTAINS[c] "abc"
+2 started searching
+action 2: "x"
+action 2: "xy"
+action 2: "zxy"
+3 started searching
+action 3: "q"
+1 ended searching
+action 1: "", filter nil
+action 3: "q"
+2 ended searching
+action 2: ""
+3 ended searching
+action 3: ""
+field 1: "", recents abc
+field 2: "", recents 
+field 3: "", recents q

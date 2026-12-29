@@ -56,7 +56,7 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 280, "Foundation: 280 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 286, "AppKit: 286 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 293, "AppKit: 293 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     // A11a: NSValueTransformer and its names; the bindings' names, options,
     // markers and NSIsControllerMarker; NSNib's class (A9d).
@@ -85,6 +85,11 @@ void test_tables() {
                    frameworks.resolve(frameworks.APPKIT, "_NSSelectionIndexesBinding").is_some() &&
                    frameworks.is_data("_NSContentBinding") && frameworks.is_data("_NSContentObjectBinding"),
                "AppKit: NSObjectController, NSArrayController and the content bindings' names");
+    check.that(frameworks.resolve(frameworks.APPKIT, "_OBJC_CLASS_$_NSSearchField").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_OBJC_METACLASS_$_NSSearchFieldCell").is_some() &&
+                   frameworks.resolve(frameworks.APPKIT, "_NSPredicateBinding").is_some() &&
+                   frameworks.is_data("_NSPredicateFormatBindingOption") && frameworks.is_data("_NSDisplayNameBindingOption"),
+               "AppKit: NSSearchField, NSSearchFieldCell and the predicate binding's names");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSUserDefaultsDidChangeNotification").is_some() &&
                    frameworks.is_data("_NSUserDefaultsDidChangeNotification"),
                "Foundation: NSUserDefaultsDidChangeNotification (data)");

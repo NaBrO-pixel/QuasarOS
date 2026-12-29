@@ -20,6 +20,9 @@
 # with HOME set to a fresh directory.
 # dragdrop.m (A8): drag sessions between views and windows, driven by its
 # script: drops accepted, refused, failing, cancelled and outside.
+# search.m (A12c): search fields driven by search.script (incremental,
+# immediate and whole-string searches, the buttons, the delegate, the
+# predicate binding), with a fresh HOME; snapshots in both appearances.
 # controllers.m (A11c): object and array controllers, table bindings;
 # Sparkle's SUUpdatePermissionPrompt nibs (1.16.0, and 2.9.4's macOS 11
 # and 10.13 variants; the 10.13 one loads since A12b reads NSTableViewStyle).
@@ -113,7 +116,7 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop bindings controllers; do
+for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop bindings controllers search; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -146,6 +149,21 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
             rm -rf "$W/home-$prog-$v"
             mkdir -p "$W/home-$prog-$v"
             expect "$prog-$v" 0 "$E/$prog.txt" -- env HOME="$W/home-$prog-$v" QUASAR_APPKIT_SCRIPT="$P/$prog.script" "$Q" run "./$prog-$v" "$HERE/nibs/sparkle-1.16.0/SUStatus.nib" "$HERE/nibs/sparkle-1.16.0/en.lproj/SUAutomaticUpdateAlert.nib"
+            continue
+        fi
+        if [ "$prog" = search ]; then
+            # Driven by its script, with a fresh HOME (the recent searches
+            # go to the user defaults); snapshots compared as below.
+            rm -rf "$W/home-$prog-$v" "$prog-light.png" "$prog-dark.png"
+            mkdir -p "$W/home-$prog-$v"
+            expect "$prog-$v" 0 "$E/$prog.txt" -- env HOME="$W/home-$prog-$v" QUASAR_APPKIT_SCRIPT="$P/$prog.script" QUASAR_SNAPSHOT_DIR="$W" "$Q" run "./$prog-$v"
+            [ -n "$SNAPCMP" ] || continue
+            for a in light dark; do
+                if "$SNAPCMP" "$E/$prog-$a.png" "$prog-$a.png" 2>snap.txt; then ok; else
+                    bad "$prog-$v: $a snapshot differs"
+                    sed 's/^/  | /' snap.txt
+                fi
+            done
             continue
         fi
         if [ "$prog" = controllers ]; then

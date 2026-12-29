@@ -44,6 +44,8 @@ CF_EXTERN_C_END
 #include <AppKit/NSProgressIndicator.h>
 #include <AppKit/NSTextFieldCell.h>
 #include <AppKit/NSTextField.h>
+#include <AppKit/NSSearchFieldCell.h>
+#include <AppKit/NSSearchField.h>
 #include <AppKit/NSSlider.h>
 #include <AppKit/NSStepper.h>
 #include <AppKit/NSSegmentedControl.h>

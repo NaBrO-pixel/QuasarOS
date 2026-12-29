@@ -14,7 +14,7 @@ cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Edit.nib: loaded: 2 to
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Info.nib: refused: "class CDListView (a subclass of NSTableView) is not available"
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Main.nib: loaded: 2 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Preferences.nib: loaded: 15 top-level objects
-cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Profiles.nib: refused: "class NSSearchField is not available"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Profiles.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Prompt.nib: refused: "class CDOutlineView (a subclass of NSTableView) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/About.nib: refused: "class VLCScrollingClipView (a subclass of NSClipView) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/AddonManager.nib: loaded: 1 top-level objects

@@ -1050,6 +1050,36 @@ default buttons, selections and progress, and a focus ring in
   select an item, `NSMenuItem` views, the services and windows menus,
   a global menu (AO-4); `NSMatrix`, `NSColorWell`, the small and mini
   control sizes (kept, drawn as regular), the bezel styles' own shapes.
+- **`NSSearchField`, `NSSearchFieldCell`** (APPKIT.md A12c,
+  `cocoa/search.nc`; headers `AppKit/NSSearchField.h`,
+  `NSSearchFieldCell.h`): a text field (its field editor, delegate and
+  notifications) with a search button left of the text and a cancel
+  button right of it, each 20 points wide; the cancel button shows, and
+  takes clicks, only while there is text. `searchButtonCell` and
+  `cancelButtonCell` are `NSButtonCell`s aimed at the cell with the
+  actions `_searchFieldSearch:` and `_searchFieldCancel:` (the names the
+  nibs archive); `resetSearchButtonCell` and `resetCancelButtonCell` put
+  them back; a cell that is not an `NSButtonCell` raises. A click released
+  over a button sends its cell's action. `searchTextRectForBounds:`,
+  `searchButtonRectForBounds:`, `cancelButtonRectForBounds:` (on the cell
+  and, from 11.0, the field's `...Bounds` properties).
+  Searching (the field's action, the `predicate` binding, the delegate's
+  `searchFieldDidStartSearching:` when the string becomes non-empty and
+  `searchFieldDidEndSearching:` when it becomes empty) happens on Return,
+  a click on either button (cancel clears the text first), each change
+  with `sendsSearchStringImmediately`, or with neither that nor
+  `sendsWholeSearchString` (an incremental search) 0.25 seconds after the
+  last change (Quasar's figure: Apple's documentation gives none); with
+  `sendsWholeSearchString` only on Return and the buttons.
+  `recentSearches` (strings, most recent first, no two alike; Return and
+  the search button add the string), `maximumRecents` (default 255; below
+  0 taken as 0), `recentsAutosaveName` (saved in the standard user
+  defaults under Quasar's own key `QuasarSearchFieldRecents <name>`).
+  `copyWithZone:` aims the copy's buttons at the copy. Drawn by Quasar: a
+  magnifier and a cross in a circle.
+- Not done (planned): `searchMenuTemplate` and the recents menu,
+  `centersPlaceholder`, `NSSearchToolbarItem`, the search field's
+  `recentSearches` and `recentsAutosaveName` bindings.
 
 ## 7f. AppKit's scroll views, tables and outlines
 
@@ -1763,11 +1793,21 @@ A8d adds drag and drop between the views of an application
   tables, and a nib's data cells are read, not used). `NSContentBinding`,
   `NSContentArrayBinding`, `NSContentObjectBinding`,
   `NSSelectionIndexesBinding`.
+- The `predicate` binding of `NSSearchField` (A12c,
+  `NSPredicateBinding`): `NSPredicateFormat` (`NSPredicateFormatBindingOption`)
+  is required and must parse, else binding raises
+  `NSInvalidArgumentException`; each search sets the model, through
+  `setValue:forKeyPath:`, to the format's predicate with `$value` replaced by
+  the search string, or to nil for an empty string. Only the view sets the
+  model (the field's text is not set from it). `NSDisplayName`
+  (`NSDisplayNameBindingOption`) is kept: it names the predicate in the
+  search menu, which Quasar does not provide. `valueClassForBinding:`
+  answers `NSPredicate`.
 - Not done (planned): the controls as editors (`NSEditorRegistration`);
   `NSTreeController` and `NSDictionaryController`; the
   `contentArrayForMultipleSelection`, `contentValues`, `selectedObject`,
-  `sortDescriptors` and `doubleClickTarget` bindings; the bindings of pop-up buttons, segmented
-  controls and search fields; `textColor`, `font`;
+  `sortDescriptors` and `doubleClickTarget` bindings; the bindings of pop-up buttons and segmented
+  controls; `textColor`, `font`;
   `optionDescriptionsForBinding:`; `NSUnarchiveFromData`,
   `NSSecureUnarchiveFromData`.
 

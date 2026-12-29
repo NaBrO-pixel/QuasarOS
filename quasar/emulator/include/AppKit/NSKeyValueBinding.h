@@ -34,6 +34,9 @@ extern NSBindingName const NSContentBinding;
 extern NSBindingName const NSContentArrayBinding;
 extern NSBindingName const NSContentObjectBinding;
 extern NSBindingName const NSSelectionIndexesBinding;
+/* A12c: a search field's predicate (needs NSPredicateFormatBindingOption,
+ * with $value for the search string; NSDisplayNameBindingOption is kept). */
+extern NSBindingName const NSPredicateBinding;
 
 extern NSBindingOption const NSAllowsEditingMultipleValuesSelectionBindingOption;
 extern NSBindingOption const NSConditionallySetsEditableBindingOption;
@@ -47,6 +50,8 @@ extern NSBindingOption const NSRaisesForNotApplicableKeysBindingOption;
 extern NSBindingOption const NSValidatesImmediatelyBindingOption;
 extern NSBindingOption const NSValueTransformerNameBindingOption;
 extern NSBindingOption const NSValueTransformerBindingOption;
+extern NSBindingOption const NSPredicateFormatBindingOption;
+extern NSBindingOption const NSDisplayNameBindingOption;
 
 @interface NSObject (NSKeyValueBindingCreation)
 + (void)exposeBinding:(NSBindingName)binding;

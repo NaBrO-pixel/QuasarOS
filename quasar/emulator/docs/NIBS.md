@@ -414,6 +414,18 @@ in all 41 and not applied); segmented controls `NSSegmentStyle`,
 `NSImageScaling`, `NSImageFrameStyle` values), the image, and the
 control's `NSEditable` and `NSDragTypes`.
 
+`NSSearchFieldCell` (A12c; five in the material, Cyberduck's
+`Transfer`, `Browser` and `Profiles`, VLC's `MainWindow` and
+`LogMessageWindow`): a text field cell's keys and `NSSearchButtonCell`,
+`NSCancelButtonCell` (each an `NSButtonCell` whose `NSTarget` is the
+search field cell and whose `NSAction` is `_searchFieldSearch:` or
+`_searchFieldCancel:`, as in all five; another class, target or action
+fails), `NSMaximumRecents`, `NSSearchFieldFlags` (4 bytes, `06 00 00 00`
+in all five; Apple documents no meaning for them, so other bytes fail);
+`NSAutomaticTextCompletionStored` and `NSAutomaticTextCompletionDisabled`
+are read and not applied (Quasar's fields complete nothing).
+`NSSearchField` is a text field's keys.
+
 `NSBox`: `NSBoxType`, `NSTitlePosition`, `NSTitleCell` (its string and
 font), `NSContentView`, `NSOffsets` (the margins), `NSTransparent`;
 `NSBorderType` is read and not applied (Quasar's boxes have no border
@@ -880,8 +892,8 @@ nib's order of its connections, a binding's previous connector first,
 each once.
 
 Before anything is connected, a nib is refused, the binding named, for:
-a binding Quasar does not provide for the bound object's class (the
-material's: the `predicate` binding of `NSSearchField`); an option key Quasar does
+a binding Quasar does not provide for the bound object's class (until
+A12c the material's `predicate` binding of `NSSearchField`); an option key Quasar does
 not know; an `NSValueTransformerName` with no transformer; a binding
 with no source or destination (a binding to File's Owner in a nib
 loaded for no owner). What each binding sets, and the options, are in
@@ -963,9 +975,8 @@ classes). Their bindings, read from the decoded graph
 with `NSNegateBoolean` or `NSIsNil`, `NSContinuouslyUpdatesValue`,
 `NSNullPlaceholder`, `NSValidatesImmediately`, `NSNoSelectionPlaceholder`,
 `NSAllowsEditingMultipleValuesSelection`, `NSConditionallySetsEditable`),
-except one: the `predicate` binding of `LogMessageWindow`'s
-`NSSearchField`, which would be refused by name (planned with the search
-field's bindings).
+and, from A12c, the `predicate` binding of `LogMessageWindow`'s
+`NSSearchField` (with `NSPredicateFormat` and `NSDisplayName`).
 
 ## 17. Loading with stand-ins (APPKIT.md A12a, AD-15)
 
@@ -992,7 +1003,8 @@ nor a plain unknown class (`WebView`), nor one whose base Quasar does
 not have as a class (subclasses of `NSSliderCell` and `NSSegmentedCell`:
 Quasar's cells of those controls are read into the control, A9c2). The
 results are `tests/appkit/nibs/expected/standins.txt` and
-`standins-material.txt`: 28 of the 52 nibs load so (A12a); APPKIT.md's
+`standins-material.txt`: 28 of the 52 nibs load so (A12a), 30 since
+A12b, 33 since A12c; APPKIT.md's
 AD-15 lists what stops the rest. A nib loaded with stand-ins is not its
 application's interface: the stand-ins have none of the application's
 behaviour.

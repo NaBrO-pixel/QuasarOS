@@ -37,7 +37,8 @@ done** (2026-12-28: `NSObjectController`, `NSArrayController`, the
 tables' bindings); **A11 done** (2026-12-28, A11d the record below).
 A12 (the studied nibs' remaining AppKit classes, AD-15) is in progress:
 **A12a done** (2026-12-29: loading with stand-ins, the plan);
-**A12b done** (2026-12-29: baseline constraints, `NSTableView`'s style).
+**A12b done** (2026-12-29: baseline constraints, `NSTableView`'s style);
+**A12c done** (2026-12-29: `NSSearchField`, the `predicate` binding).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -1974,3 +1975,67 @@ record).
 - Not done: `viewForFirstBaselineLayout`/`viewForLastBaselineLayout`;
   the baselines of multi-line text fields (taken as one line's); drawing
   by table style; the standard space between baselines.
+
+**A12c, the search field (2026-12-29).**
+- `cocoa/search.nc`: `NSSearchFieldCell` (a text field cell) and
+  `NSSearchField` (a text field), written from AppKit's documentation of
+  the two classes and `NSSearchFieldDelegate` (FRAMEWORKS.md §7e): the
+  search and cancel buttons (`NSButtonCell`s aimed at the cell, 20 points
+  each side of the text, the cancel button only while there is text, a
+  click sending the action only when released over the button), the
+  rects, sending the search on Return, the buttons, each change
+  (`sendsSearchStringImmediately`), only Return and the buttons
+  (`sendsWholeSearchString`) or 0.25 seconds after typing pauses (an
+  incremental search; Quasar's figure), the delegate's
+  `searchFieldDidStartSearching:`/`searchFieldDidEndSearching:`, recent
+  searches (`maximumRecents`, `recentsAutosaveName` saved in the user
+  defaults under Quasar's own key), copies. `cocoa/fields.nc` gained the
+  cell's left and right text insets (text rect, hit testing, cell size)
+  and a hook its subclass uses after each edit and on Return.
+- `cocoa/bindings.nc`: the search field's `predicate` binding
+  (`NSPredicateFormat` required and parsed when binding, `$value`
+  replaced by the search string, nil for an empty string, the view
+  setting the model only; `NSDisplayName` kept);
+  `NSPredicateBinding`, `NSPredicateFormatBindingOption`,
+  `NSDisplayNameBindingOption`.
+- Nibs (`cocoa/nibcontrols.nc`): `NSSearchFieldCell`'s
+  `NSSearchButtonCell`, `NSCancelButtonCell` (button cells aimed at the
+  cell with the archived actions; another class, target or action fails),
+  `NSMaximumRecents`, `NSSearchFieldFlags` (`06 00 00 00` in all five of
+  the material; other bytes fail, their meaning being undocumented); the
+  text completion keys are read and not applied (NIBS.md §10).
+- SDK: `AppKit/NSSearchField.h` (with `NSSearchFieldDelegate`),
+  `AppKit/NSSearchFieldCell.h`, the binding names in
+  `NSKeyValueBinding.h`.
+- Tests: `search.m` (in its five builds, with a fresh HOME) checks the
+  cell, buttons, rects and cell size, recents (duplicates, the maximum,
+  a non-string refused, autosaved and read back by another field),
+  copies, replaced and reset buttons, the predicate binding's refusals
+  with their reasons, then drives three fields by `search.script`: an
+  incremental search sent after the pause and on Return, each change
+  sent, the whole string sent only on Return, a click placing the caret
+  after the search button's room, the cancel button (clearing; pressed
+  and released elsewhere: nothing; not there while empty), the search
+  button, the delegate's start and end, the filter predicate set and
+  cleared, the recents left; snapshots in both appearances.
+  `test_nibcoder` (298): a search field nib decoded (the buttons, the
+  maximum, the cell editable and incremental), the three refusals (flags,
+  a button's action, a button that is not a button cell), and a loaded
+  search field whose `predicate` binding, with VLC `LogMessageWindow`'s
+  format, sets File's Owner's property and clears it.
+  `test_frameworks` (597) resolves the classes and binding names.
+- The studied nibs: Cyberduck's `Profiles` now loads (27 of 52);
+  `Transfer` and `Browser` load with stand-ins (33); VLC's `MainWindow`
+  now stops at a subclass of `NSSliderCell` and `LogMessageWindow` (whose
+  `predicate` binding Quasar now makes) at `NSToolbar`
+  (expected/*-material.txt).
+- Mutants: 20 over `search.nc`, `fields.nc` and `bindings.nc` against
+  `search.m` and 5 over the nib code against `test_nibcoder`, all caught
+  (the first run left three: a button released elsewhere, the text
+  insets, the format check; `search.m` gained the checks that catch
+  them).
+- Suites: unit (`test_nibcoder` 298, `test_frameworks` 597), SDK (349),
+  Foundation (449), AppKit (329), nib (97 with the material) pass.
+- Not done (planned): the search menu (`searchMenuTemplate`) and the
+  recents menu, `centersPlaceholder`, `NSSearchToolbarItem`, the
+  `recentSearches` and `recentsAutosaveName` bindings.

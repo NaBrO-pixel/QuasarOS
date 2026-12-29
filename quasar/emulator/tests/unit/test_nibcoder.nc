@@ -3223,6 +3223,135 @@ Vec<u8, Heap> cell_nib(u32 v) {
     return finish(&f.w);
 }
 
+// The A12c nib: #7 a search field and its cell with the two button cells
+// (#9 search, #10 cancel); v 800 is whole; 801 flags other than the
+// studied nibs'; 802 the search button's action another; 803 the cancel
+// button a text field cell; 810 with a predicate binding connector to the
+// owner (self.ok, LogMessageWindow's NSPredicateFormat).
+Vec<u8, Heap> search_nib(u32 v) {
+    Frame f = frame_new();
+    u32 cs = string_class(&mut f);
+    u32 kb = key(&mut f.w, "NS.bytes");
+    u32 c_NSButtonCell = class(&mut f.w, "NSButtonCell");
+    u32 c_NSDictionary = class(&mut f.w, "NSDictionary");
+    u32 c_NSNibBindingConnector = class(&mut f.w, "NSNibBindingConnector");
+    u32 c_NSSearchField = class(&mut f.w, "NSSearchField");
+    u32 c_NSSearchFieldCell = class(&mut f.w, "NSSearchFieldCell");
+    u32 c_NSTextFieldCell = class(&mut f.w, "NSTextFieldCell");
+    u32 k_NSAction = key(&mut f.w, "NSAction");
+    u32 k_NSAutomaticTextCompletionStored = key(&mut f.w, "NSAutomaticTextCompletionStored");
+    u32 k_NSBinding = key(&mut f.w, "NSBinding");
+    u32 k_NSCancelButtonCell = key(&mut f.w, "NSCancelButtonCell");
+    u32 k_NSCell = key(&mut f.w, "NSCell");
+    u32 k_NSCellFlags = key(&mut f.w, "NSCellFlags");
+    u32 k_NSCellFlags2 = key(&mut f.w, "NSCellFlags2");
+    u32 k_NSContents = key(&mut f.w, "NSContents");
+    u32 k_NSControlView = key(&mut f.w, "NSControlView");
+    u32 k_NSDestination = key(&mut f.w, "NSDestination");
+    u32 k_NSFrame = key(&mut f.w, "NSFrame");
+    u32 k_NSKeyPath = key(&mut f.w, "NSKeyPath");
+    u32 k_NSLabel = key(&mut f.w, "NSLabel");
+    u32 k_NSMaximumRecents = key(&mut f.w, "NSMaximumRecents");
+    u32 k_NSNibBindingConnectorVersion = key(&mut f.w, "NSNibBindingConnectorVersion");
+    u32 k_NSOptions = key(&mut f.w, "NSOptions");
+    u32 k_NSSearchButtonCell = key(&mut f.w, "NSSearchButtonCell");
+    u32 k_NSSearchFieldFlags = key(&mut f.w, "NSSearchFieldFlags");
+    u32 k_NSSource = key(&mut f.w, "NSSource");
+    u32 k_NSTarget = key(&mut f.w, "NSTarget");
+    head(&mut f, 0);
+    nw.object(&mut f.w, f.c_custom, 1);  // #2 owner
+    v_ref(&mut f.w, f.k_name, 16);
+    nw.object(&mut f.w, f.c_arr, 2);  // #3 keys
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 7);
+    nw.object(&mut f.w, f.c_arr, 2);  // #4 vals
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 2);
+    nw.object(&mut f.w, f.c_marr, v == 810 ? 2 : 1);  // #5 conns
+    v_bool(&mut f.w, f.k_inl, true);
+    if (v == 810) v_ref(&mut f.w, f.k_elem, 18);
+    nw.object(&mut f.w, f.c_mset, 1);  // #6 vis
+    v_bool(&mut f.w, f.k_inl, true);
+    nw.object(&mut f.w, c_NSSearchField, 2);  // #7 field
+    v_ref(&mut f.w, k_NSFrame, 12);
+    v_ref(&mut f.w, k_NSCell, 8);
+    // The cell flags all 5 studied search fields have (Cyberduck's
+    // Transfer).
+    nw.object(&mut f.w, c_NSSearchFieldCell, 9);  // #8 cell
+    v_int(&mut f.w, k_NSCellFlags, 342884417);
+    v_int(&mut f.w, k_NSCellFlags2, 268436480);
+    v_ref(&mut f.w, k_NSContents, 13);
+    v_ref(&mut f.w, k_NSControlView, 7);
+    v_ref(&mut f.w, k_NSSearchButtonCell, 9);
+    v_ref(&mut f.w, k_NSCancelButtonCell, v == 803 ? 11 : 10);
+    v_int(&mut f.w, k_NSMaximumRecents, 25);
+    v_data(&mut f.w, k_NSSearchFieldFlags, v == 801 ? "\x07\x00\x00\x00" : "\x06\x00\x00\x00");
+    v_bool(&mut f.w, k_NSAutomaticTextCompletionStored, true);
+    nw.object(&mut f.w, c_NSButtonCell, 3);  // #9 search
+    v_ref(&mut f.w, k_NSAction, v == 802 ? 17 : 14);
+    v_ref(&mut f.w, k_NSTarget, 8);
+    v_ref(&mut f.w, k_NSControlView, 7);
+    nw.object(&mut f.w, c_NSButtonCell, 3);  // #10 cancel
+    v_ref(&mut f.w, k_NSAction, 15);
+    v_ref(&mut f.w, k_NSTarget, 8);
+    v_ref(&mut f.w, k_NSControlView, 7);
+    nw.object(&mut f.w, c_NSTextFieldCell, 1);  // #11 notabutton
+    v_ref(&mut f.w, k_NSContents, 13);
+    nsstring(&mut f, cs, kb, "{{1, 2}, {150, 22}}");  // #12
+    nsstring(&mut f, cs, kb, "");  // #13
+    nsstring(&mut f, cs, kb, "_searchFieldSearch:");  // #14
+    nsstring(&mut f, cs, kb, "_searchFieldCancel:");  // #15
+    nsstring(&mut f, cs, kb, "QOwner");  // #16
+    nsstring(&mut f, cs, kb, "doIt:");  // #17
+    nw.object(&mut f.w, c_NSNibBindingConnector, 7);  // #18 c_pred
+    v_ref(&mut f.w, k_NSSource, 7);
+    v_ref(&mut f.w, k_NSDestination, 2);
+    v_ref(&mut f.w, k_NSLabel, 20);
+    v_ref(&mut f.w, k_NSBinding, 21);
+    v_ref(&mut f.w, k_NSKeyPath, 22);
+    v_ref(&mut f.w, k_NSOptions, 19);
+    v_int(&mut f.w, k_NSNibBindingConnectorVersion, 2);
+    nw.object(&mut f.w, c_NSDictionary, 3);  // #19 popts
+    v_bool(&mut f.w, f.k_inl, true);
+    v_ref(&mut f.w, f.k_elem, 23);
+    v_ref(&mut f.w, f.k_elem, 24);
+    nsstring(&mut f, cs, kb, "predicate: self.ok");  // #20
+    nsstring(&mut f, cs, kb, "predicate");  // #21
+    nsstring(&mut f, cs, kb, "self.ok");  // #22
+    nsstring(&mut f, cs, kb, "NSPredicateFormat");  // #23
+    nsstring(&mut f, cs, kb, "message contains $value || component == $value");  // #24 (VLC LogMessageWindow's)
+    return finish(&f.w);
+}
+void refused_search(u32 v, str want, str what) {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = search_nib(v);
+    u64 o = first_of(&b, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, want), what);
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+}
+void search_tests() {
+    u64 r = 0;
+    u64 why = 0;
+    Vec<u8, Heap> b = search_nib(800);
+    u64 sf = first_of(&b, &mut r, &mut why);
+    if (r == 0 && why != 0) why_is(why, "");
+    u64 c = sf != 0 ? m0(sf, "cell") : 0;
+    check.that(sf != 0 && isk(sf, "NSSearchField") && c != 0 && isk(c, "NSSearchFieldCell") && m0(c, "maximumRecents") == 25,
+               "a search field and its cell decode (NSMaximumRecents 25)");
+    u64 sb = c != 0 ? m0(c, "searchButtonCell") : 0;
+    u64 cb = c != 0 ? m0(c, "cancelButtonCell") : 0;
+    check.that(sb != 0 && cb != 0 && m0(sb, "target") == c && m0(cb, "target") == c && m0(sb, "action") == sel("_searchFieldSearch:") &&
+                   m0(cb, "action") == sel("_searchFieldCancel:"), "its button cells, aimed at the cell");
+    check.that(c != 0 && (m0(c, "isEditable") & 0xff) != 0 && (m0(c, "sendsWholeSearchString") & 0xff) == 0, "editable, an incremental search");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    refused_search(801, "class NSSearchFieldCell: NSSearchFieldFlags other than the studied nibs' 06 00 00 00", "search field flags not read");
+    refused_search(802, "class NSSearchFieldCell: a search field button with a target or action Quasar does not read", "a search button with another action");
+    refused_search(803, "class NSSearchFieldCell: a search field button that is not an NSButtonCell", "a cancel button that is not a button cell");
+}
+
 // ---- loading (A9d) ----------------------------------------------------------------------------
 
 // QOwner (File's Owner): an object variable _label (an outlet made
@@ -3369,6 +3498,24 @@ void binding_load_tests() {
     if (win != 0) x = m0(win, "orderOut:");
 }
 
+// (A12c) A loaded search field's predicate binding sets the owner's ok.
+void search_load_test() {
+    Vec<u8, Heap> b = search_nib(810);
+    u64 owner = new_owner();
+    u64 top = 0;
+    check.that(inst(nib_from(&b), owner, u64(usize(addr(&top)))), "a nib with a search field's predicate binding loads");
+    u64 sf = top != 0 && m0(top, "count") == 1 ? m1(top, "objectAtIndex:", 0) : 0;
+    u64 x = sf != 0 ? m1(sf, "setStringValue:", cfs("abc")) : 0;
+    x = sf != 0 ? m1(m0(sf, "cell"), "_searchFieldSearch:", 0) : 0;
+    u64 p = 0;
+    unsafe { p = OK_V; }
+    check.that(p != 0 && isk(p, "NSPredicate") && why_is(m0(p, "predicateFormat"), "message CONTAINS \"abc\" OR component == \"abc\""),
+               "searching sets the owner's ok to the format's predicate with each $value replaced");
+    x = sf != 0 ? m1(sf, "setStringValue:", cfs("")) : 0;
+    x = sf != 0 ? m1(m0(sf, "cell"), "_searchFieldSearch:", 0) : 0;
+    unsafe { p = OK_V; }
+    check.that(sf != 0 && p == 0, "an empty search sets it to nil");
+}
 void load_tests() {
     define_load_classes();
     // 700: everything connected.
@@ -3444,6 +3591,7 @@ void load_tests() {
     check.that(win4 != 0 && (m0(win4, "isVisible") & 0xff) == 0, "a window not visible at launch stays hidden");
     check.that(m0(app, "mainMenu") == mnu, "the menu named _NSMainMenu becomes the application's main menu");
     binding_load_tests();
+    search_load_test();
     // Refusals: nothing connected, nothing awakened.
     u64[6] vs = {702, 703, 705, 706, 707, 701};
     str<'static>[6] whys = {"a help connector (NSIBHelpConnector): help anchors are not available",
@@ -3630,6 +3778,7 @@ int main(void) {
     window_tests();
     table_tests();
     stack_tests();
+    search_tests();
     load_tests();
     return check.finish("test_nibcoder");
 }
