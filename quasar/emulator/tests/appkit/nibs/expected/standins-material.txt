@@ -6,7 +6,7 @@ cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Progress.nib: loaded: 1 top-lev
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Status.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Task.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Transfer.nib: stand-ins CDListView (NSTableView); loaded: 3 top-level objects
-cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Bookmark.nib: stand-ins AutofillDisabledSecureTextField (NSTextField); refused: "class NSClassSwapper: an NSTokenField whose cell is not an NSTokenFieldCell"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Bookmark.nib: refused: "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior 1000)"
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Browser.nib: stand-ins CDListView (NSTableView), CDOutlineView (NSTableView); loaded: 6 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Command.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Connection.nib: loaded: 1 top-level objects
@@ -20,7 +20,7 @@ vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/About.nib: stand-ins VLCScro
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/AddonManager.nib: loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/AudioEffects.nib: refused: "class VLCHUDSegmentedCell (a subclass of NSSegmentedCell) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Bookmarks.nib: stand-ins VLCHUDButtonCell (NSButtonCell), VLCHUDTableView (NSTableView), VLCHUDScroller (NSScroller), VLCHUDTextFieldCell (NSTextFieldCell); loaded: 2 top-level objects
-vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ConvertAndSave.nib: stand-ins VLCDragDropView (NSView), VLCDropDisabledImageView (NSImageView); refused: "the binding \"value\" to \"self.audChannels\" has no source or destination (a binding to File's Owner needs an owner)"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ConvertAndSave.nib: stand-ins VLCDragDropView (NSView), VLCDropDisabledImageView (NSImageView); refused: "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior 1000)"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/CoreDialogs.nib: loaded: 2 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/DetachedVideoWindow.nib: stand-ins VLCDetachedVideoWindow (NSWindow), VLCMainWindowTitleView (NSView), VLCWindowTitleTextField (NSTextField), VLCCustomWindowFullscreenButton (NSButton), VLCWindowButtonCell (NSButtonCell), VLCCustomWindowZoomButton (NSButton), VLCCustomWindowMinimizeButton (NSButton), VLCCustomWindowCloseButton (NSButton), VLCBottomBarView (NSView), VLCDragDropView (NSView), VLCTimeField (NSTextField), VLCSlider (NSSlider); refused: "class VLCSliderCell (a subclass of NSSliderCell) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ErrorPanel.nib: loaded: 1 top-level objects
@@ -37,7 +37,7 @@ vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Preferences.nib: loaded: 1 t
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ResumeDialog.nib: stand-ins VLCWrappableTextField (NSTextField); loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SimplePreferences.nib: stand-ins VLCSimplePrefsWindow (NSWindow), VLCSimplePrefsClipView (NSClipView); refused: "class NSTextFieldCell: NSContents that is neither a string nor an image"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/StreamOutput.nib: refused: "class NSComboBox is not available"
-vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SyncTracks.nib: stand-ins VLCHUDTextFieldCell (NSTextFieldCell); refused: "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior)"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SyncTracks.nib: stand-ins VLCHUDTextFieldCell (NSTextFieldCell); refused: "class VLCHUDStepperCell (a subclass of NSStepperCell) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/TextfieldPanel.nib: loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/TimeSelectionPanel.nib: loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/VLCFullScreenPanel.nib: stand-ins VLCFSPanelDraggableView (NSView), VLCTimeField (NSTextField), VLCImageButton (NSButton), VLCTintedImageButtonCell (NSButtonCell), VLCDefaultValueSlider (NSSlider); refused: "class VLCDefaultValueSliderCell (a subclass of NSSliderCell) is not available"

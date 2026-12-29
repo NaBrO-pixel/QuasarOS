@@ -1196,15 +1196,22 @@ Vec<u8, Heap> controls(u32 v) {
             v_double(&mut f.w, kmin, 1.0);
             if (v == 322) v_int(&mut f.w, k.weird, 1);
         }
-    } else if (v == 317) {
+    } else if (v == 317 || v == 340 || v == 341 || v == 342) {
+        // (A13a) 317 an attribute not read; 340 formatterBehavior 1000
+        // (the 10.0 behaviour); 341 another value; 342 none.
         nw.object(&mut f.w, c_nf, 1);                    // #7
         v_ref(&mut f.w, kattrs, 9);
         nsstring(&mut f, cs, kb, "QPlain");              // #8
-        nw.object(&mut f.w, c_dict, 3);                  // #9 {fooBar: 1}
+        nw.object(&mut f.w, c_dict, v == 342 ? 3 : 5);   // #9 {fooBar: 1, formatterBehavior: ...}
         v_bool(&mut f.w, f.k_inl, true);
         v_ref(&mut f.w, f.k_elem, 10);
-        v_int(&mut f.w, f.k_elem, 1);
-        nsstring(&mut f, cs, kb, "fooBar");              // #10
+        v_int(&mut f.w, f.k_elem, v == 317 ? 1 : 0);
+        if (v != 342) {
+            v_ref(&mut f.w, f.k_elem, 11);
+            v_int(&mut f.w, f.k_elem, v == 340 ? 1000 : (v == 341 ? 7 : 1040));
+        }
+        nsstring(&mut f, cs, kb, v == 317 ? "fooBar" : "minimumIntegerDigits");  // #10
+        nsstring(&mut f, cs, kb, "formatterBehavior");   // #11
     } else if (v == 304 || v == 318) {
         nw.object(&mut f.w, c_img, 2);                   // #7
         v_ref(&mut f.w, ksize, 9);
@@ -1320,7 +1327,7 @@ Vec<u8, Heap> fields_nib() {
     v_ref(&mut f.w, f.k_elem, 19);
     v_bool(&mut f.w, f.k_elem, false);
     v_ref(&mut f.w, f.k_elem, 20);
-    v_int(&mut f.w, f.k_elem, 1000);
+    v_int(&mut f.w, f.k_elem, 1040);                     // the 10.4 behaviour
     v_ref(&mut f.w, f.k_elem, 21);
     v_ref(&mut f.w, f.k_elem, 23);
     nw.object(&mut f.w, c_hnd, 2);                       // #16
@@ -2909,6 +2916,9 @@ void control_tests() {
     refused_ctl(315, "class QSliderCell (a subclass of NSSliderCell) is not available", "a subclass of a cell Quasar does not have");
     refused_ctl(316, "class NSButtonCell where NSSliderCell belongs", "a slider's cell of another class");
     refused_ctl(317, "class NSNumberFormatter: attribute fooBar is not read", "a formatter attribute not read");
+    refused_ctl(340, "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior 1000)", "a formatter of the 10.0 behaviour");
+    refused_ctl(341, "class NSNumberFormatter: a formatterBehavior other than 1000 (10.0) or 1040 (10.4)", "an unknown formatter behaviour");
+    refused_ctl(342, "class NSNumberFormatter: a formatter without formatterBehavior", "a formatter without its behaviour");
     refused_ctl(318, "class NSBitmapImageRep: compressed or planar TIFF data, which Quasar does not read", "compressed TIFF");
     refused_ctl(319, "class NSProgressIndicator: NSpiFlags has bits Quasar does not read", "progress flag bits not read");
     refused_ctl(320, "class NSButtonImageSource: an image name Quasar does not read (NSImageName)", "an image source not read");

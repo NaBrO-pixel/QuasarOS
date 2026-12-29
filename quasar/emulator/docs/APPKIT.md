@@ -41,7 +41,8 @@ A12 (the studied nibs' remaining AppKit classes, AD-15):
 **A12c done** (2026-12-29: `NSSearchField`, the `predicate` binding);
 **A12d done** (2026-12-29: `NSMatrix`, `NSTokenField`); **A12 done**
 (2026-12-29, A12e the record below). A13 (formatters, the slider and
-segmented cells, AD-16) is planned.
+segmented cells, AD-16) is in progress: **A13a done** (2026-12-29: the
+formatter behaviour decoded right).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -2222,3 +2223,30 @@ record).
 - Quasar still runs no general macOS application: the nibs load as
   interfaces for stand-in owners; the applications' code (VLC needs
   libvlc, Cyberduck Java) does not run here.
+
+**A13a, the formatter behaviour (2026-12-29).**
+- `cocoa/nibcontrols.nc`: an `NSNumberFormatter`'s `formatterBehavior`
+  (in `NS.attributes`) is read before its settings. 1040, the 10.4
+  behaviour Quasar's formatter has (F7b), is applied as before; 1000, the
+  10.0 behaviour, fails by that name; another value or none fails too.
+  The numbers come from the material (AD-16: the `.xib` sources' `10_0`
+  archived as 1000, `custom10_4` and `default10_4` as 1040), since Apple's
+  documentation names the cases without them. This corrects A9: until
+  now 1000 was taken for the 10.4 behaviour, so a 10.0 formatter's
+  attributes were applied as 10.4 settings and the 10.4 formatters were
+  refused under the 10.0 name.
+- Tests: `test_nibcoder` (317): the fields nib's formatter now archives
+  1040 and is applied as before; formatters with 1000, with 7 and without
+  `formatterBehavior` are refused with their reasons.
+- The studied nibs (expected/*-material.txt): no count changes (28 of 52
+  load, 34 with stand-ins). VLC's `SyncTracks` gets past its four 10.4
+  formatters and stops at a subclass of `NSStepperCell`
+  (`VLCHUDStepperCell`); Cyberduck's `Bookmark` (decoded, loaded and with
+  stand-ins) and VLC's `ConvertAndSave` (with stand-ins) now stop at their
+  10.0 formatters, which they reached before without being refused.
+- Mutants: 4 over the new checks (1000 accepted, other values accepted,
+  none accepted, the two values swapped) against `test_nibcoder`: all
+  caught.
+- Suites: unit (`test_nibcoder` 317) and nib (97 with the material) pass.
+- Not done (planned, AD-16 option 3): the 10.0 behaviour (its format
+  strings and the `NS.*` keys).

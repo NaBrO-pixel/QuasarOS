@@ -6,7 +6,7 @@ cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Progress.nib: loaded: 1 top-lev
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Status.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Task.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/Transfer.nib: refused: "class CDListView (a subclass of NSTableView) is not available"
-cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Bookmark.nib: refused: "class AutofillDisabledSecureTextField (a subclass of NSTextField) is not available"
+cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Bookmark.nib: refused: "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior 1000)"
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Browser.nib: refused: "class CDListView (a subclass of NSTableView) is not available"
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Command.nib: loaded: 1 top-level objects
 cyberduck-9.7.0/Cyberduck.app/Contents/Resources/en.lproj/Connection.nib: loaded: 1 top-level objects

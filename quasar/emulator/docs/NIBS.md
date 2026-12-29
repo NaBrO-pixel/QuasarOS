@@ -463,10 +463,17 @@ spinning style, 13 not displayed when stopped, 8 small; 0 bezeled, 2 and
 `NSProgressIndicatorDoubleValue`.
 
 Foundation's values: `NSNumberFormatter` from `NS.attributes` (the
-properties by name, through key-value coding; `formatterBehavior` must be
-1000, which A9 took for the 10.4 behaviour (a defect: the material's
-`.xib` sources show 1000 is the 10.0 behaviour and 1040 the 10.4 one;
-APPKIT.md AD-16, corrected by A13a); `attributedStringForZero`,
+properties by name, through key-value coding). `formatterBehavior` says
+which behaviour the formatter has: Apple's documentation names
+`NSNumberFormatterBehavior10_0` (before macOS 10.4) and `Behavior10_4`
+without their numbers, and the material's `.xib` sources show them
+(`formatterBehavior="10_0"` archived as 1000, in 10 formatters;
+`custom10_4` and `default10_4` as 1040, in 18). Quasar's formatter has the
+10.4 behaviour: 1040 is applied; 1000 fails ("a formatter of the 10.0
+behaviour"), as do another value and a formatter without the key (all
+28 in the material have it). A9 to A12 took 1000 for the 10.4 behaviour
+and refused 1040 under the 10.0 name; A13a corrected it (APPKIT.md
+AD-16). `attributedStringForZero`,
 `formatWidth`, `generatesDecimalNumbers`, `paddingPosition`,
 `roundingIncrement` are read and not applied; any other name fails); the
 `NS.*` keys beside it repeat the settings in the 10.0 form and are not

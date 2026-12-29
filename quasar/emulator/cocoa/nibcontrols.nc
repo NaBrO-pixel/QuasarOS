@@ -706,7 +706,15 @@ extern "C" void quasar_nib_progress_keys(u64 v, u64 c) {
 
 // NSNumberFormatter: the formatter's settings are NS.attributes, by
 // property name; the NS.* keys beside it are the formatter's 10.0-style
-// state again, read and not applied.
+// state again, read and not applied. (A13a) NS.attributes'
+// formatterBehavior says which behaviour the formatter has; Apple's
+// documentation names the cases (NSNumberFormatterBehavior10_0, before
+// macOS 10.4; Behavior10_4) without their numbers, and the studied .xib
+// sources show them: formatterBehavior="10_0" is archived as 1000,
+// "custom10_4" and "default10_4" as 1040. Quasar's formatter has the 10.4
+// behaviour: 1040 is applied; 1000, another value, or none fails.
+public constexpr i64 BEHAVIOR_10_0 = 1000;
+public constexpr i64 BEHAVIOR_10_4 = 1040;
 str<'static> formatter_applied(u32 i) {
     switch (i) {
         case 0: return "allowsFloats";
@@ -763,6 +771,22 @@ extern "C" void quasar_nib_rounding_handler(u64 c, u64 arg) {
 public extern "C" u64 quasar_NSNumberFormatter_initWithCoder(u64 o, u64 cmd, u64 c) {
     u64 x = fnumfmt.quasar_NSNumberFormatter_init(o, 0);
     u64 attrs = nv.obj(c, "NS.attributes");
+    u64 bkey = string.from_str("formatterBehavior");
+    u64 bv = attrs != 0 ? msg.send1(attrs, sel("objectForKey:"), bkey) : 0;
+    object.release(bkey);
+    i64 behavior = bv != 0 ? bitcast::<i64>(msg.send0(bv, sel("integerValue"))) : 0;
+    if (bv == 0) {
+        nibcoder.coder_fail(c, "class NSNumberFormatter: a formatter without formatterBehavior");
+        return o;
+    }
+    if (behavior == BEHAVIOR_10_0) {
+        nibcoder.coder_fail(c, "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior 1000)");
+        return o;
+    }
+    if (behavior != BEHAVIOR_10_4) {
+        nibcoder.coder_fail(c, "class NSNumberFormatter: a formatterBehavior other than 1000 (10.0) or 1040 (10.4)");
+        return o;
+    }
     if (attrs != 0) {
         u64 keys = msg.send0(attrs, sel("allKeys"));
         i64 n = keys == 0 ? 0 : array.count(keys);
@@ -777,10 +801,6 @@ public extern "C" u64 quasar_NSNumberFormatter_initWithCoder(u64 o, u64 cmd, u64
                 }
             }
             for (u32 j = 0; j < FORMATTER_NOT_APPLIED && !known; j++) known = nv.text_is(k, formatter_not_applied(j));
-            if (nv.text_is(k, "formatterBehavior") && bitcast::<i64>(msg.send0(v, sel("integerValue"))) != 1000) {
-                nibcoder.coder_fail(c, "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior)");
-                return o;
-            }
             if (!known) {
                 u64 m = string.empty_mutable();
                 string.append_str(m, "class NSNumberFormatter: attribute ");
