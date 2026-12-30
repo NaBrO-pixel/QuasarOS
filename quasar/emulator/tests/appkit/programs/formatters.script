@@ -1,0 +1,42 @@
+# The AD-10 script for formatters.m: window coordinates of the content
+# (300x200, origin at the bottom left). Fields 1-3 (x 20 to 220, 22 high)
+# at y 150, 110 and 70; the probe button at the bottom right prints the
+# first responder and the fields' strings.
+# Field 1 (a decimal formatter; its delegate accepts only "keep"): a
+# valid number on Return is the value, sent with the action.
+click 100 161
+key cmd+a
+type 42.25
+key return
+# An invalid string: refused on Return (no action) and on Tab (field 1
+# stays first responder; a button click does not take it either).
+key cmd+a
+type abc
+key return
+key tab
+click 260 20
+# "keep": the delegate takes the string as the value.
+key cmd+a
+type keep
+key return
+key tab
+# Field 2: the editor started with the editing string ("AB", shown as
+# "<AB>"); lower case is refused (no delegate: the editing goes on).
+click 260 20
+key cmd+a
+type cd
+key tab
+click 260 20
+key cmd+a
+type CD
+key tab
+# Field 3 (no delegate): a valid number, then text that stays edited.
+key cmd+a
+type 1500
+key tab
+key shift+tab
+key cmd+a
+type x
+key tab
+click 260 20
+quit

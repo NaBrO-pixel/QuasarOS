@@ -1,0 +1,19 @@
+no formatter: (nil)
+a number without formatter: "1234.5"
+the control's formatter is the cell's: 1; shown "1234.5", value number 1234.5
+setStringValue: "2000.5": value number 2000.5, intValue 2000, shown "2000.5"
+setStringValue: "abc": value string abc, doubleValue 0
+without formatter "42" stays string; a formatter set converts it: number 42
+a formatter answering nil: "" (value 42)
+a formatter that is not a formatter: NSInvalidArgumentException
+a copied cell keeps the formatter: 1, shows "42"
+action 1: number 42.25
+didFailToFormatString 1 "abc" (Invalid number): NO
+didFailToFormatString 1 "abc" (Invalid number): NO
+probe: first responder 1; 1 "abc" (number 42.25); 2 "<AB>" (AB); 3 "7" (number 7)
+didFailToFormatString 1 "keep" (Invalid number): YES
+action 1: string keep
+didFailToFormatString 1 "keep" (Invalid number): YES
+probe: first responder 2; 1 "keep" (string keep); 2 "AB" (AB); 3 "7" (number 7)
+probe: first responder 2; 1 "keep" (string keep); 2 "cd" (AB); 3 "7" (number 7)
+probe: first responder 3; 1 "keep" (string keep); 2 "<CD>" (CD); 3 "x" (number 1500)

@@ -34,6 +34,8 @@ typedef NS_ENUM(NSInteger, NSTextMovement) {
 @property (strong) __kindof NSCell *cell;
 @property (copy) id objectValue;
 @property (copy) NSString *stringValue;
+/* (A13b) The cell's formatter. */
+@property (strong) NSFormatter *formatter;
 @property double doubleValue;
 @property float floatValue;
 @property NSInteger integerValue;
@@ -60,6 +62,8 @@ typedef NS_ENUM(NSInteger, NSTextMovement) {
 - (void)controlTextDidEndEditing:(NSNotification *)obj;
 - (BOOL)control:(NSControl *)control textShouldBeginEditing:(id)fieldEditor;
 - (BOOL)control:(NSControl *)control textShouldEndEditing:(id)fieldEditor;
+/* (A13b) YES takes the string as the value; NO keeps the editing. */
+- (BOOL)control:(NSControl *)control didFailToFormatString:(NSString *)string errorDescription:(NSString *)error;
 @end
 
 #endif

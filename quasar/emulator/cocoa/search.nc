@@ -71,14 +71,14 @@ public bool is_search_field(u64 v) { return v != 0 && field_class() != 0 && fbas
 // cell (retained), +16 maximumRecents, +24 the recent searches (an
 // NSMutableArray), +32 the autosave name (a copy, or 0), +40
 // sendsWholeSearchString, +48 sendsSearchStringImmediately.
-constexpr u64 C_SEARCH = 320;
-constexpr u64 C_CANCEL = 328;
-constexpr u64 C_MAX = 336;
-constexpr u64 C_RECENTS = 344;
-constexpr u64 C_AUTOSAVE = 352;
-constexpr u64 C_WHOLE = 360;
-constexpr u64 C_IMMEDIATE = 368;
-constexpr u32 CELL_SIZE = 376;
+constexpr u64 C_SEARCH = u64(fields.TF_CELL_SIZE) + 0;
+constexpr u64 C_CANCEL = u64(fields.TF_CELL_SIZE) + 8;
+constexpr u64 C_MAX = u64(fields.TF_CELL_SIZE) + 16;
+constexpr u64 C_RECENTS = u64(fields.TF_CELL_SIZE) + 24;
+constexpr u64 C_AUTOSAVE = u64(fields.TF_CELL_SIZE) + 32;
+constexpr u64 C_WHOLE = u64(fields.TF_CELL_SIZE) + 40;
+constexpr u64 C_IMMEDIATE = u64(fields.TF_CELL_SIZE) + 48;
+constexpr u32 CELL_SIZE = fields.TF_CELL_SIZE + 56;
 public constexpr f64 BUTTON_ROOM = 20.0;
 public constexpr i64 DEFAULT_MAX_RECENTS = 255;
 

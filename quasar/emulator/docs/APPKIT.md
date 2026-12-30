@@ -42,7 +42,8 @@ A12 (the studied nibs' remaining AppKit classes, AD-15):
 **A12d done** (2026-12-29: `NSMatrix`, `NSTokenField`); **A12 done**
 (2026-12-29, A12e the record below). A13 (formatters, the slider and
 segmented cells, AD-16) is in progress: **A13a done** (2026-12-29: the
-formatter behaviour decoded right).
+formatter behaviour decoded right); **A13b done** (2026-12-30: cells'
+formatters).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -2250,3 +2251,56 @@ record).
 - Suites: unit (`test_nibcoder` 317) and nib (97 with the material) pass.
 - Not done (planned, AD-16 option 3): the 10.0 behaviour (its format
   strings and the `NS.*` keys).
+
+**A13b, cells' formatters (2026-12-30).**
+- `cocoa/control.nc`: `NSCell`'s `formatter` (retained, after the cell's
+  other state: `NSCell` grew by one slot, and the text field, search and
+  token field cells now place their state after their superclass's size
+  instead of at fixed offsets) and `NSControl`'s, which is its cell's.
+  The value is shown through `stringForObjectValue:` (the field editor
+  starts with `editingStringForObjectValue:` where the formatter has it);
+  `setStringValue:` and setting a formatter convert a string with
+  `getObjectValue:forString:errorDescription:`, keeping it when they
+  cannot. Written from AppKit's documentation of `NSCell`'s `formatter`
+  and of `control:didFailToFormatString:errorDescription:`; where it is
+  silent, Quasar's choices (FRAMEWORKS.md §7e): a formatter answering nil
+  shows a string as it is and anything else as the empty string; a
+  failed conversion with no delegate method keeps the editing;
+  `validateEditing` and values read while editing take only a
+  successful conversion without asking the delegate.
+- `cocoa/fields.nc`: ending the editing (Return, Tab, resigning) converts
+  the text; on failure the delegate's
+  `control:didFailToFormatString:errorDescription:` decides (YES: the
+  string is the value; NO: the field stays edited with its old value, no
+  action, the focus kept).
+- Nibs (`cocoa/nibcontrols.nc`): a text field cell's `NSFormatter` is its
+  formatter (not a formatter: it fails); a number as a text field cell's
+  `NSContents` is its value (anything but a string, an image or that
+  fails).
+- SDK: `formatter` in `AppKit/NSCell.h` and `NSControl.h`,
+  `control:didFailToFormatString:errorDescription:` in
+  `NSControlTextEditingDelegate`.
+- Tests: `formatters.m` checks the value shown, strings converted or
+  kept, a formatter set on a string value, a formatter answering nil,
+  the refusal of a non-formatter, a copied cell, then edits three fields
+  by `formatters.script` (a number taken on Return with the action; an
+  invalid string refused on Return, Tab and a click elsewhere while the
+  value stays; "keep" taken by the delegate; the editing string of a
+  program's `NSFormatter` subclass, its refusal of lower case without a
+  delegate; a field that keeps the editing). It has no snapshots: what
+  changes is text, which `fields.m`'s snapshots already draw.
+  `test_nibcoder` (321): the fields nib's formatter is its cell's and
+  control's; a number as `NSContents` shown through the formatter; a
+  colour as `NSContents` and as `NSFormatter` refused.
+- The studied nibs (expected/standins-material.txt): no count changes
+  (28 of 52; 34 with stand-ins). VLC's `Open` gets past its numbers and
+  10.4 formatters and stops at a binding that needs File's Owner;
+  `SimplePreferences` gets past its numbers and stops at its 10.0
+  formatters (A13a).
+- Mutants: 14 over `control.nc` and `fields.nc` against `formatters.m`
+  and 3 over the nib code against `test_nibcoder`, all caught.
+- Suites: unit (`test_nibcoder` 321), SDK (352), Foundation, AppKit (379
+  with `formatters.m`'s five builds), nib (97) pass.
+- Not done (planned): `isPartialStringValid:...` while typing, attributed
+  strings from formatters, the error sheet; the 10.0 formatter behaviour
+  (AD-16 option 3).

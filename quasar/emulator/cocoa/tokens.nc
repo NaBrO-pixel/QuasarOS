@@ -79,11 +79,11 @@ public constexpr i64 STYLE_PLAIN_SQUARED = 4;
 // After NSTextFieldCell: +0 the tokens (an NSMutableArray), +8 tokenStyle,
 // +16 completionDelay, +24 tokenizingCharacterSet (retained; 0: the
 // default).
-constexpr u64 K_TOKENS = 320;
-constexpr u64 K_STYLE = 328;
-constexpr u64 K_DELAY = 336;
-constexpr u64 K_SET = 344;
-constexpr u32 CELL_SIZE = 352;
+constexpr u64 K_TOKENS = u64(fields.TF_CELL_SIZE) + 0;
+constexpr u64 K_STYLE = u64(fields.TF_CELL_SIZE) + 8;
+constexpr u64 K_DELAY = u64(fields.TF_CELL_SIZE) + 16;
+constexpr u64 K_SET = u64(fields.TF_CELL_SIZE) + 24;
+constexpr u32 CELL_SIZE = fields.TF_CELL_SIZE + 32;
 constexpr f64 PAD = 6.0;
 constexpr f64 GAP = 3.0;
 

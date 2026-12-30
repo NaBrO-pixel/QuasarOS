@@ -29,13 +29,13 @@ vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/LogMessageWindow.nib: refuse
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MainMenu.nib: loaded: 6 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MainWindow.nib: stand-ins VLCMainWindow (NSWindow), VLCMainWindowTitleView (NSView), VLCCustomWindowFullscreenButton (NSButton), VLCWindowButtonCell (NSButtonCell), VLCWindowTitleTextField (NSTextField), VLCCustomWindowZoomButton (NSButton), VLCCustomWindowMinimizeButton (NSButton), VLCCustomWindowCloseButton (NSButton), VLCMainWindowSplitView (NSSplitView), PXSourceList (NSOutlineView), VLCPlaylistView (NSOutlineView), VLCDragDropView (NSView), VLCDropDisabledImageView (NSImageView), VLCVoutView (NSView), VLCBottomBarView (NSView), VLCVolumeSlider (NSSlider); refused: "class VLCVolumeSliderCell (a subclass of NSSliderCell) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MediaInfo.nib: stand-ins VLCHUDTextFieldCell (NSTextFieldCell), VLCHUDButtonCell (NSButtonCell), VLCHUDOutlineView (NSOutlineView), VLCHUDScroller (NSScroller); refused: "class VLCHUDSegmentedCell (a subclass of NSSegmentedCell) is not available"
-vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Open.nib: stand-ins VLCOpenTextField (NSTextField), VLCWrappableTextField (NSTextField); refused: "class NSTextFieldCell: NSContents that is neither a string nor an image"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Open.nib: stand-ins VLCOpenTextField (NSTextField), VLCWrappableTextField (NSTextField); refused: "the binding \"value\" to \"self.fileSubDelay\" has no source or destination (a binding to File's Owner needs an owner)"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PlaylistAccessoryView.nib: loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PlaylistMenu.nib: loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/PopupPanel.nib: loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Preferences.nib: loaded: 1 top-level objects
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ResumeDialog.nib: stand-ins VLCWrappableTextField (NSTextField); loaded: 1 top-level objects
-vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SimplePreferences.nib: stand-ins VLCSimplePrefsWindow (NSWindow), VLCSimplePrefsClipView (NSClipView); refused: "class NSTextFieldCell: NSContents that is neither a string nor an image"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SimplePreferences.nib: stand-ins VLCSimplePrefsWindow (NSWindow), VLCSimplePrefsClipView (NSClipView); refused: "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior 1000)"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/StreamOutput.nib: refused: "class NSComboBox is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SyncTracks.nib: stand-ins VLCHUDTextFieldCell (NSTextFieldCell); refused: "class VLCHUDStepperCell (a subclass of NSStepperCell) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/TextfieldPanel.nib: loaded: 1 top-level objects

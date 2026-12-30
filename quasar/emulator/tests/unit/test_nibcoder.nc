@@ -1252,7 +1252,9 @@ Vec<u8, Heap> controls(u32 v) {
 }
 
 // The text field, formatter and Foundation values (#7 an array of six).
-Vec<u8, Heap> fields_nib() {
+// (A13b) v 1: the cell's NSContents the decimal number #17; 2: a colour
+// (refused); 3: the cell's NSFormatter a colour (refused).
+Vec<u8, Heap> fields_nib(u32 v) {
     Frame f = frame_new();
     u32 cs = string_class(&mut f);
     u32 kb = key(&mut f.w, "NS.bytes");
@@ -1305,11 +1307,11 @@ Vec<u8, Heap> fields_nib() {
     nw.object(&mut f.w, c_tfc, 8);                       // #11
     v_int(&mut f.w, k.cf1, 0x14700000);                  // editable, selectable, bezeled, scrollable, text
     v_int(&mut f.w, k.cf2, 0x4400000);                   // right (1), sends on end editing
-    v_ref(&mut f.w, k.contents, 12);
+    v_ref(&mut f.w, k.contents, v == 1 ? 17 : (v == 2 ? 13 : 12));
     v_ref(&mut f.w, ktc, 13);
     v_ref(&mut f.w, kph, 28);
     v_bool(&mut f.w, kdb, true);
-    v_ref(&mut f.w, kfm, 14);
+    v_ref(&mut f.w, kfm, v == 3 ? 13 : 14);
     v_ref(&mut f.w, k.cview, 9);
     nsstring(&mut f, cs, kb, "hello");                   // #12
     nw.object(&mut f.w, c_color, 2);                     // #13
@@ -2834,7 +2836,7 @@ void control_tests() {
     unsafe { check.that(QBUTTON_INITS == 0, "its -initWithFrame: override is not run"); }
     if (r != 0) fbase.release(r);
 
-    Vec<u8, Heap> b3 = fields_nib();
+    Vec<u8, Heap> b3 = fields_nib(0);
     u64 list = first_of(&b3, &mut r, &mut why);
     check.that(r != 0 && list != 0 && array.count(list) == 6, "a text field, a formatter and values decode");
     if (r != 0 && list != 0) {
@@ -2855,6 +2857,7 @@ void control_tests() {
         check.that(str_is(m0(ats, "string"), "NaN") && m0(ps, "alignment") == 2 && m0(ps, "lineBreakMode") == 4,
                    "an attributed string; a paragraph style");
         check.that(str_is(m0(array.value(list, 4), "localeIdentifier"), "en_US"), "a locale");
+        check.that(m0(m0(tf, "cell"), "formatter") == fm && m0(tf, "formatter") == fm, "(A13b) the cell's NSFormatter is its formatter");
     }
     if (r != 0) fbase.release(r);
 
@@ -2907,6 +2910,35 @@ void control_tests() {
                    "the TIFF's pixels");
     }
     if (r != 0) fbase.release(r);
+
+    // (A13b) A number as a text field cell's NSContents is its value,
+    // shown through the formatter; a colour there, or as NSFormatter, fails.
+    Vec<u8, Heap> fb1 = fields_nib(1);
+    u64 l4 = first_of(&fb1, &mut r, &mut why);
+    if (r == 0 && why != 0) why_is(why, "");
+    u64 tf4 = l4 != 0 ? array.value(l4, 0) : 0;
+    u64 n4 = tf4 != 0 ? m0(tf4, "objectValue") : 0;
+    u64 shown4 = n4 != 0 ? m1(m0(tf4, "formatter"), "stringForObjectValue:", n4) : 0;
+    check.that(n4 != 0 && base.type_of(n4) == base.TYPE_NUMBER && d0(tf4, "doubleValue") == -1.25 && shown4 != 0 &&
+                   (m1(m0(tf4, "stringValue"), "isEqualToString:", shown4) & 0xff) != 0,
+               "(A13b) a number as a text field cell's NSContents, shown through its formatter");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    r = 0;
+    why = 0;
+    Vec<u8, Heap> fb2 = fields_nib(2);
+    u64 l5 = first_of(&fb2, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, "class NSTextFieldCell: NSContents that is neither a string, an image nor a text field cell's number"),
+               "(A13b) a colour as NSContents is refused");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    r = 0;
+    why = 0;
+    Vec<u8, Heap> fb3 = fields_nib(3);
+    u64 l6 = first_of(&fb3, &mut r, &mut why);
+    check.that(r == 0 && why_is(why, "class NSTextFieldCell: NSFormatter that is not a formatter"), "(A13b) an NSFormatter that is not a formatter");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
 
     refused_ctl(310, "class NSButtonCell: NSCellFlags has bits Quasar does not read", "cell flag bits not read");
     refused_ctl(311, "class NSButtonCell: NSButtonFlags has an image position Quasar does not read", "an image position not read");

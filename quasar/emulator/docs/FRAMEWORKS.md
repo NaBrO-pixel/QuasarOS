@@ -989,6 +989,27 @@ default buttons, selections and progress, and a focus ring in
   and posted. A secure field draws bullets and does not copy. One line;
   no `NSText` object (`currentEditor` and `fieldEditor:forObject:` are
   not provided), no undo in the field, no preedit drawn.
+- **Formatters** (APPKIT.md A13b; `cocoa/control.nc`, `cocoa/fields.nc`):
+  `NSCell`'s and `NSControl`'s `formatter` (an `NSFormatter`, retained;
+  another object: `NSInvalidArgumentException`). The value is shown
+  through `stringForObjectValue:`, and the field editor starts with
+  `editingStringForObjectValue:` where the formatter has it; a formatter
+  answering nil shows a string value as it is and other values as the
+  empty string (Quasar's choice). `setStringValue:`, and setting a
+  formatter on a cell whose value is a string, convert the string with
+  `getObjectValue:forString:errorDescription:`, keeping the string when
+  it cannot be converted. When the editing ends (Return, Tab, the field
+  resigning) the text is converted; on failure the delegate's
+  `control:didFailToFormatString:errorDescription:` decides: YES makes the
+  string the value, NO keeps the field edited with its old value (no
+  action, focus kept); with no such method the editing goes on too
+  (Quasar's choice). `validateEditing` and values read while editing take
+  only a successful conversion and do not ask the delegate (Quasar's
+  choice). Foundation's number formatter has en_US_POSIX's data whatever
+  the locale (FD-6), so the decimal style has no grouping.
+- Not done (planned): `isPartialStringValid:...` while typing, attributed
+  strings from formatters (`attributedStringForObjectValue:...`), the
+  error sheet `NSControl` shows in some cases.
 - **`NSSlider`** (horizontal or vertical, tick marks,
   `allowsTickMarkValuesOnly`, continuous, the arrow keys),
   **`NSStepper`** (increment, wrapping, the arrow keys),

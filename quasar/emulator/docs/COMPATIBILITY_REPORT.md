@@ -285,6 +285,7 @@ images, not against a Mac.
 | `NSPasteboard` | partial | `NSPasteboardItem`, property lists, promised data, RTF | pasteboard.m, tests/window |
 | `NSControl`, `NSCell`, `NSButton`, `NSBox`, `NSImageView`, `NSProgressIndicator` | partial | small and mini control sizes (drawn as regular), the bezel styles' own shapes, cell drawing methods | controls.m, checklist.m |
 | `NSTextField`, `NSSecureTextField` | partial | undo in fields (each keeps its own field editor) | fields.m, checklist.m |
+| Cell and control formatters (A13b) | partial | `isPartialStringValid:` while typing, attributed strings from formatters | formatters.m, test_nibcoder |
 | `NSMatrix` (A12d) | partial | `tabKeyTraversesCells`, editing text cells in place, `NSMatrixDelegate`, autoscrolling | matrix.m, test_nibcoder |
 | `NSTokenField`, `NSTokenFieldCell` (A12d) | partial | completions, selecting and editing tokens, drops, wrapping tokens to more lines | tokens.m, test_nibcoder |
 | `NSSearchField`, `NSSearchFieldCell` (A12c) | partial | the search menu (`searchMenuTemplate`) and the recents menu, `centersPlaceholder`, `NSSearchToolbarItem` | search.m, test_nibcoder |

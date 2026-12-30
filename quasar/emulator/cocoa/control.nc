@@ -155,7 +155,8 @@ public constexpr u64 L_PLACEHOLDER = 216;
 public constexpr u64 L_TITLE = 224;
 public constexpr u64 L_SIZE = 232;
 public constexpr u64 L_REFUSES = 240;
-public constexpr u32 CELL_SIZE = 248;
+public constexpr u64 L_FORMATTER = 248;   // (A13b) retained
+public constexpr u32 CELL_SIZE = 256;
 
 // The state values.
 public constexpr i64 MIXED = -1;
@@ -197,8 +198,8 @@ public extern "C" u64 quasar_NSCell_initImageCell(u64 c, u64 cmd, u64 img) {
     return x;
 }
 public extern "C" void quasar_NSCell_dealloc(u64 c, u64 cmd) {
-    u64[8] offs = {L_VALUE, L_FONT, L_IMAGE, L_ALT_TITLE, L_KEY, L_REPRESENTED, L_PLACEHOLDER, L_TITLE};
-    for (usize i = 0; i < 8; i++) {
+    u64[9] offs = {L_VALUE, L_FONT, L_IMAGE, L_ALT_TITLE, L_KEY, L_REPRESENTED, L_PLACEHOLDER, L_TITLE, L_FORMATTER};
+    for (usize i = 0; i < 9; i++) {
         u64 o = base.load64(c + offs[i]);
         if (o != 0) fbase.release(o);
     }
@@ -207,8 +208,8 @@ public extern "C" void quasar_NSCell_dealloc(u64 c, u64 cmd) {
 public extern "C" u64 quasar_NSCell_copyWithZone(u64 c, u64 cmd, u64 z) {
     u64 n = nsobject.create(classes.isa(c), 0);
     base.copy(n + 8, c + 8, usize(CELL_SIZE - 8));
-    u64[8] offs = {L_VALUE, L_FONT, L_IMAGE, L_ALT_TITLE, L_KEY, L_REPRESENTED, L_PLACEHOLDER, L_TITLE};
-    for (usize i = 0; i < 8; i++) {
+    u64[9] offs = {L_VALUE, L_FONT, L_IMAGE, L_ALT_TITLE, L_KEY, L_REPRESENTED, L_PLACEHOLDER, L_TITLE, L_FORMATTER};
+    for (usize i = 0; i < 9; i++) {
         u64 o = base.load64(n + offs[i]);
         if (o != 0) fbase.retain(o);
     }
@@ -230,15 +231,70 @@ public extern "C" void quasar_NSCell_setObjectValue(u64 c, u64 cmd, u64 v) {
     swap(c, L_VALUE, v, true);
     changed(c);
 }
-public u64 string_value(u64 c) {
+// (A13b) The cell's formatter (NSCell's formatter, AppKit's documentation:
+// it formats the textual representation of the object value, validates
+// input and converts it to an object value). The value is shown through
+// stringForObjectValue: (editingStringForObjectValue: in the field editor,
+// where the formatter has it); when the formatter answers nil or no
+// string, a string value is shown as it is and any other value as the
+// empty string (Quasar's choice). A string set
+// as the value (setStringValue:, and the current string value when a
+// formatter is set) is converted through
+// getObjectValue:forString:errorDescription:, and kept as the string when
+// the formatter cannot convert it (Quasar's reading of "if it cannot do
+// so, the formatter converts the current value to a string object").
+public u64 formatter_of(u64 c) { return c != 0 ? base.load64(c + L_FORMATTER) : 0; }
+// Converts s with formatter f: some(the object) or none, the error in *err.
+public optional<u64> format_object(u64 f, u64 s, u64* err) {
+    u64 k = sel("getObjectValue:forString:errorDescription:");
+    if (f == 0 || !msg.responds(f, k)) return none;
+    u64 obj = 0;
+    u64 e = 0;
+    u8 ok = 0;
+    unsafe { ok = u8(msg.send3(f, k, u64(addr(&mut obj)), s, u64(addr(&mut e))) & 0xff); }
+    unsafe { *err = e; }
+    if (ok == 0 || obj == 0) return none;
+    return some(obj);
+}
+public u64 formatted(u64 f, u64 v, bool editing) {
+    u64 ks = sel("editingStringForObjectValue:");
+    u64 s = editing && msg.responds(f, ks) ? msg.send1(f, ks, v) : msg.send1(f, sel("stringForObjectValue:"), v);
+    if (s != 0 && is_string(s)) return s;
+    return is_string(v) ? v : empty_string();
+}
+u64 shown(u64 c, bool editing) {
     u64 v = msg.send0(c, sel("objectValue"));
     if (v == 0) return empty_string();
+    u64 f = formatter_of(c);
+    if (f != 0) return formatted(f, v, editing);
     if (is_string(v)) return v;
     return msg.send0(v, sel("description"));
 }
+public u64 string_value(u64 c) { return shown(c, false); }
+// The string the field editor starts with.
+public u64 editing_string(u64 c) { return shown(c, true); }
 public extern "C" u64 quasar_NSCell_stringValue(u64 c, u64 cmd) { return string_value(c); }
 public extern "C" void quasar_NSCell_setStringValue(u64 c, u64 cmd, u64 s) {
-    u64 x = msg.send1(c, sel("setObjectValue:"), s == 0 ? empty_string() : s);
+    u64 str = s == 0 ? empty_string() : s;
+    u64 err = 0;
+    if (format_object(formatter_of(c), str, &mut err) is some(o)) {
+        u64 x = msg.send1(c, sel("setObjectValue:"), o);
+        return;
+    }
+    u64 x = msg.send1(c, sel("setObjectValue:"), str);
+}
+public extern "C" u64 quasar_NSCell_formatter(u64 c, u64 cmd) { return base.load64(c + L_FORMATTER); }
+public extern "C" void quasar_NSCell_setFormatter(u64 c, u64 cmd, u64 f) {
+    if (f != 0 && !fbase.kind_of(f, classes.find_class("NSFormatter"))) {
+        fbase.raise(fbase.INVALID_ARGUMENT, "-[NSCell setFormatter:]: not an NSFormatter");
+    }
+    swap(c, L_FORMATTER, f, false);
+    u64 v = base.load64(c + L_VALUE);
+    u64 err = 0;
+    if (f != 0 && v != 0 && is_string(v)) {
+        if (format_object(f, v, &mut err) is some(o)) swap(c, L_VALUE, o, true);
+    }
+    changed(c);
 }
 public f64 double_value(u64 c) {
     u64 v = msg.send0(c, sel("objectValue"));
@@ -1380,6 +1436,7 @@ public void install() {
     fbase.im(cell, "copyWithZone:", "@24@0:8^v16", base.fn_addr(quasar_NSCell_copyWithZone));
     getset(cell, "objectValue", "setObjectValue:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSCell_objectValue), base.fn_addr(quasar_NSCell_setObjectValue));
     getset(cell, "stringValue", "setStringValue:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSCell_stringValue), base.fn_addr(quasar_NSCell_setStringValue));
+    getset(cell, "formatter", "setFormatter:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSCell_formatter), base.fn_addr(quasar_NSCell_setFormatter));
     getset(cell, "doubleValue", "setDoubleValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSCell_doubleValue), base.fn_addr(quasar_NSCell_setDoubleValue));
     getset(cell, "floatValue", "setFloatValue:", "f16@0:8", "v20@0:8f16", base.fn_addr(quasar_NSCell_floatValue), base.fn_addr(quasar_NSCell_setFloatValue));
     getset(cell, "integerValue", "setIntegerValue:", "q16@0:8", "v24@0:8q16", base.fn_addr(quasar_NSCell_integerValue), base.fn_addr(quasar_NSCell_setIntegerValue));
@@ -1429,6 +1486,7 @@ public void install() {
     u64 s = base.fn_addr(quasar_NSControl_set);
     getset(ctl, "objectValue", "setObjectValue:", "@16@0:8", "v24@0:8@16", g, s);
     getset(ctl, "stringValue", "setStringValue:", "@16@0:8", "v24@0:8@16", g, s);
+    getset(ctl, "formatter", "setFormatter:", "@16@0:8", "v24@0:8@16", g, s);
     getset(ctl, "integerValue", "setIntegerValue:", "q16@0:8", "v24@0:8q16", g, s);
     getset(ctl, "intValue", "setIntValue:", "i16@0:8", "v20@0:8i16", g, s);
     getset(ctl, "doubleValue", "setDoubleValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSControl_getDouble), base.fn_addr(quasar_NSControl_setDouble));

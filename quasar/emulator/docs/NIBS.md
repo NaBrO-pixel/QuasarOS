@@ -383,17 +383,19 @@ buttons); bit 3 is set in recessed cells only (not shown, not applied).
 sets a check box's alignment, which the flags then give).
 
 Other cell keys: `NSContents` (a button's title, other cells' string, or
-an image), `NSSupport` (the font), `NSTag`, `NSAction` (a selector's
+an image; since A13b a text field cell's value may be a number, as VLC's
+`Open` and `SimplePreferences` archive beside their formatters; anything
+else fails), `NSSupport` (the font), `NSTag`, `NSAction` (a selector's
 name), `NSTarget`; for buttons `NSAlternateContents`, `NSKeyEquivalent`,
 `NSNormalImage`; `NSAlternateImage` and the `NSButtonImageSource` of
 check boxes and radio buttons (`NSSwitch`, `NSRadioButton`: the type's
 own image, which Quasar draws) are read and not applied; for text field
 cells `NSTextColor`, `NSBackgroundColor`, `NSDrawsBackground`,
-`NSPlaceholderString`, `NSTextBezelStyle`. Read and not applied:
+`NSPlaceholderString`, `NSTextBezelStyle`, `NSFormatter` (the cell's
+formatter since A13b; not a formatter: it fails). Read and not applied:
 `NSControlView` (the control sets itself), `NSPeriodicDelay`,
 `NSPeriodicInterval`, `NSBezelTintColor`, `NSCellIdentifier`,
-`NSAccessibilityOverriddenAttributes`, `NSFormatter` (decoded; Quasar's
-cells have no formatter), `NSControlBorderShape`, `NSAllowedInputLocales`,
+`NSAccessibilityOverriddenAttributes`, `NSControlBorderShape`, `NSAllowedInputLocales`,
 `NSCharacterPickerEnabled`.
 
 **Cells their controls read.** Quasar's `NSSlider`, `NSStepper`,

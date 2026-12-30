@@ -107,16 +107,16 @@ f64 clampf(f64 x, f64 lo, f64 hi) {
 // +40 1 for a secure cell, +48 1 when it does not echo bullets, +56 and
 // +64 the room kept left and right of the text for a subclass's buttons
 // (a search field's, cocoa/search.nc; 0 here).
-constexpr u64 T_TEXT_COLOR = 248;
-constexpr u64 T_BG_COLOR = 256;
-constexpr u64 T_DRAWS_BG = 264;
-constexpr u64 T_BEZEL_STYLE = 272;
-constexpr u64 T_SENDS_ON_END = 280;
-constexpr u64 T_SECURE = 288;
-constexpr u64 T_NO_ECHO = 296;
-public constexpr u64 T_INSET_LEFT = 304;
-public constexpr u64 T_INSET_RIGHT = 312;
-public constexpr u32 TF_CELL_SIZE = 320;
+constexpr u64 T_TEXT_COLOR = u64(control.CELL_SIZE) + 0;
+constexpr u64 T_BG_COLOR = u64(control.CELL_SIZE) + 8;
+constexpr u64 T_DRAWS_BG = u64(control.CELL_SIZE) + 16;
+constexpr u64 T_BEZEL_STYLE = u64(control.CELL_SIZE) + 24;
+constexpr u64 T_SENDS_ON_END = u64(control.CELL_SIZE) + 32;
+constexpr u64 T_SECURE = u64(control.CELL_SIZE) + 40;
+constexpr u64 T_NO_ECHO = u64(control.CELL_SIZE) + 48;
+public constexpr u64 T_INSET_LEFT = u64(control.CELL_SIZE) + 56;
+public constexpr u64 T_INSET_RIGHT = u64(control.CELL_SIZE) + 64;
+public constexpr u32 TF_CELL_SIZE = control.CELL_SIZE + 72;
 
 bool is_tf_cell(u64 c) { return c != 0 && fbase.kind_of(c, cls(C_TF_CELL)); }
 public extern "C" u64 quasar_NSTextFieldCell_init(u64 c, u64 cmd) {
@@ -319,13 +319,39 @@ public extern "C" void quasar_NSTextField_setObjectValue(u64 v, u64 cmd, u64 o) 
     control.quasar_NSControl_set(v, cmd, o);
     if (editing(v)) restart(v);
 }
-// Sets the cell's value from the editor (validateEditing).
-public extern "C" void quasar_NSTextField_validateEditing(u64 v, u64 cmd) {
-    if (!editing(v)) return;
+// Sets the cell's value from the editor (validateEditing). (A13b) With a
+// formatter the text is converted by getObjectValue:forString:
+// errorDescription:. When it cannot be converted: ending the editing
+// (ask) goes to the delegate's control:didFailToFormatString:
+// errorDescription:, YES taking the string as the value, NO (or no such
+// method: Quasar's choice) keeping the editing and the old value;
+// validateEditing and the values read while editing keep the old value
+// without asking (Quasar's choice). Whether the value was taken.
+bool commit(u64 v, bool ask) {
+    if (!editing(v)) return true;
+    u64 c = cell(v);
     u64 s = string.quasar_CFStringCreateCopy(0, text(v));
-    control.quasar_NSCell_setStringValue(cell(v), 0, s);
+    u64 f = control.formatter_of(c);
+    if (f == 0) {
+        control.quasar_NSCell_setStringValue(c, 0, s);
+        object.release(s);
+        return true;
+    }
+    u64 err = 0;
+    if (control.format_object(f, s, &mut err) is some(o)) {
+        u64 x = msg.send1(c, sel("setObjectValue:"), o);
+        object.release(s);
+        return true;
+    }
+    bool take = false;
+    u64 d = delegate_of(v);
+    u64 k = sel("control:didFailToFormatString:errorDescription:");
+    if (ask && d != 0 && msg.responds(d, k)) take = (msg.send3(d, k, v, s, err) & 0xff) != 0;
+    if (take) u64 x = msg.send1(c, sel("setObjectValue:"), s);
     object.release(s);
+    return take;
 }
+public extern "C" void quasar_NSTextField_validateEditing(u64 v, u64 cmd) { bool x = commit(v, false); }
 
 // (A12d) For a subclass: whether the field is edited, the editor's text,
 // and replacing it (the caret at the end; no notification).
@@ -343,7 +369,7 @@ public void set_editor_text(u64 v, u64 s) {
 // The editor: starts with the cell's string, everything selected.
 void restart(u64 v) {
     u64 old = text(v);
-    u64 m = string.quasar_CFStringCreateMutableCopy(0, 0, control.string_value(cell(v)));
+    u64 m = string.quasar_CFStringCreateMutableCopy(0, 0, control.editing_string(cell(v)));
     base.store64(v + F_TEXT, m);
     if (old != 0) object.release(old);
     select(v, 0, text_len(v));
@@ -370,14 +396,18 @@ bool ask_delegate(u64 v, str what) {
 public extern "C" u8 quasar_NSTextField_resignFirstResponder(u64 v, u64 cmd) {
     if (!editing(v)) return 1;
     if (!ask_delegate(v, "control:textShouldEndEditing:")) return 0;
-    end_editing(v, bitcast::<i64>(base.load64(v + F_MOVEMENT)));
-    return 1;
+    return end_editing(v, bitcast::<i64>(base.load64(v + F_MOVEMENT))) ? 1 : 0;
 }
 // Ends the editing: the cell gets the text, the delegate and observers
 // hear of it, and (with sendsActionOnEndEditing) the action is sent.
-void end_editing(u64 v, i64 movement) {
+// (A13b) False, the field still edited, when its formatter's conversion
+// failed and was not accepted.
+bool end_editing(u64 v, i64 movement) {
     edit_hook(v, 4);
-    quasar_NSTextField_validateEditing(v, 0);
+    if (!commit(v, true)) {
+        redisplay(v);
+        return false;
+    }
     base.store64(v + F_EDITING, 0);
     u64 t = text(v);
     base.store64(v + F_TEXT, 0);
@@ -386,6 +416,7 @@ void end_editing(u64 v, i64 movement) {
     notify_end(v, movement);
     if (movement != MOVE_RETURN && base.load64(cell(v) + T_SENDS_ON_END) != 0) control.fire(v);
     redisplay(v);
+    return true;
 }
 
 // The notifications (their names are AppKit's exported strings).
@@ -681,7 +712,7 @@ public extern "C" void quasar_NSTextField_keyDown(u64 v, u64 cmd, u64 e) {
         // Return ends the editing and sends the action; the field goes on
         // being edited with its text selected.
         if (!ask_delegate(v, "control:textShouldEndEditing:")) return;
-        end_editing(v, MOVE_RETURN);
+        if (!end_editing(v, MOVE_RETURN)) return;
         edit_hook(v, 2);
         control.fire(v);
         if (view.window_of(v) != 0 && base.load64(view.window_of(v) + view.W_FIRST) == v) {

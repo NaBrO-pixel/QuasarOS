@@ -271,8 +271,15 @@ void text_cell_keys(u64 o, u64 c, u64 f2) {
     if (nv.is_string(ph)) set_obj(o, "setPlaceholderString:", ph);
     if (nv.has(c, "NSTextBezelStyle")) set_int(o, "setBezelStyle:", nv.int64(c, "NSTextBezelStyle"));
     set_bool(o, "setSendsActionOnEndEditing:", bit(f2, 22));
-    // The formatter is decoded and not applied: Quasar's cells have none.
+    // (A13b) The cell's formatter.
     u64 fm = nv.obj(c, "NSFormatter");
+    if (fm != 0) {
+        if (!kind(fm, classes.find_class("NSFormatter"))) {
+            nv.fail_entry(c, "NSFormatter that is not a formatter");
+            return;
+        }
+        set_obj(o, "setFormatter:", fm);
+    }
     nv.skip(c, "NSControlBorderShape");
     nv.skip(c, "NSAllowedInputLocales");
     nv.skip(c, "NSCharacterPickerEnabled");
@@ -356,8 +363,12 @@ public extern "C" u64 quasar_NSCell_initWithCoder(u64 o, u64 cmd, u64 c) {
     if (ct != 0) {
         if (nsimage.is_image(ct)) set_obj(o, "setImage:", ct);
         else if (nv.is_string(ct)) set_obj(o, is_button ? "setTitle:" : "setStringValue:", ct);
-        else {
-            nv.fail_entry(c, "NSContents that is neither a string nor an image");
+        else if (!is_button && control.is_number(ct) && kind(o, tf_cell_class())) {
+            // (A13b) A text field cell's value that is a number (VLC's
+            // Open and SimplePreferences, each beside its formatter).
+            set_obj(o, "setObjectValue:", ct);
+        } else {
+            nv.fail_entry(c, "NSContents that is neither a string, an image nor a text field cell's number");
             return o;
         }
     }

@@ -48,6 +48,8 @@ typedef NS_ENUM(NSUInteger, NSImageScaling) {
 - (instancetype)initImageCell:(NSImage *)image;
 @property (copy) id objectValue;
 @property (copy) NSString *stringValue;
+/* (A13b) The value is shown through it and edited text converted by it. */
+@property (strong) NSFormatter *formatter;
 @property double doubleValue;
 @property float floatValue;
 @property NSInteger integerValue;
