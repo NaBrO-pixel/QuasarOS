@@ -30,6 +30,10 @@
 # converted), then three fields edited by formatters.script (the
 # delegate's didFailToFormatString, the editing string, a field that keeps
 # the editing); its text is drawn, so it has no snapshots.
+# cells.m (A13c): NSSliderCell, NSStepperCell and NSSegmentedCell (state,
+# clamping, exceptions, copies, +cellClass), then a program's subclass of
+# each driven by cells.script (their overrides reached by tracking, keys
+# and clicks); drawing is the controls', so it has no snapshots.
 # tokens.m (A12d): NSTokenField's value, tokenizing characters, delegate
 # and refusals, then typing tokenized by tokens.script; snapshots of
 # tokens in four styles (empty display strings), both appearances.
@@ -126,7 +130,7 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop bindings controllers search matrix tokens formatters; do
+for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop bindings controllers search matrix tokens formatters cells; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -180,7 +184,7 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
             expect "$prog-$v" 0 "$E/$prog.txt" -- "$Q" run "./$prog-$v" "$HERE/nibs/sparkle-1.16.0/en.lproj/SUUpdatePermissionPrompt.nib" "$HERE/nibs/sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-110000.nib" "$HERE/nibs/sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-101300.nib"
             continue
         fi
-        if [ "$prog" = formatters ]; then
+        if [ "$prog" = formatters ] || [ "$prog" = cells ]; then
             expect "$prog-$v" 0 "$E/$prog.txt" -- env QUASAR_APPKIT_SCRIPT="$P/$prog.script" "$Q" run "./$prog-$v"
             continue
         fi

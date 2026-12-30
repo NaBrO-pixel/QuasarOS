@@ -1,0 +1,30 @@
+cells: NSSliderCell NSStepperCell NSSegmentedCell; action cells 1
+slider defaults: 0..1 value 0, continuous 1
+the slider's maxValue is the cell's: 10; 20 clamped: 10
+integerValue 3, then minValue 4: 4 (4)
+stringValue "7.5": 7.5
+3 tick marks: 4 7 10; closest to 6: 7
+tickMarkValueAtIndex: 3: NSRangeException (-[NSSliderCell tickMarkValueAtIndex:]: index out of bounds)
+vertical set on the cell: 1
+stepper defaults: 0..100 by 1, autorepeat 1
+500 clamped: 100; the stepper's valueWraps is the cell's: 1
+segments: the cell's 3, label 0 "x", tag 2 7
+labelForSegment: 3: NSRangeException (-[NSSegmentedCell labelForSegment:]: segment index out of bounds)
+a copy has its own segments: copy 1 "y", original 3 "x"
+selectSegmentWithTag: 7: 2
++cellClass of a slider subclass: QSliderCell
+QSliderCell setObjectValue: 25
+action 1: 25
+QSliderCell setObjectValue: 25
+QSliderCell setObjectValue: 50
+action 1: 50
+probe: slider 50, stepper 0, selected segment -1 (1 enabled 0)
+action 2: 5
+action 2: 10
+probe: slider 50, stepper 10, selected segment -1 (1 enabled 0)
+QSegCell setSelected:1 forSegment:0
+action 3: selected segment 0
+probe: slider 50, stepper 10, selected segment 0 (1 enabled 0)
+QSegCell setSelected:1 forSegment:2
+action 3: selected segment 2
+probe: slider 50, stepper 10, selected segment 2 (1 enabled 0)

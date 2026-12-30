@@ -43,7 +43,8 @@ A12 (the studied nibs' remaining AppKit classes, AD-15):
 (2026-12-29, A12e the record below). A13 (formatters, the slider and
 segmented cells, AD-16) is in progress: **A13a done** (2026-12-29: the
 formatter behaviour decoded right); **A13b done** (2026-12-30: cells'
-formatters).
+formatters); **A13c done** (2026-12-30: the slider, stepper and
+segmented cells).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -2304,3 +2305,59 @@ record).
 - Not done (planned): `isPartialStringValid:...` while typing, attributed
   strings from formatters, the error sheet; the 10.0 formatter behaviour
   (AD-16 option 3).
+
+**A13c, the slider, stepper and segmented cells (2026-12-30).**
+- `cocoa/cells.nc` (new): `NSSliderCell`, `NSStepperCell` and
+  `NSSegmentedCell`, `NSActionCell` subclasses holding what A6b kept in
+  the controls (the slider's range, tick marks, alternate increment and
+  orientation; the stepper's range, increment, wrapping and autorepeat;
+  the segments and tracking mode), written from AppKit's documentation
+  of the three classes. A slider or stepper cell clamps its value (every
+  value setter comes to `setObjectValue:` by message, which these cells
+  override); a copied segmented cell has its own segments.
+- `cocoa/fields.nc`: `NSSlider`, `NSStepper` and `NSSegmentedControl`
+  have these cells (+cellClass); their accessors are the cell's, sent by
+  message, and their tracking, keys and drawing ask the cell by message,
+  so a program's subclass of a cell has its state methods' overrides
+  reached. Each control keeps only its tracking state. Drawing stays the
+  controls': the cells' drawing methods are not provided (A6's "not
+  done"), so a subclass that overrides drawing is not reached.
+- Nibs (`cocoa/nibcontrols.nc`): the three cells are objects decoded by
+  `NSCell`'s `-initWithCoder:` with the keys A9c2 read for their
+  controls; a slider, stepper or segmented control whose cell is of
+  another class fails by name. An application's subclass of them is
+  stood in. A cell referenced twice is one object (A9c2 refused it as an
+  owned entry); two controls sharing one cell share the object, its
+  control view the last (Apple's documentation does not describe
+  sharing).
+- Beyond the plan: `NSStepperCell` came with the other two (the same
+  change; after A13a VLC's `SyncTracks` stopped at a subclass of it).
+- SDK: `AppKit/NSSliderCell.h`, `NSStepperCell.h`, `NSSegmentedCell.h`
+  (`NSSegmentSwitchTracking` moved there); `NSSlider.h`, `NSStepper.h`,
+  `NSSegmentedControl.h` include them. AppKit exports 305 symbols.
+- Tests: `cells.m` checks the controls' cells and their classes, the
+  values clamped, a string value, tick marks, the cells' exceptions, a
+  copied segmented cell, selection by tag and a control subclass's
+  +cellClass, then by `cells.script` a program's subclass of each cell: a
+  slider cell claiming 5 tick marks with values on them only (a click and
+  the right arrow move to tick marks, its `setObjectValue:` override
+  logged), a stepper cell whose increment is 5, a segmented cell that
+  disables its middle segment (a click on it does nothing) and logs
+  `setSelected:forSegment:`. No snapshots, as planned for `controls.m`
+  and `fields.m` (unchanged, their snapshots included). `test_nibcoder`
+  (321): the owned-cell refusals that no longer apply became checks of a
+  cell referenced twice and a shared cell; a slider with a button cell
+  fails by its new reason.
+- The studied nibs (expected/standins-material.txt): with stand-ins 39
+  of 52 load (34 before): VLC's `DetachedVideoWindow`, `MainWindow`,
+  `MediaInfo`, `SyncTracks` and `VLCFullScreenPanel`; `AudioEffects` and
+  `VideoEffects` now stop at `VLCHUDPopUpButtonCell` (a subclass of
+  `NSPopUpButtonCell`, which Quasar's pop-up button still reads itself).
+  Without stand-ins 28 of 52, unchanged.
+- Mutants: 18 over `cells.nc` and `fields.nc` against `cells.m` and 3
+  over the nib code against `test_nibcoder`, all caught.
+- Suites: unit (`test_nibcoder` 321, `test_frameworks` 599), SDK (355),
+  Foundation, AppKit (389 with `cells.m`'s builds), nib (97) pass.
+- Not done (planned): the cells' drawing methods, `knobThickness`,
+  circular sliders, segment menus and tool tips; `NSPopUpButtonCell` as
+  a class (what stops `AudioEffects` and `VideoEffects` now).

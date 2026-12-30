@@ -2944,9 +2944,30 @@ void control_tests() {
     refused_ctl(311, "class NSButtonCell: NSButtonFlags has an image position Quasar does not read", "an image position not read");
     refused_ctl(312, "class NSButtonCell: NSAuxButtonType is not a button type", "a button type not read");
     refused_ctl(313, "class NSButtonCell: NSBezelStyle and NSButtonFlags2 give different bezel styles", "bezel styles that disagree");
-    refused_ctl(314, "class NSSliderCell: an entry its owner reads is referenced more than once", "an owned cell referenced twice");
+    // (A13c) A slider cell is an object: referenced twice (the top-level
+    // array and the slider's NSCell), or shared by two sliders, it is the
+    // same object (Apple's documentation does not describe sharing; the
+    // control view is the last control that took it).
+    Vec<u8, Heap> sc1 = controls(314);
+    u64 l14 = first_of(&sc1, &mut r, &mut why);
+    check.that(r != 0 && l14 != 0 && array.count(l14) == 2 && m0(array.value(l14, 0), "cell") == array.value(l14, 1) &&
+                   d0(array.value(l14, 1), "minValue") == 1.0 && d0(array.value(l14, 0), "minValue") == 1.0,
+               "(A13c) a slider cell referenced twice is one object, the slider's cell");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    r = 0;
+    why = 0;
+    Vec<u8, Heap> sc2 = controls(324);
+    u64 l24 = first_of(&sc2, &mut r, &mut why);
+    check.that(r != 0 && l24 != 0 && array.count(l24) == 2 && m0(array.value(l24, 0), "cell") == m0(array.value(l24, 1), "cell") &&
+                   m0(m0(array.value(l24, 0), "cell"), "controlView") == array.value(l24, 1),
+               "(A13c) two sliders sharing one cell: the same object, its control view the last");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    r = 0;
+    why = 0;
     refused_ctl(315, "class QSliderCell (a subclass of NSSliderCell) is not available", "a subclass of a cell Quasar does not have");
-    refused_ctl(316, "class NSButtonCell where NSSliderCell belongs", "a slider's cell of another class");
+    refused_ctl(316, "class NSSlider: an NSSlider whose cell is not an NSSliderCell", "a slider's cell of another class");
     refused_ctl(317, "class NSNumberFormatter: attribute fooBar is not read", "a formatter attribute not read");
     refused_ctl(340, "class NSNumberFormatter: a formatter of the 10.0 behaviour (formatterBehavior 1000)", "a formatter of the 10.0 behaviour");
     refused_ctl(341, "class NSNumberFormatter: a formatterBehavior other than 1000 (10.0) or 1040 (10.4)", "an unknown formatter behaviour");
@@ -2955,7 +2976,6 @@ void control_tests() {
     refused_ctl(319, "class NSProgressIndicator: NSpiFlags has bits Quasar does not read", "progress flag bits not read");
     refused_ctl(320, "class NSButtonImageSource: an image name Quasar does not read (NSImageName)", "an image source not read");
     refused_ctl(321, "class NSParagraphStyle: tab stops (NSTabStops), which Quasar does not read", "tab stops");
-    refused_ctl(324, "class NSSliderCell: an entry its owner reads is referenced more than once", "two controls sharing one owned cell");
     refused_ctl(322, "class NSSliderCell: key NSWeird is not read", "an owned cell's key nothing reads");
     refused_ctl(323, "class NSButton: key NSWeird is not read", "a control key nothing reads");
 }

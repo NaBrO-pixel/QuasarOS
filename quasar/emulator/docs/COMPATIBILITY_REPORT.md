@@ -290,6 +290,7 @@ images, not against a Mac.
 | `NSTokenField`, `NSTokenFieldCell` (A12d) | partial | completions, selecting and editing tokens, drops, wrapping tokens to more lines | tokens.m, test_nibcoder |
 | `NSSearchField`, `NSSearchFieldCell` (A12c) | partial | the search menu (`searchMenuTemplate`) and the recents menu, `centersPlaceholder`, `NSSearchToolbarItem` | search.m, test_nibcoder |
 | `NSSlider`, `NSStepper`, `NSSegmentedControl`, `NSPopUpButton` | working | — | controls.m, fields.m, menus.m |
+| `NSSliderCell`, `NSStepperCell`, `NSSegmentedCell` (A13c) | partial | the cells' drawing methods (the controls draw), `knobThickness`, circular sliders, segment menus | cells.m, test_nibcoder |
 | `NSColorWell` | missing | (planned, with the colour panel) | — |
 | `NSMenu`, `NSMenuItem`, validation, key equivalents, context menus | partial | menus in windows of their own and taller than their window, alternate items, item views, the services and windows menus, a global menu (AO-4) | menus.m, checklist.m, tests/window |
 | `NSScrollView`, `NSClipView`, `NSScroller` | partial | rulers, magnification, elastic scrolling, the live-scroll notifications | scroll.m |

@@ -48,14 +48,19 @@
 // labels, images, widths (0: fitted), tags and enabled states; tracking
 // select one, select any or momentary; a click selects; with the keyboard
 // the left and right arrows move between segments and the space bar
-// selects. NSSlider, NSStepper and NSSegmentedControl keep their state in
-// the control (their cells are NSActionCells: no NSSliderCell,
-// NSStepperCell or NSSegmentedCell).
+// selects. (A13c) NSSlider, NSStepper and NSSegmentedControl keep their
+// state in their cells, NSSliderCell, NSStepperCell and NSSegmentedCell
+// (cocoa/cells.nc): the controls' accessors are the cell's, sent by
+// message, and their tracking, keys and drawing ask the cell by message,
+// so a program's cell subclass has its overrides reached. What a control
+// keeps itself is its tracking: the slider being dragged, the stepper's
+// half pressed, the segment pressed and the one with the keyboard focus.
 //
 // The look is QuasarOS's, as in emulator.cocoa.control.
 @mode(controlled) module emulator.cocoa.fields;
 
 import emulator.cocoa.bindings;
+import emulator.cocoa.cells;
 import emulator.cocoa.control;
 import emulator.cocoa.event;
 import emulator.cocoa.msg;
@@ -72,6 +77,7 @@ import emulator.libraries.cf.number;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.objc.classes;
+import emulator.objc.dispatch;
 import emulator.objc.fbase;
 import emulator.objc.fnotify;
 import emulator.objc.nsobject;
@@ -94,6 +100,37 @@ void setf(u64 o, u64 off, f64 v) { control.setf(o, off, v); }
 u64 sel(str s) { return fbase.sel(s); }
 geometry.Rect rect(f64 x, f64 y, f64 w, f64 h) { return control.rect(x, y, w, h); }
 void redisplay(u64 v) { view.quasar_NSView_setNeedsDisplay(v, 0, 1); }
+// (A13c) Messages to a cell with a double result or argument.
+extern "C" f64 quasar_fields_stub_qd(u64 o, u64 s, i64 a) { return 0.0; }
+extern "C" f64 quasar_fields_stub_dd(u64 o, u64 s, f64 a) { return 0.0; }
+extern "C" void quasar_fields_stub_dq(u64 o, u64 s, f64 a, i64 b) {}
+f64 send_int_ret_double(u64 o, u64 s, i64 a) {
+    if (o == 0) return 0.0;
+    @callconv(c) f64 fn(u64, u64, i64) f = quasar_fields_stub_qd;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
+        return f(o, s, a);
+    }
+}
+f64 send_double_ret_double(u64 o, u64 s, f64 a) {
+    if (o == 0) return 0.0;
+    @callconv(c) f64 fn(u64, u64, f64) f = quasar_fields_stub_dd;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
+        return f(o, s, a);
+    }
+}
+void send_double_int(u64 o, u64 s, f64 a, i64 b) {
+    if (o == 0) return;
+    @callconv(c) void fn(u64, u64, f64, i64) f = quasar_fields_stub_dq;
+    unsafe {
+        *ptr_from_addr::<u64>(addr(&mut f)) = dispatch.imp_for(o, s);
+        f(o, s, a, b);
+    }
+}
+f64 cget(u64 v, str s) { return msg.send_ret_double(cell(v), sel(s)); }
+void cset(u64 v, str s, f64 d) { msg.send_double(cell(v), sel(s), d); }
+bool cbool(u64 v, str s) { return msg.send0_bool(cell(v), sel(s)); }
 f64 clampf(f64 x, f64 lo, f64 hi) {
     if (x < lo) return lo;
     if (x > hi) return hi;
@@ -902,18 +939,10 @@ public extern "C" void quasar_NSTextField_drawRect(u64 v, u64 cmd, geometry.Rect
 
 // ---- NSSlider ---------------------------------------------------------------------------------
 //
-// After NSControl: +0 minValue, +8 maxValue, +16 vertical (0 by the
-// frame, 1 horizontal, 2 vertical), +24 numberOfTickMarks,
-// +32 allowsTickMarkValuesOnly, +40 altIncrementValue, +48 1 while
-// dragged. The value is the cell's (a number).
-constexpr u64 S_MIN = 256;
-constexpr u64 S_MAX = 264;
-constexpr u64 S_VERTICAL = 272;
-constexpr u64 S_TICKS = 280;
-constexpr u64 S_ONLY_TICKS = 288;
-constexpr u64 S_ALT = 296;
-constexpr u64 S_DRAGGING = 304;
-constexpr u32 SLIDER_SIZE = 312;
+// (A13c) The state is the NSSliderCell's (cocoa/cells.nc). After NSControl:
+// +0 1 while dragged.
+constexpr u64 S_DRAGGING = u64(control.CONTROL_SIZE) + 0;
+constexpr u32 SLIDER_SIZE = control.CONTROL_SIZE + 8;
 constexpr f64 KNOB = 16.0;
 
 // The value of a position f (0..1 along the track): within min and max,
@@ -923,45 +952,21 @@ public f64 slider_value(f64 f, f64 lo, f64 hi, i64 ticks, bool only_ticks) {
     if (only_ticks && ticks > 0) return closest_tick(v, lo, hi, ticks);
     return v;
 }
-public f64 tick_value(i64 i, f64 lo, f64 hi, i64 ticks) {
-    if (ticks <= 1) return lo;
-    return lo + f64(i) * (hi - lo) / f64(ticks - 1);
-}
-public f64 closest_tick(f64 v, f64 lo, f64 hi, i64 ticks) {
-    if (ticks <= 0) return v;
-    if (ticks == 1) return lo;
-    f64 step = (hi - lo) / f64(ticks - 1);
-    if (step == 0.0) return lo;
-    f64 k = (v - lo) / step + 0.5;
-    i64 i = i64(k);
-    if (k < 0.0) i = 0;
-    if (i > ticks - 1) i = ticks - 1;
-    return tick_value(i, lo, hi, ticks);
-}
-f64 smin(u64 v) { return getf(v, S_MIN); }
-f64 smax(u64 v) { return getf(v, S_MAX); }
-i64 ticks(u64 v) { return bitcast::<i64>(base.load64(v + S_TICKS)); }
-bool only_ticks(u64 v) { return base.load64(v + S_ONLY_TICKS) != 0; }
-f64 slider_get(u64 v) { return control.double_value(cell(v)); }
+public f64 tick_value(i64 i, f64 lo, f64 hi, i64 ticks) { return cells.tick_value(i, lo, hi, ticks); }
+public f64 closest_tick(f64 v, f64 lo, f64 hi, i64 ticks) { return cells.closest_tick(v, lo, hi, ticks); }
+f64 smin(u64 v) { return cget(v, "minValue"); }
+f64 smax(u64 v) { return cget(v, "maxValue"); }
+i64 ticks(u64 v) { return bitcast::<i64>(msg.send0(cell(v), sel("numberOfTickMarks"))); }
+bool only_ticks(u64 v) { return cbool(v, "allowsTickMarkValuesOnly"); }
+f64 slider_get(u64 v) { return cget(v, "doubleValue"); }
 void slider_put(u64 v, f64 d) {
-    f64 x = clampf(d, smin(v), smax(v));
-    control.quasar_NSCell_setDoubleValue(cell(v), 0, x);
+    cset(v, "setDoubleValue:", d);
     redisplay(v);
-}
-public extern "C" u64 quasar_NSSlider_initWithFrame(u64 v, u64 cmd, geometry.Rect r) {
-    u64 x = control.quasar_NSControl_initWithFrame(v, cmd, r);
-    setf(v, S_MAX, 1.0);
-    u64 c = cell(v);
-    if (c != 0) {
-        base.store64(c + control.L_CONTINUOUS, 1);
-        control.quasar_NSCell_setDoubleValue(c, 0, 0.0);
-    }
-    return v;
 }
 public extern "C" u64 quasar_NSSlider_withValue(u64 c, u64 cmd, f64 value, f64 lo, f64 hi, u64 target, u64 action) {
     u64 v = msg.send0(msg.send0(c, msg.get(msg.ALLOC)), msg.get(msg.INIT));
-    setf(v, S_MIN, lo);
-    setf(v, S_MAX, hi);
+    cset(v, "setMinValue:", lo);
+    cset(v, "setMaxValue:", hi);
     slider_put(v, value);
     u64 x = msg.send1(cell(v), sel("setTarget:"), target);
     x = msg.send1(cell(v), sel("setAction:"), action);
@@ -971,61 +976,10 @@ public extern "C" u64 quasar_NSSlider_withValue(u64 c, u64 cmd, f64 value, f64 l
 public extern "C" u64 quasar_NSSlider_withTarget(u64 c, u64 cmd, u64 target, u64 action) {
     return quasar_NSSlider_withValue(c, cmd, 0.0, 0.0, 1.0, target, action);
 }
-public extern "C" f64 quasar_NSSlider_doubleValue(u64 v, u64 cmd) { return slider_get(v); }
-public extern "C" void quasar_NSSlider_setDoubleValue(u64 v, u64 cmd, f64 d) { slider_put(v, d); }
-public extern "C" f32 quasar_NSSlider_floatValue(u64 v, u64 cmd) { return f32(slider_get(v)); }
-public extern "C" void quasar_NSSlider_setFloatValue(u64 v, u64 cmd, f32 d) { slider_put(v, f64(d)); }
-public extern "C" i64 quasar_NSSlider_integerValue(u64 v, u64 cmd) { return i64(slider_get(v)); }
-public extern "C" void quasar_NSSlider_setIntegerValue(u64 v, u64 cmd, i64 d) { slider_put(v, f64(d)); }
-public extern "C" i32 quasar_NSSlider_intValue(u64 v, u64 cmd) { return i32(slider_get(v)); }
-public extern "C" void quasar_NSSlider_setIntValue(u64 v, u64 cmd, i32 d) { slider_put(v, f64(d)); }
-public extern "C" void quasar_NSSlider_setObjectValue(u64 v, u64 cmd, u64 o) {
-    f64 d = 0.0;
-    if (o != 0 && msg.responds(o, sel("doubleValue"))) d = msg.send_ret_double(o, sel("doubleValue"));
-    slider_put(v, d);
-}
-public extern "C" void quasar_NSSlider_setStringValue(u64 v, u64 cmd, u64 s) { quasar_NSSlider_setObjectValue(v, cmd, s); }
-public extern "C" f64 quasar_NSSlider_minValue(u64 v, u64 cmd) { return smin(v); }
-public extern "C" void quasar_NSSlider_setMinValue(u64 v, u64 cmd, f64 d) {
-    setf(v, S_MIN, d);
-    slider_put(v, slider_get(v));
-}
-public extern "C" f64 quasar_NSSlider_maxValue(u64 v, u64 cmd) { return smax(v); }
-public extern "C" void quasar_NSSlider_setMaxValue(u64 v, u64 cmd, f64 d) {
-    setf(v, S_MAX, d);
-    slider_put(v, slider_get(v));
-}
-public extern "C" f64 quasar_NSSlider_altIncrementValue(u64 v, u64 cmd) { return getf(v, S_ALT); }
-public extern "C" void quasar_NSSlider_setAltIncrementValue(u64 v, u64 cmd, f64 d) { setf(v, S_ALT, d); }
-public extern "C" i64 quasar_NSSlider_numberOfTickMarks(u64 v, u64 cmd) { return ticks(v); }
-public extern "C" void quasar_NSSlider_setNumberOfTickMarks(u64 v, u64 cmd, i64 n) {
-    base.store64(v + S_TICKS, bitcast::<u64>(n < 0 ? 0 : n));
-    if (only_ticks(v)) slider_put(v, closest_tick(slider_get(v), smin(v), smax(v), ticks(v)));
-    redisplay(v);
-}
-public extern "C" u8 quasar_NSSlider_allowsTickMarkValuesOnly(u64 v, u64 cmd) { return only_ticks(v) ? 1 : 0; }
-public extern "C" void quasar_NSSlider_setAllowsTickMarkValuesOnly(u64 v, u64 cmd, u8 b) {
-    base.store64(v + S_ONLY_TICKS, b != 0 ? 1 : 0);
-    if (b != 0 && ticks(v) > 0) slider_put(v, closest_tick(slider_get(v), smin(v), smax(v), ticks(v)));
-}
-public extern "C" f64 quasar_NSSlider_tickMarkValueAtIndex(u64 v, u64 cmd, i64 i) {
-    if (i < 0 || i >= ticks(v)) fbase.raise(fbase.RANGE, "-[NSSlider tickMarkValueAtIndex:]: index out of bounds");
-    return tick_value(i, smin(v), smax(v), ticks(v));
-}
-public extern "C" f64 quasar_NSSlider_closestTickMarkValueToValue(u64 v, u64 cmd, f64 d) {
-    return ticks(v) == 0 ? d : closest_tick(d, smin(v), smax(v), ticks(v));
-}
-bool vertical(u64 v) {
-    u64 o = base.load64(v + S_VERTICAL);
-    if (o != 0) return o == 2;
-    geometry.Rect b = view.bounds(v);
-    return b.size.height > b.size.width;
-}
-public extern "C" u8 quasar_NSSlider_isVertical(u64 v, u64 cmd) { return vertical(v) ? 1 : 0; }
-public extern "C" void quasar_NSSlider_setVertical(u64 v, u64 cmd, u8 b) {
-    base.store64(v + S_VERTICAL, b != 0 ? 2 : 1);
-    redisplay(v);
-}
+// The cell's methods that take or give a double with another argument.
+public extern "C" f64 quasar_NSSlider_tickMarkValueAtIndex(u64 v, u64 cmd, i64 i) { return send_int_ret_double(cell(v), cmd, i); }
+public extern "C" f64 quasar_NSSlider_closestTickMarkValueToValue(u64 v, u64 cmd, f64 d) { return send_double_ret_double(cell(v), cmd, d); }
+bool vertical(u64 v) { return cbool(v, "isVertical"); }
 public extern "C" u8 quasar_NSSlider_acceptsFirstResponder(u64 v, u64 cmd) { return control.quasar_NSControl_acceptsFirstResponder(v, cmd); }
 // The track: from (a) to (b) along the slider's axis, in view coordinates.
 f64 track_lo(u64 v) {
@@ -1049,8 +1003,7 @@ void slider_track(u64 v, u64 e, bool up) {
     f64 old = slider_get(v);
     f64 nv = slider_value(axis_fraction(v, control.local_point(v, e)), smin(v), smax(v), ticks(v), only_ticks(v));
     slider_put(v, nv);
-    u64 c = cell(v);
-    bool cont = base.load64(c + control.L_CONTINUOUS) != 0;
+    bool cont = cbool(v, "isContinuous");
     if (cont && slider_get(v) != old || up && (!cont || slider_get(v) != old)) control.fire(v);
 }
 public extern "C" void quasar_NSSlider_mouseDown(u64 v, u64 cmd, u64 e) {
@@ -1142,15 +1095,10 @@ public extern "C" void quasar_NSSlider_drawRect(u64 v, u64 cmd, geometry.Rect di
 
 // ---- NSStepper ------------------------------------------------------------------------------------
 //
-// After NSControl: +0 minValue, +8 maxValue, +16 increment,
-// +24 valueWraps, +32 autorepeat, +40 the half pressed (1 up, 2 down).
-constexpr u64 P_MIN = 256;
-constexpr u64 P_MAX = 264;
-constexpr u64 P_INC = 272;
-constexpr u64 P_WRAPS = 280;
-constexpr u64 P_AUTOREPEAT = 288;
-constexpr u64 P_PRESSED = 296;
-constexpr u32 STEPPER_SIZE = 304;
+// (A13c) The state is the NSStepperCell's. After NSControl: +0 the half
+// pressed (1 up, 2 down).
+constexpr u64 P_PRESSED = u64(control.CONTROL_SIZE) + 0;
+constexpr u32 STEPPER_SIZE = control.CONTROL_SIZE + 8;
 
 // The value after a step up or down: within min and max, or wrapping
 // round to the other end with valueWraps.
@@ -1160,37 +1108,9 @@ public f64 stepper_next(f64 value, f64 inc, f64 lo, f64 hi, bool wraps, bool up)
     if (n < lo) return wraps ? hi : lo;
     return n;
 }
-f64 pget(u64 v) { return control.double_value(cell(v)); }
-void pput(u64 v, f64 d) {
-    control.quasar_NSCell_setDoubleValue(cell(v), 0, clampf(d, getf(v, P_MIN), getf(v, P_MAX)));
-    redisplay(v);
-}
-public extern "C" u64 quasar_NSStepper_initWithFrame(u64 v, u64 cmd, geometry.Rect r) {
-    u64 x = control.quasar_NSControl_initWithFrame(v, cmd, r);
-    setf(v, P_MAX, 100.0);
-    setf(v, P_INC, 1.0);
-    base.store64(v + P_AUTOREPEAT, 1);
-    if (cell(v) != 0) control.quasar_NSCell_setDoubleValue(cell(v), 0, 0.0);
-    return v;
-}
-public extern "C" f64 quasar_NSStepper_doubleValue(u64 v, u64 cmd) { return pget(v); }
-public extern "C" void quasar_NSStepper_setDoubleValue(u64 v, u64 cmd, f64 d) { pput(v, d); }
-public extern "C" i64 quasar_NSStepper_integerValue(u64 v, u64 cmd) { return i64(pget(v)); }
-public extern "C" void quasar_NSStepper_setIntegerValue(u64 v, u64 cmd, i64 d) { pput(v, f64(d)); }
-public extern "C" i32 quasar_NSStepper_intValue(u64 v, u64 cmd) { return i32(pget(v)); }
-public extern "C" void quasar_NSStepper_setIntValue(u64 v, u64 cmd, i32 d) { pput(v, f64(d)); }
-public extern "C" f64 quasar_NSStepper_minValue(u64 v, u64 cmd) { return getf(v, P_MIN); }
-public extern "C" void quasar_NSStepper_setMinValue(u64 v, u64 cmd, f64 d) { setf(v, P_MIN, d); pput(v, pget(v)); }
-public extern "C" f64 quasar_NSStepper_maxValue(u64 v, u64 cmd) { return getf(v, P_MAX); }
-public extern "C" void quasar_NSStepper_setMaxValue(u64 v, u64 cmd, f64 d) { setf(v, P_MAX, d); pput(v, pget(v)); }
-public extern "C" f64 quasar_NSStepper_increment(u64 v, u64 cmd) { return getf(v, P_INC); }
-public extern "C" void quasar_NSStepper_setIncrement(u64 v, u64 cmd, f64 d) { setf(v, P_INC, d); }
-public extern "C" u8 quasar_NSStepper_valueWraps(u64 v, u64 cmd) { return u8(base.load64(v + P_WRAPS)); }
-public extern "C" void quasar_NSStepper_setValueWraps(u64 v, u64 cmd, u8 b) { base.store64(v + P_WRAPS, b != 0 ? 1 : 0); }
-public extern "C" u8 quasar_NSStepper_autorepeat(u64 v, u64 cmd) { return u8(base.load64(v + P_AUTOREPEAT)); }
-public extern "C" void quasar_NSStepper_setAutorepeat(u64 v, u64 cmd, u8 b) { base.store64(v + P_AUTOREPEAT, b != 0 ? 1 : 0); }
 void stepper_step(u64 v, bool up) {
-    pput(v, stepper_next(pget(v), getf(v, P_INC), getf(v, P_MIN), getf(v, P_MAX), base.load64(v + P_WRAPS) != 0, up));
+    cset(v, "setDoubleValue:", stepper_next(cget(v, "doubleValue"), cget(v, "increment"), cget(v, "minValue"), cget(v, "maxValue"), cbool(v, "valueWraps"), up));
+    redisplay(v);
     control.fire(v);
 }
 bool upper_half(u64 v, geometry.Point p) {
@@ -1267,166 +1187,49 @@ public extern "C" void quasar_NSStepper_drawRect(u64 v, u64 cmd, geometry.Rect d
 
 // ---- NSSegmentedControl ---------------------------------------------------------------------------
 //
-// After NSControl: +0 the number of segments, +8 the segments (a buffer
-// of SEG_STRIDE bytes each: label, image (retained), width, 1 when
-// disabled, selected, tag), +16 trackingMode, +24 segmentStyle, +32 the
-// segment pressed + 1, +40 the segment with the keyboard focus.
-constexpr u64 G_COUNT = 256;
-constexpr u64 G_SEGS = 264;
-constexpr u64 G_TRACKING = 272;
-constexpr u64 G_STYLE = 280;
-constexpr u64 G_PRESSED = 288;
-constexpr u64 G_FOCUS = 296;
-constexpr u32 SEGMENTED_SIZE = 304;
-constexpr u64 SEG_STRIDE = 48;
-constexpr u64 SG_LABEL = 0;
-constexpr u64 SG_IMAGE = 8;
-constexpr u64 SG_WIDTH = 16;
-constexpr u64 SG_DISABLED = 24;
-constexpr u64 SG_SELECTED = 32;
-constexpr u64 SG_TAG = 40;
-public constexpr u64 SELECT_ONE = 0;
-public constexpr u64 SELECT_ANY = 1;
-public constexpr u64 MOMENTARY = 2;
+// (A13c) The segments are the NSSegmentedCell's. After NSControl: +0 the
+// segment pressed + 1, +8 the segment with the keyboard focus.
+constexpr u64 G_PRESSED = u64(control.CONTROL_SIZE) + 0;
+constexpr u64 G_FOCUS = u64(control.CONTROL_SIZE) + 8;
+constexpr u32 SEGMENTED_SIZE = control.CONTROL_SIZE + 16;
+public constexpr u64 SELECT_ONE = cells.SELECT_ONE;
+public constexpr u64 SELECT_ANY = cells.SELECT_ANY;
+public constexpr u64 MOMENTARY = cells.MOMENTARY;
 
-i64 seg_count(u64 v) { return bitcast::<i64>(base.load64(v + G_COUNT)); }
-u64 seg(u64 v, i64 i) { return base.load64(v + G_SEGS) + u64(i) * SEG_STRIDE; }
-u64 tracking(u64 v) { return base.load64(v + G_TRACKING); }
-void check_segment(u64 v, i64 i, str what) {
-    if (i < 0 || i >= seg_count(v)) fbase.raise(fbase.RANGE, what);
+// The cell's segments, asked by message.
+i64 seg_count(u64 v) { return bitcast::<i64>(msg.send0(cell(v), sel("segmentCount"))); }
+u64 seg_label(u64 v, i64 i) { return msg.send1(cell(v), sel("labelForSegment:"), bitcast::<u64>(i)); }
+u64 seg_image(u64 v, i64 i) { return msg.send1(cell(v), sel("imageForSegment:"), bitcast::<u64>(i)); }
+f64 seg_width(u64 v, i64 i) { return send_int_ret_double(cell(v), sel("widthForSegment:"), i); }
+bool seg_enabled(u64 v, i64 i) { return msg.send1_bool(cell(v), sel("isEnabledForSegment:"), bitcast::<u64>(i)); }
+bool seg_selected(u64 v, i64 i) { return msg.send1_bool(cell(v), sel("isSelectedForSegment:"), bitcast::<u64>(i)); }
+void seg_select(u64 v, i64 i, bool on) { u64 x = msg.send2(cell(v), sel("setSelected:forSegment:"), on ? 1 : 0, bitcast::<u64>(i)); }
+u64 tracking(u64 v) { return msg.send0(cell(v), sel("trackingMode")); }
+// The segment with the keyboard focus (the first when the segments went).
+i64 focus_segment(u64 v) {
+    i64 f = bitcast::<i64>(base.load64(v + G_FOCUS));
+    return f >= 0 && f < seg_count(v) ? f : 0;
 }
-public extern "C" void quasar_NSSegmentedControl_setSegmentCount(u64 v, u64 cmd, i64 n0) {
-    i64 n = n0 < 0 ? 0 : n0;
-    i64 old = seg_count(v);
-    u64 buf = n == 0 ? 0 : base.mem_alloc(usize(u64(n) * SEG_STRIDE));
-    u64 ob = base.load64(v + G_SEGS);
-    for (i64 i = 0; i < n; i++) {
-        u64 d = buf + u64(i) * SEG_STRIDE;
-        for (u64 k = 0; k < SEG_STRIDE; k += 8) base.store64(d + k, 0);
-        if (i < old) base.copy(d, ob + u64(i) * SEG_STRIDE, usize(SEG_STRIDE));
-    }
-    for (i64 i = n; i < old; i++) {
-        u64 s = ob + u64(i) * SEG_STRIDE;
-        u64 a = base.load64(s + SG_LABEL);
-        if (a != 0) fbase.release(a);
-        a = base.load64(s + SG_IMAGE);
-        if (a != 0) fbase.release(a);
-    }
-    if (ob != 0) base.mem_free(ob);
-    base.store64(v + G_SEGS, buf);
-    base.store64(v + G_COUNT, bitcast::<u64>(n));
-    if (bitcast::<i64>(base.load64(v + G_FOCUS)) >= n) base.store64(v + G_FOCUS, 0);
+// The control's segment methods are the cell's.
+public extern "C" u64 quasar_NSSegmentedControl_fwd1(u64 v, u64 cmd, u64 a) { return msg.send1(cell(v), cmd, a); }
+public extern "C" void quasar_NSSegmentedControl_fwd2(u64 v, u64 cmd, u64 a, u64 b) {
+    u64 x = msg.send2(cell(v), cmd, a, b);
     redisplay(v);
 }
-public extern "C" i64 quasar_NSSegmentedControl_segmentCount(u64 v, u64 cmd) { return seg_count(v); }
-public extern "C" void quasar_NSSegmentedControl_dealloc(u64 v, u64 cmd) {
-    quasar_NSSegmentedControl_setSegmentCount(v, 0, 0);
-    control.quasar_NSControl_dealloc(v, cmd);
-}
-public extern "C" void quasar_NSSegmentedControl_setLabel(u64 v, u64 cmd, u64 s, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl setLabel:forSegment:]: segment index out of bounds");
-    control.swap(seg(v, i), SG_LABEL, s, true);
-    redisplay(v);
-}
-public extern "C" u64 quasar_NSSegmentedControl_label(u64 v, u64 cmd, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl labelForSegment:]: segment index out of bounds");
-    return base.load64(seg(v, i) + SG_LABEL);
-}
-public extern "C" void quasar_NSSegmentedControl_setImage(u64 v, u64 cmd, u64 img, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl setImage:forSegment:]: segment index out of bounds");
-    control.swap(seg(v, i), SG_IMAGE, img, false);
-    redisplay(v);
-}
-public extern "C" u64 quasar_NSSegmentedControl_image(u64 v, u64 cmd, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl imageForSegment:]: segment index out of bounds");
-    return base.load64(seg(v, i) + SG_IMAGE);
-}
+public extern "C" f64 quasar_NSSegmentedControl_width(u64 v, u64 cmd, i64 i) { return send_int_ret_double(cell(v), cmd, i); }
 public extern "C" void quasar_NSSegmentedControl_setWidth(u64 v, u64 cmd, f64 w, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl setWidth:forSegment:]: segment index out of bounds");
-    setf(seg(v, i), SG_WIDTH, w < 0.0 ? 0.0 : w);
+    send_double_int(cell(v), cmd, w, i);
     redisplay(v);
 }
-public extern "C" f64 quasar_NSSegmentedControl_width(u64 v, u64 cmd, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl widthForSegment:]: segment index out of bounds");
-    return getf(seg(v, i), SG_WIDTH);
-}
-public extern "C" void quasar_NSSegmentedControl_setEnabledFor(u64 v, u64 cmd, u8 b, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl setEnabled:forSegment:]: segment index out of bounds");
-    base.store64(seg(v, i) + SG_DISABLED, b != 0 ? 0 : 1);
-    redisplay(v);
-}
-public extern "C" u8 quasar_NSSegmentedControl_isEnabledFor(u64 v, u64 cmd, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl isEnabledForSegment:]: segment index out of bounds");
-    return base.load64(seg(v, i) + SG_DISABLED) == 0 ? 1 : 0;
-}
-public extern "C" void quasar_NSSegmentedControl_setTagFor(u64 v, u64 cmd, i64 t, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl setTag:forSegment:]: segment index out of bounds");
-    base.store64(seg(v, i) + SG_TAG, bitcast::<u64>(t));
-}
-public extern "C" i64 quasar_NSSegmentedControl_tagFor(u64 v, u64 cmd, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl tagForSegment:]: segment index out of bounds");
-    return bitcast::<i64>(base.load64(seg(v, i) + SG_TAG));
-}
-// Selecting a segment: with select one, the others are deselected.
-void set_selected(u64 v, i64 i, bool on) {
-    if (on && tracking(v) != SELECT_ANY) {
-        for (i64 k = 0; k < seg_count(v); k++) base.store64(seg(v, k) + SG_SELECTED, 0);
-    }
-    base.store64(seg(v, i) + SG_SELECTED, on ? 1 : 0);
-    redisplay(v);
-}
-public extern "C" void quasar_NSSegmentedControl_setSelectedFor(u64 v, u64 cmd, u8 b, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl setSelected:forSegment:]: segment index out of bounds");
-    set_selected(v, i, b != 0);
-}
-public extern "C" u8 quasar_NSSegmentedControl_isSelectedFor(u64 v, u64 cmd, i64 i) {
-    check_segment(v, i, "-[NSSegmentedControl isSelectedForSegment:]: segment index out of bounds");
-    return u8(base.load64(seg(v, i) + SG_SELECTED));
-}
-// selectedSegment: the selected segment (the last selected with select
-// any), or -1.
-public extern "C" i64 quasar_NSSegmentedControl_selectedSegment(u64 v, u64 cmd) {
-    i64 found = -1;
-    for (i64 k = 0; k < seg_count(v); k++) {
-        if (base.load64(seg(v, k) + SG_SELECTED) != 0) {
-            found = k;
-            if (tracking(v) != SELECT_ANY) return k;
-        }
-    }
-    return found;
-}
-public extern "C" void quasar_NSSegmentedControl_setSelectedSegment(u64 v, u64 cmd, i64 i) {
-    if (i == -1) {
-        for (i64 k = 0; k < seg_count(v); k++) base.store64(seg(v, k) + SG_SELECTED, 0);
-        redisplay(v);
-        return;
-    }
-    check_segment(v, i, "-[NSSegmentedControl setSelectedSegment:]: segment index out of bounds");
-    set_selected(v, i, true);
-}
-public extern "C" u8 quasar_NSSegmentedControl_selectSegmentWithTag(u64 v, u64 cmd, i64 t) {
-    for (i64 k = 0; k < seg_count(v); k++) {
-        if (bitcast::<i64>(base.load64(seg(v, k) + SG_TAG)) == t) {
-            set_selected(v, k, true);
-            return 1;
-        }
-    }
-    return 0;
-}
-public extern "C" u64 quasar_NSSegmentedControl_trackingMode(u64 v, u64 cmd) { return tracking(v); }
-public extern "C" void quasar_NSSegmentedControl_setTrackingMode(u64 v, u64 cmd, u64 m) { base.store64(v + G_TRACKING, m); }
-public extern "C" u64 quasar_NSSegmentedControl_segmentStyle(u64 v, u64 cmd) { return base.load64(v + G_STYLE); }
-public extern "C" void quasar_NSSegmentedControl_setSegmentStyle(u64 v, u64 cmd, u64 s) { base.store64(v + G_STYLE, s); redisplay(v); }
 // The natural width of segment i: its set width, else its label and
 // image with 10 points each side.
 f64 natural_width(u64 v, i64 i) {
-    u64 s = seg(v, i);
-    f64 w = getf(s, SG_WIDTH);
+    f64 w = seg_width(v, i);
     if (w > 0.0) return w;
     f64 t = 0.0;
-    u64 l = base.load64(s + SG_LABEL);
+    u64 l = seg_label(v, i);
     if (l != 0) t = control.text_size(l, control.cell_font(cell(v))).width;
-    u64 img = base.load64(s + SG_IMAGE);
+    u64 img = seg_image(v, i);
     if (img != 0) t = t + control.image_size(img).width + (t > 0.0 ? 4.0 : 0.0);
     return f64(i64(t + 0.999)) + 20.0;
 }
@@ -1445,11 +1248,11 @@ f64 seg_edge(u64 v, i64 i) {
     i64 free = 0;
     for (i64 k = 0; k < n; k++) {
         sum += natural_width(v, k);
-        if (getf(seg(v, k), SG_WIDTH) <= 0.0) free++;
+        if (seg_width(v, k) <= 0.0) free++;
     }
     f64 extra = segment_extra(sum, free, b.size.width - 2.0);
     f64 x = b.origin.x + 1.0;
-    for (i64 k = 0; k < i && k < n; k++) x += natural_width(v, k) + (getf(seg(v, k), SG_WIDTH) <= 0.0 ? extra : 0.0);
+    for (i64 k = 0; k < i && k < n; k++) x += natural_width(v, k) + (seg_width(v, k) <= 0.0 ? extra : 0.0);
     return x;
 }
 i64 segment_at(u64 v, geometry.Point p) {
@@ -1469,20 +1272,21 @@ public extern "C" void quasar_NSSegmentedControl_sizeToFit(u64 v, u64 cmd) {
 }
 // A click (or the space bar) on segment i.
 void choose(u64 v, i64 i) {
-    if (i < 0 || base.load64(seg(v, i) + SG_DISABLED) != 0) return;
+    if (i < 0 || !seg_enabled(v, i)) return;
     u64 m = tracking(v);
-    if (m == SELECT_ANY) set_selected(v, i, base.load64(seg(v, i) + SG_SELECTED) == 0);
-    else set_selected(v, i, true);
+    if (m == SELECT_ANY) seg_select(v, i, !seg_selected(v, i));
+    else seg_select(v, i, true);
+    redisplay(v);
     control.fire(v);
     if (m == MOMENTARY) {
-        base.store64(seg(v, i) + SG_SELECTED, 0);
+        seg_select(v, i, false);
         redisplay(v);
     }
 }
 public extern "C" void quasar_NSSegmentedControl_mouseDown(u64 v, u64 cmd, u64 e) {
     if (!control.enabled(v)) return;
     i64 i = segment_at(v, control.local_point(v, e));
-    if (i < 0 || base.load64(seg(v, i) + SG_DISABLED) != 0) return;
+    if (i < 0 || !seg_enabled(v, i)) return;
     base.store64(v + G_PRESSED, bitcast::<u64>(i + 1));
     redisplay(v);
 }
@@ -1498,11 +1302,11 @@ public extern "C" void quasar_NSSegmentedControl_keyDown(u64 v, u64 cmd, u64 e) 
     u64 plain = event.quasar_NSEvent_charactersIgnoringModifiers(e, 0);
     u16 k = plain != 0 && string.length(plain) > 0 ? string.at(plain, 0) : 0;
     i64 n = seg_count(v);
-    i64 f = bitcast::<i64>(base.load64(v + G_FOCUS));
+    i64 f = focus_segment(v);
     if (control.enabled(v) && n > 0 && (k == K_LEFT || k == K_RIGHT)) {
         i64 d = k == K_RIGHT ? 1 : -1;
         i64 nf = f + d;
-        while (nf >= 0 && nf < n && base.load64(seg(v, nf) + SG_DISABLED) != 0) nf = nf + d;
+        while (nf >= 0 && nf < n && !seg_enabled(v, nf)) nf = nf + d;
         if (nf >= 0 && nf < n) {
             base.store64(v + G_FOCUS, bitcast::<u64>(nf));
             redisplay(v);
@@ -1527,14 +1331,13 @@ public extern "C" void quasar_NSSegmentedControl_drawRect(u64 v, u64 cmd, geomet
     u64 font = control.cell_font(cell(v));
     i64 pressed = bitcast::<i64>(base.load64(v + G_PRESSED)) - 1;
     bool focus = control.shows_focus(v);
-    i64 fseg = bitcast::<i64>(base.load64(v + G_FOCUS));
+    i64 fseg = focus_segment(v);
     for (i64 k = 0; k < n; k++) {
-        u64 s = seg(v, k);
         f64 a = seg_edge(v, k);
         f64 z = seg_edge(v, k + 1);
         geometry.Rect r = rect(a, outer.origin.y, z - a, outer.size.height);
-        bool on = base.load64(s + SG_SELECTED) != 0;
-        bool seg_en = en && base.load64(s + SG_DISABLED) == 0;
+        bool on = seg_selected(v, k);
+        bool seg_en = en && seg_enabled(v, k);
         bitmap.quasar_CGContextSaveGState(g);
         control.rounded(g, outer, 6.0);
         bitmap.quasar_CGContextClip(g);
@@ -1557,8 +1360,8 @@ public extern "C" void quasar_NSSegmentedControl_drawRect(u64 v, u64 cmd, geomet
             bitmap.quasar_CGContextStrokePath(g);
         }
         u64 color = nscolor.system_color(on ? control.P_ON_ACCENT : (seg_en ? control.P_TEXT : control.P_DISABLED));
-        u64 img = base.load64(s + SG_IMAGE);
-        u64 lab = base.load64(s + SG_LABEL);
+        u64 img = seg_image(v, k);
+        u64 lab = seg_label(v, k);
         geometry.Rect inner = control.inset(r, 10.0, 0.0);
         if (img != 0) {
             geometry.Size im = control.image_size(img);
@@ -1576,9 +1379,10 @@ public extern "C" void quasar_NSSegmentedControl_drawRect(u64 v, u64 cmd, geomet
 public extern "C" u64 quasar_NSSegmentedControl_withLabels(u64 c, u64 cmd, u64 labels, u64 mode, u64 target, u64 action) {
     u64 v = msg.send0(msg.send0(c, msg.get(msg.ALLOC)), msg.get(msg.INIT));
     u64 n = msg.send0(labels, msg.get(msg.COUNT));
-    quasar_NSSegmentedControl_setSegmentCount(v, 0, i64(n));
-    for (u64 i = 0; i < n; i++) quasar_NSSegmentedControl_setLabel(v, 0, msg.send1(labels, sel("objectAtIndex:"), i), i64(i));
-    base.store64(v + G_TRACKING, mode);
+    u64 c0 = cell(v);
+    u64 x0 = msg.send1(c0, sel("setSegmentCount:"), n);
+    for (u64 i = 0; i < n; i++) x0 = msg.send2(c0, sel("setLabel:forSegment:"), msg.send1(labels, sel("objectAtIndex:"), i), i);
+    x0 = msg.send1(c0, sel("setTrackingMode:"), mode);
     u64 x = msg.send1(cell(v), sel("setTarget:"), target);
     x = msg.send1(cell(v), sel("setAction:"), action);
     quasar_NSSegmentedControl_sizeToFit(v, 0);
@@ -1587,9 +1391,10 @@ public extern "C" u64 quasar_NSSegmentedControl_withLabels(u64 c, u64 cmd, u64 l
 public extern "C" u64 quasar_NSSegmentedControl_withImages(u64 c, u64 cmd, u64 images, u64 mode, u64 target, u64 action) {
     u64 v = msg.send0(msg.send0(c, msg.get(msg.ALLOC)), msg.get(msg.INIT));
     u64 n = msg.send0(images, msg.get(msg.COUNT));
-    quasar_NSSegmentedControl_setSegmentCount(v, 0, i64(n));
-    for (u64 i = 0; i < n; i++) quasar_NSSegmentedControl_setImage(v, 0, msg.send1(images, sel("objectAtIndex:"), i), i64(i));
-    base.store64(v + G_TRACKING, mode);
+    u64 c0 = cell(v);
+    u64 x0 = msg.send1(c0, sel("setSegmentCount:"), n);
+    for (u64 i = 0; i < n; i++) x0 = msg.send2(c0, sel("setImage:forSegment:"), msg.send1(images, sel("objectAtIndex:"), i), i);
+    x0 = msg.send1(c0, sel("setTrackingMode:"), mode);
     u64 x = msg.send1(cell(v), sel("setTarget:"), target);
     x = msg.send1(cell(v), sel("setAction:"), action);
     quasar_NSSegmentedControl_sizeToFit(v, 0);
@@ -1765,61 +1570,55 @@ public void install() {
     events(tf, base.fn_addr(quasar_NSTextField_mouseDown), base.fn_addr(quasar_NSTextField_mouseDragged), base.fn_addr(quasar_NSTextField_mouseUp),
            base.fn_addr(quasar_NSTextField_keyDown), base.fn_addr(quasar_NSTextField_drawRect));
 
-    // NSSlider.
+    // NSSlider, NSStepper, NSSegmentedControl (A13c): their cells' classes,
+    // and their cells' accessors sent to the cell.
+    control.set_default_cell_class(slider, cells.slider_cell_class());
+    control.set_default_cell_class(stepper, cells.stepper_cell_class());
+    control.set_default_cell_class(segmented, cells.segmented_cell_class());
+    u64 gd = base.fn_addr(control.quasar_NSControl_getDouble);
+    u64 sd = base.fn_addr(control.quasar_NSControl_setDouble);
     fbase.cm(slider, "sliderWithTarget:action:", "@32@0:8@16:24", base.fn_addr(quasar_NSSlider_withTarget));
     fbase.cm(slider, "sliderWithValue:minValue:maxValue:target:action:", "@56@0:8d16d24d32@40:48", base.fn_addr(quasar_NSSlider_withValue));
-    fbase.im(slider, "initWithFrame:", "@48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16", base.fn_addr(quasar_NSSlider_initWithFrame));
-    getset(slider, "doubleValue", "setDoubleValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSSlider_doubleValue), base.fn_addr(quasar_NSSlider_setDoubleValue));
-    getset(slider, "floatValue", "setFloatValue:", "f16@0:8", "v20@0:8f16", base.fn_addr(quasar_NSSlider_floatValue), base.fn_addr(quasar_NSSlider_setFloatValue));
-    getset(slider, "integerValue", "setIntegerValue:", "q16@0:8", "v24@0:8q16", base.fn_addr(quasar_NSSlider_integerValue), base.fn_addr(quasar_NSSlider_setIntegerValue));
-    getset(slider, "intValue", "setIntValue:", "i16@0:8", "v20@0:8i16", base.fn_addr(quasar_NSSlider_intValue), base.fn_addr(quasar_NSSlider_setIntValue));
-    fbase.im(slider, "setObjectValue:", "v24@0:8@16", base.fn_addr(quasar_NSSlider_setObjectValue));
-    fbase.im(slider, "setStringValue:", "v24@0:8@16", base.fn_addr(quasar_NSSlider_setStringValue));
-    getset(slider, "minValue", "setMinValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSSlider_minValue), base.fn_addr(quasar_NSSlider_setMinValue));
-    getset(slider, "maxValue", "setMaxValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSSlider_maxValue), base.fn_addr(quasar_NSSlider_setMaxValue));
-    getset(slider, "altIncrementValue", "setAltIncrementValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSSlider_altIncrementValue), base.fn_addr(quasar_NSSlider_setAltIncrementValue));
-    getset(slider, "numberOfTickMarks", "setNumberOfTickMarks:", "q16@0:8", "v24@0:8q16", base.fn_addr(quasar_NSSlider_numberOfTickMarks), base.fn_addr(quasar_NSSlider_setNumberOfTickMarks));
-    getset(slider, "allowsTickMarkValuesOnly", "setAllowsTickMarkValuesOnly:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSSlider_allowsTickMarkValuesOnly), base.fn_addr(quasar_NSSlider_setAllowsTickMarkValuesOnly));
+    getset(slider, "minValue", "setMinValue:", "d16@0:8", "v24@0:8d16", gd, sd);
+    getset(slider, "maxValue", "setMaxValue:", "d16@0:8", "v24@0:8d16", gd, sd);
+    getset(slider, "altIncrementValue", "setAltIncrementValue:", "d16@0:8", "v24@0:8d16", gd, sd);
+    getset(slider, "numberOfTickMarks", "setNumberOfTickMarks:", "q16@0:8", "v24@0:8q16", g, s);
+    getset(slider, "allowsTickMarkValuesOnly", "setAllowsTickMarkValuesOnly:", "c16@0:8", "v20@0:8c16", g, s);
     fbase.im(slider, "tickMarkValueAtIndex:", "d24@0:8q16", base.fn_addr(quasar_NSSlider_tickMarkValueAtIndex));
     fbase.im(slider, "closestTickMarkValueToValue:", "d24@0:8d16", base.fn_addr(quasar_NSSlider_closestTickMarkValueToValue));
-    getset(slider, "isVertical", "setVertical:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSSlider_isVertical), base.fn_addr(quasar_NSSlider_setVertical));
+    getset(slider, "isVertical", "setVertical:", "c16@0:8", "v20@0:8c16", g, s);
     events(slider, base.fn_addr(quasar_NSSlider_mouseDown), base.fn_addr(quasar_NSSlider_mouseDragged), base.fn_addr(quasar_NSSlider_mouseUp),
            base.fn_addr(quasar_NSSlider_keyDown), base.fn_addr(quasar_NSSlider_drawRect));
 
-    // NSStepper.
-    fbase.im(stepper, "initWithFrame:", "@48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16", base.fn_addr(quasar_NSStepper_initWithFrame));
-    getset(stepper, "doubleValue", "setDoubleValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSStepper_doubleValue), base.fn_addr(quasar_NSStepper_setDoubleValue));
-    getset(stepper, "integerValue", "setIntegerValue:", "q16@0:8", "v24@0:8q16", base.fn_addr(quasar_NSStepper_integerValue), base.fn_addr(quasar_NSStepper_setIntegerValue));
-    getset(stepper, "intValue", "setIntValue:", "i16@0:8", "v20@0:8i16", base.fn_addr(quasar_NSStepper_intValue), base.fn_addr(quasar_NSStepper_setIntValue));
-    getset(stepper, "minValue", "setMinValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSStepper_minValue), base.fn_addr(quasar_NSStepper_setMinValue));
-    getset(stepper, "maxValue", "setMaxValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSStepper_maxValue), base.fn_addr(quasar_NSStepper_setMaxValue));
-    getset(stepper, "increment", "setIncrement:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSStepper_increment), base.fn_addr(quasar_NSStepper_setIncrement));
-    getset(stepper, "valueWraps", "setValueWraps:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSStepper_valueWraps), base.fn_addr(quasar_NSStepper_setValueWraps));
-    getset(stepper, "autorepeat", "setAutorepeat:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSStepper_autorepeat), base.fn_addr(quasar_NSStepper_setAutorepeat));
+    getset(stepper, "minValue", "setMinValue:", "d16@0:8", "v24@0:8d16", gd, sd);
+    getset(stepper, "maxValue", "setMaxValue:", "d16@0:8", "v24@0:8d16", gd, sd);
+    getset(stepper, "increment", "setIncrement:", "d16@0:8", "v24@0:8d16", gd, sd);
+    getset(stepper, "valueWraps", "setValueWraps:", "c16@0:8", "v20@0:8c16", g, s);
+    getset(stepper, "autorepeat", "setAutorepeat:", "c16@0:8", "v20@0:8c16", g, s);
     events(stepper, base.fn_addr(quasar_NSStepper_mouseDown), base.fn_addr(quasar_NSStepper_mouseDragged), base.fn_addr(quasar_NSStepper_mouseUp),
            base.fn_addr(quasar_NSStepper_keyDown), base.fn_addr(quasar_NSStepper_drawRect));
 
-    // NSSegmentedControl.
+    u64 f1 = base.fn_addr(quasar_NSSegmentedControl_fwd1);
+    u64 f2 = base.fn_addr(quasar_NSSegmentedControl_fwd2);
     fbase.cm(segmented, "segmentedControlWithLabels:trackingMode:target:action:", "@48@0:8@16Q24@32:40", base.fn_addr(quasar_NSSegmentedControl_withLabels));
     fbase.cm(segmented, "segmentedControlWithImages:trackingMode:target:action:", "@48@0:8@16Q24@32:40", base.fn_addr(quasar_NSSegmentedControl_withImages));
-    fbase.im(segmented, "dealloc", "v16@0:8", base.fn_addr(quasar_NSSegmentedControl_dealloc));
-    getset(segmented, "segmentCount", "setSegmentCount:", "q16@0:8", "v24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_segmentCount), base.fn_addr(quasar_NSSegmentedControl_setSegmentCount));
-    getset(segmented, "selectedSegment", "setSelectedSegment:", "q16@0:8", "v24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_selectedSegment), base.fn_addr(quasar_NSSegmentedControl_setSelectedSegment));
-    fbase.im(segmented, "selectSegmentWithTag:", "c24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_selectSegmentWithTag));
-    fbase.im(segmented, "setLabel:forSegment:", "v32@0:8@16q24", base.fn_addr(quasar_NSSegmentedControl_setLabel));
-    fbase.im(segmented, "labelForSegment:", "@24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_label));
-    fbase.im(segmented, "setImage:forSegment:", "v32@0:8@16q24", base.fn_addr(quasar_NSSegmentedControl_setImage));
-    fbase.im(segmented, "imageForSegment:", "@24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_image));
+    getset(segmented, "segmentCount", "setSegmentCount:", "q16@0:8", "v24@0:8q16", g, s);
+    getset(segmented, "selectedSegment", "setSelectedSegment:", "q16@0:8", "v24@0:8q16", g, s);
+    fbase.im(segmented, "selectSegmentWithTag:", "c24@0:8q16", f1);
+    fbase.im(segmented, "setLabel:forSegment:", "v32@0:8@16q24", f2);
+    fbase.im(segmented, "labelForSegment:", "@24@0:8q16", f1);
+    fbase.im(segmented, "setImage:forSegment:", "v32@0:8@16q24", f2);
+    fbase.im(segmented, "imageForSegment:", "@24@0:8q16", f1);
     fbase.im(segmented, "setWidth:forSegment:", "v32@0:8d16q24", base.fn_addr(quasar_NSSegmentedControl_setWidth));
     fbase.im(segmented, "widthForSegment:", "d24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_width));
-    fbase.im(segmented, "setEnabled:forSegment:", "v28@0:8c16q20", base.fn_addr(quasar_NSSegmentedControl_setEnabledFor));
-    fbase.im(segmented, "isEnabledForSegment:", "c24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_isEnabledFor));
-    fbase.im(segmented, "setSelected:forSegment:", "v28@0:8c16q20", base.fn_addr(quasar_NSSegmentedControl_setSelectedFor));
-    fbase.im(segmented, "isSelectedForSegment:", "c24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_isSelectedFor));
-    fbase.im(segmented, "setTag:forSegment:", "v32@0:8q16q24", base.fn_addr(quasar_NSSegmentedControl_setTagFor));
-    fbase.im(segmented, "tagForSegment:", "q24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_tagFor));
-    getset(segmented, "trackingMode", "setTrackingMode:", "Q16@0:8", "v24@0:8Q16", base.fn_addr(quasar_NSSegmentedControl_trackingMode), base.fn_addr(quasar_NSSegmentedControl_setTrackingMode));
-    getset(segmented, "segmentStyle", "setSegmentStyle:", "q16@0:8", "v24@0:8q16", base.fn_addr(quasar_NSSegmentedControl_segmentStyle), base.fn_addr(quasar_NSSegmentedControl_setSegmentStyle));
+    fbase.im(segmented, "setEnabled:forSegment:", "v28@0:8c16q20", f2);
+    fbase.im(segmented, "isEnabledForSegment:", "c24@0:8q16", f1);
+    fbase.im(segmented, "setSelected:forSegment:", "v28@0:8c16q20", f2);
+    fbase.im(segmented, "isSelectedForSegment:", "c24@0:8q16", f1);
+    fbase.im(segmented, "setTag:forSegment:", "v32@0:8q16q24", f2);
+    fbase.im(segmented, "tagForSegment:", "q24@0:8q16", f1);
+    getset(segmented, "trackingMode", "setTrackingMode:", "Q16@0:8", "v24@0:8Q16", g, s);
+    getset(segmented, "segmentStyle", "setSegmentStyle:", "q16@0:8", "v24@0:8q16", g, s);
     fbase.im(segmented, "sizeToFit", "v16@0:8", base.fn_addr(quasar_NSSegmentedControl_sizeToFit));
     events(segmented, base.fn_addr(quasar_NSSegmentedControl_mouseDown), base.fn_addr(quasar_NSSegmentedControl_mouseDragged), base.fn_addr(quasar_NSSegmentedControl_mouseUp),
            base.fn_addr(quasar_NSSegmentedControl_keyDown), base.fn_addr(quasar_NSSegmentedControl_drawRect));

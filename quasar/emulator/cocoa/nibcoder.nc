@@ -269,7 +269,7 @@ u64 value(u64 d, u64 k, u64 a, u64 b) {
 // The elements (+1 CF array) of list field f, none of them nil; 0 on a
 // failure.
 // The classes of the entries their owner reads (registered by the
-// modules that read them: NSSliderCell, NSPopUpButtonCell, ...).
+// modules that read them: NSPopUpButtonCell, NSImageCell, ...).
 static u64[16] OWNED_NAMES = {};
 static u64[16] OWNED_LENS = {};
 static u32 NOWNED = 0;
@@ -582,8 +582,8 @@ public void coder_fail_text(u64 c, u64 why) {
 // ---- entries their owner reads (AD-13) --------------------------------------------------------
 //
 // Some entries are read by the object that holds them, as part of it: the
-// cells of controls that keep their state themselves in Quasar (NSSlider,
-// NSStepper, NSSegmentedControl, NSImageView), their segments, a button's
+// cells of controls that keep their state themselves in Quasar (NSImageView,
+// NSPopUpButton), segmented cells' segments (A13c), a button's
 // NSButtonImageSource, a number formatter's rounding handler. Such an
 // entry becomes no object (state 4); a second reference to it fails.
 

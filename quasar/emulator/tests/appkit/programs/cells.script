@@ -1,0 +1,23 @@
+# The AD-10 script for cells.m: window coordinates of the content
+# (300x200, origin at the bottom left). The slider (x 20 to 220, its
+# track from 28 to 212) at y 150-170; the stepper (19x28) at 20,100; the
+# segments (50 wide each from x 21) at y 60-84; the probe button at the
+# bottom right prints the values.
+# The slider (first responder): a click at 30% of the track goes to the
+# closest of the cell's 5 tick marks (25), then the right arrow to the
+# next (50).
+click 83 160
+key right
+click 260 20
+# The stepper: its upper half steps by the cell's increment (5).
+click 29 121
+click 29 121
+click 260 20
+# The segments: the first is selected; the middle one, disabled by the
+# cell, does nothing; the last is selected.
+click 45 72
+click 95 72
+click 260 20
+click 145 72
+click 260 20
+quit

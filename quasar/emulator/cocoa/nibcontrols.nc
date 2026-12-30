@@ -14,10 +14,12 @@
 //   and the tag. The control's copies of its cell's settings (NSEnabled,
 //   NSControlTextAlignment, NSControlSize and the rest) are read and not
 //   applied: the cell's flags agree with the .xib where the copies do not.
-// - NSSlider, NSStepper, NSSegmentedControl and NSImageView keep their
-//   state themselves in Quasar (no NSSliderCell, NSStepperCell,
-//   NSSegmentedCell or NSImageCell): the control reads its cell's entry
-//   (nibcoder.owned_read), and the segments' NSSegmentItem entries.
+// - (A13c) NSSliderCell, NSStepperCell and NSSegmentedCell are objects
+//   (cocoa/cells.nc), decoded by NSCell's -initWithCoder: with their own
+//   keys and the segments' NSSegmentItem entries (nibcoder.owned_read),
+//   so an application's subclass of them can be stood in; their control
+//   takes them as NSControl does. NSImageView keeps its state itself (no
+//   NSImageCell): it reads its cell's entry.
 // - NSBox, NSProgressIndicator.
 // - NSNumberFormatter (Foundation, F7b) from NS.attributes; the
 //   NSDecimalNumberPlaceholder values (Quasar has no NSDecimalNumber) as
@@ -31,6 +33,7 @@
 // flag word named; the bits it uses whose meaning the .xib does not show,
 // or that Quasar has no setting for, are read and not applied (NIBS.md).
 @mode(controlled) module emulator.cocoa.nibcontrols;
+import emulator.cocoa.cells;
 import emulator.cocoa.control;
 import emulator.cocoa.fields;
 import emulator.cocoa.matrix;
@@ -142,12 +145,12 @@ u64 cell_flags(u64 o, u64 c, bool is_cell) {
 // ---- cells -----------------------------------------------------------------------------------
 
 // Quasar's cell classes and the functions that set their instances up.
-static u64[8] CELL_CLASSES = {};
-static u64[8] CELL_INITS = {};
+static u64[12] CELL_CLASSES = {};
+static u64[12] CELL_INITS = {};
 static u32 NCELLS = 0;
 void register_cell(u64 k, u64 f) {
     unsafe {
-        if (NCELLS >= 8 || k == 0) return;
+        if (NCELLS >= 12 || k == 0) return;
         CELL_CLASSES[usize(NCELLS)] = k;
         CELL_INITS[usize(NCELLS)] = f;
         NCELLS++;
@@ -355,6 +358,20 @@ void token_cell_keys(u64 o, u64 c) {
 public extern "C" u64 quasar_NSCell_initWithCoder(u64 o, u64 cmd, u64 c) {
     u64 x = cell_set_up(o);
     if (x == 0) return 0;
+    // (A13c) The slider, stepper and segmented cells: their keys as A9
+    // read them for their control, now sent to the cell.
+    if (cells.is_slider_cell(o)) {
+        quasar_nib_slider_cell(c, o);
+        return o;
+    }
+    if (cells.is_stepper_cell(o)) {
+        quasar_nib_stepper_cell(c, o);
+        return o;
+    }
+    if (cells.is_segmented_cell(o)) {
+        quasar_nib_segmented_cell(c, o);
+        return o;
+    }
     if (control.is_button_cell(o) && !button_type(o, c)) return o;
     u64 f2 = cell_flags(o, c, true);
     if (f2 == 0xffffffffffffffff) return o;
@@ -410,10 +427,7 @@ u64 slider_class() { return known(1); }
 u64 stepper_class() { return known(2); }
 u64 segmented_class() { return known(3); }
 // Whether control v reads its cell's entry itself.
-bool owns_cell(u64 v) {
-    return kind(v, slider_class()) || kind(v, stepper_class()) || kind(v, segmented_class()) ||
-           kind(v, control.cls(control.C_IMAGE_VIEW)) || kind(v, known(7));
-}
+bool owns_cell(u64 v) { return kind(v, control.cls(control.C_IMAGE_VIEW)) || kind(v, known(7)); }
 
 extern "C" void quasar_nib_control_keys(u64 v, u64 c) {
     if (!owns_cell(v)) {
@@ -535,8 +549,10 @@ public void read_own_cell(u64 v, u64 c, str cls, u64 f) {
     if (e == 0) return;
     bool ok = nibcoder.owned_read(c, e, cls, f, v);
 }
-// The cell keys every owned cell has: the flags (to the control), the
-// control view, the font.
+// The cell keys every owned cell has: the flags (to the control, or, for
+// the slider, stepper and segmented cells, the cell; the state, editable,
+// selectable, bezeled and alignment bits are not applied to them, as
+// before A13c), the control view, the font.
 public void owned_common(u64 v, u64 c) {
     u64 f2 = cell_flags(v, c, false);
     nv.skip(c, "NSControlView");
@@ -556,8 +572,12 @@ extern "C" void quasar_nib_slider_cell(u64 c, u64 v) {
     if (nv.has(c, "NSValue")) set_double(v, "setDoubleValue:", nv.real(c, "NSValue"));
     nv.skip(c, "NSTickMarkPosition");
 }
+// (A13c) The slider's cell must be a slider cell (its state is there).
+void cell_must_be(u64 v, u64 c, bool ok, str why) {
+    if (!failed(c) && !ok) nv.fail_entry(c, why);
+}
 extern "C" void quasar_nib_slider_keys(u64 v, u64 c) {
-    read_own_cell(v, c, "NSSliderCell", base.fn_addr(quasar_nib_slider_cell));
+    cell_must_be(v, c, cells.is_slider_cell(control.cell_of(v)), "an NSSlider whose cell is not an NSSliderCell");
 }
 
 extern "C" void quasar_nib_stepper_cell(u64 c, u64 v) {
@@ -570,7 +590,7 @@ extern "C" void quasar_nib_stepper_cell(u64 c, u64 v) {
     if (nv.has(c, "NSValue")) set_double(v, "setDoubleValue:", nv.real(c, "NSValue"));
 }
 extern "C" void quasar_nib_stepper_keys(u64 v, u64 c) {
-    read_own_cell(v, c, "NSStepperCell", base.fn_addr(quasar_nib_stepper_cell));
+    cell_must_be(v, c, cells.is_stepper_cell(control.cell_of(v)), "an NSStepper whose cell is not an NSStepperCell");
     // The control's copies of the cell's values (0 and stale in every
     // studied nib); the cell's are applied.
     nv.skip(c, "NSStepperAutorepeat");
@@ -628,7 +648,7 @@ extern "C" void quasar_nib_segmented_cell(u64 c, u64 v) {
     nv.skip(c, "NSSegmentDistribution");
 }
 extern "C" void quasar_nib_segmented_keys(u64 v, u64 c) {
-    read_own_cell(v, c, "NSSegmentedCell", base.fn_addr(quasar_nib_segmented_cell));
+    cell_must_be(v, c, cells.is_segmented_cell(control.cell_of(v)), "an NSSegmentedControl whose cell is not an NSSegmentedCell");
 }
 
 extern "C" void quasar_nib_image_cell(u64 c, u64 v) {
@@ -1131,8 +1151,11 @@ public void install() {
     nv.register_view(ctl, base.fn_addr(control.quasar_NSControl_initWithFrame), base.fn_addr(quasar_nib_control_keys));
     nv.register_view(control.cls(control.C_BUTTON), 0, base.fn_addr(quasar_nib_button_keys));
     nv.register_view(classes.find_class("NSTextField"), base.fn_addr(fields.quasar_NSTextField_initWithFrame), base.fn_addr(quasar_nib_text_field_keys));
-    nv.register_view(slider_class(), base.fn_addr(fields.quasar_NSSlider_initWithFrame), base.fn_addr(quasar_nib_slider_keys));
-    nv.register_view(stepper_class(), base.fn_addr(fields.quasar_NSStepper_initWithFrame), base.fn_addr(quasar_nib_stepper_keys));
+    register_cell(cells.slider_cell_class(), base.fn_addr(cells.quasar_NSSliderCell_init));
+    register_cell(cells.stepper_cell_class(), base.fn_addr(cells.quasar_NSStepperCell_init));
+    register_cell(cells.segmented_cell_class(), base.fn_addr(control.quasar_NSCell_init));
+    nv.register_view(slider_class(), 0, base.fn_addr(quasar_nib_slider_keys));
+    nv.register_view(stepper_class(), 0, base.fn_addr(quasar_nib_stepper_keys));
     nv.register_view(segmented_class(), 0, base.fn_addr(quasar_nib_segmented_keys));
     nv.register_view(control.cls(control.C_IMAGE_VIEW), 0, base.fn_addr(quasar_nib_image_view_keys));
     nv.register_view(control.cls(control.C_BOX), base.fn_addr(control.quasar_NSBox_initWithFrame), base.fn_addr(quasar_nib_box_keys));
@@ -1145,9 +1168,6 @@ public void install() {
     fbase.im(nsimage.image_class(), "initWithCoder:", "@24@0:8@16", base.fn_addr(quasar_NSImage_initWithCoder));
     fbase.im(nsimage.rep_class(), "initWithCoder:", "@24@0:8@16", base.fn_addr(quasar_NSBitmapImageRep_initWithCoder));
     // The entries their owners read, which the nib's records list too.
-    nibcoder.owned_class_name("NSSliderCell");
-    nibcoder.owned_class_name("NSStepperCell");
-    nibcoder.owned_class_name("NSSegmentedCell");
     nibcoder.owned_class_name("NSSegmentItem");
     nibcoder.owned_class_name("NSImageCell");
     nibcoder.owned_class_name("NSDecimalNumberHandler");

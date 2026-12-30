@@ -398,13 +398,19 @@ formatter since A13b; not a formatter: it fails). Read and not applied:
 `NSAccessibilityOverriddenAttributes`, `NSControlBorderShape`, `NSAllowedInputLocales`,
 `NSCharacterPickerEnabled`.
 
-**Cells their controls read.** Quasar's `NSSlider`, `NSStepper`,
-`NSSegmentedControl` and `NSImageView` keep their state themselves (A6b);
-there is no `NSSliderCell`, `NSStepperCell`, `NSSegmentedCell` or
-`NSImageCell`. The control reads its cell's entry (NIBS.md §8: such an
-entry becomes no object; a second reference to it, or a program's
-subclass of it, fails): the cell's flags (enabled, size,
-refusesFirstResponder), font and tag; sliders `NSMinValue`, `NSMaxValue`,
+**Slider, stepper and segmented cells; cells their controls read.**
+Since A13c `NSSliderCell`, `NSStepperCell` and `NSSegmentedCell` are
+objects (FRAMEWORKS.md §7e), decoded by `NSCell`'s `-initWithCoder:`
+with the keys below and taken by their control as `NSControl` takes its
+cell; an application's subclass of them is stood in (§17), and a
+slider, stepper or segmented control whose cell is of another class
+fails ("an NSSlider whose cell is not an NSSliderCell"). `NSImageView`
+keeps its state itself (A6b; no `NSImageCell`) and reads its cell's
+entry (§8: such an entry becomes no object; a second reference to it, or
+a program's subclass of it, fails). The keys: the cell's flags (enabled,
+size, refusesFirstResponder; the state, editable, selectable, bezeled and
+alignment bits are not applied to these cells, as before A13c), font and
+tag; sliders `NSMinValue`, `NSMaxValue`,
 `NSValue`, `NSAltIncValue`, `NSNumberOfTickMarks`,
 `NSAllowsTickMarkValuesOnly`, `NSVertical` (`NSTickMarkPosition`: no
 setting); steppers `NSMinValue`, `NSMaxValue`, `NSIncrement`, `NSValue`,
@@ -1040,11 +1046,13 @@ class whose name begins with NS is never stood in (VLC's `NSFontManager`
 custom object, Cyberduck's `NSTokenField` class swapper stay refused:
 the swapper is refused for its cell since A12d),
 nor a plain unknown class (`WebView`), nor one whose base Quasar does
-not have as a class (subclasses of `NSSliderCell` and `NSSegmentedCell`:
-Quasar's cells of those controls are read into the control, A9c2). The
+not have as a class (subclasses of `NSPopUpButtonCell`: Quasar's pop-up
+button reads its cell's entry, A9c3; subclasses of `NSSliderCell`,
+`NSStepperCell` and `NSSegmentedCell` were refused so until A13c made
+them classes). The
 results are `tests/appkit/nibs/expected/standins.txt` and
 `standins-material.txt`: 28 of the 52 nibs load so (A12a), 30 since
-A12b, 33 since A12c, 34 since A12d; APPKIT.md's
+A12b, 33 since A12c, 34 since A12d, 39 since A13c; APPKIT.md's
 AD-15 lists what stops the rest. A nib loaded with stand-ins is not its
 application's interface: the stand-ins have none of the application's
 behaviour.

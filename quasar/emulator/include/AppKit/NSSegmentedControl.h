@@ -1,16 +1,11 @@
 /* Quasar SDK: NSSegmentedControl (docs/FRAMEWORKS.md §7e). Its cell is an
- * NSActionCell (no NSSegmentedCell). Written for Quasar from Apple's
+ * NSSegmentedCell (A13c), whose segment methods these are. Written for Quasar from Apple's
  * public documentation; not an Apple header. */
 #ifndef QUASAR_NSSEGMENTEDCONTROL_H
 #define QUASAR_NSSEGMENTEDCONTROL_H
 
 #include <AppKit/NSControl.h>
-
-typedef NS_ENUM(NSUInteger, NSSegmentSwitchTracking) {
-    NSSegmentSwitchTrackingSelectOne = 0,
-    NSSegmentSwitchTrackingSelectAny = 1,
-    NSSegmentSwitchTrackingMomentary = 2
-};
+#include <AppKit/NSSegmentedCell.h>
 
 typedef NS_ENUM(NSInteger, NSSegmentStyle) {
     NSSegmentStyleAutomatic = 0,

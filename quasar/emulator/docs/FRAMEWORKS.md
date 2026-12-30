@@ -1015,8 +1015,26 @@ default buttons, selections and progress, and a focus ring in
   **`NSStepper`** (increment, wrapping, the arrow keys),
   **`NSSegmentedControl`** (labels, images, widths, tags, enabled
   segments; select one, select any, momentary; the arrows and space).
-  Their state is the control's: there is no `NSSliderCell`,
-  `NSStepperCell` or `NSSegmentedCell`.
+  (A13c) Their state is their cell's: **`NSSliderCell`**,
+  **`NSStepperCell`** and **`NSSegmentedCell`** (`cocoa/cells.nc`), each
+  an `NSActionCell` subclass (+cellClass of the controls). The controls'
+  accessors are the cell's, sent by message, and their tracking, keys and
+  drawing ask the cell by message, so a program's subclass of a cell
+  (set with `setCell:`, made by a control subclass's +cellClass, or
+  decoded from a nib) has its overrides of the state methods reached. A
+  slider or stepper cell keeps its value within its minimum and maximum
+  (every value setter comes to `setObjectValue:`, which clamps; a string
+  or other object gives its `doubleValue`); a copied segmented cell has
+  its own segments; a cell shared by two controls is one object whose
+  control view is the last control that took it (Apple's documentation
+  does not describe sharing). What a control keeps itself is its
+  tracking (the slider dragged, the stepper's half pressed, the segment
+  pressed and the one with the keyboard focus). Not done (planned): the
+  cells' drawing methods (`drawWithFrame:inView:`, `drawKnob:` and the
+  rest; the controls draw), so a subclass overriding drawing is not
+  reached; `NSSliderCell`'s `knobThickness`, `sliderType` (circular
+  sliders) and track rectangles; `NSSegmentedCell`'s menus, tool tips
+  and `interiorBackgroundStyle`.
 - **`NSMenu`, `NSMenuItem`**: items with title, action, target, tag, key
   equivalent and modifier mask (Command by default; a capital letter
   implies Shift), state (on, off, mixed: a check or a dash), image,
