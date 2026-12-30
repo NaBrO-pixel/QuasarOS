@@ -44,7 +44,7 @@ A12 (the studied nibs' remaining AppKit classes, AD-15):
 segmented cells, AD-16) is in progress: **A13a done** (2026-12-29: the
 formatter behaviour decoded right); **A13b done** (2026-12-30: cells'
 formatters); **A13c done** (2026-12-30: the slider, stepper and
-segmented cells).
+segmented cells); **A13 done** (2026-12-30, A13d the record below).
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not
@@ -2361,3 +2361,49 @@ record).
 - Not done (planned): the cells' drawing methods, `knobThickness`,
   circular sliders, segment menus and tool tips; `NSPopUpButtonCell` as
   a class (what stops `AudioEffects` and `VideoEffects` now).
+
+**A13d, the material surveyed again; A13 closed (2026-12-30).**
+- AD-16 chose to correct the formatter decoding, give cells their
+  formatter and make the slider and segmented cells classes. All three
+  are done, tested and decoded from the material (A13a–A13c, with
+  `NSStepperCell` beyond the plan). Over A13 the nibs that load as they
+  are stayed at 28 of 52 (the nibs these parts reach also use the
+  applications' own classes); with stand-ins they went from 34 to 39
+  (VLC's `DetachedVideoWindow`, `MainWindow`, `MediaInfo`, `SyncTracks`,
+  `VLCFullScreenPanel`). A13a also corrected a defect: 10.0 formatters
+  were decoded as 10.4 ones.
+- What stops the 13 nibs that still do not load with stand-ins, first
+  stop each (expected/standins*.txt): formatters of the 10.0 behaviour 3
+  (Cyberduck's `Bookmark`, VLC's `ConvertAndSave`, `SimplePreferences`);
+  subclasses of `NSPopUpButtonCell` 2 (VLC's `AudioEffects`,
+  `VideoEffects`: Quasar's pop-up button reads its cell's entry, A9c3,
+  so there is no cell class to subclass); `WebView` 2 (VLC's `Help`,
+  Sparkle 1.16.0's `SUUpdateAlert`; WebKit); and once each `NSToolbar`
+  (`LogMessageWindow`), `NSComboBox` (`StreamOutput`), `NSFontManager`
+  (`VLCStatusBarIconMainMenu`), a help anchor (Cyberduck's `Info`), a
+  binding to File's Owner that needs the real owner (VLC's `Open`, past
+  its numbers and formatters since A13b) and an `NSButtonFlags` bit
+  Quasar does not read (Breakpad's `Breakpad`). Loading as they are, 24
+  do not load; 18 of them stop first at the applications' own classes
+  (`CDListView` 3, three window classes, `VLCHUDTextFieldCell` 2,
+  `VLCHUDSegmentedCell` 2 and the others in expected/loading*.txt), the
+  other 6 at `WebView` 2, `NSToolbar`, `NSComboBox`, `NSFontManager` and
+  a 10.0 formatter.
+- Options after A13 (not started, planned; no milestone after A13 is
+  set): (1) `NSPopUpButtonCell` as a class, as A13c did for the slider
+  and segmented cells (2 nibs; the same change to A9c3's pop-up button);
+  (2) the 10.0 formatter behaviour (3 nibs; format strings such as
+  `#,##0.###` and the `NS.*` keys, in Foundation's formatter, F7b);
+  (3) `NSComboBox` and `NSToolbar` (one nib each); (4) `NSFontManager`,
+  help anchors, WebKit, and the binding that needs File's Owner (left
+  out: outside §2, a web engine, or the application's own object).
+  Recommended: (1), which reaches the most nibs for the least new
+  surface, then (2).
+- Mutants were run for each part (A13a–A13c records: 4, 17 and 21), all
+  caught; no code changed in A13d.
+- Suites at the close: unit (`test_nibcoder` 321, `test_frameworks`
+  599), SDK (355), Foundation (449), AppKit (389), nib (97 with the
+  material) pass (fdf7a13).
+- Quasar still runs no general macOS application: the nibs load as
+  interfaces for stand-in owners; the applications' code (VLC needs
+  libvlc, Cyberduck Java) does not run here.

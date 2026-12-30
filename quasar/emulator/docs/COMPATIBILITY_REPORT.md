@@ -20,8 +20,9 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
   nibs (A9: the classes NIBS.md lists; with the controls' bindings,
   `NSUserDefaultsController`, the object and array controllers and the
   tables' bindings, A11a–A11c); of the 52 studied nibs of
-  open-source applications, 28 load whole (A12d), and the
-  applications themselves do not run here (their own classes are
+  open-source applications, 28 load whole (A12d) and 39 with stand-ins
+  for the applications' own classes (A13c; a stand-in has none of its
+  class's behaviour), and the applications themselves do not run here (their own classes are
   program code Quasar does not have: VLC needs libvlc, Cyberduck Java).
 - **What it does run.** Small x86_64 command-line Mach-O programs, in C
   or NovaC, built with clang and ld64.lld, either:
