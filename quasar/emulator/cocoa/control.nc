@@ -1241,7 +1241,9 @@ public extern "C" void quasar_NSImageView_drawRect(u64 v, u64 cmd, geometry.Rect
 //
 // After NSView: +0 doubleValue, +8 minValue, +16 maxValue, +24 1 when
 // determinate, +32 style, +40 animating, +48 1 when hidden while
-// stopped, +56 control size.
+// stopped, +56 control size, +64 usesThreadedAnimation (R4c: a hint in
+// Apple's documentation; Quasar keeps it and animates on the main thread
+// either way).
 constexpr u64 G_VALUE = 240;
 constexpr u64 G_MIN = 248;
 constexpr u64 G_MAX = 256;
@@ -1250,7 +1252,8 @@ constexpr u64 G_STYLE = 272;
 constexpr u64 G_ANIMATING = 280;
 constexpr u64 G_HIDE_STOPPED = 288;
 constexpr u64 G_SIZE = 296;
-constexpr u32 PROGRESS_SIZE = 304;
+constexpr u64 G_THREADED = 304;
+constexpr u32 PROGRESS_SIZE = 312;
 
 public extern "C" u64 quasar_NSProgressIndicator_initWithFrame(u64 v, u64 cmd, geometry.Rect r) {
     u64 x = view.quasar_NSView_initWithFrame(v, cmd, r);
@@ -1266,6 +1269,8 @@ public extern "C" f64 quasar_NSProgressIndicator_maxValue(u64 v, u64 cmd) { retu
 public extern "C" void quasar_NSProgressIndicator_setMaxValue(u64 v, u64 cmd, f64 d) { setf(v, G_MAX, d); redisplay(v); }
 public extern "C" u8 quasar_NSProgressIndicator_isIndeterminate(u64 v, u64 cmd) { return base.load64(v + G_DETERMINATE) == 0 ? 1 : 0; }
 public extern "C" void quasar_NSProgressIndicator_setIndeterminate(u64 v, u64 cmd, u8 b) { base.store64(v + G_DETERMINATE, b != 0 ? 0 : 1); redisplay(v); }
+public extern "C" u8 quasar_NSProgressIndicator_usesThreadedAnimation(u64 v, u64 cmd) { return base.load64(v + G_THREADED) != 0 ? 1 : 0; }
+public extern "C" void quasar_NSProgressIndicator_setUsesThreadedAnimation(u64 v, u64 cmd, u8 b) { base.store64(v + G_THREADED, b != 0 ? 1 : 0); }
 public extern "C" u64 quasar_NSProgressIndicator_style(u64 v, u64 cmd) { return base.load64(v + G_STYLE); }
 public extern "C" void quasar_NSProgressIndicator_setStyle(u64 v, u64 cmd, u64 s) { base.store64(v + G_STYLE, s); redisplay(v); }
 public extern "C" void quasar_NSProgressIndicator_startAnimation(u64 v, u64 cmd, u64 sender) { base.store64(v + G_ANIMATING, 1); redisplay(v); }
@@ -1566,6 +1571,7 @@ public void install() {
     getset(pi, "maxValue", "setMaxValue:", "d16@0:8", "v24@0:8d16", base.fn_addr(quasar_NSProgressIndicator_maxValue), base.fn_addr(quasar_NSProgressIndicator_setMaxValue));
     fbase.im(pi, "incrementBy:", "v24@0:8d16", base.fn_addr(quasar_NSProgressIndicator_incrementBy));
     getset(pi, "isIndeterminate", "setIndeterminate:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSProgressIndicator_isIndeterminate), base.fn_addr(quasar_NSProgressIndicator_setIndeterminate));
+    getset(pi, "usesThreadedAnimation", "setUsesThreadedAnimation:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSProgressIndicator_usesThreadedAnimation), base.fn_addr(quasar_NSProgressIndicator_setUsesThreadedAnimation));
     getset(pi, "style", "setStyle:", "Q16@0:8", "v24@0:8Q16", base.fn_addr(quasar_NSProgressIndicator_style), base.fn_addr(quasar_NSProgressIndicator_setStyle));
     fbase.im(pi, "startAnimation:", "v24@0:8@16", base.fn_addr(quasar_NSProgressIndicator_startAnimation));
     fbase.im(pi, "stopAnimation:", "v24@0:8@16", base.fn_addr(quasar_NSProgressIndicator_stopAnimation));

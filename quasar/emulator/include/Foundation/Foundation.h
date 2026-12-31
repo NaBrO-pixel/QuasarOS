@@ -220,6 +220,11 @@ CF_EXTERN_C_END
 #include <Foundation/NSKeyedArchiver.h>
 /* AppleScript's error path (REAL_APPLICATIONS.md RD-8). */
 #include <Foundation/NSAppleScript.h>
+/* Desktop services answered without the service (REAL_APPLICATIONS.md
+ * RD-10). */
+#include <Foundation/NSUserNotification.h>
+#include <Foundation/NSAppleEventManager.h>
+#include <Foundation/NSURLRequest.h>
 #endif
 
 #endif

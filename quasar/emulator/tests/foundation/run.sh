@@ -88,7 +88,7 @@ expect() {
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
 # url.m needs a subdirectory "sub" of the working directory.
 mkdir -p sub
-for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch runloop threads operations kvc kvo predicate undo regex numfmt datefmt attr task descriptors realapi; do
+for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch runloop threads operations kvc kvo predicate undo regex numfmt datefmt attr task descriptors realapi desktop; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -108,6 +108,17 @@ if [ -x realapi-11 ]; then
              "*** Assertion failure in cfunction(), " "*** Assertion failure in direct(), f.m:12" \
              "quasar: warn: NSAppleScript: compileAndReturnError:: AppleScript is not available in Quasar"; do
         if grep -qF "$w" err.txt; then ok; else bad "realapi: no message $w"; fi
+    done
+fi
+
+# desktop.m's messages on standard error: the delivered notifications,
+# logged (Quasar shows no desktop notifications yet: REAL_APPLICATIONS.md
+# RD-10).
+if [ -x desktop-11 ]; then
+    "$Q" run ./desktop-11 >/dev/null 2>err.txt
+    for w in "NSUserNotification: Done: The script finished (Quasar shows no desktop notifications yet)" \
+             "NSUserNotification: Second (Quasar shows no desktop notifications yet)"; do
+        if grep -qF "$w" err.txt; then ok; else bad "desktop: no message $w"; fi
     done
 fi
 

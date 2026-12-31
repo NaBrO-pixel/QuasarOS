@@ -373,6 +373,7 @@ applies `NSCell`, `NSControlContinuous` and `NSTag`.
 | 15 | transparent | `transparent="YES"` (one button) | no setting (planned) |
 | 8, 12 | set exactly where the alternate image is an `NSButtonImageSource` | | no |
 | 18 | three check boxes | not shown | no |
+| 17 | set exactly where `NSAlternateImage` holds an `NSFont` instead of an image: the three Quit push buttons of Platypus 5.3's `ScriptExec` `MainMenu.nib` (REAL_APPLICATIONS.md R4c; `0x86824000`, where the material's other rounded push buttons are `0x86804000`) | not in their `.xib` | the font is read and not applied (the cell's font is `NSSupport`); the bit without such a font fails |
 
 `NSButtonFlags2`: the bezel style is `(f & 7) | ((f & 0x20) >> 2)`
 (all eleven styles in the material, matching `NSBezelStyle` where both
@@ -700,7 +701,13 @@ reads, as Quasar's text view keeps its own text system (A7d).
 - `NSTextViewSharedData` `NSFlags`: bit 0 selectable, 1 editable, 8
   drawsBackground (applied); 5 and 6 `usesFontPanel` and `usesRuler`
   (Quasar has neither), 26 probably spelling correction, and 2, 7, 9,
-  11, 13, 17, 24, 25 not shown: read, not applied; others fail.
+  11, 13, 17, 24, 25 not shown: read, not applied; 14 and 18 (R4c,
+  REAL_APPLICATIONS.md) only in the two text views of Platypus 5.3's
+  `ScriptExec` `MainMenu.nib`, whose `.xib` alone among those studied
+  (with Platypus's own four text-view nibs) says `linkDetection="YES"`
+  and `allowsDocumentBackgroundColorChange="YES"` (which bit is which is
+  not shown): read, not applied, as Quasar's text view does neither;
+  others fail.
   `NSBackgroundColor`, `NSInsertionColor`. `NSLinkAttributes` and
   `NSSelectedAttributes` are decoded (their cursors and colours checked)
   and not applied: Quasar's text view has no such settings. Must be nil:
@@ -881,7 +888,7 @@ window nib in the main bundle, its owner as File's Owner), and
 | `NSIBUserDefinedRuntimeAttributesConnector` (34) | `setValue:forKeyPath:` for each key path and value |
 | `NSNibConnector` (27) | Nothing: all 27 are Interface Builder's note that a stack view decodes before other connections ("Encoding NSStackView requires being decoded before other connections") |
 | `NSNibBindingConnector` (48 in 5 nibs) | Made with `bind:toObject:withKeyPath:options:` (A11a, §16), after the binding its `NSPreviousConnector` names; a binding, option or value transformer Quasar does not have refuses the nib by name |
-| `NSIBHelpConnector` (3) | Refused: Quasar has no help anchors (`NSHelpManager`) |
+| `NSIBHelpConnector` (3) | Since R4c (REAL_APPLICATIONS.md): one whose `NSFile` is `NSToolTipHelpKey` is how Interface Builder archives a tool tip, and becomes the destination's `setToolTip:` with `NSMarker` (logged and not set when the destination has no `setToolTip:`); every one in Platypus 5.3's nibs is of this kind. Any other is refused: Quasar has no help anchors (`NSHelpManager`) |
 
 A refused nib is refused before anything is connected or awakened. The
 menu named `_NSMainMenu` becomes the application's main menu when the

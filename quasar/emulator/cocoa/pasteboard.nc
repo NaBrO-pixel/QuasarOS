@@ -414,16 +414,56 @@ public extern "C" void quasar_NSPasteboard_dealloc(u64 p, u64 cmd) {
 
 // ---- exports -----------------------------------------------------------------------------------
 
-public constexpr u32 COUNT = 2 + NNAMES;
+// The legacy type names programs still import (REAL_APPLICATIONS.md
+// RD-10). Apple documents what each carries, not its value:
+// NSStringPboardType ("NSString data") is NSPasteboardTypeString's value
+// and NSURLPboardType ("NSURL data for one file or resource")
+// NSPasteboardTypeURL's, as Apple describes the same data for each pair;
+// NSFilenamesPboardType ("an array of NSString objects designating one
+// or more filenames", which no current type holds) is its own name.
+// Quasar's pasteboard does not yet offer file URLs as
+// NSFilenamesPboardType (planned).
+constexpr u32 NLEGACY = 3;
+static u64[3] LEGACY = {};
+static u64 FILENAMES = 0;
+str<'static> legacy_symbol(u32 i) {
+    switch (i) {
+        case 0: return "_NSStringPboardType";
+        case 1: return "_NSURLPboardType";
+        default: return "_NSFilenamesPboardType";
+    }
+}
+public u64 filenames_type() {
+    unsafe {
+        if (FILENAMES == 0) {
+            u64 s = string.from_str("NSFilenamesPboardType");
+            base.store32(s + 12, 0xffffffff);
+            FILENAMES = s;
+        }
+        return FILENAMES;
+    }
+}
+u64 legacy_value(u32 i) {
+    if (i == 0) return type_string(0);
+    if (i == 1) return type_string(4);
+    return filenames_type();
+}
+
+public constexpr u32 COUNT = 2 + NNAMES + NLEGACY;
 public str<'static> name(u32 i) {
     if (i == 0) return "_OBJC_CLASS_$_NSPasteboard";
     if (i == 1) return "_OBJC_METACLASS_$_NSPasteboard";
+    if (i >= 2 + NNAMES) return legacy_symbol(i - 2 - NNAMES);
     return symbol(i - 2);
 }
 public u64 address(u32 i) {
     unsafe {
         if (i == 0) return CLS[0];
         if (i == 1) return CLS[0] == 0 ? 0 : classes.isa(CLS[0]);
+        if (i >= 2 + NNAMES && i < COUNT) {
+            LEGACY[usize(i - 2 - NNAMES)] = legacy_value(i - 2 - NNAMES);
+            return u64(addr(&LEGACY[usize(i - 2 - NNAMES)]));
+        }
         if (i < COUNT) {
             init_strings();
             CELLS[usize(i - 2)] = STRINGS[usize(i - 2)];

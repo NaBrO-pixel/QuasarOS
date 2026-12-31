@@ -131,7 +131,7 @@ expect "deps non-bundle"   5 err "is a directory without Contents/Info.plist" --
 : >"$T/file"   # a file, so no stubs can be written under it
 expect "sdk info"          0 out "libSystem  336  /usr/lib/libSystem.B.dylib" -- sdk info
 expect "sdk info CF"       0 out "CoreFoundation  448  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
-expect "sdk info Foundation" 0 out "Foundation  288  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
+expect "sdk info Foundation" 0 out "Foundation  299  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
 expect "sdk info objc"     0 out "libobjc  117  /usr/lib/libobjc.A.dylib" -- sdk info
 expect "sdk info Cocoa"    0 out "Cocoa  0  /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa" -- sdk info
 expect "sdk symbols Cocoa" 0 out "" -- sdk symbols Cocoa
@@ -141,7 +141,7 @@ expect "sdk info Security" 0 out "Security  3  /System/Library/Frameworks/Securi
 expect "sdk symbols Security" 0 out "_AuthorizationCopyRights" -- sdk symbols Security
 expect "sdk info WebKit"   0 out "WebKit  4  /System/Library/Frameworks/WebKit.framework/Versions/A/WebKit" -- sdk info
 expect "sdk symbols WebKit" 0 out "_OBJC_CLASS_\$_WebView" -- sdk symbols WebKit
-expect "sdk info total"    0 out "total: 1865 symbols" -- sdk info
+expect "sdk info total"    0 out "total: 1883 symbols" -- sdk info
 expect "sdk symbols"       0 out "_NSBeep" -- sdk symbols AppKit
 expect "sdk symbols lib"   0 out "_memset_pattern16" -- sdk symbols libSystem
 expect "sdk symbols objc"  0 out "_objc_msgSend" -- sdk symbols libobjc

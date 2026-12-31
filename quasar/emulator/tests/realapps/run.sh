@@ -45,7 +45,7 @@ survey() {
 }
 
 survey platypus_clt 0 platypus-5.3/bin/platypus_clt
-survey ScriptExec 5 platypus-5.3/bin/ScriptExec
+survey ScriptExec 0 platypus-5.3/bin/ScriptExec
 survey Platypus 5 platypus-5.3/Platypus.app/Contents/MacOS/Platypus
 survey Updater 5 sparkle-2.9.4/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater
 survey Autoupdate 5 sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate

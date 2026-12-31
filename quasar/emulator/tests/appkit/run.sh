@@ -37,6 +37,9 @@
 # tokens.m (A12d): NSTokenField's value, tokenizing characters, delegate
 # and refusals, then typing tokenized by tokens.script; snapshots of
 # tokens in four styles (empty display strings), both appearances.
+# desktopkit.m (REAL_APPLICATIONS.md R4c): the older pasteboard names,
+# NSFontManager, usesThreadedAnimation, NSTextStorage's font and colour;
+# with the argument "statusbar", NSStatusBar's refusal (status 5).
 # controllers.m (A11c): object and array controllers, table bindings;
 # Sparkle's SUUpdatePermissionPrompt nibs (1.16.0, and 2.9.4's macOS 11
 # and 10.13 variants; the 10.13 one loads since A12b reads NSTableViewStyle).
@@ -130,7 +133,7 @@ text=yes
 "$Q" doctor 2>/dev/null | grep -q '^\[ ok \] text:' || text=no
 
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
-for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop bindings controllers search matrix tokens formatters cells; do
+for prog in text drawing views events pasteboard controls fields menus scroll tables layout containers textview modal panels dragdrop bindings controllers search matrix tokens formatters cells desktopkit; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -211,6 +214,15 @@ for prog in text drawing views events pasteboard controls fields menus scroll ta
         expect "$prog-$v" 0 "$E/$prog.txt" -- "$Q" run "./$prog-$v"
     done
 done
+# NSStatusBar is refused by name: status 5, after the program's own output.
+if [ -x desktopkit-11 ]; then
+    "$Q" run ./desktopkit-11 statusbar >out.txt 2>err.txt
+    got=$?
+    if [ $got -eq 5 ] && [ "$(cat out.txt)" = "asking for the status bar" ] && grep -qF "+[NSStatusBar systemStatusBar] was sent; Quasar has no menu-bar extras" err.txt; then ok; else
+        bad "desktopkit statusbar: status $got, want 5"
+        sed 's/^/  | /' err.txt | head -4
+    fi
+fi
 # The file panels' negative runs: an answer the panel refuses stops the
 # script (status 2) with the reason; without a script (offscreen) the
 # panel is cancelled with a warning; an answer when no panel waits.

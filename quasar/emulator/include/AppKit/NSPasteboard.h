@@ -17,6 +17,13 @@ extern NSPasteboardType const NSPasteboardTypeFileURL;
 extern NSPasteboardType const NSPasteboardTypeURL;
 extern NSPasteboardType const NSPasteboardTypeRTF;
 extern NSPasteboardType const NSPasteboardTypeHTML;
+/* The older names (REAL_APPLICATIONS.md RD-10): NSStringPboardType is
+ * NSPasteboardTypeString, NSURLPboardType is "public.url"; filenames
+ * (NSFilenamesPboardType, whose value is its own name) are not translated
+ * from file URLs yet (planned). */
+extern NSPasteboardType const NSStringPboardType;
+extern NSPasteboardType const NSURLPboardType;
+extern NSPasteboardType const NSFilenamesPboardType;
 extern NSPasteboardName const NSPasteboardNameGeneral;
 extern NSPasteboardName const NSPasteboardNameFind;
 extern NSPasteboardName const NSPasteboardNameDrag;

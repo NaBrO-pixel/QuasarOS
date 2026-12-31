@@ -9,9 +9,12 @@
 #include <Foundation/NSObjCRuntime.h>
 #include <Foundation/NSException.h>
 
-@class NSString, NSData, NSURL, NSError;
+@class NSString, NSData, NSURL, NSError, NSArray;
 
 extern NSExceptionName const NSFileHandleOperationException;
+/* Their values are their own names (Apple does not document them). */
+extern NSString * const NSFileHandleReadCompletionNotification;
+extern NSString * const NSFileHandleNotificationDataItem;
 
 @interface NSFileHandle : NSObject
 + (instancetype)fileHandleForReadingAtPath:(NSString *)path;
@@ -50,6 +53,16 @@ extern NSExceptionName const NSFileHandleOperationException;
 - (BOOL)truncateAtOffset:(unsigned long long)offset error:(NSError **)error;
 - (BOOL)synchronizeAndReturnError:(NSError **)error;
 - (BOOL)closeAndReturnError:(NSError **)error;
+/* Background reading (REAL_APPLICATIONS.md R4c): the current thread's
+ * run loop watches the descriptor (the default mode, or the modes given);
+ * when it is readable, one read of at most 64 KiB is posted as
+ * NSFileHandleReadCompletionNotification, the data under
+ * NSFileHandleNotificationDataItem (empty at end of file; on a read error,
+ * empty, with the errno under @"NSFileHandleError"). One notification per
+ * call; a call while a read is pending changes nothing; nil or no modes
+ * raise NSInvalidArgumentException (Quasar's choice). */
+- (void)readInBackgroundAndNotify;
+- (void)readInBackgroundAndNotifyForModes:(NSArray *)modes;
 @end
 
 #endif

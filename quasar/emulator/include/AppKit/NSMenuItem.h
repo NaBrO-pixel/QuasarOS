@@ -31,6 +31,8 @@
 @property (getter=isEnabled) BOOL enabled;
 @property (getter=isHidden) BOOL hidden;
 @property (strong) id representedObject;
+/* Kept; Quasar's menus do not show tool tips yet. */
+@property (copy) NSString *toolTip;
 @end
 
 @interface NSObject (NSMenuValidation)

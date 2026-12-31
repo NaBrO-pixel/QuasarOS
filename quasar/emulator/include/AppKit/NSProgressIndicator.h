@@ -24,6 +24,8 @@ typedef NS_ENUM(NSUInteger, NSProgressIndicatorStyle) {
 @property (getter=isDisplayedWhenStopped) BOOL displayedWhenStopped;
 @property NSControlSize controlSize;
 - (void)sizeToFit;
+/* A hint (Apple); Quasar keeps it and animates on the main thread. */
+@property BOOL usesThreadedAnimation;
 @end
 
 #endif

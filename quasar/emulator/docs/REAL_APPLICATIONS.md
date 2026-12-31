@@ -162,6 +162,58 @@ every failure -1, as RD-8 chose for CoreServices.
 `AuthorizationExecuteWithPrivileges` is not served: `dlsym` gives NULL
 for it, which `STPrivilegedTask` expects on systems that removed it.
 
+### RD-10: desktop services Quasar answers without the service
+
+`ScriptExec` links classes whose real work is a macOS service Quasar
+does not have: notifications in the desktop's notification centre
+(`NSUserNotification`), Apple events (`NSAppleEventManager`, which it
+uses to receive URLs), status items in the menu bar (`NSStatusBar`, the
+"Status Menu" interface) and URL loading (`NSURLRequest`, for the web
+view). Every application links all of them whichever interface it
+uses. The options for each:
+
+- Leave it unserved: no Platypus application loads.
+- Pretend: report a notification as shown, a status item as placed.
+  A program could not tell, and its user would never see either.
+- **Serve what can be honest: keep what the program gives and say, on
+  standard error, what Quasar did not show; refuse by name what cannot
+  be honest at all.**
+
+**Chosen: the third option** (R4c):
+
+- `NSUserNotificationCenter` keeps delivered notifications, marks them
+  presented and dated, tells the delegate, and writes "NSUserNotification:
+  TITLE: TEXT (Quasar shows no desktop notifications yet)" to the log.
+  Showing them on the desktop is planned. No sound is played; Apple does
+  not document `NSUserNotificationDefaultSoundName`'s value, so it is
+  its own name (RD-8).
+- `NSAppleEventManager` keeps handlers, one per event class and ID (at
+  most 32), and never calls them: Quasar receives no Apple events.
+  `currentAppleEvent` is nil.
+- `NSStatusBar`: `+systemStatusBar` stops the program with status 5 and
+  a message. A status item that cannot be shown would leave a "Status
+  Menu" application with no window and no way to be used.
+- `NSURLRequest` keeps its URL; nothing loads it (the web view already
+  stops at content, RD-5).
+- The older pasteboard type names: `NSStringPboardType` has
+  `NSPasteboardTypeString`'s value, which Apple names as its
+  replacement; `NSURLPboardType` is "public.url"
+  (`NSPasteboardTypeURL`'s value); `NSFilenamesPboardType` has no
+  replacement with the same contents (filenames, not file URLs), so its
+  value is its own name and no pasteboard holds it yet. Translating file
+  URLs to filenames is planned.
+- `NSFontManager`: the shared font manager and `convertFont:toSize:`
+  only; the font panel and the Font menu's actions are planned with a
+  font panel.
+- `-[NSFileHandle readInBackgroundAndNotify]` is not a desktop service
+  but is how `ScriptExec` reads its script's output: the current run
+  loop watches the descriptor and posts one notification per call, the
+  data under `NSFileHandleNotificationDataItem`, empty at end of file.
+  On a read error the data is empty and `@"NSFileHandleError"` holds the
+  errno, as Apple documents. A second call while a read is pending
+  changes nothing, and nil or no modes raise `NSInvalidArgumentException`
+  (Quasar's choices: Apple does not say).
+
 ### RD-6: Foundation's classes bound through CoreFoundation
 
 Apple's SDKs have moved classes between CoreFoundation and Foundation
@@ -609,3 +661,83 @@ A9d made it load. The comment is corrected with R4.
   preferences type check), all caught by sdk-test or nib-test.
 - Results: unit, cli 106, sdk 384, run 93, foundation 464, appkit 389,
   nib 97, realapps 64.
+
+### R4c record (2026-12-31): Foundation and AppKit for `ScriptExec`
+
+- RD-10 decided (above). Foundation (`objc/fdesktop.nc`, new):
+  `NSUserNotification`, `NSUserNotificationCenter`,
+  `NSAppleEventManager`, `NSURLRequest` and
+  `NSUserNotificationDefaultSoundName`; `objc/fhandle.nc`:
+  `readInBackgroundAndNotify`, `readInBackgroundAndNotifyForModes:`,
+  `NSFileHandleReadCompletionNotification` and
+  `NSFileHandleNotificationDataItem`. AppKit: the three older pasteboard
+  type names (`cocoa/pasteboard.nc`), `NSFontManager` and `NSStatusBar`
+  (`cocoa/fontmanager.nc`, new). Foundation 299 symbols, AppKit 313;
+  1883 in all. Headers: `NSUserNotification.h`, `NSAppleEventManager.h`,
+  `NSURLRequest.h`, `NSFontManager.h`, `NSStatusBar.h`, and the additions
+  to `NSFileHandle.h`, `NSPasteboard.h`, `NSProgressIndicator.h`,
+  `NSTextStorage.h` and `NSMenuItem.h`.
+- With those symbols `Hello.app` loaded and reached `NSApplicationMain`;
+  its `MainMenu.nib` and startup then needed, one after another:
+  - `NSButtonFlags` bit 17 on the three Quit buttons, which comes with an
+    `NSFont` where `NSAlternateImage` should be an image: read, the font
+    not applied; the bit without such a font, or such a font without the
+    bit, is still refused (NIBS.md, bit 17);
+  - `NSTextViewSharedData` `NSFlags` bits 14 and 18, only in this nib's
+    two text views, whose `.xib` alone among those studied says
+    `linkDetection` and `allowsDocumentBackgroundColorChange`: read, not
+    applied (NIBS.md);
+  - a help connector with `NSFile` `NSToolTipHelpKey`, which is how
+    Interface Builder archives a tool tip: now the destination's
+    `setToolTip:` (every help connector in Platypus's nibs is one); other
+    help connectors are still refused;
+  - `-[NSProgressIndicator setUsesThreadedAnimation:]` (kept; a hint);
+  - `-[NSTextStorage setFont:]` and `foregroundColor` (the font and colour
+    of the whole text; Apple documents them only as "the font for the text
+    storage" and "the color for the text", so the getter's first character
+    and the setter's whole range are Quasar's choice);
+  - `NSMenuItem`'s `toolTip`, which Platypus's own nibs give menu items
+    (kept; not shown).
+- Run offscreen with its Text Window interface (as R3 built it, script
+  `echo hello from script`, `RemainRunning` on) and a test script that
+  waits, takes a snapshot and quits, `Hello.app` showed its menu bar, its
+  window with "hello from script" in the text view (Monaco, mapped to the
+  host's monospace font) and its Quit button, and exited with status 0.
+  This was observed by hand; R4d makes it a test, with the other
+  interfaces.
+- Nib material: VLC's `VLCStatusBarIconMainMenu.nib` gets past
+  `NSFontManager` to its `VLCImageButton` (and loads with a stand-in);
+  Cyberduck's `Info.nib` loads with its stand-in, its help connector
+  being a tool tip. The surveys: `ScriptExec` needs nothing Quasar lacks
+  (status 0); Platypus misses 4 fewer AppKit and 1 fewer Foundation
+  symbols.
+- Tests: `tests/foundation/programs/desktop.m` (background reads on a
+  pipe: data, a second call while pending, nothing without a call,
+  another mode, end of file, a read error (EBADF, 9), no modes, nil
+  modes, a closed handle; notifications: copies, delivery with and
+  without a delegate, removal, a wrong argument, nil; Apple event
+  handlers: kept, replaced, removed, never called, the 33rd refused; URL
+  requests: URL, copy, nil, a string), its log lines checked by run.sh;
+  `tests/appkit/programs/desktopkit.m` (pasteboard names both ways,
+  the font manager, `usesThreadedAnimation`, a menu item's tool tip, a
+  text storage's font and colour, empty and nil) and its `statusbar` run
+  (status 5 with the message); unit tests for bit 17 (with the font,
+  without it, the font without the bit), bits 14 and 18, and a tool-tip
+  help connector setting a button's tool tip beside the help-anchor one
+  still refused.
+- Mutants: 23. Foundation: the pending-read check (caught only once
+  `desktop.m` checked that the handle goes after its read: the mutant
+  watched twice and leaked the handle), modes ignored, the error number
+  dropped, the closed-handle check, empty modes accepted, `presented` not
+  set, the delegate not told, removal that removes nothing, the
+  notification type check, titles retained instead of copied, the URL
+  type check, the handler limit. AppKit: `-[NSFontManager init]` not
+  giving the shared manager, `convertFont:toSize:` ignoring the size,
+  `NSStatusBar` not stopping the program, `setUsesThreadedAnimation:`
+  dropped, `setFont:` on the first character only, a menu item's tool tip
+  retained instead of copied. Nibs: bit 17 unread, bit 17 without the
+  font accepted, bits 14 and 18 unread, every help connector taken as a
+  tool tip, tool tips not set. All 23 caught (desktop.m, desktopkit.m
+  and its status-bar run, or the unit tests).
+- Results: unit (test_nibcoder 327), cli 106, sdk 389, run 93,
+  foundation 476, appkit 400, nib 97, realapps 64.

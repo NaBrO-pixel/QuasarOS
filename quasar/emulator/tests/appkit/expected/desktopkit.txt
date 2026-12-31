@@ -1,0 +1,26 @@
+-- pasteboard names
+string: public.utf8-plain-text same 1
+url: public.url; filenames: NSFilenamesPboardType
+read as the new name: old name
+read as the old name: new name
+filenames: (null)
+-- font manager
+shared: 1, init gives it: 1
+converted: 13 -> 20, same family 1
+system font: 9
+nil: (null)
+-- progress indicator
+threaded: 0
+threaded: 1
+threaded: 0
+-- menu item tool tip
+tool tip: (null)
+tool tip: Run the script
+tool tip: (null)
+-- text storage
+empty: font (null) colour (null)
+font 13 over 0..11; same 1
+colour is red: 1
+edited mask after the last set: 0
+added text: font (null)
+colour removed: (null) (null)

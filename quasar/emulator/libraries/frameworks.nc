@@ -52,6 +52,8 @@ import emulator.objc.fkvo;
 import emulator.objc.faffine;
 import emulator.objc.fgeometry;
 import emulator.objc.fscript;
+import emulator.objc.fdesktop;
+import emulator.objc.fhandle;
 import emulator.objc.fundo;
 import emulator.objc.ftransform;
 import emulator.objc.ftask;
@@ -231,6 +233,8 @@ public optional<u64> resolve(u32 id, str n) {
         if (fdefaults.lookup(n) is some(a)) return some(a);
         if (fcoder.lookup(n) is some(a)) return some(a);
         if (fscript.lookup(n) is some(a)) return some(a);
+        if (fdesktop.lookup(n) is some(a)) return some(a);
+        if (fhandle.lookup(n) is some(a)) return some(a);
         if (frunloop.lookup(n) is some(a)) return some(a);
         if (fthread.lookup(n) is some(a)) return some(a);
         if (fkvo.lookup(n) is some(a)) return some(a);
@@ -271,7 +275,7 @@ public u32 symbol_count(u32 id) {
     if (id == CORE_FOUNDATION) {
         return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + url.COUNT + bundle.COUNT + plist.COUNT + prefs.COUNT + runloop.COUNT + cfattr.COUNT + fmisc.NEMPTY + format.COUNT + urlkeys.COUNT + 2;
     }
-    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT + ffile.COUNT + fdefaults.COUNT + fcoder.COUNT + frunloop.COUNT + fthread.COUNT + fkvo.COUNT + fundo.COUNT + ftransform.COUNT + ftask.COUNT + faffine.COUNT + fgeometry.COUNT + fscript.COUNT;
+    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT + ffile.COUNT + fdefaults.COUNT + fcoder.COUNT + frunloop.COUNT + fthread.COUNT + fkvo.COUNT + fundo.COUNT + ftransform.COUNT + ftask.COUNT + faffine.COUNT + fgeometry.COUNT + fscript.COUNT + fdesktop.COUNT + fhandle.COUNT;
     if (id == CORE_GRAPHICS) return geometry.COUNT + color.COUNT + path.COUNT + image.COUNT + bitmap.COUNT;
     if (id == IMAGE_IO) return imageio.COUNT;
     if (id == CORE_TEXT) return coretext.COUNT;
@@ -366,7 +370,11 @@ public str<'static> symbol(u32 id, u32 i) {
         if (k < faffine.COUNT) return faffine.symbol_name(k);
         k = k - faffine.COUNT;
         if (k < fgeometry.COUNT) return fgeometry.symbol_name(k);
-        return fscript.symbol_name(k - fgeometry.COUNT);
+        k = k - fgeometry.COUNT;
+        if (k < fscript.COUNT) return fscript.symbol_name(k);
+        k = k - fscript.COUNT;
+        if (k < fdesktop.COUNT) return fdesktop.symbol_name(k);
+        return fhandle.symbol_name(k - fdesktop.COUNT);
     }
     if (id == CORE_GRAPHICS) {
         if (k < geometry.COUNT) return geometry.name(k);
@@ -389,7 +397,7 @@ public str<'static> symbol(u32 id, u32 i) {
 // Whether symbol n of framework id is data (a variable) rather than a
 // function, for the SDK's link stubs.
 public bool is_data(str n) {
-    return fclasses.is_data(n) || coreservices.is_data(n) || webkit.is_data(n) || urlkeys.is_data(n) || color.is_data(n) || imageio.is_data(n) || coretext.is_data(n) || appkit.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fthread.lookup(n).is_some() || fkvo.lookup(n).is_some() || fundo.lookup(n).is_some() || ftransform.lookup(n).is_some() || ftask.lookup(n).is_some() || fgeometry.is_data(n) || fscript.is_data(n) || base.same(n, "_OBJC_CLASS_$_NSAffineTransform") || base.same(n, "_OBJC_METACLASS_$_NSAffineTransform") || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
+    return fclasses.is_data(n) || coreservices.is_data(n) || webkit.is_data(n) || urlkeys.is_data(n) || color.is_data(n) || imageio.is_data(n) || coretext.is_data(n) || appkit.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fthread.lookup(n).is_some() || fkvo.lookup(n).is_some() || fundo.lookup(n).is_some() || ftransform.lookup(n).is_some() || ftask.lookup(n).is_some() || fgeometry.is_data(n) || fscript.is_data(n) || fdesktop.is_data(n) || fhandle.lookup(n).is_some() || base.same(n, "_OBJC_CLASS_$_NSAffineTransform") || base.same(n, "_OBJC_METACLASS_$_NSAffineTransform") || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
            base.same(n, "_CGPointZero") || base.same(n, "_CGSizeZero") || base.same(n, "_CGRectNull") ||
            base.same(n, "_CGRectInfinite") || base.same(n, "_CGAffineTransformIdentity");
 }

@@ -1,0 +1,35 @@
+-- background reads
+names: NSFileHandleReadCompletionNotification NSFileHandleNotificationDataItem
+before the run loop: 0
+after: read [abc]
+without a call: 1
+default mode: 1
+test mode: read [def]
+end of file: read []
+read error: read [] error 9
+no modes: NSInvalidArgumentException: *** -[NSFileHandle readInBackgroundAndNotifyForModes:]: no run loop modes
+nil modes: NSInvalidArgumentException
+released after the read: 1
+closed: NSFileHandleOperationException: *** -[NSFileHandle readInBackgroundAndNotify]: file handle closed
+-- user notifications
+one center: 1
+sound name: NSUserNotificationDefaultSoundName
+before: Done sub The script finished id-1 1 presented 0 date (null)
+after: presented 1 dated 1 same 1 delivered 1
+delegate: Second presented 1
+delegate calls 1, delivered 2
+delivered 3
+removed one: 2, first Second
+removed all: 0
+wrong argument: NSInvalidArgumentException: *** -[NSUserNotificationCenter deliverNotification:]: not an NSUserNotification
+nil: NSInvalidArgumentException
+-- Apple events
+one manager: 1
+current event: (null)
+no handler was called
+40 handlers: NSInvalidArgumentException: *** -[NSAppleEventManager setEventHandler:andSelector:forEventClass:andEventID:]: more than 32 handlers (Quasar's limit)
+-- URL requests
+URL https://example.com/a?b=1 same 1; file /tmp
+copy: https://example.com/a?b=1
+nil URL: (null)
+string URL: NSInvalidArgumentException: *** -[NSURLRequest initWithURL:]: not an NSURL

@@ -41,5 +41,5 @@ vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/SyncTracks.nib: refused: "cl
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/TextfieldPanel.nib: decoded
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/TimeSelectionPanel.nib: decoded
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/VLCFullScreenPanel.nib: refused: "class VLCFSPanelDraggableView (a subclass of NSView) is not available"
-vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/VLCStatusBarIconMainMenu.nib: refused: "class NSFontManager (a custom object) is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/VLCStatusBarIconMainMenu.nib: refused: "class VLCImageButton (a subclass of NSButton) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/VideoEffects.nib: refused: "class VLCHUDSegmentedCell (a subclass of NSSegmentedCell) is not available"

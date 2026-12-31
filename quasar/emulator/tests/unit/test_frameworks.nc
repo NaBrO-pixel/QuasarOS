@@ -53,10 +53,10 @@ import emulator.cocoa.lsolve;
 void test_tables() {
     frameworks.init();
     check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 448, "CoreFoundation: 448 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 288, "Foundation: 288 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 299, "Foundation: 299 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 306, "AppKit: 306 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 313, "AppKit: 313 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_SERVICES) == 7, "CoreServices: 7 symbols");
     check.that(frameworks.symbol_count(frameworks.SECURITY) == 3, "Security: 3 symbols");
     check.that(frameworks.symbol_count(frameworks.WEBKIT) == 4, "WebKit: 4 symbols");

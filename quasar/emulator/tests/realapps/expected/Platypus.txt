@@ -12,19 +12,15 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/Platypus (executable, LC_MAIN)
   needs /System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics: Quasar's CoreGraphics subset
   needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: Quasar's CoreServices subset
   imports not provided:
-    MISSING _NSFilenamesPboardType (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _NSPDFPboardType (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _NSPostScriptPboardType (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
-    MISSING _NSStringPboardType (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _NSTIFFPboardType (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_CLASS_$_NSColorPanel (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
-    MISSING _OBJC_CLASS_$_NSFontManager (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_CLASS_$_NSFontPanel (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_CLASS_$_NSImageCell (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_CLASS_$_NSPasteboardItem (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_CLASS_$_NSRulerMarker (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_CLASS_$_NSRulerView (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
-    MISSING _OBJC_CLASS_$_NSStatusBar (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_METACLASS_$_NSRulerMarker (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_METACLASS_$_NSRulerView (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     missing (weak, bound to 0) _objc_readClassPair (/usr/lib/libobjc.A.dylib)
@@ -62,7 +58,7 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/Platypus (executable, LC_MAIN)
     MISSING _vImageConvert_RGB888toARGB8888 (/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate)
     MISSING _vImagePermuteChannels_ARGB8888 (/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate)
     MISSING _vImageUnpremultiplyData_ARGB8888 (/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate)
-  267 imports, 47 missing
+  267 imports, 43 missing
 MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framework/Versions/A/Sparkle (dynamic library)
   needs /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit: Quasar's AppKit subset
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
@@ -83,7 +79,6 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framewor
     MISSING _NSURLErrorFailingURLErrorKey (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSMutableURLRequest (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSURLDownload (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
-    MISSING _OBJC_CLASS_$_NSURLRequest (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     missing (weak, bound to 0) _OBJC_CLASS_$_NSURLSession (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     missing (weak, bound to 0) _OBJC_CLASS_$_NSURLSessionConfiguration (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSXMLDocument (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
@@ -165,6 +160,6 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framewor
     MISSING _xar_subdoc_name (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_next (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_get (/usr/lib/libxar.1.dylib)
-  289 imports, 80 missing
+  289 imports, 79 missing
 
-Result: cannot run: 2 images, 0 refusals, 7 libraries not available, 127 symbols missing
+Result: cannot run: 2 images, 0 refusals, 7 libraries not available, 122 symbols missing

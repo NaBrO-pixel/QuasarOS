@@ -62,6 +62,7 @@ import emulator.objc.fvalue;
 import emulator.cocoa.appkit;
 import emulator.cocoa.textkit;
 import emulator.objc.faffine;
+import emulator.objc.fdesktop;
 import emulator.objc.fscript;
 import emulator.objc.fvarargs;
 import emulator.objc.nsobject;
@@ -137,6 +138,7 @@ public void init() {
     fattr.install();
     ftask.install();
     fscript.install(fvarargs.entry(fvarargs.ASSERT_METHOD), fvarargs.entry(fvarargs.ASSERT_FUNCTION));
+    fdesktop.install();
     faffine.install();
     appkit.install();
     u64 root = nsobject.class_object();

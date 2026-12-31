@@ -968,6 +968,9 @@ public u64 connection_binding(u64 r) { return rd(r, 40); }
 public u64 connection_key_path(u64 r) { return rd(r, 48); }
 public u64 connection_options(u64 r) { return rd(r, 56); }
 public u64 connection_previous(u64 r) { return rd(r, 64); }
+// A help connector's file (NSFile) and marker (NSMarker).
+public u64 connection_help_file(u64 r) { return rd(r, 48); }
+public u64 connection_help_marker(u64 r) { return rd(r, 56); }
 public bool is_connection(u64 r) { return r != 0 && fbase.kind_of(r, connection_class()); }
 
 // _QuasarNibData: isa; +8 root (File's Owner); +16 connections; +24 the

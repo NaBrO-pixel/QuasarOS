@@ -310,6 +310,18 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
     `-executeAndReturnError:` nil with an error dictionary
     (`NSAppleScriptErrorNumber` -1750, `NSAppleScriptErrorMessage`,
     `NSAppleScriptErrorBriefMessage`) and a warning naming NSAppleScript.
+  - **Desktop services without the service** (REAL_APPLICATIONS.md RD-10,
+    R4c): `NSUserNotification` and `NSUserNotificationCenter` (delivery is
+    logged, kept and told to the delegate; nothing is shown on the desktop
+    yet), `NSAppleEventManager` (handlers kept, never called),
+    `NSURLRequest` (a URL kept; nothing loads it), and NSFileHandle's
+    `readInBackgroundAndNotify` and `...ForModes:` on the run loop.
+  - **AppKit additions for the same application**: the older pasteboard
+    type names (`NSStringPboardType`, `NSURLPboardType`,
+    `NSFilenamesPboardType`), `NSFontManager` (shared, `convertFont:toSize:`),
+    `NSProgressIndicator`'s `usesThreadedAnimation` (kept; a hint),
+    `NSTextStorage`'s `font` and `foregroundColor`, and `NSStatusBar`,
+    whose `+systemStatusBar` stops the program with status 5.
   - **`-[NSURL getResourceValue:forKey:error:]`** for file URLs and
     `NSURLIsRegularFileKey`, `NSURLIsDirectoryKey`, `NSURLFileSizeKey`,
     `NSURLFileAllocatedSizeKey` and `NSURLTotalFileAllocatedSizeKey` (the

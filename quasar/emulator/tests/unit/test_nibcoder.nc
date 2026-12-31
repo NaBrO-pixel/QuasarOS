@@ -1163,6 +1163,20 @@ Vec<u8, Heap> controls(u32 v) {
             v_int(&mut f.w, k.bezel, 2);
         }
         nsstring(&mut f, cs, kb, "QPlain");              // #8
+    } else if (v >= 350 && v <= 352) {
+        // (R4c) NSButtonFlags bit 17 with a font for NSAlternateImage
+        // (350, as Platypus's ScriptExec), the bit without the font (351),
+        // the font without the bit (352).
+        nw.object(&mut f.w, c_bcell, v == 351 ? 1 : 2);  // #7
+        v_int(&mut f.w, k.bf1, v == 352 ? 0 : (1 << 17));
+        if (v != 351) v_ref(&mut f.w, k.altimg, 9);
+        nsstring(&mut f, cs, kb, "QPlain");              // #8
+        if (v != 351) {
+            nw.object(&mut f.w, c_font, 2);              // #9
+            v_ref(&mut f.w, k.fname, 10);
+            v_double(&mut f.w, k.fsize, 13.0);
+            nsstring(&mut f, cs, kb, ".AppleSystemUIFont");  // #10
+        }
     } else if (v == 324) {
         arr(&mut f, false, 9, 12, 0, 0, 0, 0, 2);        // #7
         nsstring(&mut f, cs, kb, "QPlain");              // #8
@@ -2272,7 +2286,8 @@ Vec<u8, Heap> tables_nib(u32 v) {
     v_nil(&mut f.w, k_NSDelegate);
     v_ref(&mut f.w, k_NSSuperview, 32);
     nw.object(&mut f.w, c_NSTextViewSharedData, 5 + (v != 513 ? 1 : 0) + (v == 513 ? 1 : 0));  // #36 sd
-    v_int(&mut f.w, k_NSFlags, v == 512 ? 0x8000a01 : 0xa01);
+    // (R4c) 530: bits 14 and 18, as Platypus's ScriptExec's text views.
+    v_int(&mut f.w, k_NSFlags, v == 512 ? 0x8000a01 : (v == 530 ? 0x44a01 : 0xa01));
     v_ref(&mut f.w, k_NSLinkAttributes, 37);
     if (v != 513) v_nil(&mut f.w, k_NSDefaultParagraphStyle);
     if (v == 513) v_ref(&mut f.w, k_NSDefaultParagraphStyle, 72);
@@ -2429,6 +2444,13 @@ void table_tests() {
     check.that(t3 != 0 && m0(t3, "style") == 2 && m0(t3, "effectiveStyle") == 2, "NSTableViewStyle: the inset style");
     if (r != 0) fbase.release(r);
     if (why != 0) object.release(why);
+    b = tables_nib(530);
+    top = first_of(&b, &mut r, &mut why);
+    check.that(r != 0 && top != 0, "(R4c) NSTextViewSharedData NSFlags bits 14 and 18: read, not applied");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    r = 0;
+    why = 0;
     refused_tbl(502, "class NSScrollView: NSsFlags has bits Quasar does not read", "scroll view flag bits not read");
     refused_tbl(503, "class NSScrollView: NSScrollAmts gives different amounts for the two directions", "scroll amounts that differ");
     refused_tbl(504, "class NSScrollView: NSMagnification is not 1 (Quasar's scroll views do not magnify)", "a magnification");
@@ -2944,6 +2966,16 @@ void control_tests() {
     refused_ctl(311, "class NSButtonCell: NSButtonFlags has an image position Quasar does not read", "an image position not read");
     refused_ctl(312, "class NSButtonCell: NSAuxButtonType is not a button type", "a button type not read");
     refused_ctl(313, "class NSButtonCell: NSBezelStyle and NSButtonFlags2 give different bezel styles", "bezel styles that disagree");
+    Vec<u8, Heap> b17 = controls(350);
+    u64 c17 = first_of(&b17, &mut r, &mut why);
+    check.that(r != 0 && c17 != 0 && classes.isa(c17) == classes.find_class("NSButtonCell") && m0(c17, "image") == 0,
+               "(R4c) NSButtonFlags bit 17 with a font for NSAlternateImage: decoded, the font not applied");
+    if (r != 0) fbase.release(r);
+    if (why != 0) object.release(why);
+    r = 0;
+    why = 0;
+    refused_ctl(351, "class NSButtonCell: NSButtonFlags bit 17 without a font for NSAlternateImage", "(R4c) bit 17 without the font");
+    refused_ctl(352, "class NSButtonCell: a button image that is not an image", "(R4c) a font for NSAlternateImage without bit 17");
     // (A13c) A slider cell is an object: referenced twice (the top-level
     // array and the slider's NSCell), or shared by two sliders, it is the
     // same object (Apple's documentation does not describe sharing; the
@@ -3057,7 +3089,7 @@ Vec<u8, Heap> load_nib(u32 v) {
     v_ref(&mut f.w, f.k_elem, 2);
     v_ref(&mut f.w, f.k_elem, 15);
     v_ref(&mut f.w, f.k_elem, 2);
-    nw.object(&mut f.w, f.c_marr, v == 701 ? 11 : (v == 702 || v == 705 || v == 706 || v == 707 ? 10 : 9));  // #5 conns
+    nw.object(&mut f.w, f.c_marr, v == 701 ? 11 : (v == 702 || v == 705 || v == 706 || v == 707 || v == 708 ? 10 : 9));  // #5 conns
     v_bool(&mut f.w, f.k_inl, true);
     v_ref(&mut f.w, f.k_elem, 18);
     v_ref(&mut f.w, f.k_elem, 19);
@@ -3069,7 +3101,7 @@ Vec<u8, Heap> load_nib(u32 v) {
     v_ref(&mut f.w, f.k_elem, 27);
     if (v == 701) v_ref(&mut f.w, f.k_elem, 28);
     if (v == 701) v_ref(&mut f.w, f.k_elem, 30);
-    if (v == 702) v_ref(&mut f.w, f.k_elem, 36);
+    if (v == 702 || v == 708) v_ref(&mut f.w, f.k_elem, 36);
     if (v == 705) v_ref(&mut f.w, f.k_elem, 31);
     if (v == 706) v_ref(&mut f.w, f.k_elem, 33);
     if (v == 707) v_ref(&mut f.w, f.k_elem, 34);
@@ -3206,7 +3238,7 @@ Vec<u8, Heap> load_nib(u32 v) {
     v_ref(&mut f.w, f.k_elem, 74);
     nw.object(&mut f.w, c_NSIBHelpConnector, 3);  // #36 c_help
     v_ref(&mut f.w, k_NSDestination, 10);
-    v_ref(&mut f.w, k_NSFile, 75);
+    v_ref(&mut f.w, k_NSFile, v == 708 ? 75 : 74);   // 708: a tool tip; 702: a help anchor ("Nope")
     v_ref(&mut f.w, k_NSMarker, 44);
     nsstring(&mut f, cs, kb, "QOwner");  // #37
     nsstring(&mut f, cs, kb, "NSWindow");  // #38
@@ -3904,6 +3936,25 @@ void load_tests() {
                    "a refused nib: NO, no objects, nothing connected or awakened");
         fbase.release(o2);
     }
+    // (R4c) A help connector whose file is NSToolTipHelpKey is the
+    // destination's tool tip (its marker); 702's, with another file, is
+    // refused above.
+    reset_load();
+    Vec<u8, Heap> btt = load_nib(708);
+    u64 o4 = new_owner();
+    top = 0;
+    check.that(inst(nib_from(&btt), o4, u64(usize(addr(&top)))), "(R4c) a nib with a tool-tip help connector loads");
+    u64 tipped = 0;
+    for (u64 i = 0; top != 0 && i < m0(top, "count"); i++) {
+        u64 o = m1(top, "objectAtIndex:", i);
+        if (isk(o, "NSWindow")) {
+            u64 subs = m0(m0(o, "contentView"), "subviews");
+            if (m0(subs, "count") == 1) tipped = m1(subs, "objectAtIndex:", 0);
+            u64 x = m0(o, "orderOut:");
+        }
+    }
+    check.that(tipped != 0 && isk(tipped, "NSButton") && str_is(m0(tipped, "toolTip"), "Go"), "(R4c) the help connector's marker is the button's tool tip");
+    fbase.release(o4);
     // Without topLevelObjects: still loads (the objects kept).
     reset_load();
     Vec<u8, Heap> b5 = load_nib(704);

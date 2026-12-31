@@ -114,7 +114,8 @@ constexpr u64 I_DISABLED = 88;
 constexpr u64 I_HIDDEN = 96;
 constexpr u64 I_REPRESENTED = 104;
 constexpr u64 I_SEPARATOR = 112;
-constexpr u32 ITEM_SIZE = 120;
+constexpr u64 I_TOOLTIP = 120;   // R4c: kept (copied), not shown
+constexpr u32 ITEM_SIZE = 128;
 
 bool is_item(u64 o) { return o != 0 && fbase.kind_of(o, cls(0)); }
 u64 title_of(u64 i) {
@@ -148,8 +149,8 @@ public extern "C" u64 quasar_NSMenuItem_separatorItem(u64 c, u64 cmd) {
 public extern "C" void quasar_NSMenuItem_dealloc(u64 i, u64 cmd) {
     u64 sub = submenu_of(i);
     if (sub != 0) base.store64(sub + M_SUPER, 0);
-    u64[5] offs = {I_TITLE, I_KEY, I_IMAGE, I_SUBMENU, I_REPRESENTED};
-    for (usize k = 0; k < 5; k++) {
+    u64[6] offs = {I_TITLE, I_KEY, I_IMAGE, I_SUBMENU, I_REPRESENTED, I_TOOLTIP};
+    for (usize k = 0; k < 6; k++) {
         u64 o = base.load64(i + offs[k]);
         if (o != 0) fbase.release(o);
     }
@@ -219,6 +220,10 @@ public extern "C" u8 quasar_NSMenuItem_isHidden(u64 i, u64 cmd) { return hidden(
 public extern "C" void quasar_NSMenuItem_setHidden(u64 i, u64 cmd, u8 b) { base.store64(i + I_HIDDEN, b != 0 ? 1 : 0); item_changed(i); }
 public extern "C" u64 quasar_NSMenuItem_representedObject(u64 i, u64 cmd) { return base.load64(i + I_REPRESENTED); }
 public extern "C" void quasar_NSMenuItem_setRepresentedObject(u64 i, u64 cmd, u64 o) { control.swap(i, I_REPRESENTED, o, false); }
+// toolTip (REAL_APPLICATIONS.md R4c: Platypus's nibs give menu items tool
+// tips): kept and copied; Quasar's menus do not show tool tips yet.
+public extern "C" u64 quasar_NSMenuItem_toolTip(u64 i, u64 cmd) { return base.load64(i + I_TOOLTIP); }
+public extern "C" void quasar_NSMenuItem_setToolTip(u64 i, u64 cmd, u64 t) { control.swap(i, I_TOOLTIP, t, true); }
 
 // ---- NSMenu ---------------------------------------------------------------------------------------
 //
@@ -1382,6 +1387,7 @@ public void install() {
     fbase.im(it, "parentItem", "@16@0:8", base.fn_addr(quasar_NSMenuItem_parentItem));
     getset(it, "isEnabled", "setEnabled:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSMenuItem_isEnabled), base.fn_addr(quasar_NSMenuItem_setEnabled));
     getset(it, "isHidden", "setHidden:", "c16@0:8", "v20@0:8c16", base.fn_addr(quasar_NSMenuItem_isHidden), base.fn_addr(quasar_NSMenuItem_setHidden));
+    getset(it, "toolTip", "setToolTip:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSMenuItem_toolTip), base.fn_addr(quasar_NSMenuItem_setToolTip));
     getset(it, "representedObject", "setRepresentedObject:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSMenuItem_representedObject), base.fn_addr(quasar_NSMenuItem_setRepresentedObject));
 
     // NSMenu.

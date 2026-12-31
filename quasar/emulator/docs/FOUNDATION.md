@@ -889,9 +889,11 @@ results, mutants, measurements, differences from macOS.
   (closed on dealloc when asked); the older methods raise
   `NSFileHandleOperationException`, the newer ones (`...error:`) return
   NO or nil with an error. `availableData` reads a regular file to its
-  end and otherwise returns after one read. The run-loop methods
-  (`readInBackgroundAndNotify`, `readabilityHandler`) wait for F4's run
-  loops.
+  end and otherwise returns after one read. `readInBackgroundAndNotify`
+  and `readInBackgroundAndNotifyForModes:` came with REAL_APPLICATIONS.md
+  R4c (RD-10): the run loop watches the descriptor and posts one
+  `NSFileHandleReadCompletionNotification` per call. `readabilityHandler`
+  and the other background methods are planned.
 - Errors: `NSCocoaErrorDomain` with the codes Apple documents
   (`NSFileNoSuchFileError` 4 for removing, moving, linking and creating
   where a parent is missing; 256, 257, 258 and 260 for reading; 512, 513,

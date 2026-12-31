@@ -9,20 +9,40 @@
 //   underlying NSPOSIXErrorDomain error (macOS's errno). Which domain macOS
 //   itself reports for these is not verified; programs that test only the
 //   result and the underlying POSIX code behave the same either way.
-// - Reading and writing are blocking; the notification-based methods
-//   (readInBackgroundAndNotify ...) and readabilityHandler wait for the run
-//   loop (F4) and are not provided.
+// - Reading and writing are blocking, except readInBackgroundAndNotify
+//   and readInBackgroundAndNotifyForModes: (REAL_APPLICATIONS.md R4c): the
+//   current thread's run loop watches the descriptor (a CFFileDescriptor
+//   in the default mode, or the modes given) and, when it is readable,
+//   reads what is available (one read of at most 64 KiB, as
+//   availableData) and posts NSFileHandleReadCompletionNotification with
+//   the handle as object and the data under
+//   NSFileHandleNotificationDataItem (empty at end of file); on a read
+//   error the data is empty and @"NSFileHandleError" holds the errno
+//   (Darwin's value), as Apple documents. One notification per call: the
+//   observer calls again for more. Quasar's choices: a call while a read is
+//   pending changes nothing; nil or empty modes raise
+//   NSInvalidArgumentException; the handle is kept alive until the
+//   notification is posted. The names' values are their own names (Apple
+//   does not document them). readabilityHandler and the other background
+//   methods (readToEndOfFileInBackgroundAndNotify, accept, wait) are not
+//   provided.
 @mode(controlled) module emulator.objc.fhandle;
 import core.ffi;
 import emulator.libraries.cf.base;
 import emulator.libraries.cf.buf;
 import emulator.libraries.cf.data as cfdata;
+import emulator.libraries.cf.dictionary;
+import emulator.libraries.cf.number;
+import emulator.libraries.cf.runloop;
 import emulator.libraries.cf.error;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.objc.classes;
 import emulator.objc.fbase;
+import emulator.objc.dispatch;
 import emulator.objc.ffile;
+import emulator.objc.fnotify;
+import emulator.runtime.darwin;
 import emulator.objc.nsobject;
 
 extern "C" {
@@ -44,8 +64,11 @@ constexpr c_int O_RDWR = 2;
 constexpr c_int O_CLOEXEC = 0x80000;
 
 // isa, +8 the descriptor, +16 flags: bit 0 close on dealloc, bit 1 closed,
-// bit 2 a shared standard handle (never closed by dealloc).
-constexpr u32 SIZE = 24;
+// bit 2 a shared standard handle (never closed by dealloc); +24 the
+// CFFileDescriptor of a pending background read, +32 its run loop source.
+constexpr u32 SIZE = 40;
+constexpr u64 H_WATCH = 24;
+constexpr u64 H_SOURCE = 32;
 constexpr u64 F_OWN = 1;
 constexpr u64 F_CLOSED = 2;
 
@@ -133,6 +156,7 @@ extern "C" u64 quasar_NSFileHandle_fileDescriptor(u64 h, u64 cmd) {
     return error.word(i64(fd_of(h)));
 }
 extern "C" void quasar_NSFileHandle_dealloc(u64 h, u64 cmd) {
+    stop_watch(h);
     if ((classes.rd(h + 16) & (F_OWN | F_CLOSED)) == F_OWN) {
         unsafe { close(fd_of(h)); }
     }
@@ -342,7 +366,100 @@ extern "C" u8 quasar_NSFileHandle_closeError(u64 h, u64 cmd, u64 err) {
     return 0;
 }
 
+// ---- background reads (R4c) ---------------------------------------------------------------
+
+constexpr u32 NNAMES = 3;
+static u64[3] NAMES = {};   // the notification name, the data key, the error key
+str<'static> name_text(u32 i) {
+    switch (i) {
+        case 0: return "NSFileHandleReadCompletionNotification";
+        case 1: return "NSFileHandleNotificationDataItem";
+        default: return "NSFileHandleError";
+    }
+}
+u64 name_of(u32 i) { unsafe { return NAMES[usize(i)]; } }
+
+// Stops watching h's descriptor (the pending read is done or abandoned).
+void stop_watch(u64 h) {
+    u64 f = classes.rd(h + H_WATCH);
+    u64 src = classes.rd(h + H_SOURCE);
+    classes.wr(h + H_WATCH, 0);
+    classes.wr(h + H_SOURCE, 0);
+    if (f != 0) {
+        runloop.quasar_CFFileDescriptorInvalidate(f);
+        object.release(f);
+    }
+    if (src != 0) object.release(src);
+}
+
+// The CFFileDescriptor callout: h's descriptor is readable.
+public extern "C" void quasar_fhandle_readable(u64 f, u64 types, u64 h) {
+    if (h == 0) return;
+    stop_watch(h);
+    u64 d = reading(h, 65536, true);
+    u64 err = 0;
+    if (d == 0) {
+        err = number.make_int(i64(darwin.errno_to_darwin(ffile.host_errno())));
+        d = cfdata.quasar_CFDataCreate(0, 0, 0);
+    }
+    u64[2] ks = {name_of(1), name_of(2)};
+    u64[2] vs = {d, err};
+    i64 n = err != 0 ? 2 : 1;
+    u64 info = dictionary.quasar_CFDictionaryCreate(0, u64(addr(&ks[0])), u64(addr(&vs[0])), n, object.copy_key_callbacks(), object.value_callbacks());
+    object.release(d);
+    if (err != 0) object.release(err);
+    fnotify.post_name(name_of(0), h, info);
+    object.release(info);
+    fbase.release(h);   // kept since the read was asked for
+}
+
+void watch(u64 h, u64 modes) {
+    if (closed(h)) fbase.raise_cf(fbase.FILE_HANDLE_OPERATION, string.from_str("*** -[NSFileHandle readInBackgroundAndNotify]: file handle closed"));
+    if (classes.rd(h + H_WATCH) != 0) return;
+    u64[5] ctx = {0, h, 0, 0, 0};
+    u64 f = runloop.quasar_CFFileDescriptorCreate(0, i32(fd_of(h)), 0, base.fn_addr(quasar_fhandle_readable), u64(addr(&ctx[0])));
+    if (f == 0) fbase.raise_cf(fbase.FILE_HANDLE_OPERATION, string.from_str("*** -[NSFileHandle readInBackgroundAndNotify]: not a descriptor"));
+    u64 src = runloop.quasar_CFFileDescriptorCreateRunLoopSource(0, f, 0);
+    fbase.retain(h);
+    classes.wr(h + H_WATCH, f);
+    classes.wr(h + H_SOURCE, src);
+    u64 rl = runloop.quasar_CFRunLoopGetCurrent();
+    if (modes == 0) {
+        runloop.quasar_CFRunLoopAddSource(rl, src, runloop.default_mode());
+    } else {
+        u64 n = dispatch.send0(modes, fbase.sel("count"));
+        for (u64 i = 0; i < n; i++) runloop.quasar_CFRunLoopAddSource(rl, src, dispatch.send1(modes, fbase.sel("objectAtIndex:"), i));
+    }
+    runloop.quasar_CFFileDescriptorEnableCallBacks(f, 1);
+}
+extern "C" void quasar_NSFileHandle_readInBackgroundAndNotify(u64 h, u64 cmd) { watch(h, 0); }
+extern "C" void quasar_NSFileHandle_readInBackgroundAndNotifyForModes(u64 h, u64 cmd, u64 modes) {
+    if (modes == 0 || dispatch.send0(modes, fbase.sel("count")) == 0) {
+        fbase.raise(fbase.INVALID_ARGUMENT, "*** -[NSFileHandle readInBackgroundAndNotifyForModes:]: no run loop modes");
+    }
+    watch(h, modes);
+}
+
+// ---- exports --------------------------------------------------------------------------------
+
+public constexpr u32 COUNT = 2;
+public str<'static> symbol_name(u32 i) { return i == 0 ? "_NSFileHandleReadCompletionNotification" : "_NSFileHandleNotificationDataItem"; }
+public u64 address(u32 i) { unsafe { return u64(addr(&NAMES[usize(i)])); } }
+public optional<u64> lookup(str n) {
+    for (u32 i = 0; i < COUNT; i++) {
+        if (base.same(symbol_name(i), n)) return some(address(i));
+    }
+    return none;
+}
+
 public void install() {
+    unsafe {
+        for (u32 i = 0; i < NNAMES; i++) {
+            u64 s = string.from_str(name_text(i));
+            base.store32(s + 12, 0xffffffff);   // immortal
+            NAMES[usize(i)] = s;
+        }
+    }
     u64 root = nsobject.class_object();
     u64 fh = fbase.define("NSFileHandle", root, 0, SIZE);
     fbase.set_cls(fbase.NSFILEHANDLE, fh);
@@ -379,4 +496,6 @@ public void install() {
     fbase.im(fh, "truncateAtOffset:error:", "c32@0:8Q16^@24", base.fn_addr(quasar_NSFileHandle_truncateError));
     fbase.im(fh, "synchronizeAndReturnError:", "c24@0:8^@16", base.fn_addr(quasar_NSFileHandle_synchronizeError));
     fbase.im(fh, "closeAndReturnError:", "c24@0:8^@16", base.fn_addr(quasar_NSFileHandle_closeError));
+    fbase.im(fh, "readInBackgroundAndNotify", "v16@0:8", base.fn_addr(quasar_NSFileHandle_readInBackgroundAndNotify));
+    fbase.im(fh, "readInBackgroundAndNotifyForModes:", "v24@0:8@16", base.fn_addr(quasar_NSFileHandle_readInBackgroundAndNotifyForModes));
 }

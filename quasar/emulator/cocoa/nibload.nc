@@ -313,9 +313,30 @@ u64 refused(u64 cs) {
             u64 why = binding_refused(c);
             if (why != 0) return why;
         }
-        if (k == nibcoder.HELP) return string.from_str("a help connector (NSIBHelpConnector): help anchors are not available");
+        if (k == nibcoder.HELP && !is_tool_tip(c)) return string.from_str("a help connector (NSIBHelpConnector): help anchors are not available");
     }
     return 0;
+}
+
+// A help connector whose file is NSToolTipHelpKey is how Interface
+// Builder archives a view's tool tip (the marker is its text; Platypus's
+// ScriptExec, REAL_APPLICATIONS.md R4c): it becomes setToolTip:. Other
+// help connectors name help-book anchors, which Quasar does not have.
+bool is_tool_tip(u64 c) {
+    u64 f = nibcoder.connection_help_file(c);
+    if (f == 0 || base.type_of(f) != base.TYPE_STRING) return false;
+    u64 want = string.from_str("NSToolTipHelpKey");
+    bool r = string.equal(f, want);
+    object.release(want);
+    u64 m = nibcoder.connection_help_marker(c);
+    return r && m != 0 && base.type_of(m) == base.TYPE_STRING;
+}
+void tool_tip(u64 dest, u64 text) {
+    if (dest != 0 && msg.responds(dest, sel("setToolTip:"))) {
+        u64 x = msg.send1(dest, sel("setToolTip:"), text);
+        return;
+    }
+    log.warn("nib: a tool tip for an object without setToolTip: was not set");
 }
 
 // ---- instantiating ----------------------------------------------------------------------------
@@ -353,6 +374,7 @@ public bool instantiate(u64 data, u64 owner, u64 top) {
         if (k == nibcoder.BINDING) bind(c, made, 0);
         if (k == nibcoder.OUTLET) outlet(nibcoder.connection_source(c), nibcoder.connection_destination(c), nibcoder.connection_label(c));
         if (k == nibcoder.ACTION) action(nibcoder.connection_source(c), nibcoder.connection_destination(c), nibcoder.connection_label(c));
+        if (k == nibcoder.HELP) tool_tip(nibcoder.connection_destination(c), nibcoder.connection_help_marker(c));
         if (k == nibcoder.RUNTIME_ATTRIBUTES) {
             attributes(nibcoder.connection_destination(c), nibcoder.connection_label(c), nibcoder.connection_binding(c));
         }

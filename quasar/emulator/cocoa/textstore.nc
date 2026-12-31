@@ -300,6 +300,26 @@ public extern "C" void quasar_NSTextStorage_removeAttribute(u64 o, u64 cmd, u64 
     fattr.quasar_NSMutableAttributedString_removeAttribute(o, cmd, key, r);
     edited(o, EDITED_ATTRIBUTES, r.loc, r.len, 0);
 }
+// font and foregroundColor (Apple: "The font for the text storage", "The
+// color for the text"). Quasar's choice where the documentation is
+// silent: the getter is the attribute of the first character (nil when
+// empty); the setter sets the attribute over the whole text, and nil
+// removes it. Text added afterwards takes its own attributes.
+u64 whole_attribute(u64 o, u32 k) {
+    if (slen(o) == 0) return 0;
+    return msg.send3(o, sel("attribute:atIndex:effectiveRange:"), line.key(k), 0, 0);
+}
+void set_whole_attribute(u64 o, u64 cmd, u32 k, u64 v) {
+    string.Range r = string.Range {};
+    r.len = slen(o);
+    if (r.len == 0) return;
+    if (v == 0) quasar_NSTextStorage_removeAttribute(o, cmd, line.key(k), r);
+    else quasar_NSTextStorage_addAttribute(o, cmd, line.key(k), v, r);
+}
+public extern "C" u64 quasar_NSTextStorage_font(u64 o, u64 cmd) { return whole_attribute(o, line.K_FONT); }
+public extern "C" void quasar_NSTextStorage_setFont(u64 o, u64 cmd, u64 f) { set_whole_attribute(o, cmd, line.K_FONT, f); }
+public extern "C" u64 quasar_NSTextStorage_foregroundColor(u64 o, u64 cmd) { return whole_attribute(o, line.K_NSCOLOR); }
+public extern "C" void quasar_NSTextStorage_setForegroundColor(u64 o, u64 cmd, u64 c) { set_whole_attribute(o, cmd, line.K_NSCOLOR, c); }
 
 // ---- NSTextContainer -----------------------------------------------------------------------------
 //
@@ -881,6 +901,9 @@ public void install() {
     fbase.im(ts, "editedRange", "{_NSRange=QQ}16@0:8", base.fn_addr(quasar_NSTextStorage_editedRange));
     fbase.im(ts, "changeInLength", "q16@0:8", base.fn_addr(quasar_NSTextStorage_changeInLength));
     getset(ts, "delegate", "setDelegate:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSTextStorage_delegate), base.fn_addr(quasar_NSTextStorage_setDelegate));
+    getset(ts, "font", "setFont:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSTextStorage_font), base.fn_addr(quasar_NSTextStorage_setFont));
+    getset(ts, "foregroundColor", "setForegroundColor:", "@16@0:8", "v24@0:8@16", base.fn_addr(quasar_NSTextStorage_foregroundColor),
+           base.fn_addr(quasar_NSTextStorage_setForegroundColor));
     fbase.im(ts, "layoutManagers", "@16@0:8", base.fn_addr(quasar_NSTextStorage_layoutManagers));
     fbase.im(ts, "addLayoutManager:", "v24@0:8@16", base.fn_addr(quasar_NSTextStorage_addLayoutManager));
     fbase.im(ts, "removeLayoutManager:", "v24@0:8@16", base.fn_addr(quasar_NSTextStorage_removeLayoutManager));

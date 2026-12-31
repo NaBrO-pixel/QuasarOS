@@ -90,7 +90,7 @@ extern "C" void quasar_nibcontrols_stub_size(u64 o, u64 s, geometry.Size z) {}
 // The bits each flag word has in the material (NIBS.md §10).
 public constexpr u64 CF1_KNOWN = 0xb4fc0161;
 public constexpr u64 CF2_KNOWN = 0xde46bf40;
-public constexpr u64 BF1_KNOWN = 0xfefcd100;
+public constexpr u64 BF1_KNOWN = 0xfefed100;   // bit 17 since R4c (NIBS.md)
 public constexpr u64 BF2_KNOWN = 0xef;
 constexpr u64 PI_KNOWN = 0x710f;
 
@@ -258,7 +258,20 @@ void button_cell_keys(u64 o, u64 c) {
     if (nv.is_string(key)) set_obj(o, "setKeyEquivalent:", key);
     u64 img = button_image(c, "NSNormalImage");
     if (img != 0) set_obj(o, "setImage:", img);
-    u64 alt_img = button_image(c, "NSAlternateImage");
+    // Bit 17 of NSButtonFlags comes with a font in the alternate image's
+    // place (Platypus's ScriptExec, NIBS.md §10): the font is read and not
+    // applied (the cell's font is NSSupport). A font there without bit 17
+    // is still not an image.
+    u64 alt_img = 0;
+    u64 alt_obj = nv.has(c, "NSAlternateImage") && bit(b1, 17) ? nv.obj(c, "NSAlternateImage") : 0;
+    if (alt_obj != 0 && kind(alt_obj, textkit.font_class())) {
+        // read, not applied
+    } else if (bit(b1, 17)) {
+        nv.fail_entry(c, "NSButtonFlags bit 17 without a font for NSAlternateImage");
+        return;
+    } else {
+        alt_img = button_image(c, "NSAlternateImage");
+    }
     nv.skip(c, "NSPeriodicDelay");
     nv.skip(c, "NSPeriodicInterval");
     nv.skip(c, "NSBezelTintColor");

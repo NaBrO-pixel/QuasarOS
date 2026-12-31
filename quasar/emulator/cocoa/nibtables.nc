@@ -367,8 +367,10 @@ public extern "C" u64 quasar_NSTableColumn_initWithCoder(u64 t, u64 cmd, u64 c) 
 constexpr u64 TVF_KNOWN = 0xc6;
 // NSTextViewSharedData NSFlags: 0 selectable, 1 editable, 8 draws its
 // background (applied); 5-6 usesFontPanel and usesRuler (Quasar has no
-// font panel or ruler), the rest not shown by the five paired text views.
-constexpr u64 SD_KNOWN = 0x7022be7;
+// font panel or ruler), the rest not shown by the five paired text views;
+// 14 and 18 (R4c) only in Platypus's ScriptExec, whose text views alone
+// say linkDetection and allowsDocumentBackgroundColorChange (NIBS.md).
+constexpr u64 SD_KNOWN = 0x7066be7;
 // NSTCFlags: 0 widthTracksTextView (Quasar's text view's container does).
 constexpr u64 TC_KNOWN = 0x1;
 // NSLMFlags: 7 allowsNonContiguousLayout (not applied); 1, 2, 5, 6 in

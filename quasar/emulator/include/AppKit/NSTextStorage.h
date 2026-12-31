@@ -7,7 +7,7 @@
 
 #include <Foundation/Foundation.h>
 
-@class NSTextStorage, NSLayoutManager;
+@class NSTextStorage, NSLayoutManager, NSFont, NSColor;
 
 typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) {
     NSTextStorageEditedAttributes = (1 << 0),
@@ -30,6 +30,12 @@ typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) {
 @property (weak) id<NSTextStorageDelegate> delegate;
 - (void)edited:(NSTextStorageEditActions)editedMask range:(NSRange)editedRange changeInLength:(NSInteger)delta;
 - (void)processEditing;
+/* The first character's font and colour (nil when empty); setting one
+ * sets it over the whole text and nil removes it (Quasar's choice: Apple
+ * says only "the font for the text storage" and "the color for the
+ * text"). */
+@property (strong) NSFont *font;
+@property (strong) NSColor *foregroundColor;
 @end
 
 extern NSNotificationName const NSTextStorageWillProcessEditingNotification;
