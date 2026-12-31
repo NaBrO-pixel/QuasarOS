@@ -30,6 +30,7 @@ loaded.
 | AppKit | `/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit` | 36 (§7: `NSBeep`, five classes and their metaclasses, 25 constants) |
 | ImageIO | `/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO` | 21 (§6a) |
 | CoreText | `/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText` | 93 (§6b) |
+| CoreServices | `/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices` | 7 (§5b) |
 
 - Any other framework is refused with status 5, and the message lists the
   six served frameworks.
@@ -283,6 +284,64 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   exceptions can be caught with `@try`/`@catch` (O6).
 - The rest of Foundation (run loops, KVC/KVO, formatters, ...) is planned in
   FOUNDATION.md, milestones F1–F8.
+- Added for the first real application (REAL_APPLICATIONS.md R3,
+  `objc/fscript.nc`, `objc/fcollect.nc`, `objc/furl.nc`,
+  `libraries/cf/urlkeys.nc`):
+  - **Subclasses of `NSDictionary` and `NSMutableDictionary`**, the
+    class-cluster subclassing Apple documents. The abstract classes'
+    initializers return such an instance unchanged; the methods it
+    inherits work through its primitive methods (`count`, `objectForKey:`,
+    `keyEnumerator`, `setObject:forKey:`, `removeObjectForKey:`), reading
+    ones over a snapshot made with `keyEnumerator` and `objectForKey:`;
+    a primitive it does not override raises `NSInvalidArgumentException`
+    naming it. `-copy` gives a CF dictionary. CF functions are not given
+    such an object's contents (planned), nor is property-list
+    serialization except of the receiver of `-writeToFile:atomically:` and
+    the `-writeToURL:` methods. The other class clusters (`NSArray`,
+    `NSString`, ...) are not yet subclassable this way (planned).
+  - **`NSAssertionHandler`**: one per thread, in the thread dictionary
+    under `NSAssertionHandlerKey`; both methods log "*** Assertion failure
+    in -[Class selector], FILE:LINE" (or "FUNCTION(), FILE:LINE") as
+    `NSLog` does and raise `NSInternalInconsistencyException` with the
+    formatted description. The SDK's `NSAssert`, `NSCAssert`,
+    `NSParameterAssert` and `NSCParameterAssert` send them.
+  - **`NSAppleScript`** (REAL_APPLICATIONS.md RD-8): keeps its source,
+    never compiles; `-compileAndReturnError:` answers NO and
+    `-executeAndReturnError:` nil with an error dictionary
+    (`NSAppleScriptErrorNumber` -1750, `NSAppleScriptErrorMessage`,
+    `NSAppleScriptErrorBriefMessage`) and a warning naming NSAppleScript.
+  - **`-[NSURL getResourceValue:forKey:error:]`** for file URLs and
+    `NSURLIsRegularFileKey`, `NSURLIsDirectoryKey`, `NSURLFileSizeKey`,
+    `NSURLFileAllocatedSizeKey` and `NSURLTotalFileAllocatedSizeKey` (the
+    item itself, by `lstat`; the allocated sizes are blocks × 512; sizes
+    are nil for items that are not regular files; YES with nil for other
+    keys; NO with Cocoa error 260 for a missing item, 262 for a URL that is
+    not a file URL). The key strings are each constant's name.
+  - **`-[NSString initWithFormat:arguments:]`**, and
+    **`kCFCoreFoundationVersionNumber`**, whose value 1212.0 is Quasar's
+    choice (RD-8).
+
+## 5b. CoreServices
+
+`libraries/coreservices.nc`, `<CoreServices/CoreServices.h>`
+(REAL_APPLICATIONS.md R3):
+
+- `LSRegisterURL(url, update)`: the file URL must name an application
+  bundle whose `CFBundleExecutable` is there. Quasar keeps no system-wide
+  database: the applications a process registers are its database. The
+  installed applications stay the directories `quasar list` scans. Success
+  is 0 (noErr); every failure is -1 with a warning, because Apple names the
+  `kLS…` error codes without documenting their values.
+- `LSCopyApplicationURLsForURL(url, roles)`: the registered applications
+  that can open the URL, in registration order, or NULL. A file URL
+  matches a `CFBundleDocumentTypes` entry listing its extension (without
+  case) or `*` in `CFBundleTypeExtensions`; another URL matches a scheme in
+  `CFBundleURLTypes`/`CFBundleURLSchemes`. Types given only as
+  `LSItemContentTypes` are not matched (Quasar has no type database), and
+  the role mask is not applied (Apple does not document its values).
+- `kUTTypeItem`, `kUTTypeFolder`, `kUTTypePlainText`,
+  `kUTTypeApplicationBundle` and `kUTTypeAppleICNS`, with the identifiers
+  Apple's "System-Declared Uniform Type Identifiers" lists.
 
 ## 5. Foundation (C functions)
 
@@ -1683,6 +1742,13 @@ A8b adds the file panels, NSWorkspace and frame autosave
   scheme, from the desktop's MIME associations (`mimeapps.list`); the
   application's URL is its desktop entry's file URL. nil raises
   `NSInvalidArgumentException`; no handler answers NO or nil.
+  `fullPathForApplication:` (REAL_APPLICATIONS.md R3) is the first
+  `NAME.app` directory in Quasar's applications search path (the
+  directories `quasar list` scans, in order), or nil, as Apple documents
+  for an application it cannot find; a name with a `/` gives nil.
+  `noteFileSystemChanged:`, `noteFileSystemChanged` and the function
+  `NSUpdateDynamicServices` do nothing: Quasar has no Finder or Services
+  menu to tell.
 - **Frame autosave**: `setFrameAutosaveName:` (NO when another window
   has the name; restores a saved frame, else saves the current one),
   `frameAutosaveName`, `saveFrameUsingName:`, `setFrameUsingName:` and

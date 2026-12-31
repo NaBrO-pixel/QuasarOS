@@ -12,6 +12,16 @@
 
 @class NSArray;
 @class NSNumber;
+@class NSError;
+
+/* Resource keys for -getResourceValue:forKey:error: (the strings are
+ * Quasar's choice: each constant's name). */
+typedef NSString *NSURLResourceKey;
+extern NSURLResourceKey const NSURLIsRegularFileKey;
+extern NSURLResourceKey const NSURLIsDirectoryKey;
+extern NSURLResourceKey const NSURLFileSizeKey;
+extern NSURLResourceKey const NSURLFileAllocatedSizeKey;
+extern NSURLResourceKey const NSURLTotalFileAllocatedSizeKey;
 
 @interface NSURL : NSObject
 + (instancetype)URLWithString:(NSString *)URLString;
@@ -56,6 +66,11 @@
 @property (readonly) const char *fileSystemRepresentation;
 - (BOOL)getFileSystemRepresentation:(char *)buffer maxLength:(NSUInteger)maxBufferLength;
 - (id)copyWithZone:(NSZone *)zone;
+/* File URLs only (the item itself; a symbolic link is not followed). YES
+ * with nil for a key Quasar does not know, and for the sizes of an item
+ * that is not a regular file; NO with error 260 for a missing item and
+ * 262 for a URL that is not a file URL. */
+- (BOOL)getResourceValue:(id *)value forKey:(NSURLResourceKey)key error:(NSError **)error;
 @end
 
 @interface NSURLQueryItem : NSObject

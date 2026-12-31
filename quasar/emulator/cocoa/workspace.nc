@@ -14,6 +14,18 @@
 // applications are not bundles), or nil when there is none or a file URL's
 // file cannot be read.
 //
+// fullPathForApplication: looks for <name>.app (name may already end in
+// .app) in Quasar's applications search path (the directories `quasar
+// list` scans, in order: docs/CONFIGURATION.md), answering the first
+// directory found, or nil, as Apple documents for an application that
+// cannot be found.
+//
+// noteFileSystemChanged: and noteFileSystemChanged, and the function
+// NSUpdateDynamicServices (docs/REAL_APPLICATIONS.md R3), do nothing:
+// Apple documents them as telling the system (the Finder; the Services
+// menu) about a change, and Quasar has neither a Finder nor a Services
+// menu to tell. A program sees no difference in what it can observe.
+//
 // Not done: icons for files (iconForFile:), the file viewer
 // (activateFileViewerSelectingURLs:, selectFile:inFileViewerRootedAtPath:),
 // opening with a given application or configuration, the running
@@ -27,6 +39,7 @@ import emulator.libraries.cf.buf;
 import emulator.libraries.cf.string;
 import emulator.objc.classes;
 import emulator.objc.fbase;
+import emulator.objc.ffile;
 import emulator.objc.nsobject;
 
 extern "C" {
@@ -176,12 +189,69 @@ public extern "C" u64 quasar_NSWorkspace_appForURL(u64 ws, u64 cmd, u64 url) {
     return u;
 }
 
+// The applications search path, set by the command line before the
+// program starts.
+static u8[4096] APPS = {};
+static usize APPS_LEN = 0;
+public void set_applications(str p) {
+    if (p.len >= 4096) return;
+    unsafe {
+        for (usize i = 0; i < p.len; i++) APPS[i] = p[i];
+        APPS_LEN = p.len;
+    }
+}
+str<'static> applications() { unsafe { str<'static> s = &APPS; return s.sub(0, APPS_LEN); } }
+
+extern "C" u64 quasar_NSWorkspace_fullPathForApplication(u64 w, u64 cmd, u64 name) {
+    if (name == 0 || !string.is_string(name) || string.length(name) == 0) return 0;
+    buf.Buf n = buf.make();
+    string.utf8(name, &mut n);
+    bool has_suffix = n.len >= 4 && base.load8(u64(n.p) + u64(n.len) - 4) == '.' && base.load8(u64(n.p) + u64(n.len) - 3) == 'a' &&
+                      base.load8(u64(n.p) + u64(n.len) - 2) == 'p' && base.load8(u64(n.p) + u64(n.len) - 1) == 'p';
+    for (usize i = 0; i < n.len; i++) {
+        if (base.load8(u64(n.p) + u64(i)) == '/') {
+            buf.release(&mut n);
+            return 0;   // a name, not a path
+        }
+    }
+    str all = applications();
+    usize pos = 0;
+    u64 found = 0;
+    while (pos < all.len && found == 0) {
+        usize end = pos;
+        while (end < all.len && all[end] != ':') end++;
+        if (end > pos) {
+            buf.Buf p = buf.make();
+            for (usize i = pos; i < end; i++) buf.byte(&mut p, all[i]);
+            buf.byte(&mut p, '/');
+            for (usize i = 0; i < n.len; i++) buf.byte(&mut p, base.load8(u64(n.p) + u64(i)));
+            if (!has_suffix) buf.text(&mut p, ".app");
+            usize len = p.len;
+            buf.byte(&mut p, 0);
+            ffile.Stat st = ffile.Stat{.b = {}};
+            if (ffile.host_stat(u64(p.p), true, &mut st) && (ffile.st_mode(&st) & 0xf000) == 0x4000) {
+                found = string.from_bytes(u64(p.p), len, string.ENC_UTF8);
+            }
+            buf.release(&mut p);
+        }
+        pos = end + 1;
+    }
+    buf.release(&mut n);
+    if (found == 0) return 0;
+    return fbase.ar(found);
+}
+
+extern "C" void quasar_NSWorkspace_noteFileSystemChanged(u64 w, u64 cmd, u64 path) {}
+extern "C" void quasar_NSWorkspace_noteFileSystemChangedAll(u64 w, u64 cmd) {}
+public extern "C" void quasar_NSUpdateDynamicServices() {}
+
 // ---- exported symbols -----------------------------------------------------------------------
 
-public constexpr u32 COUNT = 2;
+public constexpr u32 COUNT = 3;
 public str<'static> name(u32 i) {
     if (i == 0) return "_OBJC_CLASS_$_NSWorkspace";
     if (i == 1) return "_OBJC_METACLASS_$_NSWorkspace";
+    if (i == 2) return "_NSUpdateDynamicServices";
     return "";
 }
 public u64 address(u32 i) {
@@ -189,6 +259,7 @@ public u64 address(u32 i) {
         if (i == 0) return CLS;
         if (i == 1) return CLS == 0 ? 0 : classes.isa(CLS);
     }
+    if (i == 2) return base.fn_addr(quasar_NSUpdateDynamicServices);
     return 0;
 }
 public optional<u64> lookup(str n) {
@@ -202,7 +273,7 @@ public optional<u64> lookup(str n) {
     return none;
 }
 public bool is_data(str n) {
-    for (u32 i = 0; i < COUNT; i++) {
+    for (u32 i = 0; i < 2; i++) {
         if (base.same(name(i), n)) return true;
     }
     return false;
@@ -215,4 +286,7 @@ public void install() {
     fbase.im(c, "openURL:", "c24@0:8@16", base.fn_addr(quasar_NSWorkspace_openURL));
     fbase.im(c, "openFile:", "c24@0:8@16", base.fn_addr(quasar_NSWorkspace_openFile));
     fbase.im(c, "URLForApplicationToOpenURL:", "@24@0:8@16", base.fn_addr(quasar_NSWorkspace_appForURL));
+    fbase.im(c, "fullPathForApplication:", "@24@0:8@16", base.fn_addr(quasar_NSWorkspace_fullPathForApplication));
+    fbase.im(c, "noteFileSystemChanged:", "v24@0:8@16", base.fn_addr(quasar_NSWorkspace_noteFileSystemChanged));
+    fbase.im(c, "noteFileSystemChanged", "v16@0:8", base.fn_addr(quasar_NSWorkspace_noteFileSystemChangedAll));
 }

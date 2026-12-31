@@ -228,7 +228,7 @@ extern "C" void quasar_NSCF_release(u64 o, u64 cmd) { object.release(o); }
 extern "C" u64 quasar_NSCF_retainCount(u64 o, u64 cmd) { return base.retain_count(o); }
 extern "C" u64 quasar_NSCF_hash(u64 o, u64 cmd) { return object.hash(o); }
 extern "C" u8 quasar_NSCF_isEqual(u64 o, u64 cmd, u64 x) { return x != 0 && object.equal(o, x) ? 1 : 0; }
-extern "C" u64 quasar_NSCF_description(u64 o, u64 cmd) { return ar(object.describe(o)); }
+public extern "C" u64 quasar_NSCF_description(u64 o, u64 cmd) { return ar(object.describe(o)); }
 
 // Installs them on class c (a CF type's slot).
 public void bridged(u64 c) {

@@ -402,7 +402,7 @@ extern "C" void quasar_NSThread_setName(u64 t, u64 cmd, u64 n) {
     sunlock();
     if (old != 0) object.release(old);
 }
-extern "C" u64 quasar_NSThread_threadDictionary(u64 t, u64 cmd) {
+public extern "C" u64 quasar_NSThread_threadDictionary(u64 t, u64 cmd) {
     slock();
     if (rd(t, 64) == 0) wr(t, 64, dictionary.make_of(base.TYPE_DICTIONARY, object.key_callbacks(), object.value_callbacks(), true));
     u64 d = rd(t, 64);

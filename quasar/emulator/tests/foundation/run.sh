@@ -10,6 +10,10 @@
 #   F1's sets.m, charsets.m, misc.m and text.m. Their negative cases
 #   (refused arguments, ranges, immutable receivers, invalid UTF-8) are
 #   caught in the programs and printed by name.
+# - realapi.m (docs/REAL_APPLICATIONS.md R3): the API the first real
+#   application needed: a subclass of NSMutableDictionary, NSAssertionHandler,
+#   NSAppleScript's error path, NSURL resource values; its messages on
+#   standard error are checked too.
 # - Under manual retain and release, at -O0 and -O2: mrc.m, the ownership
 #   of F1's classes (what they retain and when they release it).
 # - The leak check: leaks.m runs F1's classes for 1 and for 300 rounds,
@@ -84,7 +88,7 @@ expect() {
 ARC="-fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions"
 # url.m needs a subdirectory "sub" of the working directory.
 mkdir -p sub
-for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch runloop threads operations kvc kvo predicate undo regex numfmt datefmt attr task descriptors; do
+for prog in foundation sets charsets misc text dates calendar locale url files plist json archive dispatch runloop threads operations kvc kvo predicate undo regex numfmt datefmt attr task descriptors realapi; do
     for t in 10.13 11 14; do
         build "$prog-$t" -target "x86_64-apple-macos$t" -O2 $ARC "$P/$prog.m"
     done
@@ -95,6 +99,17 @@ for prog in foundation sets charsets misc text dates calendar locale url files p
         expect "$prog-$v" 0 "$E/$prog.txt" -- "$Q" run "./$prog-$v"
     done
 done
+
+# realapi.m's messages on standard error: the assertion failures, logged
+# as NSLog does, and NSAppleScript's warnings.
+if [ -x realapi-11 ]; then
+    "$Q" run ./realapi-11 >/dev/null 2>err.txt
+    for w in "*** Assertion failure in -[Checker check:], $P/realapi.m:" "*** Assertion failure in +[Checker classCheck], " \
+             "*** Assertion failure in cfunction(), " "*** Assertion failure in direct(), f.m:12" \
+             "quasar: warn: NSAppleScript: compileAndReturnError:: AppleScript is not available in Quasar"; do
+        if grep -qF "$w" err.txt; then ok; else bad "realapi: no message $w"; fi
+    done
+fi
 
 # The system time zone (dates.m's system mode): TZ set to a name, to
 # ":name", to an absolute path, to a POSIX rule and to nothing valid (GMT,

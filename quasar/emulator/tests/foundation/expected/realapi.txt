@@ -1,0 +1,42 @@
+subclass class Spec extra 7 count 0
+subscript a=1 missing=nil count 3
+after nil subscript count 2
+allKeys a b
+for-in a b
+block enumeration 2
+added a=1,b=2,d=4,e=5
+copy is a subclass instance: no; copy a=1,b=2,d=4,e=5; mutable copy count 5, original 4
+isEqualToDictionary: YES NO
+valueForKey: 4
+setValue:forKey: 9
+description has a=1: yes
+writeToFile: YES; read back a=1,b=2,d=9,e=5
+removeAllObjects count 0
+bare class Bare
+bare count: NSInvalidArgumentException: *** -[Bare count]: method only defined for abstract class; a subclass of NSDictionary must override it
+bare set: NSInvalidArgumentException: *** -[Bare setObject:forKey:]: method only defined for abstract class; a subclass of NSDictionary must override it
+format obj -3 2.50 c
+same handler twice: yes; in thread dictionary: yes
+another thread's handler differs: yes
+check 5 passed
+method: NSInternalInconsistencyException: value -2 is not positive
+class method: NSInternalInconsistencyException: class-level failure
+cfunction 1 passed
+function: NSInternalInconsistencyException: three (3) is refused
+param passed
+parameter: Invalid parameter not satisfying: x != nil
+direct: obj and 42 and cstr
+source tell application "Finder" to beep compiled NO
+compile NO number -1750 has message yes has brief yes
+execute nil number -1750
+execute without errorInfo nil
+initWithSource:nil nil
+initWithSource: a number nil
+file regular YES true directory YES false size YES 5000
+allocated: a multiple of 512 at least the size: yes; total equals it: yes
+directory regular YES false directory YES true size YES nil
+unknown key YES nil
+missing NO error NSCocoaErrorDomain 260
+http NO error NSCocoaErrorDomain 262
+key names NSURLIsRegularFileKey NSURLTotalFileAllocatedSizeKey
+kCFCoreFoundationVersionNumber 1212.0

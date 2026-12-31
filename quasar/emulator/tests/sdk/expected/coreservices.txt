@@ -1,0 +1,27 @@
+open before registering: NULL
+quasar: warn: LSRegisterURL: not a file URL; returning -1
+register NULL: -1
+quasar: warn: LSRegisterURL: not a file URL; returning -1
+register http URL: -1
+quasar: warn: LSRegisterURL: not an application bundle; returning -1
+register missing: -1
+quasar: warn: LSRegisterURL: not an application bundle; returning -1
+register plain directory: -1
+quasar: warn: LSRegisterURL: the application's executable is missing; returning -1
+register no executable: -1
+register Text.app: 0
+register Any.app: 0
+register Web.app: 0
+register Text.app again: 0
+open notes.txt: Text.app Any.app
+open NOTES.TXT: Text.app Any.app
+open photo.png: Any.app
+open quasartest:: Web.app
+open QUASARTEST:: Web.app
+open http:: NULL
+open NULL: NULL
+kUTTypeItem public.item
+kUTTypeFolder public.folder
+kUTTypePlainText public.plain-text
+kUTTypeApplicationBundle com.apple.application-bundle
+kUTTypeAppleICNS com.apple.icns

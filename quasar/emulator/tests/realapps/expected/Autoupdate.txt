@@ -1,6 +1,6 @@
 MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_MAIN)
   needs /usr/lib/libz.1.dylib: NOT PROVIDED by Quasar
-  needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: Quasar's CoreServices subset
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
   needs /usr/lib/libcompression.dylib: NOT PROVIDED by Quasar
   needs /usr/lib/libbz2.1.0.dylib: NOT PROVIDED by Quasar
@@ -12,7 +12,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
   imports not provided:
     missing (weak, bound to 0) _NSMultipleUnderlyingErrorsKey (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _NSURLErrorFailingURLErrorKey (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
-    MISSING _OBJC_CLASS_$_NSAssertionHandler (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSXPCInterface (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSXPCListener (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     missing (weak, bound to 0) _xar_get_safe_path (/usr/lib/libxar.1.dylib)
@@ -26,7 +25,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
     MISSING __dispatch_source_type_signal (/usr/lib/libSystem.B.dylib)
     MISSING _lchmod (/usr/lib/libSystem.B.dylib)
     MISSING _NSURLIsAliasFileKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _NSURLIsDirectoryKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _NSURLIsReadableKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _NSURLIsSymbolicLinkKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _NSURLTagNamesKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
@@ -109,6 +107,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
     MISSING _xar_subdoc_next (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_get (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_set (/usr/lib/libxar.1.dylib)
-  242 imports, 95 missing
+  242 imports, 93 missing
 
-Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 95 symbols missing
+Result: cannot run: 1 image, 0 refusals, 5 libraries not available, 93 symbols missing

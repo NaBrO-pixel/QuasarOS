@@ -130,12 +130,14 @@ expect "deps non-bundle"   5 err "is a directory without Contents/Info.plist" --
 # checked by tests/sdk/run.sh).
 : >"$T/file"   # a file, so no stubs can be written under it
 expect "sdk info"          0 out "libSystem  333  /usr/lib/libSystem.B.dylib" -- sdk info
-expect "sdk info CF"       0 out "CoreFoundation  442  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
-expect "sdk info Foundation" 0 out "Foundation  280  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
+expect "sdk info CF"       0 out "CoreFoundation  448  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
+expect "sdk info Foundation" 0 out "Foundation  288  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
 expect "sdk info objc"     0 out "libobjc  117  /usr/lib/libobjc.A.dylib" -- sdk info
 expect "sdk info Cocoa"    0 out "Cocoa  0  /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa" -- sdk info
 expect "sdk symbols Cocoa" 0 out "" -- sdk symbols Cocoa
-expect "sdk info total"    0 out "total: 1833 symbols" -- sdk info
+expect "sdk info CoreServices" 0 out "CoreServices  7  /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices" -- sdk info
+expect "sdk symbols CoreServices" 0 out "_LSRegisterURL" -- sdk symbols CoreServices
+expect "sdk info total"    0 out "total: 1855 symbols" -- sdk info
 expect "sdk symbols"       0 out "_NSBeep" -- sdk symbols AppKit
 expect "sdk symbols lib"   0 out "_memset_pattern16" -- sdk symbols libSystem
 expect "sdk symbols objc"  0 out "_objc_msgSend" -- sdk symbols libobjc

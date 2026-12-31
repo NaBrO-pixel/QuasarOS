@@ -218,6 +218,8 @@ CF_EXTERN_C_END
 #include <Foundation/NSUserDefaults.h>
 /* Keyed archiving (F4d). */
 #include <Foundation/NSKeyedArchiver.h>
+/* AppleScript's error path (REAL_APPLICATIONS.md RD-8). */
+#include <Foundation/NSAppleScript.h>
 #endif
 
 #endif

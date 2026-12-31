@@ -25,9 +25,11 @@ import emulator.libraries.cf.number;
 import emulator.libraries.cf.object;
 import emulator.libraries.cf.string;
 import emulator.libraries.cf.url;
+import emulator.libraries.cf.urlkeys;
 import emulator.libraries.cf.data as cfdata;
 import emulator.objc.classes;
 import emulator.objc.fbase;
+import emulator.objc.ffile;
 import emulator.objc.nsobject;
 
 void fail(str what, str why) {
@@ -720,6 +722,54 @@ void record(usize i, str s) {
 
 // ---- installation --------------------------------------------------------------------------------
 
+
+// ---- resource values (REAL_APPLICATIONS.md R3) ------------------------------------------------
+//
+// -getResourceValue:forKey:error: for a file URL and the keys of
+// libraries/cf/urlkeys.nc. The values describe the item the URL names
+// itself (lstat: a symbolic link is not followed, as the separate
+// NSURLIsSymbolicLinkKey implies). NSURLFileSizeKey is the length in
+// bytes; NSURLFileAllocatedSizeKey and NSURLTotalFileAllocatedSizeKey are
+// the blocks allocated times 512 (Linux keeps no separate metadata size,
+// so the two are equal). The sizes are nil for items other than regular
+// files (Quasar's choice). As Apple documents, YES with a nil value means
+// the value is not available: so it is for keys Quasar does not know. An
+// item that cannot be examined gives NO and a Cocoa error (260 when it
+// does not exist); a URL that is not a file URL gives NO and error 262
+// (NSFileReadUnsupportedSchemeError).
+extern "C" u8 quasar_NSURL_getResourceValue(u64 u, u64 cmd, u64 out, u64 key, u64 err) {
+    if (out != 0) classes.wr(out, 0);
+    buf.Buf p = buf.make();
+    if (!url.file_path_into(u, &mut p)) {
+        buf.release(&mut p);
+        ffile.put_error(err, ffile.E_READ_SCHEME, 0, 0);
+        return 0;
+    }
+    buf.byte(&mut p, 0);
+    ffile.Stat st = ffile.Stat{.b = {}};
+    if (!ffile.host_stat(u64(p.p), false, &mut st)) {
+        u64 path = string.from_ascii(p.p, p.len - 1);
+        ffile.put_errno(err, path, false);
+        object.release(path);
+        buf.release(&mut p);
+        return 0;
+    }
+    buf.release(&mut p);
+    u32 kind = ffile.st_mode(&st) & 0xf000;
+    bool regular = kind == 0x8000;
+    u64 v = 0;
+    if (urlkeys.which(key) is some(k)) {
+        if (k == urlkeys.IS_REGULAR_FILE) v = regular ? number.true_obj() : number.false_obj();
+        if (k == urlkeys.IS_DIRECTORY) v = kind == 0x4000 ? number.true_obj() : number.false_obj();
+        if (regular && k == urlkeys.FILE_SIZE) v = fbase.ar(number.make_int(base.int64(ffile.st64(&st, 48))));
+        if (regular && (k == urlkeys.FILE_ALLOCATED_SIZE || k == urlkeys.TOTAL_FILE_ALLOCATED_SIZE)) {
+            v = fbase.ar(number.make_int(base.int64(ffile.st64(&st, 64)) * 512));
+        }
+    }
+    if (out != 0) classes.wr(out, v);
+    return 1;
+}
+
 public void install() {
     u64 root = nsobject.class_object();
     u64 nu = fbase.define("NSURL", root, 0, 8);
@@ -740,6 +790,7 @@ public void install() {
     fbase.im(nu, "initFileURLWithPath:", "@24@0:8@16", base.fn_addr(quasar_NSURL_initFileURLWithPath));
     fbase.im(nu, "initFileURLWithPath:isDirectory:", "@28@0:8@16c24", base.fn_addr(quasar_NSURL_initFileURLWithPathDir));
     fbase.im(nu, "absoluteString", "@16@0:8", base.fn_addr(quasar_NSURL_absoluteString));
+    fbase.im(nu, "getResourceValue:forKey:error:", "c40@0:8^@16@24^@32", base.fn_addr(quasar_NSURL_getResourceValue));
     fbase.im(nu, "absoluteURL", "@16@0:8", base.fn_addr(quasar_NSURL_absoluteURL));
     fbase.im(nu, "relativeString", "@16@0:8", base.fn_addr(quasar_NSURL_relativeString));
     fbase.im(nu, "baseURL", "@16@0:8", base.fn_addr(quasar_NSURL_baseURL));

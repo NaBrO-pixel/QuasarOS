@@ -10,6 +10,19 @@
 // NSDictionary copies its keys. Inserting nil, an index out of bounds and
 // mutating an immutable collection raise Foundation's exceptions.
 //
+// A program's own subclass of NSDictionary or NSMutableDictionary (the
+// class-cluster subclassing Apple documents: the subclass supplies count,
+// objectForKey: and keyEnumerator, and for a mutable one setObject:forKey:
+// and removeObjectForKey:, usually over a dictionary it keeps) is a plain
+// object, not a CF dictionary: the abstract classes' initializers return
+// it unchanged, the other methods it inherits work through its primitive
+// methods (reading ones over a CF snapshot of it made with keyEnumerator
+// and objectForKey:), and a primitive it does not override raises
+// NSInvalidArgumentException naming it. CF functions are not given such an
+// object's contents (planned: docs/FOUNDATION.md), and neither is property
+// list serialization except of the receiver of -writeToFile:atomically:
+// and the -writeToURL: methods.
+//
 // Fast enumeration hands out the objects in batches copied into the
 // caller's buffer. A mutable collection's mutation word is its count, so
 // adding or removing during for ... in calls objc_enumerationMutation,
@@ -50,6 +63,45 @@ bool dict_class_mutable(u64 c) {
     return c == m || classes.superclass(c) == m;
 }
 bool placeholder_mutable(u64 o, u32 id) { return fbase.placeholder(o) && fbase.kind_of(o, fbase.cls(id)); }
+
+// ---- subclasses of the dictionary classes ---------------------------------------------------
+
+// Whether o is an instance of a program's own subclass of NSDictionary
+// (allocated, not a CF dictionary, and not of the abstract classes).
+public bool foreign_dictionary(u64 o) {
+    if (o == 0 || base.type_of(o) != 0) return false;
+    u64 c = classes.isa(o);
+    if (c == fbase.cls(fbase.NSDICTIONARY) || c == fbase.cls(fbase.NSMUTABLEDICTIONARY)) return false;
+    return fbase.kind_of(o, fbase.cls(fbase.NSDICTIONARY));
+}
+// A CF dictionary (autoreleased) holding subclass instance d's contents,
+// read through its keyEnumerator and objectForKey:.
+u64 snapshot(u64 d) {
+    u64 r = empty_dictionary(true);
+    u64 en = dispatch.send0(d, fbase.sel("keyEnumerator"));
+    u64 next = fbase.sel("nextObject");
+    u64 get = fbase.sel("objectForKey:");
+    while (en != 0) {
+        u64 k = dispatch.send0(en, next);
+        if (k == 0) break;
+        u64 v = dispatch.send1(d, get, k);
+        if (v != 0) dictionary.quasar_CFDictionarySetValue(r, k, v);
+    }
+    return fbase.ar(r);
+}
+// d itself when it is a CF dictionary; a snapshot of a subclass instance.
+public u64 view(u64 d) { return foreign_dictionary(d) ? snapshot(d) : d; }
+
+// A primitive method that subclass instance o does not override.
+void abstract(u64 o, str method) {
+    buf.Buf t = buf.make();
+    buf.text(&mut t, "*** -[");
+    buf.text(&mut t, fbase.class_name(o));
+    buf.text(&mut t, " ");
+    buf.text(&mut t, method);
+    buf.text(&mut t, "]: method only defined for abstract class; a subclass of NSDictionary must override it");
+    fbase.raise_cf(fbase.INVALID_ARGUMENT, string.from_ascii(t.p, t.len));
+}
 
 public void raise_text(u32 name, str a, u64 n1, str b, u64 n2, str c) {
     buf.Buf t = buf.make();
@@ -360,7 +412,9 @@ public u64 enumerate(u64 st, u64 bufp, u64 len, u64 items, u64 n, u64 mutation_w
 extern "C" u64 quasar_NSArray_countByEnumerating(u64 a, u64 cmd, u64 st, u64 bufp, u64 len) {
     return enumerate(st, bufp, len, array.items(a), u64(array.count(a)), mutable(a) ? a + 24 : 0);
 }
-extern "C" u64 quasar_NSDictionary_countByEnumerating(u64 d, u64 cmd, u64 st, u64 bufp, u64 len) {
+extern "C" u64 quasar_NSDictionary_countByEnumerating(u64 dd, u64 cmd, u64 st, u64 bufp, u64 len) {
+    u64 d = view(dd);
+    if (d != dd) return enumerate(st, bufp, len, dictionary.keys(d), u64(dictionary.count(d)), 0);
     return enumerate(st, bufp, len, dictionary.keys(d), u64(dictionary.count(d)), mutable(d) ? d + 40 : 0);
 }
 
@@ -462,11 +516,17 @@ extern "C" u64 quasar_NSDictionary_dictionaryWithDictionary(u64 c, u64 cmd, u64 
 }
 extern "C" u64 quasar_NSMutableDictionary_dictionaryWithCapacity(u64 c, u64 cmd, u64 n) { return fbase.ar(empty_dictionary(true)); }
 extern "C" u64 quasar_NSDictionary_init(u64 o, u64 cmd) {
+    if (foreign_dictionary(o)) return o;
     bool m = placeholder_mutable(o, fbase.NSMUTABLEDICTIONARY);
     fbase.drop(o);
     return empty_dictionary(m);
 }
 extern "C" u64 quasar_NSDictionary_initWithObjectsForKeysCount(u64 o, u64 cmd, u64 vs, u64 ks, u64 n) {
+    if (foreign_dictionary(o)) {
+        u64 set = fbase.sel("setObject:forKey:");
+        for (u64 i = 0; i < n; i++) u64 x = dispatch.send2(o, set, base.load64(vs + i * 8), base.load64(ks + i * 8));
+        return o;
+    }
     bool m = placeholder_mutable(o, fbase.NSMUTABLEDICTIONARY);
     fbase.drop(o);
     return dictionary_of(m, vs, ks, n);
@@ -488,17 +548,37 @@ public extern "C" u64 quasar_NSDictionary_dictionaryWithObjectsAndKeysv(u64 c, u
     return fbase.ar(r);
 }
 
-extern "C" u64 quasar_NSDictionary_count(u64 d, u64 cmd) { return u64(dictionary.count(d)); }
-extern "C" u64 quasar_NSDictionary_objectForKey(u64 d, u64 cmd, u64 k) {
+extern "C" u64 quasar_NSDictionary_count(u64 d, u64 cmd) {
+    if (foreign_dictionary(d)) abstract(d, "count");
+    return u64(dictionary.count(d));
+}
+extern "C" u64 quasar_NSDictionary_objectForKeyedSubscript(u64 d, u64 cmd, u64 k) {
+    if (foreign_dictionary(d)) return dispatch.send1(d, fbase.sel("objectForKey:"), k);
     if (k == 0) return 0;
     return dictionary.quasar_CFDictionaryGetValue(d, k);
 }
-extern "C" u64 quasar_NSDictionary_allKeys(u64 d, u64 cmd) { return fbase.ar(array_of(false, dictionary.keys(d), u64(dictionary.count(d)))); }
-extern "C" u64 quasar_NSDictionary_allValues(u64 d, u64 cmd) { return fbase.ar(array_of(false, dictionary.vals(d), u64(dictionary.count(d)))); }
-extern "C" u64 quasar_NSDictionary_keyEnumerator(u64 d, u64 cmd) { return enumerator_of(array_of(false, dictionary.keys(d), u64(dictionary.count(d)))); }
-extern "C" u64 quasar_NSDictionary_objectEnumerator(u64 d, u64 cmd) { return enumerator_of(array_of(false, dictionary.vals(d), u64(dictionary.count(d)))); }
-extern "C" u8 quasar_NSDictionary_isEqualToDictionary(u64 d, u64 cmd, u64 o) { return o != 0 && object.equal(d, o) ? 1 : 0; }
-extern "C" void quasar_NSDictionary_enumerateKeysAndObjects(u64 d, u64 cmd, u64 block) {
+extern "C" u64 quasar_NSDictionary_description(u64 d, u64 cmd) { return fbase.quasar_NSCF_description(view(d), cmd); }
+extern "C" u64 quasar_NSDictionary_objectForKey(u64 d, u64 cmd, u64 k) {
+    if (foreign_dictionary(d)) abstract(d, "objectForKey:");
+    if (k == 0) return 0;
+    return dictionary.quasar_CFDictionaryGetValue(d, k);
+}
+extern "C" u64 quasar_NSDictionary_allKeys(u64 dd, u64 cmd) {
+    u64 d = view(dd);
+    return fbase.ar(array_of(false, dictionary.keys(d), u64(dictionary.count(d)))); }
+extern "C" u64 quasar_NSDictionary_allValues(u64 dd, u64 cmd) {
+    u64 d = view(dd);
+    return fbase.ar(array_of(false, dictionary.vals(d), u64(dictionary.count(d))));
+}
+extern "C" u64 quasar_NSDictionary_keyEnumerator(u64 d, u64 cmd) {
+    if (foreign_dictionary(d)) abstract(d, "keyEnumerator");
+    return enumerator_of(array_of(false, dictionary.keys(d), u64(dictionary.count(d)))); }
+extern "C" u64 quasar_NSDictionary_objectEnumerator(u64 dd, u64 cmd) {
+    u64 d = view(dd);
+    return enumerator_of(array_of(false, dictionary.vals(d), u64(dictionary.count(d)))); }
+extern "C" u8 quasar_NSDictionary_isEqualToDictionary(u64 d, u64 cmd, u64 o) { return o != 0 && object.equal(view(d), view(o)) ? 1 : 0; }
+extern "C" void quasar_NSDictionary_enumerateKeysAndObjects(u64 dd, u64 cmd, u64 block) {
+    u64 d = view(dd);
     i64 n = dictionary.count(d);
     for (i64 i = 0; i < n && i < dictionary.count(d); i++) {
         u8 stop = 0;
@@ -506,12 +586,13 @@ extern "C" void quasar_NSDictionary_enumerateKeysAndObjects(u64 d, u64 cmd, u64 
         if (stop != 0) break;
     }
 }
-extern "C" u64 quasar_NSDictionary_copy(u64 d, u64 cmd) { return dictionary.quasar_CFDictionaryCreateCopy(0, d); }
-extern "C" u64 quasar_NSDictionary_copyWithZone(u64 d, u64 cmd, u64 z) { return dictionary.quasar_CFDictionaryCreateCopy(0, d); }
-extern "C" u64 quasar_NSDictionary_mutableCopy(u64 d, u64 cmd) { return dictionary.quasar_CFDictionaryCreateMutableCopy(0, 0, d); }
-extern "C" u64 quasar_NSDictionary_mutableCopyWithZone(u64 d, u64 cmd, u64 z) { return dictionary.quasar_CFDictionaryCreateMutableCopy(0, 0, d); }
+extern "C" u64 quasar_NSDictionary_copy(u64 d, u64 cmd) { return dictionary.quasar_CFDictionaryCreateCopy(0, view(d)); }
+extern "C" u64 quasar_NSDictionary_copyWithZone(u64 d, u64 cmd, u64 z) { return dictionary.quasar_CFDictionaryCreateCopy(0, view(d)); }
+extern "C" u64 quasar_NSDictionary_mutableCopy(u64 d, u64 cmd) { return dictionary.quasar_CFDictionaryCreateMutableCopy(0, 0, view(d)); }
+extern "C" u64 quasar_NSDictionary_mutableCopyWithZone(u64 d, u64 cmd, u64 z) { return dictionary.quasar_CFDictionaryCreateMutableCopy(0, 0, view(d)); }
 
 extern "C" void quasar_NSMutableDictionary_setObjectForKey(u64 d, u64 cmd, u64 v, u64 k) {
+    if (foreign_dictionary(d)) abstract(d, "setObject:forKey:");
     need_mutable(d, "setObject:forKey:");
     if (k == 0) fbase.raise(fbase.INVALID_ARGUMENT, "*** -[__NSCFDictionary setObject:forKey:]: key cannot be nil");
     if (v == 0) fbase.raise(fbase.INVALID_ARGUMENT, "*** -[__NSCFDictionary setObject:forKey:]: object cannot be nil");
@@ -519,6 +600,15 @@ extern "C" void quasar_NSMutableDictionary_setObjectForKey(u64 d, u64 cmd, u64 v
 }
 // d[k] = v: nil removes the key.
 extern "C" void quasar_NSMutableDictionary_setObjectForKeyedSubscript(u64 d, u64 cmd, u64 v, u64 k) {
+    if (foreign_dictionary(d)) {
+        if (k == 0) fbase.raise(fbase.INVALID_ARGUMENT, "*** -[NSMutableDictionary setObject:forKeyedSubscript:]: key cannot be nil");
+        if (v == 0) {
+            u64 x = dispatch.send1(d, fbase.sel("removeObjectForKey:"), k);
+        } else {
+            u64 x = dispatch.send2(d, fbase.sel("setObject:forKey:"), v, k);
+        }
+        return;
+    }
     need_mutable(d, "setObject:forKeyedSubscript:");
     if (k == 0) fbase.raise(fbase.INVALID_ARGUMENT, "*** -[__NSCFDictionary setObject:forKeyedSubscript:]: key cannot be nil");
     if (v == 0) {
@@ -528,16 +618,32 @@ extern "C" void quasar_NSMutableDictionary_setObjectForKeyedSubscript(u64 d, u64
     }
 }
 extern "C" void quasar_NSMutableDictionary_removeObjectForKey(u64 d, u64 cmd, u64 k) {
+    if (foreign_dictionary(d)) abstract(d, "removeObjectForKey:");
     need_mutable(d, "removeObjectForKey:");
     if (k != 0) dictionary.quasar_CFDictionaryRemoveValue(d, k);
 }
 extern "C" void quasar_NSMutableDictionary_removeAllObjects(u64 d, u64 cmd) {
+    if (foreign_dictionary(d)) {
+        u64 s = snapshot(d);
+        i64 n = dictionary.count(s);
+        for (i64 i = 0; i < n; i++) u64 x = dispatch.send1(d, fbase.sel("removeObjectForKey:"), dictionary.key_at(s, i));
+        return;
+    }
     need_mutable(d, "removeAllObjects");
     dictionary.quasar_CFDictionaryRemoveAllValues(d);
 }
-extern "C" void quasar_NSMutableDictionary_addEntriesFromDictionary(u64 d, u64 cmd, u64 o) {
+extern "C" void quasar_NSMutableDictionary_addEntriesFromDictionary(u64 d, u64 cmd, u64 oo) {
+    if (oo == 0) {
+        if (!foreign_dictionary(d)) need_mutable(d, "addEntriesFromDictionary:");
+        return;
+    }
+    u64 o = view(oo);
+    if (foreign_dictionary(d)) {
+        i64 c = dictionary.count(o);
+        for (i64 i = 0; i < c; i++) u64 x = dispatch.send2(d, fbase.sel("setObject:forKey:"), dictionary.value_at(o, i), dictionary.key_at(o, i));
+        return;
+    }
     need_mutable(d, "addEntriesFromDictionary:");
-    if (o == 0) return;
     i64 n = dictionary.count(o);
     for (i64 i = 0; i < n; i++) dictionary.quasar_CFDictionarySetValue(d, dictionary.key_at(o, i), dictionary.value_at(o, i));
 }
@@ -624,7 +730,8 @@ public void install() {
     fbase.im(nd, "initWithObjects:forKeys:count:", "@40@0:8r^@16r^@24Q32", base.fn_addr(quasar_NSDictionary_initWithObjectsForKeysCount));
     fbase.im(nd, "count", "Q16@0:8", base.fn_addr(quasar_NSDictionary_count));
     fbase.im(nd, "objectForKey:", "@24@0:8@16", base.fn_addr(quasar_NSDictionary_objectForKey));
-    fbase.im(nd, "objectForKeyedSubscript:", "@24@0:8@16", base.fn_addr(quasar_NSDictionary_objectForKey));
+    fbase.im(nd, "objectForKeyedSubscript:", "@24@0:8@16", base.fn_addr(quasar_NSDictionary_objectForKeyedSubscript));
+    fbase.im(nd, "description", "@16@0:8", base.fn_addr(quasar_NSDictionary_description));
     fbase.im(nd, "allKeys", "@16@0:8", base.fn_addr(quasar_NSDictionary_allKeys));
     fbase.im(nd, "allValues", "@16@0:8", base.fn_addr(quasar_NSDictionary_allValues));
     fbase.im(nd, "keyEnumerator", "@16@0:8", base.fn_addr(quasar_NSDictionary_keyEnumerator));

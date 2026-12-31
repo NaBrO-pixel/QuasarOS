@@ -60,6 +60,11 @@ enum { kCFNotFound = -1 };
 
 typedef CFComparisonResult (*CFComparatorFunction)(const void *val1, const void *val2, void *context);
 
+/* Apple documents the variable but not its values: Quasar's is 1212.0
+ * (docs/REAL_APPLICATIONS.md RD-8), so a test for a later release takes
+ * its older-system path. */
+extern double kCFCoreFoundationVersionNumber;
+
 /* Allocators: every allocator Quasar accepts uses malloc. */
 extern const CFAllocatorRef kCFAllocatorDefault;
 extern const CFAllocatorRef kCFAllocatorSystemDefault;

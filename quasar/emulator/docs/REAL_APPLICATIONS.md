@@ -174,6 +174,45 @@ reaching one is incompatible, and says so. Unlike the trap mode of RD-3,
 these refusals are part of normal runs: a program counts as compatible
 when its tests pass without reaching them.
 
+### RD-8: what Apple documents no value for, on the path a target takes
+
+`platypus_clt` meets three things on its ordinary path that Apple
+documents without giving the values a replacement needs:
+
+- **`NSAppleScript`.** Every build ends with `notifyFinderFileChangedAtPath:`,
+  which runs an AppleScript telling the Finder to update. Quasar has no
+  AppleScript.
+- **`kCFCoreFoundationVersionNumber`.** The start-up shim compares it with
+  1212.0 and below that patches collection subscripting into the
+  runtime. Apple documents the variable and the release constants to
+  compare it with, not their values.
+- **Launch Services' error codes.** `LSRegisterURL` returns an `OSStatus`;
+  Apple names `kLSNotAnApplicationErr` and the others without their
+  values.
+
+| Option | For | Against |
+|---|---|---|
+| Refuse each by name when used (as RD-5 and AD-11 do for classes) | Nothing pretends to work | `platypus_clt` could never finish a build: the AppleScript runs on every one, its result unused |
+| Invent Apple-like values (a version number for "the current macOS", error numbers) | Programs see something plausible | The values would be guesses presented as Apple's |
+| **Use each API's documented failure path, and where a value is needed choose it, say so in the code, the headers and here, and warn when a script is not run** | The program sees a documented outcome (a failed script with an error dictionary; a failed registration) and carries on; nothing is presented as Apple's | A program that depends on a script's effect loses it, though it is warned |
+
+**Chosen: the third option.**
+
+- `NSAppleScript`'s `-compileAndReturnError:` answers NO and
+  `-executeAndReturnError:` nil. Both give an error dictionary with
+  `NSAppleScriptErrorNumber` -1750, the AppleScript Language Guide's
+  "A scripting component error has occurred", and a message saying
+  AppleScript is not available. Each failure also logs a warning naming
+  NSAppleScript and this decision.
+- `kCFCoreFoundationVersionNumber` is 1212.0: the lowest value at which
+  the material treats the system as having what Quasar provides. A
+  program that tests for a later release sees an older system and takes
+  its compatibility path, which uses public API.
+- Every Launch Services failure is -1 (FRAMEWORKS.md §5b).
+- The string values of constants Apple does not give
+  (`NSAssertionHandlerKey`, the NSURL resource keys, the AppleScript error
+  keys) are each constant's own name.
+
 ## 3. Milestones
 
 Every milestone ends as the earlier ones did. That means tests including
@@ -184,7 +223,7 @@ push.
 |---|---|---|
 | **R1** survey | `tests/realapps/fetch.sh` (Platypus 5.3; the Sparkle 2.9.4 and VLC 3.0.24 binaries from the archives A9 already uses). `quasar deps --survey` reports the whole dependency closure of an executable or a dylib (the x86_64 slice) without mapping or running anything. For each image it gives the entry kind and refused content (`LC_UNIXTHREAD`, thread-local variables), and lists the missing libraries and symbols per library instead of stopping at the first. The expected reports are committed. | the reports match; negative tests for a missing file, a non-Mach-O file and an arm64-only file |
 | **R2** loader | Cocoa as an umbrella provider (RD-4). Foundation's classes found through CoreFoundation's install name (§1, RD-6). The diagnostic `QUASAR_MISSING=trap` (RD-3). `quasar list` accepts universal executables with an x86_64 slice. The five libobjc functions of §1 that are not weak imports, and the three that are. | unit and CLI tests with SDK-built programs linked against Cocoa and binding classes through CoreFoundation; trap message and status; runtime tests of the eight functions; the R1 reports updated with each change explained |
-| **R3** `platypus_clt` | The CoreServices subset it imports (Launch Services registration and lookup over Quasar's application registry; the UTType constants). `getopt_long` and its globals; `mkstemp`, `asprintf`; `_dyld_register_func_for_add_image`, which a static start-up shim calls; the undocumented imports of RD-7; the Foundation and CoreFoundation symbols it lacks; `NSAppleScript` refused by name when used. | the unmodified tool prints its version and help, and builds an application bundle from a script; the bundle's files and `AppSettings.plist` are checked; negative tests for bad options and an AppleScript script |
+| **R3** `platypus_clt` | The CoreServices subset it imports (Launch Services registration and lookup over Quasar's application registry; the UTType constants). `getopt_long` and its globals; `mkstemp`, `asprintf`; `_dyld_register_func_for_add_image`, which a static start-up shim calls; the undocumented imports of RD-7; the Foundation and CoreFoundation symbols it lacks; `NSAppleScript` through its documented error path (RD-8). | the unmodified tool prints its version and help, and builds an application bundle from a script; the bundle's files and `AppSettings.plist` are checked; negative tests for bad options and an AppleScript script |
 | **R4** `ScriptExec` | The application R3 builds runs with the "None", "Progress Bar" and "Text Window" interfaces. That needs `MainMenu.nib` loaded (RD-5 `WebView`), `NSFontManager`, the pasteboard type constants, and `NSStatusBar` or a refusal by name. The script's output appears in the window. | offscreen-backend tests: window title, the text view's contents, progress, exit when the script ends; the web-view and status-menu interfaces refused by name |
 | **R5** record | The survey run again. README, COMPATIBILITY_REPORT and this document updated with exactly what runs. | the reports and documents match the tests |
 
@@ -371,3 +410,93 @@ The first part of R3: everything `platypus_clt` imports from libSystem.
   checked, which catches it. The other (registered functions not
   recorded) showed that the record was dead code, since no image is added
   after start-up, and it was removed.
+
+### R3 (2026-12-31): `platypus_clt` runs unmodified
+
+**Claim, and only this:** the unmodified `platypus_clt` of Platypus 5.3
+(the material of §4, checksum in `tests/realapps/fetched/platypus-5.3.sha256`)
+runs under Quasar. It prints its version and help, writes profiles, and
+builds an application bundle from a script. Its own error messages appear
+for wrong input. Nothing here claims that the application it builds runs:
+that is R4.
+
+What it took, after R3a:
+
+- **The start-up shim's class** (`objc/images.nc`). The shim's
+  `__ARCLite__` class is listed only in `__objc_nlclslist`, not in
+  `__objc_classlist`. The runtime realized classes only from the class
+  list, so queueing its `+load` failed. A class listed only as non-lazy is
+  now validated, realized and registered with the others (OBJC_RUNTIME.md
+  §2).
+- **CoreServices** (`libraries/coreservices.nc`, FRAMEWORKS.md §5b): the
+  seventh served framework, with `LSRegisterURL`,
+  `LSCopyApplicationURLsForURL` and five type identifiers.
+- **CoreFoundation**: `kCFCoreFoundationVersionNumber` (RD-8) and the five
+  NSURL resource keys the tool imports through CoreFoundation's install
+  name (`libraries/cf/urlkeys.nc`).
+- **Foundation** (FRAMEWORKS.md §5a): `NSAssertionHandler` (with the SDK's
+  assertion macros), `NSAppleScript` through its documented error path
+  (RD-8), `-[NSURL getResourceValue:forKey:error:]`,
+  `-[NSString initWithFormat:arguments:]`, and subclasses of
+  `NSMutableDictionary`: the tool's `PlatypusAppSpec` is one, over a
+  dictionary it keeps, as Apple's subclassing notes describe.
+- **AppKit**: `-[NSWorkspace fullPathForApplication:]` (the tool looks for
+  Xcode's `ibtool`; nil, so it skips the nib optimization),
+  `noteFileSystemChanged:` and `NSUpdateDynamicServices`, which do
+  nothing.
+- **SDK**: the declarations of all of these, `<CoreServices/CoreServices.h>`
+  and `<Foundation/NSAppleScript.h>`; 1855 symbols (CoreFoundation 448,
+  Foundation 288, AppKit 306, CoreServices 7).
+
+What the tests show (`tests/realapps/run.sh`, R3 part: 56 checks besides the
+eight surveys):
+
+- `--version` prints "platypus version 5.3"; `-h` prints the help; an
+  unknown option gets getopt's message (glibc's wording, LOADING.md) and
+  the help; no arguments gives "Error: Missing argument" with status 1.
+- `-O` writes the same profile (an XML property list) to standard output
+  and to a file, warning that it appends `.platypus`.
+- From a profile pointed at `Platypus.app`'s support files, the tool
+  builds `Hello.app` and reports every step. `MacOS/Hello` is
+  byte-identical to the material's `ScriptExec`: the tool decompressed
+  `ScriptExec.gz` by running `gunzip` with `NSTask`. The script, the icon
+  and `MainMenu.nib` are copied. `AppSettings.plist` and `Info.plist` are
+  binary property lists with the expected settings. The AppleScript step
+  fails with RD-8's warning, and the tool goes on to register the bundle
+  with Launch Services.
+- The tool's own errors: a missing script, a missing profile, an existing
+  destination without `-y`, the default support files absent
+  (`/usr/local/share/platypus`). None of them leaves a bundle behind.
+  `-y` after `-P` overwrites (the options apply in order, so a profile
+  read later would reset it).
+- The surveys: `platypus_clt` has nothing missing except three weak
+  imports bound to 0 (status 0). `ScriptExec` 23 → 20 missing symbols,
+  `Platypus` 156 → 139, `Updater` 24 → 23, `Autoupdate` 95 → 93,
+  `Sparkle` 72 → 71, VLC 230 → 228 (`Cyberduck` stays at 6), and
+  CoreServices is now served where they link it.
+
+Tests of the API itself: `tests/foundation/programs/realapi.m` (five
+builds; a dictionary subclass with every inherited method, a subclass
+without primitives, the assertion handler on two threads and its log
+lines, AppleScript's error dictionaries, resource values of a file, a
+directory, a missing item and an `http` URL, the version number),
+`tests/sdk/programs/coreservices.c` (registration failures and successes,
+lookups by extension without case, by `*` and by scheme, NULL when nothing
+matches) and `tests/sdk/programs/workspace.m` (the search path's order, a
+name with `.app`, a path, an empty name and nil). Unit tests check the
+counts and that each new symbol is data or a function.
+
+- **Mutants:** 18 of the new code, each run against `realapi.m`, the
+  CoreServices and NSWorkspace programs (output and log lines) and the
+  realapps suite. 16 were caught at first. One more (a non-string
+  AppleScript source accepted) is caught since `realapi.m` passes one. The
+  last (the separate fast-enumeration path for a subclass's snapshot) has
+  no effect a test can see. Without it the mutation word points into the
+  snapshot, which lives until the pool drains, so it is kept for safety,
+  not for a visible result.
+- **The mutant harness itself:** the first run reported each mutant with
+  the previous mutant's binary. The binary was not rebuilt reliably
+  between mutants, so mutant 10 looked as if it survived. The harness now
+  deletes the binary before each build, and every result above comes from
+  that second run. R3a's mutants were run with the old harness and are
+  being run again; their record stands until then.

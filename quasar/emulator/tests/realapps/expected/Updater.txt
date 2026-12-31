@@ -10,7 +10,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/U
   imports not provided:
     missing (weak, bound to 0) _NSMultipleUnderlyingErrorsKey (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _NSURLErrorFailingURLErrorKey (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
-    MISSING _OBJC_CLASS_$_NSAssertionHandler (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSLayoutConstraint (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSXPCConnection (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSXPCInterface (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
@@ -34,6 +33,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/U
     MISSING _os_log_create (/usr/lib/libSystem.B.dylib)
     MISSING _os_log_type_enabled (/usr/lib/libSystem.B.dylib)
     MISSING _rewind (/usr/lib/libSystem.B.dylib)
-  118 imports, 24 missing
+  118 imports, 23 missing
 
-Result: cannot run: 1 image, 0 refusals, 2 libraries not available, 24 symbols missing
+Result: cannot run: 1 image, 0 refusals, 2 libraries not available, 23 symbols missing

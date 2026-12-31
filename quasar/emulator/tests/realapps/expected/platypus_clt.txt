@@ -5,25 +5,11 @@ MATERIAL/platypus-5.3/bin/platypus_clt (executable, LC_MAIN)
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
   needs /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit: Quasar's AppKit subset
   needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
-  needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: Quasar's CoreServices subset
   imports not provided:
-    MISSING _OBJC_CLASS_$_NSAppleScript (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
-    MISSING _OBJC_CLASS_$_NSAssertionHandler (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     missing (weak, bound to 0) _objc_readClassPair (/usr/lib/libobjc.A.dylib)
-    MISSING _NSURLFileAllocatedSizeKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _NSURLIsRegularFileKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _NSURLTotalFileAllocatedSizeKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _kCFCoreFoundationVersionNumber (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _kUTTypeAppleICNS (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
-    MISSING _kUTTypeApplicationBundle (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
-    MISSING _kUTTypeFolder (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
-    MISSING _kUTTypeItem (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
-    MISSING _kUTTypePlainText (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
-    MISSING _LSCopyApplicationURLsForURL (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
-    MISSING _LSRegisterURL (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
-    MISSING _NSUpdateDynamicServices (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     missing (weak, bound to 0) _class_addProperty (/usr/lib/libobjc.A.dylib)
     missing (weak, bound to 0) _property_copyAttributeList (/usr/lib/libobjc.A.dylib)
-  139 imports, 14 missing
+  139 imports, 0 missing
 
-Result: cannot run: 1 image, 0 refusals, 1 library not available, 14 symbols missing
+Result: 1 image; everything needed is available

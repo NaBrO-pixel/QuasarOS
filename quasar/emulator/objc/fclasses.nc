@@ -62,6 +62,7 @@ import emulator.objc.fvalue;
 import emulator.cocoa.appkit;
 import emulator.cocoa.textkit;
 import emulator.objc.faffine;
+import emulator.objc.fscript;
 import emulator.objc.fvarargs;
 import emulator.objc.nsobject;
 import emulator.objc.unwind;
@@ -135,6 +136,7 @@ public void init() {
     fdatefmt.install();
     fattr.install();
     ftask.install();
+    fscript.install(fvarargs.entry(fvarargs.ASSERT_METHOD), fvarargs.entry(fvarargs.ASSERT_FUNCTION));
     faffine.install();
     appkit.install();
     u64 root = nsobject.class_object();
@@ -146,6 +148,9 @@ public void init() {
     u64 ns = fbase.cls(fbase.NSSTRING);
     fbase.cm(ns, "stringWithFormat:", "@24@0:8@16", fvarargs.entry(fvarargs.STRING_WITH_FORMAT));
     fbase.im(ns, "initWithFormat:", "@24@0:8@16", fvarargs.entry(fvarargs.INIT_WITH_FORMAT));
+    // The va_list form: a System V va_list is passed as a pointer to its
+    // record, which is what the variadic entry hands the same function.
+    fbase.im(ns, "initWithFormat:arguments:", "@32@0:8@16^v24", base.fn_addr(fstring.quasar_NSString_initWithFormatv));
     fbase.im(ns, "stringByAppendingFormat:", "@24@0:8@16", fvarargs.entry(fvarargs.STRING_BY_APPENDING_FORMAT));
     fbase.im(fbase.cls(fbase.NSMUTABLESTRING), "appendFormat:", "v24@0:8@16", fvarargs.entry(fvarargs.APPEND_FORMAT));
     fbase.cm(fbase.cls(fbase.NSARRAY), "arrayWithObjects:", "@24@0:8@16", fvarargs.entry(fvarargs.ARRAY_WITH_OBJECTS));

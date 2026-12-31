@@ -459,7 +459,9 @@ the SDK (O2b, after it).
     registered, classes realized (superclass first, also across images;
     metaclasses), ivar offsets slid when a superclass from another image
     has grown (a superclass must be a registered class or one the image
-    lists), categories attached, `+load` methods queued (classes in
+    lists; a class listed only in `__objc_nlclslist`, as a static
+    start-up shim's `__ARCLite__` is, is realized and registered like
+    the others: REAL_APPLICATIONS.md R3), categories attached, `+load` methods queued (classes in
     `__objc_nlclslist` order, each after its superclass, then categories).
   - `dispatch.nc`: `objc_msgSend`, `_stret`, `_fpret`, `_fp2ret`,
     `objc_msgSendSuper`, `objc_msgSendSuper2` and their `_stret` forms

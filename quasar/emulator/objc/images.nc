@@ -133,6 +133,7 @@ public result<void, error.Error> validate(const objc.Reader& r) {
     for (u64 i = 0; i < r->count(objc.NLCLSLIST); i++) {
         objc.Ptr p = try r->entry(objc.NLCLSLIST, i);
         if (p.kind != objc.PtrKind.Local) return err(error.invalid("__objc_nlclslist entry {} is not a class of this image", i));
+        try check_class(r, p.addr, false);
     }
     for (u64 i = 0; i < r->count(objc.NLCATLIST); i++) {
         objc.Ptr p = try r->entry(objc.NLCATLIST, i);
@@ -143,10 +144,16 @@ public result<void, error.Error> validate(const objc.Reader& r) {
 
 // ---- realization (in memory, LOCK held) ----------------------------------------------
 
-// Whether a (slid) is a class this image lists.
+// Whether a (slid) is a class this image lists: in __objc_classlist, or
+// only in __objc_nlclslist (a class with +load that the class list leaves
+// out, as the material's start-up shim's __ARCLite__ is; it is a class of
+// the image all the same and is realized with the others).
 bool listed(const objc.Reader& r, u64 slide_by, u64 a) {
     for (u64 i = 0; i < r->count(objc.CLASSLIST); i++) {
         if (classes.rd(r->sects[objc.CLASSLIST].addr + 8 * i + slide_by) == a) return true;
+    }
+    for (u64 i = 0; i < r->count(objc.NLCLSLIST); i++) {
+        if (classes.rd(r->sects[objc.NLCLSLIST].addr + 8 * i + slide_by) == a) return true;
     }
     return false;
 }
@@ -280,6 +287,12 @@ result<void, error.Error> register_locked(slice<const u8> f, const objc.Reader& 
     }
     for (u64 i = 0; i < r->count(objc.CLASSLIST); i++) {
         u64 c = classes.rd(r->sects[objc.CLASSLIST].addr + 8 * i + slide_by);
+        try realize(r, slide_by, c, 0, path);
+        if (classes.state(c) is some(s)) s->image = header;
+    }
+    for (u64 i = 0; i < r->count(objc.NLCLSLIST); i++) {
+        u64 c = classes.rd(r->sects[objc.NLCLSLIST].addr + 8 * i + slide_by);
+        if (classes.is_class(c)) continue;
         try realize(r, slide_by, c, 0, path);
         if (classes.state(c) is some(s)) s->image = header;
     }

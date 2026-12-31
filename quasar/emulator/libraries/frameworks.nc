@@ -31,11 +31,13 @@ import emulator.libraries.cf.timezone;
 import emulator.libraries.cf.calendar;
 import emulator.libraries.cf.locale;
 import emulator.libraries.cf.url;
+import emulator.libraries.cf.urlkeys;
 import emulator.libraries.cf.bundle;
 import emulator.libraries.cf.plist;
 import emulator.libraries.cf.prefs;
 import emulator.libraries.cf.runloop;
 import emulator.libraries.cf.string;
+import emulator.libraries.coreservices;
 import emulator.libraries.foundation;
 import emulator.libraries.variadic;
 import emulator.objc.fclasses;
@@ -47,6 +49,7 @@ import emulator.objc.fthread;
 import emulator.objc.fkvo;
 import emulator.objc.faffine;
 import emulator.objc.fgeometry;
+import emulator.objc.fscript;
 import emulator.objc.fundo;
 import emulator.objc.ftransform;
 import emulator.objc.ftask;
@@ -69,7 +72,10 @@ public constexpr u32 CORE_TEXT = 5;
 // and Foundation (and so CoreFoundation). Apple's Cocoa also includes
 // Core Data, which Quasar does not provide (REAL_APPLICATIONS.md RD-4).
 public constexpr u32 COCOA = 6;
-public constexpr u32 COUNT = 7;
+// CoreServices: the Launch Services and type-identifier subset of
+// libraries/coreservices.nc (REAL_APPLICATIONS.md R3).
+public constexpr u32 CORE_SERVICES = 7;
+public constexpr u32 COUNT = 8;
 
 public str<'static> install_name(u32 id) {
     if (id == CORE_FOUNDATION) return "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation";
@@ -78,6 +84,7 @@ public str<'static> install_name(u32 id) {
     if (id == IMAGE_IO) return "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO";
     if (id == CORE_TEXT) return "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText";
     if (id == COCOA) return "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa";
+    if (id == CORE_SERVICES) return coreservices.install_name();
     return "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit";
 }
 
@@ -88,6 +95,7 @@ public str<'static> name(u32 id) {
     if (id == IMAGE_IO) return "ImageIO";
     if (id == CORE_TEXT) return "CoreText";
     if (id == COCOA) return "Cocoa";
+    if (id == CORE_SERVICES) return "CoreServices";
     return "AppKit";
 }
 
@@ -122,6 +130,7 @@ public void init() {
     calendar.init();
     locale.init();
     url.init();
+    urlkeys.init();
     bundle.init();
     prefs.init();
     runloop.init();
@@ -132,6 +141,7 @@ public void init() {
     imageio.init();
     bitmap.init();
     coretext.init();
+    coreservices.init();
     // Foundation's classes over the CF types (docs/OBJC_RUNTIME.md §7, O5).
     fclasses.init();
     // The leak check (docs/FOUNDATION.md §4): with QUASAR_LEAK_CHECK=1,
@@ -153,6 +163,7 @@ extern "C" void quasar_leak_report() {
 
 optional<u64> core_foundation(str n) {
     if (object.lookup(n) is some(a)) return some(a);
+    if (urlkeys.lookup(n) is some(a)) return some(a);
     if (string.lookup(n) is some(a)) return some(a);
     if (number.lookup(n) is some(a)) return some(a);
     if (data.lookup(n) is some(a)) return some(a);
@@ -207,6 +218,7 @@ public optional<u64> resolve(u32 id, str n) {
         if (ffile.lookup(n) is some(a)) return some(a);
         if (fdefaults.lookup(n) is some(a)) return some(a);
         if (fcoder.lookup(n) is some(a)) return some(a);
+        if (fscript.lookup(n) is some(a)) return some(a);
         if (frunloop.lookup(n) is some(a)) return some(a);
         if (fthread.lookup(n) is some(a)) return some(a);
         if (fkvo.lookup(n) is some(a)) return some(a);
@@ -226,6 +238,7 @@ public optional<u64> resolve(u32 id, str n) {
     }
     if (id == IMAGE_IO) return imageio.lookup(n);
     if (id == CORE_TEXT) return coretext.lookup(n);
+    if (id == CORE_SERVICES) return coreservices.lookup(n);
     return appkit.lookup(n);
 }
 
@@ -242,13 +255,14 @@ public optional<u64> any(str n) {
 // and the tests.
 public u32 symbol_count(u32 id) {
     if (id == CORE_FOUNDATION) {
-        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + url.COUNT + bundle.COUNT + plist.COUNT + prefs.COUNT + runloop.COUNT + cfattr.COUNT + fmisc.NEMPTY + format.COUNT + 2;
+        return object.COUNT + string.COUNT + number.COUNT + data.COUNT + array.COUNT + dictionary.COUNT + set.COUNT + charset.COUNT + error.COUNT + uuid.COUNT + date.COUNT + timezone.COUNT + calendar.COUNT + locale.COUNT + url.COUNT + bundle.COUNT + plist.COUNT + prefs.COUNT + runloop.COUNT + cfattr.COUNT + fmisc.NEMPTY + format.COUNT + urlkeys.COUNT + 2;
     }
-    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT + ffile.COUNT + fdefaults.COUNT + fcoder.COUNT + frunloop.COUNT + fthread.COUNT + fkvo.COUNT + fundo.COUNT + ftransform.COUNT + ftask.COUNT + faffine.COUNT + fgeometry.COUNT;
+    if (id == FOUNDATION) return foundation.COUNT + 1 + fclasses.COUNT + fmisc.COUNT + fcalendar.COUNT + flocale.COUNT + ffile.COUNT + fdefaults.COUNT + fcoder.COUNT + frunloop.COUNT + fthread.COUNT + fkvo.COUNT + fundo.COUNT + ftransform.COUNT + ftask.COUNT + faffine.COUNT + fgeometry.COUNT + fscript.COUNT;
     if (id == CORE_GRAPHICS) return geometry.COUNT + color.COUNT + path.COUNT + image.COUNT + bitmap.COUNT;
     if (id == IMAGE_IO) return imageio.COUNT;
     if (id == CORE_TEXT) return coretext.COUNT;
     if (id == COCOA) return 0;
+    if (id == CORE_SERVICES) return coreservices.COUNT;
     return appkit.COUNT;
 }
 
@@ -299,6 +313,8 @@ public str<'static> symbol(u32 id, u32 i) {
         k = k - fmisc.NEMPTY;
         if (k < format.COUNT) return format.name(k);
         k = k - format.COUNT;
+        if (k < urlkeys.COUNT) return urlkeys.name(k);
+        k = k - urlkeys.COUNT;
         return k == 0 ? "_CFStringCreateWithFormat" : "_CFStringAppendFormat";
     }
     if (id == FOUNDATION) {
@@ -332,7 +348,9 @@ public str<'static> symbol(u32 id, u32 i) {
         if (k < ftask.COUNT) return ftask.symbol_name(k);
         k = k - ftask.COUNT;
         if (k < faffine.COUNT) return faffine.symbol_name(k);
-        return fgeometry.symbol_name(k - faffine.COUNT);
+        k = k - faffine.COUNT;
+        if (k < fgeometry.COUNT) return fgeometry.symbol_name(k);
+        return fscript.symbol_name(k - fgeometry.COUNT);
     }
     if (id == CORE_GRAPHICS) {
         if (k < geometry.COUNT) return geometry.name(k);
@@ -346,13 +364,14 @@ public str<'static> symbol(u32 id, u32 i) {
     }
     if (id == IMAGE_IO) return imageio.name(k);
     if (id == CORE_TEXT) return coretext.name(k);
+    if (id == CORE_SERVICES) return coreservices.name(k);
     return appkit.name(k);
 }
 
 // Whether symbol n of framework id is data (a variable) rather than a
 // function, for the SDK's link stubs.
 public bool is_data(str n) {
-    return fclasses.is_data(n) || color.is_data(n) || imageio.is_data(n) || coretext.is_data(n) || appkit.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fthread.lookup(n).is_some() || fkvo.lookup(n).is_some() || fundo.lookup(n).is_some() || ftransform.lookup(n).is_some() || ftask.lookup(n).is_some() || fgeometry.is_data(n) || base.same(n, "_OBJC_CLASS_$_NSAffineTransform") || base.same(n, "_OBJC_METACLASS_$_NSAffineTransform") || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
+    return fclasses.is_data(n) || coreservices.is_data(n) || urlkeys.is_data(n) || color.is_data(n) || imageio.is_data(n) || coretext.is_data(n) || appkit.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fthread.lookup(n).is_some() || fkvo.lookup(n).is_some() || fundo.lookup(n).is_some() || ftransform.lookup(n).is_some() || ftask.lookup(n).is_some() || fgeometry.is_data(n) || fscript.is_data(n) || base.same(n, "_OBJC_CLASS_$_NSAffineTransform") || base.same(n, "_OBJC_METACLASS_$_NSAffineTransform") || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
            base.same(n, "_CGPointZero") || base.same(n, "_CGSizeZero") || base.same(n, "_CGRectNull") ||
            base.same(n, "_CGRectInfinite") || base.same(n, "_CGAffineTransformIdentity");
 }

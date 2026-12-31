@@ -52,11 +52,12 @@ import emulator.cocoa.lsolve;
 
 void test_tables() {
     frameworks.init();
-    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 442, "CoreFoundation: 442 symbols");
-    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 280, "Foundation: 280 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_FOUNDATION) == 448, "CoreFoundation: 448 symbols");
+    check.that(frameworks.symbol_count(frameworks.FOUNDATION) == 288, "Foundation: 288 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_GRAPHICS) == 242, "CoreGraphics: 242 symbols");
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
-    check.that(frameworks.symbol_count(frameworks.APPKIT) == 305, "AppKit: 305 symbols");
+    check.that(frameworks.symbol_count(frameworks.APPKIT) == 306, "AppKit: 306 symbols");
+    check.that(frameworks.symbol_count(frameworks.CORE_SERVICES) == 7, "CoreServices: 7 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     // A11a: NSValueTransformer and its names; the bindings' names, options,
     // markers and NSIsControllerMarker; NSNib's class (A9d).
@@ -242,7 +243,22 @@ void test_tables() {
     for (u32 i = 0; i < frameworks.symbol_count(frameworks.CORE_FOUNDATION); i++) {
         if (frameworks.is_data(frameworks.symbol(frameworks.CORE_FOUNDATION, i))) data++;
     }
-    check.that(data > 0 && data < 60, "data: a handful of CoreFoundation symbols are variables");
+    check.that(data > 0 && data < 70, "data: a handful of CoreFoundation symbols are variables");
+    // R3 (REAL_APPLICATIONS.md): the version number and the URL resource
+    // keys are data; LSRegisterURL is a function, the type identifiers
+    // and Foundation's new classes and keys data.
+    check.that(frameworks.is_data("_kCFCoreFoundationVersionNumber") && frameworks.is_data("_NSURLFileSizeKey"), "data: kCFCoreFoundationVersionNumber, NSURL keys");
+    check.that(resolved(frameworks.CORE_FOUNDATION, "_kCFCoreFoundationVersionNumber") != 0 &&
+                   base.load64(resolved(frameworks.CORE_FOUNDATION, "_kCFCoreFoundationVersionNumber")) == bitcast::<u64>(1212.0),
+               "kCFCoreFoundationVersionNumber is 1212.0 (RD-8)");
+    check.that(found_framework("/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices") == frameworks.CORE_SERVICES, "CoreServices' install name is served");
+    check.that(!frameworks.is_data("_LSRegisterURL") && frameworks.is_data("_kUTTypeItem") && resolved(frameworks.CORE_SERVICES, "_LSCopyApplicationURLsForURL") != 0,
+               "CoreServices: functions and the type identifiers");
+    check.that(frameworks.resolve(frameworks.CORE_SERVICES, "_LSOpenCFURLRef").is_none(), "CoreServices: an unimplemented function is missing");
+    check.that(frameworks.is_data("_OBJC_CLASS_$_NSAssertionHandler") && frameworks.is_data("_NSAssertionHandlerKey") &&
+                   frameworks.is_data("_NSAppleScriptErrorNumber") && resolved(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSAppleScript") != 0,
+               "Foundation: NSAssertionHandler, NSAppleScript and their keys");
+    check.that(!frameworks.is_data("_NSUpdateDynamicServices") && resolved(frameworks.APPKIT, "_NSUpdateDynamicServices") != 0, "AppKit: NSUpdateDynamicServices is a function");
 }
 
 void test_numbers() {

@@ -13,6 +13,17 @@
 - (BOOL)openURL:(NSURL *)url;
 - (BOOL)openFile:(NSString *)fullPath;
 - (NSURL *)URLForApplicationToOpenURL:(NSURL *)url;
+/* The first <appName>.app in Quasar's applications search path (the
+ * directories `quasar list` scans), or nil. */
+- (NSString *)fullPathForApplication:(NSString *)appName;
+/* Nothing to tell: Quasar has no Finder (docs/REAL_APPLICATIONS.md R3). */
+- (void)noteFileSystemChanged:(NSString *)path;
+- (void)noteFileSystemChanged;
 @end
+
+CF_EXTERN_C_BEGIN
+/* Does nothing: Quasar has no Services menu. */
+void NSUpdateDynamicServices(void);
+CF_EXTERN_C_END
 
 #endif

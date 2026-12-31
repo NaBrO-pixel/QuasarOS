@@ -1,0 +1,13 @@
+First: First.app
+  in apps1
+First.app: First.app
+  in apps1
+Second: Second.app
+  in apps2
+Shared: Shared.app
+  in apps1
+Xcode: nil
+First/Contents: nil
+: nil
+(nil): nil
+notes and services: done

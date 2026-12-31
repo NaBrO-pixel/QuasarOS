@@ -16,7 +16,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Sparkle (dynamic library)
     missing (weak, bound to 0) _NSMultipleUnderlyingErrorsKey (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     missing (weak, bound to 0) _NSPresentationIntentAttributeName (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _NSURLErrorFailingURLErrorKey (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
-    MISSING _OBJC_CLASS_$_NSAssertionHandler (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSHTTPURLResponse (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSLayoutConstraint (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSMutableURLRequest (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
@@ -89,6 +88,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Sparkle (dynamic library)
     MISSING _removexattr (/usr/lib/libSystem.B.dylib)
     MISSING _rewind (/usr/lib/libSystem.B.dylib)
     MISSING _statfs$INODE64 (/usr/lib/libSystem.B.dylib)
-  223 imports, 72 missing
+  223 imports, 71 missing
 
-Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 72 symbols missing
+Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 71 symbols missing

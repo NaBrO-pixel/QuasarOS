@@ -32,7 +32,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING __Znwm (/usr/lib/libc++.1.dylib)
     MISSING ___gxx_personality_v0 (/usr/lib/libc++.1.dylib)
     MISSING _mach_task_self_ (/usr/lib/libSystem.B.dylib)
-    MISSING _kCFCoreFoundationVersionNumber (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _NXGetArchInfoFromCpuType (/usr/lib/libSystem.B.dylib)
     MISSING _NXGetArchInfoFromName (/usr/lib/libSystem.B.dylib)
     MISSING __ZNKSt3__121__basic_string_commonILb1EE20__throw_length_errorEv (/usr/lib/libc++.1.dylib)
@@ -75,7 +74,7 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _vm_allocate (/usr/lib/libSystem.B.dylib)
     MISSING _vm_deallocate (/usr/lib/libSystem.B.dylib)
     MISSING _vm_protect (/usr/lib/libSystem.B.dylib)
-  168 imports, 47 missing
+  168 imports, 46 missing
 MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/Resources/breakpadUtilities.dylib (dynamic library)
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
   needs /System/Library/Frameworks/Carbon.framework/Versions/A/Carbon: NOT PROVIDED by Quasar
@@ -97,7 +96,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING ___gxx_personality_v0 (/usr/lib/libc++.1.dylib)
     MISSING _bootstrap_port (/usr/lib/libSystem.B.dylib)
     MISSING _mach_task_self_ (/usr/lib/libSystem.B.dylib)
-    MISSING _kCFCoreFoundationVersionNumber (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _CFReadStreamClose (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _CFReadStreamCreateWithFile (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _CFReadStreamOpen (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
@@ -152,7 +150,7 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _task_threads (/usr/lib/libSystem.B.dylib)
     MISSING _thread_get_state (/usr/lib/libSystem.B.dylib)
     MISSING _wcslen (/usr/lib/libSystem.B.dylib)
-  165 imports, 64 missing
+  165 imports, 63 missing
 MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlc.dylib (dynamic library)
   needs @rpath/libvlccore.dylib: MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
@@ -173,8 +171,8 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic li
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
   needs /usr/lib/libiconv.2.dylib: NOT PROVIDED by Quasar
   needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
-  needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: NOT PROVIDED by Quasar
-  needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: Quasar's CoreServices subset
+  needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: Quasar's CoreServices subset
   imports not provided:
     MISSING __tlv_bootstrap (/usr/lib/libSystem.B.dylib)
     MISSING _mach_task_self_ (/usr/lib/libSystem.B.dylib)
@@ -284,4 +282,4 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic li
     MISSING _writev (/usr/lib/libSystem.B.dylib)
   259 imports, 106 missing
 
-Result: cannot run: 5 images, 2 refusals, 7 libraries not available, 230 symbols missing
+Result: cannot run: 5 images, 2 refusals, 5 libraries not available, 228 symbols missing

@@ -26,4 +26,43 @@ extern NSExceptionName const NSInternalInconsistencyException;
 - (void)raise;
 @end
 
+/* NSAssertionHandler (docs/REAL_APPLICATIONS.md R3): one per thread, kept
+ * in the thread's dictionary under NSAssertionHandlerKey. Both methods log
+ * "*** Assertion failure in ..." and raise
+ * NSInternalInconsistencyException with the formatted description. */
+extern NSString * const NSAssertionHandlerKey;
+
+@interface NSAssertionHandler : NSObject
++ (NSAssertionHandler *)currentHandler;
+- (void)handleFailureInMethod:(SEL)selector object:(id)object file:(NSString *)fileName
+                   lineNumber:(NSInteger)line description:(NSString *)format, ... __attribute__((format(__NSString__, 5, 6)));
+- (void)handleFailureInFunction:(NSString *)functionName file:(NSString *)fileName
+                     lineNumber:(NSInteger)line description:(NSString *)format, ... __attribute__((format(__NSString__, 4, 5)));
+@end
+
+/* The assertion macros, as Apple documents them: NSAssert in a method and
+ * NSCAssert in a function send the current handler the matching message
+ * when the condition is false; NS_BLOCK_ASSERTIONS removes them. */
+#ifndef NS_BLOCK_ASSERTIONS
+#define NSAssert(condition, desc, ...) \
+    do { \
+        if (__builtin_expect(!(condition), 0)) { \
+            [[NSAssertionHandler currentHandler] handleFailureInMethod:_cmd object:self \
+                file:[NSString stringWithUTF8String:__FILE__] lineNumber:__LINE__ description:(desc), ##__VA_ARGS__]; \
+        } \
+    } while (0)
+#define NSCAssert(condition, desc, ...) \
+    do { \
+        if (__builtin_expect(!(condition), 0)) { \
+            [[NSAssertionHandler currentHandler] handleFailureInFunction:[NSString stringWithUTF8String:__func__] \
+                file:[NSString stringWithUTF8String:__FILE__] lineNumber:__LINE__ description:(desc), ##__VA_ARGS__]; \
+        } \
+    } while (0)
+#else
+#define NSAssert(condition, desc, ...) do {} while (0)
+#define NSCAssert(condition, desc, ...) do {} while (0)
+#endif
+#define NSParameterAssert(condition) NSAssert((condition), @"Invalid parameter not satisfying: %@", @#condition)
+#define NSCParameterAssert(condition) NSCAssert((condition), @"Invalid parameter not satisfying: %@", @#condition)
+
 #endif

@@ -15,6 +15,7 @@ import emulator.libraries.cf.plist;
 import emulator.libraries.cf.string;
 import emulator.objc.classes;
 import emulator.objc.fbase;
+import emulator.objc.fcollect;
 import emulator.objc.ffile;
 import emulator.objc.nsobject;
 
@@ -185,7 +186,7 @@ u64 xml_of(u64 o, u64 err) {
 }
 extern "C" u8 quasar_NSCollection_writeToFile(u64 o, u64 cmd, u64 p, u8 atomic) {
     if (p == 0 || base.type_of(p) != base.TYPE_STRING) return 0;
-    u64 d = xml_of(o, 0);
+    u64 d = xml_of(fcollect.view(o), 0);
     if (d == 0) return 0;
     bool ok = ffile.data_to_path(d, p, atomic != 0 ? 1 : 0, 0);
     object.release(d);
@@ -193,7 +194,7 @@ extern "C" u8 quasar_NSCollection_writeToFile(u64 o, u64 cmd, u64 p, u8 atomic) 
 }
 extern "C" u8 quasar_NSCollection_writeToURL(u64 o, u64 cmd, u64 u, u8 atomic) {
     if (u == 0) return 0;
-    u64 d = xml_of(o, 0);
+    u64 d = xml_of(fcollect.view(o), 0);
     if (d == 0) return 0;
     bool ok = ffile.data_to_url(d, u, atomic != 0 ? 1 : 0, 0);
     object.release(d);
@@ -203,7 +204,7 @@ extern "C" u8 quasar_NSCollection_writeToURL(u64 o, u64 cmd, u64 u, u8 atomic) {
 extern "C" u8 quasar_NSCollection_writeToURLError(u64 o, u64 cmd, u64 u, u64 err) {
     if (err != 0) classes.wr(err, 0);
     if (u == 0) fbase.raise(fbase.INVALID_ARGUMENT, "*** -writeToURL:error:: nil URL");
-    u64 d = xml_of(o, err);
+    u64 d = xml_of(fcollect.view(o), err);
     if (d == 0) return 0;
     bool ok = ffile.data_to_url(d, u, 1, err);
     object.release(d);

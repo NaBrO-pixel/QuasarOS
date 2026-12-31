@@ -99,7 +99,7 @@ refused() {
     fi
 }
 
-LIBS="libSystem CoreFoundation Foundation CoreGraphics AppKit ImageIO CoreText libobjc"
+LIBS="libSystem CoreFoundation Foundation CoreGraphics AppKit ImageIO CoreText CoreServices libobjc"
 
 # ---- link stubs -------------------------------------------------------------------
 
@@ -133,7 +133,7 @@ HEADERS="CoreFoundation/CoreFoundation.h CoreFoundation/CFBase.h CoreFoundation/
 CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h CoreFoundation/CFDate.h
 Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
 CoreGraphics/CGContext.h CoreGraphics/CGColorSpace.h CoreGraphics/CGColor.h CoreGraphics/CGPath.h CoreGraphics/CGGradient.h CoreGraphics/CGDataProvider.h CoreGraphics/CGImage.h ImageIO/ImageIO.h ImageIO/CGImageSource.h ImageIO/CGImageDestination.h ImageIO/CGImageProperties.h CoreFoundation/CFAttributedString.h CoreGraphics/CGFont.h
-CoreText/CoreText.h CoreText/CTFont.h CoreText/CTFontDescriptor.h CoreText/CTFontManager.h CoreText/CTStringAttributes.h
+CoreText/CoreText.h CoreText/CTFont.h CoreText/CTFontDescriptor.h CoreText/CTFontManager.h CoreText/CTStringAttributes.h CoreServices/CoreServices.h
 CoreText/CTLine.h CoreText/CTRun.h CoreText/CTParagraphStyle.h CoreText/CTFrame.h CoreText/CTFramesetter.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
 objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/objc-exception.h objc/NSObject.h Block.h dispatch/dispatch.h"
 n=0
@@ -174,7 +174,7 @@ if [ -s extra.txt ]; then bad "headers declare what Quasar does not provide:"; s
 # Each framework symbol is declared, except those clang refers to by
 # itself: the string class word (CFSTR) and the empty collections of the
 # literals @[] and @{} (macOS 11 and later).
-cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt sym-ImageIO.txt sym-CoreText.txt | sed 's/^_//' | sort -u |
+cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt sym-ImageIO.txt sym-CoreText.txt sym-CoreServices.txt | sed 's/^_//' | sort -u |
     grep -v -E '^OBJC_((META)?CLASS|EHTYPE)_\$_' | comm -23 - declared.txt | grep -v -x -e '__CFConstantStringClassReference' -e '__NSArray0__' -e '__NSDictionary0__' >undeclared.txt
 if [ -s undeclared.txt ]; then bad "framework symbols without a declaration:"; sed 's/^/  | /' undeclared.txt; else ok; fi
 # Each Objective-C class Foundation exports has an @interface.
@@ -280,6 +280,29 @@ if grep -q "needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: Q
    grep -q "Result: everything needed is available" cocoa-deps.txt; then ok; else bad "deps of a Cocoa program"; sed 's/^/  | /' cocoa-deps.txt | head -20; fi
 printf '~Cocoa\n' >cocoa-run.txt
 expect "Cocoa/Cocoa.h program runs" 0 cocoa-run.txt -- "$Q" run ./cocoa-umbrella
+
+# CoreServices (REAL_APPLICATIONS.md R3): Launch Services over bundles made
+# here, its failures (-1 with a warning) and the type identifiers.
+mkapp() { # NAME EXECUTABLE(yes/no) EXTRA-INFO-PLIST-KEYS
+    mkdir -p "cs/$1.app/Contents/MacOS"
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>%s</string><key>CFBundleIdentifier</key><string>org.quasar.%s</string>%s</dict></plist>\n' "$1" "$1" "$3" >"cs/$1.app/Contents/Info.plist"
+    if [ "$2" = yes ]; then printf 'x' >"cs/$1.app/Contents/MacOS/$1"; fi
+}
+mkapp Text yes '<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeExtensions</key><array><string>md</string><string>txt</string></array></dict></array>'
+mkapp Any yes '<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeExtensions</key><array><string>*</string></array></dict></array>'
+mkapp Web yes '<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>quasartest</string></array></dict></array>'
+mkapp Broken no ''
+mkdir -p cs/plain
+builds "coreservices.c" "$CC" -std=c11 -Wall -Werror -o coreservices "$P/coreservices.c" -framework CoreServices -framework CoreFoundation
+sed "s#@DIR@#$W/cs#g" "$E/coreservices.txt" >coreservices-want.txt
+expect "coreservices.c runs" 0 coreservices-want.txt -- "$Q" run ./coreservices "$W/cs"
+
+# NSWorkspace's additions (R3) over an applications search path of two
+# directories: the first match wins.
+mkdir -p apps1/First.app apps1/Shared.app apps2/Second.app apps2/Shared.app
+printf 'applications = %s/apps1:%s/apps2\n' "$W" "$W" >apps.conf
+builds "workspace.m" "$CC" -O2 -fobjc-arc -Wall -Werror -o workspace "$P/workspace.m" -framework AppKit -framework Foundation -lobjc
+expect "workspace.m runs" 0 "$E/workspace.txt" -- env QUASAR_CONFIG="$W/apps.conf" "$Q" run ./workspace
 
 # ---- negative cases ---------------------------------------------------------------
 

@@ -23,6 +23,7 @@ import emulator.system.dirs;
 import emulator.system.mapfile;
 import emulator.runtime.sysinfo;
 import emulator.libraries.foundation;
+import emulator.cocoa.workspace;
 import alloc.vec.{Vec};
 import std.heap.{Heap};
 import emulator.buildinfo;
@@ -449,6 +450,7 @@ i32 run() {
     }
     sysinfo.set_product_version(c.macos_version.as_str());
     foundation.set_library(c.library.as_str());
+    workspace.set_applications(c.applications.as_str());
     if (text.equals(cmd, "run")) return cmd_run(o.command + 1);
     if (text.equals(cmd, "deps")) return cmd_deps(o.command + 1);
     if (text.equals(cmd, "list")) return cmd_list(&c, o.command + 1);
