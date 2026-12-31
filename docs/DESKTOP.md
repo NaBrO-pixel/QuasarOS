@@ -17,9 +17,11 @@ The desktop "should eventually detect compatible `.app` bundles and expose
 them in the application launcher". Apple's interface assets and branding
 are not copied.
 
-Quasar still runs only small x86_64 command-line Mach-O programs
-(`quasar/emulator/docs/COMPATIBILITY_REPORT.md`). The desktop does not
-change that. Graphical macOS applications do not run.
+The desktop does not change what Quasar runs
+(`quasar/emulator/docs/COMPATIBILITY_REPORT.md`): programs within its
+documented subsets, and of unmodified macOS applications only the two
+Platypus 5.3 binaries of REAL_APPLICATIONS.md §1b. Graphical macOS
+applications in general do not run.
 
 ## 1. Milestones
 

@@ -59,6 +59,31 @@ What follows from the table:
   application, and running a Java runtime is out of scope. Sparkle's
   Updater shows its window only after an XPC exchange with its installer.
 
+## 1b. Where Quasar stands after R5 (survey, 2026-12-31)
+
+`quasar deps --survey` on the same material (the reports are
+`tests/realapps/expected/*.txt`, checked by the realapps suite), with
+what the suite runs:
+
+| Binary | Survey | Runs under Quasar |
+|---|---|---|
+| Platypus 5.3 `platypus_clt` | 139 imports, nothing missing (three weak imports bound to 0) | yes, unmodified: version, help, profiles, building an application bundle from a script, its own error messages (R3) |
+| Platypus 5.3 `ScriptExec` (the executable of every application `platypus_clt` builds) | 143 imports, nothing missing (three weak imports bound to 0) | yes, unmodified, tested with the offscreen backend: the "Text Window", "Progress Bar", "None" and "Droplet" interfaces, the end with the script, its own alert for a damaged bundle; "Web View" (RD-5) and "Status Menu" (RD-10) refused by name with status 5 (R4) |
+| Platypus 5.3 `Platypus` | 2 images, 7 libraries not available (Accelerate among them), 122 symbols missing | no |
+| Sparkle 2.9.4 `Updater.app` | 1 library not available, 22 symbols missing | no |
+| Sparkle 2.9.4 `Autoupdate` | 4 libraries not available, 92 symbols missing | no |
+| Sparkle 2.9.4 `Sparkle` (dylib) | 4 libraries not available, 65 symbols missing | no |
+| Cyberduck 9.7.0 `Cyberduck` | 3 libraries not available (Sparkle, JavaNativeFoundation, Quartz), 5 symbols missing | no (a Java application: out of scope) |
+| VLC 3.0.24 `VLC` | refused (`LC_UNIXTHREAD`, thread-local variables), 5 libraries not available, 227 symbols missing | no |
+
+So two unmodified binaries built by Apple's toolchain run: one
+command-line tool and one small AppKit application, from one project.
+That is evidence for these two programs, not general macOS application
+compatibility. Not tested with them: the GTK desktop backend (only the
+offscreen one; the desktop backend is tested with SDK-built programs,
+APPKIT.md A5), files dropped on a droplet, administrator privileges
+(they fail with RD-9's warning), and Platypus's other options.
+
 ## 2. Decisions
 
 ### RD-1: the first target applications
@@ -305,6 +330,8 @@ push.
 | **R3** `platypus_clt` | The CoreServices subset it imports (Launch Services registration and lookup over Quasar's application registry; the UTType constants). `getopt_long` and its globals; `mkstemp`, `asprintf`; `_dyld_register_func_for_add_image`, which a static start-up shim calls; the undocumented imports of RD-7; the Foundation and CoreFoundation symbols it lacks; `NSAppleScript` through its documented error path (RD-8). | the unmodified tool prints its version and help, and builds an application bundle from a script; the bundle's files and `AppSettings.plist` are checked; negative tests for bad options and an AppleScript script |
 | **R4** `ScriptExec` | The application R3 builds runs with the "None", "Progress Bar" and "Text Window" interfaces. That needs `MainMenu.nib` loaded (RD-5 `WebView`), `NSFontManager`, the pasteboard type constants, and `NSStatusBar` or a refusal by name. The script's output appears in the window. | offscreen-backend tests: window title, the text view's contents, progress, exit when the script ends; the web-view and status-menu interfaces refused by name |
 | **R5** record | The survey run again. README, COMPATIBILITY_REPORT and this document updated with exactly what runs. | the reports and documents match the tests |
+
+R1–R5 are done (§5). What runs is §1b's table, and nothing more.
 
 ### Later targets (planned, not scheduled)
 
@@ -577,8 +604,9 @@ counts and that each new symbol is data or a function.
   the previous mutant's binary. The binary was not rebuilt reliably
   between mutants, so mutant 10 looked as if it survived. The harness now
   deletes the binary before each build, and every result above comes from
-  that second run. R3a's mutants were run with the old harness and are
-  being run again; their record stands until then.
+  that second run. R3a's mutants were run with the old harness; run
+  again with the fixed one, the 15 that still apply were caught (the
+  16th mutated the record removed as dead code).
 
 ### R4 plan (2026-12-31): what `ScriptExec` needs
 
@@ -813,3 +841,17 @@ A9d made it load. The comment was corrected in R4d.
   other 8 caught.
 - Results: unit (test_nibcoder 327), cli 106, sdk 389, run 93,
   foundation 476, appkit 404, nib 97, realapps 98.
+
+### R5 record (2026-12-31): what runs
+
+- The survey run again (`deps --survey` on the eight binaries): the
+  reports are unchanged since R4c and match `tests/realapps/expected`.
+  §1b gives the result beside what the realapps suite runs.
+- README, COMPATIBILITY_REPORT (summary, §2d, §3, §4, §6) and this
+  document say what runs: the two Platypus binaries above, as tested,
+  and no other application. The words "Quasar cannot run macOS
+  applications" are replaced by that statement; there is no claim of
+  general compatibility.
+- R3's record no longer says R3a's mutants are being run again: they
+  were (15 caught, one obsolete).
+- Results: as R4d's; the realapps suite 98 passed.

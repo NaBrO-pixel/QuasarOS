@@ -44,9 +44,13 @@ Other directories of the planned layout (`packages/`, `tools/`,
 ...) will be created when they first get content. QuasarOS has no licence yet. That decision, and
 others, are listed in [docs/INTEGRATION.md](docs/INTEGRATION.md) §4.
 
-Quasar cannot run macOS applications yet. It runs small x86_64 Mach-O
-programs within a documented subset of libSystem and of the C APIs of
-CoreFoundation, Foundation, CoreGraphics and AppKit
+Quasar does not run macOS applications in general. Two unmodified
+binaries from Platypus 5.3 run, the command-line tool `platypus_clt` and
+the small AppKit application it builds (tested offscreen;
+[quasar/emulator/docs/REAL_APPLICATIONS.md](quasar/emulator/docs/REAL_APPLICATIONS.md)
+§1b). Otherwise it runs x86_64 Mach-O programs within a documented subset
+of libSystem, the Objective-C runtime and the APIs of CoreFoundation,
+Foundation, CoreGraphics and AppKit
 ([quasar/emulator/docs/LOADING.md](quasar/emulator/docs/LOADING.md),
 [quasar/emulator/docs/FRAMEWORKS.md](quasar/emulator/docs/FRAMEWORKS.md)).
 An SDK builds such programs from C or NovaC

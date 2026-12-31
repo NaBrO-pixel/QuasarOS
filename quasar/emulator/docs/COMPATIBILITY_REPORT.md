@@ -6,9 +6,13 @@ valgrind 3.22. Method: VALIDATION.md. Reproduce with `make validate`.
 
 ## Summary
 
-- **Quasar cannot run macOS applications.** No graphical application,
-  Swift program, C++ program or program built by Apple's toolchain has
-  been run. Objective-C programs built with clang run when they use
+- **Quasar does not run macOS applications in general.** Two unmodified
+  binaries built by Apple's toolchain run, both from Platypus 5.3: the
+  command-line tool `platypus_clt`, and `ScriptExec`, the small AppKit
+  application it builds around a script, tested with the offscreen
+  backend (§2d, REAL_APPLICATIONS.md R3–R5). No other application of the
+  surveyed material loads, and no Swift or C++ program has been run.
+  Objective-C programs built with clang run when they use
   their own classes, NSObject, blocks, exceptions and the Foundation
   classes §2b lists as working or partial (§2a, §2b, OBJC_RUNTIME.md
   §7.5, FOUNDATION.md); AppKit's text, drawing and application-core
@@ -313,6 +317,18 @@ images, not against a Mac.
 | `NSController`, `NSUserDefaultsController` (`values`, initial values, applying immediately or on `save:`, `revert:`, `revertToInitialValues:`, `hasUnappliedChanges`; the shared one in nibs) | partial | `NSController`'s `NSEditorRegistration` from the controls (the controls do not register as editors yet) | `tests/appkit` (`bindings.m`: a checkbox and a text field bound to `values.<key>`, changes made outside, Sparkle's `SUAutomaticUpdateAlert.nib`), `test_nibcoder` (the shared controller in a nib; one that is not shared a new controller, A11c; declared keys that are not strings refused) |
 | `NSObjectController`, `NSArrayController` (content, `arrangedObjects` sorted and filtered, the selection proxy with its markers, `selectionIndexes`, adding, inserting and removing, the flags; `contentObject`, `contentArray` and `content` bindings set back); the tables' `content`, `selectionIndexes` and column `value` bindings (view-based tables) | partial | `NSTreeController`, `NSDictionaryController`; `NSEditorRegistration` from the controls; add: deferred to the run loop as Apple does (Quasar adds at once); rearranging when the objects' values change; cell-based tables | `tests/appkit` (`controllers.m`: both controllers, a field bound to the selection, a table bound to an array controller, Sparkle's `SUUpdatePermissionPrompt` nibs with an owner), `test_nibcoder` (an array controller decoded; unknown keys, an array key on an object controller, declared keys, a class name and a managed proxy with a key refused) |
 
+## 2d. Unmodified application binaries (2026-12-31, REAL_APPLICATIONS.md R1–R5)
+
+The binaries are downloaded by `tests/realapps/fetch.sh` (checksums in
+`tests/realapps/fetched`) and not committed; `make realapps-test
+REAL_MATERIAL=DIR` runs the checks (98).
+
+| Binary | Result | Tests |
+|---|---|---|
+| Platypus 5.3 `platypus_clt` | runs: version, help, profiles, an application bundle built from a script, its own errors for wrong input; the AppleScript step fails with RD-8's warning | realapps R3 part |
+| Platypus 5.3 `ScriptExec` | runs offscreen: the "Text Window" interface (the script's output in the window, its saved frame restored), "Progress Bar" (while the script runs and after), "None" (output on standard error), "Droplet" (starts and quits), the end with the script when "remain running" is off, its alert for a bundle without its script; "Web View" and "Status Menu" refused by name (status 5) | realapps R4 part: statuses, four snapshots, the windows' titles and sizes, output lines |
+| Platypus 5.3 `Platypus`, Sparkle 2.9.4 (`Updater`, `Autoupdate`, the framework), Cyberduck 9.7.0, VLC 3.0.24 | do not load: libraries Quasar does not provide and missing symbols, listed per binary | `deps --survey` reports in `tests/realapps/expected` |
+
 ## 3. What does not work
 
 **Applications and languages:**
@@ -331,6 +347,8 @@ images, not against a Mac.
   panels, `NSSound`, drags between applications and the rest it lists);
   Metal, OpenGL, Core Animation, audio and video frameworks.
   CoreText beyond FRAMEWORKS.md §6b's subset.
+- Unmodified applications other than §2d's two: the surveyed ones stop
+  at load (§2d); others are untried.
 - Swift: no runtime. Programs are refused.
 - C++: no libc++. Linking fails with "library not found for -lc++".
   Existing C++ binaries are refused for the missing `libc++.1.dylib`
@@ -388,6 +406,11 @@ images, not against a Mac.
 - No aarch64 host, because that would need binary translation.
 
 ## 4. Implemented but untested
+
+**§2d's applications:** `ScriptExec` on the desktop through GTK 4 (only
+the offscreen backend runs it in tests), files dropped on its droplet,
+its administrator-privileges path (RD-9 refuses the right), and
+`platypus_clt`'s options beyond those R3 lists.
 
 Coverage (VALIDATION.md §6) found 147 functions with no recorded
 execution. Most are written and compiled but never run by a test, so they
@@ -471,7 +494,9 @@ finding; no fix is made without a reproduction.
   boot-tested system image (`../../../docs/IMAGE.md`), and the desktop's
   milestones D1–D7 (`../../../docs/DESKTOP.md`). Not done: an installer,
   and publishing.
-- **Before applications can run:**
+- **Unmodified applications** (REAL_APPLICATIONS.md R1–R5): two
+  Platypus 5.3 binaries run (§2d); the later targets are planned there.
+- **Before more applications can run:**
   1. the planned parts of Foundation (§2b; FOUNDATION.md F1–F8 are
      done, OBJC_RUNTIME.md O5 and O6 before them), and locale data
      beyond en_US_POSIX;
