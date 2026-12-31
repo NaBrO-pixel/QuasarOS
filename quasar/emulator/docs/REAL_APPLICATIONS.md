@@ -500,3 +500,21 @@ counts and that each new symbol is data or a function.
   deletes the binary before each build, and every result above comes from
   that second run. R3a's mutants were run with the old harness and are
   being run again; their record stands until then.
+
+### R4 plan (2026-12-31): what `ScriptExec` needs
+
+The application R3 builds (`Hello.app`, whose executable is the
+material's `ScriptExec`) stops at load: it links Security and WebKit,
+which Quasar does not serve. Its source (BSD, `Platypus-5.3/ScriptExec`
+and `Shared/STPrivilegedTask.m`) shows where each missing import is used.
+R4 is split so that each part ends with tests:
+
+| Part | Content | Used by |
+|---|---|---|
+| **R4a** libSystem | `fileno`, `__snprintf_chk` bound to glibc; `dlsym` as Quasar's own: `RTLD_DEFAULT` and the special handles look a name up among what Quasar serves to the guest (never the host's symbols), NULL when absent | `STPrivilegedTask` (only for administrator privileges) |
+| **R4b** Security and WebKit served | Security: `AuthorizationCreate` (an empty reference), `AuthorizationCopyRights` (fails: no Security Server can grant rights; a warning), `AuthorizationFree`. Apple documents the result codes' names, not their values: success is 0 and every failure -1, Quasar's choice per RD-8. WebKit: `WebView`'s class symbols, so the binary loads; the class itself is refused by name when a nib or code creates one (RD-5) | the "Web View" interface and administrator privileges only |
+| **R4c** Foundation and AppKit | `-[NSFileHandle readInBackgroundAndNotify]` with `NSFileHandleReadCompletionNotification` and `NSFileHandleNotificationDataItem` (the script's output reaches the window this way); `NSAppleEventManager` (handlers stored, never called: Quasar has no Apple events); `NSUserNotification` and its centre (delivery logs the notification: no desktop notifications yet, planned); `NSURLRequest` (for the web view, construction only); the pasteboard type constants (`NSStringPboardType` and the others, whose documented replacements give their values where Apple names one); `NSFontManager` (`sharedFontManager`, `convertFont:toSize:`); `NSStatusBar` refused by name when used (the "Status Menu" interface) | every interface |
+| **R4d** the run | `Hello.app` started offscreen with the "None", "Progress Bar" and "Text Window" interfaces: the window and its title, the script's output in the text view, the progress bar, the application ending with the script when `RemainRunning` is off; the web view and status menu refused by name; tests, mutants, record | — |
+
+The SDK header `NSApplication.h` still says `NSMainNibFile` is refused;
+A9d made it load. The comment is corrected with R4.
