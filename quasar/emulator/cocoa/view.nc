@@ -123,7 +123,10 @@ public constexpr u64 W_SHEET_HANDLER = 480;
 public constexpr u64 W_MODAL = 488;
 public constexpr u64 W_AUTOSAVE = 496;      // the frame autosave name (copied), or 0
 public constexpr u64 W_EDITED = 504;     // documentEdited (A8c)
-public constexpr u32 WINDOW_SIZE = 512;
+// 1 when the window does not prevent termination while modal (R4d:
+// preventsApplicationTerminationWhenModal NO; the default, 0, is YES).
+public constexpr u64 W_ALLOWS_TERMINATION = 512;
+public constexpr u32 WINDOW_SIZE = 520;
 
 // The window system (APPKIT.md A5): cocoa/gtkwin.nc installs host(op,
 // window, arg) when NSApplication connects to a display; without it

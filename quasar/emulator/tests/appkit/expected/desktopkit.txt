@@ -24,3 +24,9 @@ colour is red: 1
 edited mask after the last set: 0
 added text: font (null)
 colour removed: (null) (null)
+-- frame autosave with a menu bar
+saved size 300 x 228; frame height 252
+restored: content 300 x 200
+from a string: content 300 x 200
+prevents termination when modal: 1
+prevents termination when modal: 0

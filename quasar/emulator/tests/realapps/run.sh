@@ -1,6 +1,6 @@
 #!/bin/sh
 # Real application binaries (docs/REAL_APPLICATIONS.md):
-#   sh run.sh QUASAR WORK [MATERIAL]
+#   sh run.sh QUASAR WORK [MATERIAL [SNAPCMP]]
 # MATERIAL is a directory filled by fetch.sh. Without it the tests are
 # skipped (the binaries are not committed, RD-2).
 #
@@ -14,10 +14,21 @@
 # compressed, so platypus_clt runs gunzip with NSTask), checked file by
 # file, overwriting with -y, and the program's own errors for a missing
 # script or profile, an existing destination and absent support files.
+#
+# R4: applications platypus_clt builds from one script, one per
+# interface, run offscreen (QUASAR_APPKIT_BACKEND=offscreen, a test script
+# where the application waits for a user): Text Window and Progress Bar
+# with snapshots compared by SNAPCMP (while the script runs and after it
+# ends), quitting after the script (-R) with no test script, None (the
+# output on standard error), Droplet (run, no snapshot: its label does not
+# wrap yet), Web View and Status Menu refused by name (status 5), and a
+# bundle without its script, whose own alert is answered by the script
+# (and a quit while it is up refused).
 set -u
 Q=$1
 W=$2
 MATERIAL=${3:-}
+SNAPCMP=${4:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 pass=0
 fail=0
@@ -138,6 +149,107 @@ if [ ! -e "$R/Z.app" ] && [ ! -e "$R/X.app" ] && [ ! -e "$R/Y.app" ]; then ok; e
 printf '#!/bin/sh\necho second\n' >"$R/hello.sh"
 clt overwrite 0 -P hello.platypus -y "$R/Hello.app"
 if cmp -s "$A/Resources/script" "$R/hello.sh"; then ok; else bad "platypus_clt overwrite: the script was not replaced"; fi
+
+# ---- R4: ScriptExec's interfaces ------------------------------------------------
+
+S4=$W/r4
+mkdir -p "$S4/home"
+printf '#!/bin/sh\necho first line\necho PROGRESS:40\necho second line\n' >"$S4/s.sh"
+printf '#!/bin/sh\necho first line\necho PROGRESS:40\necho second line\nsleep 8\n' >"$S4/slow.sh"
+chmod +x "$S4/s.sh" "$S4/slow.sh"
+# app NAME SCRIPT INTERFACE [OPTIONS]: S4/NAME.app, built by platypus_clt
+# from a profile pointed at Platypus.app's support files, as R3 does.
+app() {
+    n=$1 sc=$2 i=$3
+    shift 3
+    (cd "$S4" && "$Q" run "$CLT" -O -a "$n" -o "$i" "$@" "p-$n" >/dev/null 2>&1)
+    sed -e "s#/usr/local/share/platypus/ScriptExec#$RES/ScriptExec.gz#" \
+        -e "s#/usr/local/share/platypus/MainMenu.nib#$RES/MainMenu.nib#" \
+        -e "s#/usr/local/share/platypus/PlatypusDefault.icns#$RES/PlatypusDefault.icns#" \
+        -e "/<key>ScriptPath<\/key>/{n;s#<string></string>#<string>$S4/$sc</string>#;}" "$S4/p-$n.platypus" >"$S4/$n.platypus"
+    if (cd "$S4" && "$Q" run "$CLT" -P "$n.platypus" "$S4/$n.app" >/dev/null 2>"$n.build.err"); then ok; else bad "R4: building $n"; fi
+}
+# runapp NAME EXEC STATUS [SCRIPT-LINES...]: runs S4/NAME.app offscreen
+# (with the lines as its test script, if any), output in S4/NAME.out and
+# .err, snapshots in S4; the status must be STATUS.
+runapp() {
+    n=$1 x=$2 want=$3
+    shift 3
+    if [ $# -gt 0 ]; then
+        printf '%s\n' "$@" >"$S4/$n.script"
+        set -- env QUASAR_APPKIT_SCRIPT="$S4/$n.script"
+    else
+        set -- env
+    fi
+    "$@" HOME="$S4/home" QUASAR_APPKIT_BACKEND=offscreen QUASAR_SNAPSHOT_DIR="$S4" timeout 60 "$Q" run "$S4/$n.app/Contents/MacOS/$x" >"$S4/$n.out" 2>"$S4/$n.err"
+    got=$?
+    if [ "$got" -eq "$want" ]; then ok; else bad "R4 $n: status $got, want $want"; sed 's/^/  | /' "$S4/$n.err" | head -6; fi
+}
+# snap NAME [EXPECTED]: S4/NAME.png equals expected/EXPECTED.png (NAME's
+# by default).
+snap() {
+    if [ -z "$SNAPCMP" ]; then echo "SKIP: R4 snapshot $1 (no snapcmp)"; return; fi
+    if "$SNAPCMP" "$HERE/expected/${2:-$1}.png" "$S4/$1.png" >"$S4/$1.cmp" 2>&1; then ok; else bad "R4 snapshot $1 differs"; sed 's/^/  | /' "$S4/$1.cmp" | head -4; fi
+}
+# shows NAME FILE TEXT: the windows the script's "windows" listed in
+# S4/FILE are exactly TEXT (one line).
+shows() {
+    got=$(grep '^quasar: window: ' "$S4/$2")
+    if [ "$got" = "$3" ]; then ok; else bad "R4 $1: windows '$got', want '$3'"; fi
+}
+# says NAME FILE TEXT: S4/FILE has the line TEXT.
+says() {
+    if grep -qxF -- "$3" "$S4/$2"; then ok; else bad "R4 $1: $2 lacks the line '$3'"; sed 's/^/  | /' "$S4/$2" | head -6; fi
+}
+
+app TextWin s.sh 'Text Window'
+app TextQuit s.sh 'Text Window' -R
+app Progress s.sh 'Progress Bar'
+app ProgressSlow slow.sh 'Progress Bar'
+app NoneApp s.sh 'None' -R
+app Droplet s.sh 'Droplet'
+app WebApp s.sh 'Web View'
+app StatusApp s.sh 'Status Menu'
+
+# Text Window: the script's output in the text view (a user would quit).
+runapp TextWin TextWin 0 "wait 2" "snapshot textwin" "windows" "quit"
+snap textwin
+shows TextWin TextWin.err "quasar: window: TextWin (580 x 420)"
+# Launched again, it restores its saved frame: the same window.
+runapp TextWin TextWin 0 "wait 2" "snapshot textwin-again" "quit"
+snap textwin-again textwin
+# Progress Bar: 40% and the last line while the script runs; full when it
+# has ended (ScriptExec sets 100).
+runapp ProgressSlow ProgressSlow 0 "wait 3" "snapshot progress-running" "quit"
+snap progress-running
+runapp Progress Progress 0 "wait 2" "snapshot progress-done" "windows" "quit"
+snap progress-done
+shows Progress Progress.err "quasar: window: Progress (438 x 83)"
+# Quitting after the script (-R): the application ends by itself.
+runapp TextQuit TextQuit 0
+# None: no window; the output on standard error, the application ends.
+runapp NoneApp NoneApp 0
+for l in "first line" "PROGRESS:40" "second line"; do says None NoneApp.err "$l"; done
+if [ ! -s "$S4/NoneApp.out" ]; then ok; else bad "R4 None: standard output is not empty"; fi
+# Droplet: it runs and quits (its label is not wrapped yet: no snapshot).
+runapp Droplet Droplet 0 "wait 2" "quit"
+# Web View and Status Menu: refused by name.
+runapp WebApp WebApp 5
+says WebView WebApp.err "quasar: -[WebView mainFrame] was sent; Quasar does not provide WebKit, so a web view cannot load or show content (docs/REAL_APPLICATIONS.md RD-5)"
+runapp StatusApp StatusApp 5
+says StatusMenu StatusApp.err "quasar: +[NSStatusBar systemStatusBar] was sent; Quasar has no menu-bar extras, so status items cannot be shown (docs/REAL_APPLICATIONS.md RD-10)"
+# A bundle without its script: ScriptExec's own fatal alert, answered;
+# a quit while it is up is refused (preventsApplicationTerminationWhenModal).
+if [ -d "$S4/TextQuit.app" ]; then
+    rm -rf "$S4/Broken.app"
+    cp -R "$S4/TextQuit.app" "$S4/Broken.app"
+    rm "$S4/Broken.app/Contents/Resources/script"
+    runapp Broken TextQuit 0 "wait 1" "snapshot broken" "windows" "key return" "wait 1"
+    snap broken
+    shows Broken Broken.err "quasar: window:  (420 x 125)"
+    runapp Broken TextQuit 0 "wait 1" "quit" "wait 1" "key return"
+    says Broken Broken.err "quasar: warn: terminate: refused: a modal window or sheet is open that prevents termination (preventsApplicationTerminationWhenModal)"
+fi
 
 echo "realapps tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

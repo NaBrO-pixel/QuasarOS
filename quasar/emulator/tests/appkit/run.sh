@@ -223,6 +223,22 @@ if [ -x desktopkit-11 ]; then
         sed 's/^/  | /' err.txt | head -4
     fi
 fi
+# preventsApplicationTerminationWhenModal (R4d): a quit while a panel
+# runs modal is refused when it is YES (the end of the script finds the
+# application still running), and ends the application when it is NO.
+if [ -x desktopkit-11 ]; then
+    printf 'wait 0.2\nquit\n' >modalquit.script
+    QUASAR_APPKIT_SCRIPT="$W/modalquit.script" "$Q" run ./desktopkit-11 modal yes >out.txt 2>err.txt
+    got=$?
+    if [ $got -eq 0 ] && ! grep -q 'will terminate' out.txt && grep -qF 'terminate: refused: a modal window or sheet is open' err.txt && grep -q 'did not terminate' err.txt; then ok; else
+        bad "desktopkit modal yes: status $got"; sed 's/^/  | /' out.txt err.txt | head -6
+    fi
+    QUASAR_APPKIT_SCRIPT="$W/modalquit.script" "$Q" run ./desktopkit-11 modal no >out.txt 2>err.txt
+    got=$?
+    if [ $got -eq 0 ] && grep -q 'will terminate' out.txt && ! grep -q 'refused' err.txt; then ok; else
+        bad "desktopkit modal no: status $got"; sed 's/^/  | /' out.txt err.txt | head -6
+    fi
+fi
 # The file panels' negative runs: an answer the panel refuses stops the
 # script (status 2) with the reason; without a script (offscreen) the
 # panel is cancelled with a warning; an answer when no panel waits.
@@ -340,6 +356,14 @@ if [ -x events-11 ]; then
     printf 'click 1\n' >bad.script
     QUASAR_APPKIT_SCRIPT="$W/bad.script" "$Q" run ./events-11 >/dev/null 2>err.txt
     if grep -q 'line 1: expected X Y' err.txt; then ok; else bad "script error: missing coordinates"; fi
+    # windows: one line a window on screen; it takes no argument.
+    printf 'windows\n' >win.script
+    QUASAR_APPKIT_SCRIPT="$W/win.script" "$Q" run ./events-11 >/dev/null 2>err.txt
+    if [ "$(grep -c '^quasar: window: ' err.txt)" -ge 1 ]; then ok; else bad "script windows: no window listed"; sed 's/^/  | /' err.txt | head -3; fi
+    printf 'windows 1\n' >bad.script
+    QUASAR_APPKIT_SCRIPT="$W/bad.script" "$Q" run ./events-11 >/dev/null 2>err.txt
+    st=$?
+    if [ $st -eq 2 ] && grep -q 'line 1: expected windows' err.txt; then ok; else bad "script windows 1: status $st"; fi
     QUASAR_APPKIT_SCRIPT="$W/no-such.script" "$Q" run ./events-11 >/dev/null 2>err.txt
     st=$?
     if [ $st -eq 2 ] && grep -q 'cannot open' err.txt; then ok; else bad "missing script: status $st"; fi

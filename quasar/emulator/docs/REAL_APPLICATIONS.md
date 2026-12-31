@@ -595,8 +595,8 @@ R4 is split so that each part ends with tests:
 | **R4c** Foundation and AppKit | `-[NSFileHandle readInBackgroundAndNotify]` with `NSFileHandleReadCompletionNotification` and `NSFileHandleNotificationDataItem` (the script's output reaches the window this way); `NSAppleEventManager` (handlers stored, never called: Quasar has no Apple events); `NSUserNotification` and its centre (delivery logs the notification: no desktop notifications yet, planned); `NSURLRequest` (for the web view, construction only); the pasteboard type constants (`NSStringPboardType` and the others, whose documented replacements give their values where Apple names one); `NSFontManager` (`sharedFontManager`, `convertFont:toSize:`); `NSStatusBar` refused by name when used (the "Status Menu" interface) | every interface |
 | **R4d** the run | `Hello.app` started offscreen with the "None", "Progress Bar" and "Text Window" interfaces: the window and its title, the script's output in the text view, the progress bar, the application ending with the script when `RemainRunning` is off; the web view and status menu refused by name; tests, mutants, record | — |
 
-The SDK header `NSApplication.h` still says `NSMainNibFile` is refused;
-A9d made it load. The comment is corrected with R4.
+The SDK header `NSApplication.h` still said `NSMainNibFile` is refused;
+A9d made it load. The comment was corrected in R4d.
 
 ### R4a record (2026-12-31): `dlsym`, `fileno`, `__snprintf_chk`
 
@@ -741,3 +741,75 @@ A9d made it load. The comment is corrected with R4.
   and its status-bar run, or the unit tests).
 - Results: unit (test_nibcoder 327), cli 106, sdk 389, run 93,
   foundation 476, appkit 400, nib 97, realapps 64.
+
+### R4d record (2026-12-31): `ScriptExec`'s interfaces run
+
+- `tests/realapps/run.sh` builds eight applications with `platypus_clt`
+  from one script (two lines of output around `PROGRESS:40`) and runs
+  them offscreen with `HOME` in the work directory. What each one
+  showed, now checked:
+  - **Text Window**: the window `TextWin` (580 x 420) with the script's
+    three lines in its text view and the Quit button (snapshot
+    `textwin`). Launched a second time, it restores its saved frame and
+    is the same window (snapshot compared with the same image).
+  - **Progress Bar**: while a script that sleeps afterwards runs, the bar
+    at 40%, the last line above it and a Cancel button (snapshot
+    `progress-running`); once the script has ended, the bar full and
+    the button Quit, as `ScriptExec` sets them (`progress-done`); the
+    window `Progress` (438 x 83).
+  - **None** with "remain running" off: no window; the output on
+    standard error, nothing on standard output; status 0.
+  - **Text Window** with "remain running" off: it ends by itself,
+    status 0.
+  - **Droplet**: it runs and quits. Its "Drop files here" label, which
+    wraps on macOS, is one clipped line: Quasar's text field cells do not
+    wrap yet (NIBS.md, the line break mode; planned). No snapshot is
+    taken until they do.
+  - **Web View** and **Status Menu**: status 5 with RD-5's and RD-10's
+    messages.
+  - A bundle whose script was removed: `ScriptExec`'s own alert
+    "Corrupt app bundle" (snapshot `broken`, the window untitled,
+    420 x 125), answered with Return; status 0.
+- Found and fixed on the way:
+  - **Frame autosave and the menu bar.** The progress window showed its
+    hidden details text view at the second launch. The cause was not
+    clipping: `stringWithSavedFrame` saved the frame with Quasar's
+    in-window menu bar (AD-8 (a)) and `setFrameFromString:` restored it
+    as the whole frame, before the bar was added again, so each launch
+    grew the window by the bar's 24 points and uncovered the view placed
+    below the content. Saved frames now leave the bar out, as macOS's
+    have only the title bar (FRAMEWORKS.md, frame autosave).
+  - **`preventsApplicationTerminationWhenModal`** (`NSWindow`), which
+    `ScriptExec`'s fatal alert sets: YES by default; while such a window
+    runs modal or is a sheet, `terminate:` is refused with a warning and
+    the delegate is not asked (FRAMEWORKS.md, termination while modal).
+    Declared in `NSWindow.h`.
+  - `NSApplication.h`'s comment no longer says `NSMainNibFile` is
+    refused.
+- The offscreen script's new command `windows` lists the windows on
+  screen with their titles and content sizes (FRAMEWORKS.md, the
+  offscreen script), so the tests check titles without reading pixels.
+  `make realapps-test` passes `snapcmp` to the suite.
+- Known, not changed: the in-window menu bar's first menu reads
+  "Application", the title `MainMenu.nib` gives it. macOS shows the
+  application's name there whatever the nib says; Quasar draws the
+  nib's title (planned with the menu bar's other application-level
+  items).
+- Tests: realapps (the runs above: statuses, the four snapshots, window
+  lists, standard error lines, the refused quit while the alert is up);
+  `desktopkit.m` (a frame saved and restored with a main menu keeps its
+  content size, a frame string sets it; the property's default and
+  setter) and its `modal yes` and `modal no` runs (a quit during a modal
+  panel refused, or ending the application through the delegate);
+  appkit's script tests for `windows` and `windows 1` (status 2).
+- Mutants: 9. The bar not left out when saving (caught by the second
+  launch's snapshot and the window list) or not added when restoring
+  (desktopkit); `terminate:` not checking (modal yes, the broken
+  bundle's warning); the window's NO ignored (modal no); modal loops not
+  counted (modal yes, the broken bundle); the setter dropped (desktopkit,
+  modal no); the title or the height wrong in `windows` (the window
+  lists). One was equivalent: skipping windows not visible, since the
+  window list holds only those ordered in; the check was removed. The
+  other 8 caught.
+- Results: unit (test_nibcoder 327), cli 106, sdk 389, run 93,
+  foundation 476, appkit 404, nib 97, realapps 98.

@@ -580,6 +580,10 @@ void really_terminate(u64 a) {
     }
 }
 public extern "C" void quasar_NSApplication_terminate(u64 a, u64 cmd, u64 sender) {
+    if (window.termination_preventer() != 0) {
+        log.warn("terminate: refused: a modal window or sheet is open that prevents termination (preventsApplicationTerminationWhenModal)");
+        return;
+    }
     u64 d = base.load64(a + A_DELEGATE);
     u64 s = fbase.sel("applicationShouldTerminate:");
     u64 reply = TERMINATE_NOW;
@@ -1208,6 +1212,30 @@ void panel_answer(Words& wd, bool choose) {
     }
 }
 u64 SCRIPT_ADDR() { unsafe { return SCRIPT; } }
+// The windows on screen (the window list holds only those ordered in),
+// front to back, on standard error: "quasar:
+// window: TITLE (W x H)" with the content size (a test checks what an
+// application shows without reading its pixels).
+void list_windows() {
+    for (u64 i = 0; i < window.window_count(); i++) {
+        u64 w = window.window_at(i);
+        geometry.Size c = view.content_size(w);
+        buf.Buf b = buf.make();
+        buf.text(&mut b, "quasar: window: ");
+        u64 t = base.load64(w + view.W_TITLE);
+        if (t != 0) string.utf8(t, &mut b);
+        buf.text(&mut b, " (");
+        buf.signed(&mut b, i64(c.width + 0.5));
+        buf.text(&mut b, " x ");
+        buf.signed(&mut b, i64(c.height + 0.5));
+        buf.text(&mut b, ")\n");
+        unsafe {
+            fflush(0);
+            c_long r = write(2, ptr_from_addr::<u8>(usize(b.p)), c_ulong(b.len));
+        }
+        buf.release(&mut b);
+    }
+}
 void run_command(u64 a, u64 mode, Words& wd, u64 stop) {
     if (word_is(wd, 0, "choose") || word_is(wd, 0, "cancel")) {
         bool choose = word_is(wd, 0, "choose");
@@ -1230,6 +1258,11 @@ void run_command(u64 a, u64 mode, Words& wd, u64 stop) {
             return;
         }
         script_error("expected wait SECONDS");
+    }
+    if (word_is(wd, 0, "windows")) {
+        if ((*wd).n != 1) script_error("expected windows");
+        list_windows();
+        return;
     }
     u64 w = target_window();
     if (word_is(wd, 0, "click") || word_is(wd, 0, "doubleclick") || word_is(wd, 0, "tripleclick")) {

@@ -417,8 +417,14 @@ void num(buf.Buf& b, f64 v) {
     f64 r = v < 0.0 ? v - 0.5 : v + 0.5;
     buf.signed(b, i64(r));
 }
+// Saved frames leave out Quasar's in-window menu bar (AD-8 (a)), as
+// macOS's frames have only the title bar: a frame saved before the bar
+// came (or restored before it comes) is the same window (R4d: a window
+// restored at launch grew by the bar's height each time).
 public extern "C" u64 quasar_NSWindow_stringWithSavedFrame(u64 w, u64 cmd) {
     geometry.Rect f = frame(w);
+    f64 bar = view.bar_height(w);
+    f.size.height = f.size.height - bar < 0.0 ? 0.0 : f.size.height - bar;
     geometry.Rect s = screen_visible();
     f64[8] v = {f.origin.x, f.origin.y, f.size.width, f.size.height, s.origin.x, s.origin.y, s.size.width, s.size.height};
     buf.Buf b = buf.make();
@@ -452,8 +458,8 @@ bool apply_frame(u64 w, u64 s, bool force) {
     f64[8] v = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     if (parse_frame(s, &mut v) < 4 || v[2] < 0.0 || v[3] < 0.0) return false;
     geometry.Rect f = frame(w);
-    geometry.Rect r = rect(v[0], v[1], v[2], v[3]);
-    if ((style(w) & RESIZABLE) == 0 && !force) r = rect(v[0], v[1] + v[3] - f.size.height, f.size.width, f.size.height);
+    geometry.Rect r = rect(v[0], v[1], v[2], v[3] + view.bar_height(w));
+    if ((style(w) & RESIZABLE) == 0 && !force) r = rect(v[0], v[1] + r.size.height - f.size.height, f.size.width, f.size.height);
     u64 name = base.load64(w + view.W_AUTOSAVE);
     base.store64(w + view.W_AUTOSAVE, 0);   // not saved back while it is set
     set_frame(w, r, true);
@@ -1019,6 +1025,22 @@ public extern "C" u64 quasar_NSWindow_identifier(u64 w, u64 cmd) { return base.l
 public extern "C" void quasar_NSWindow_setIdentifier(u64 w, u64 cmd, u64 s) { u64 x = swap(w, view.W_IDENTIFIER, s, true); }
 public extern "C" u64 quasar_NSWindow_collectionBehavior(u64 w, u64 cmd) { return base.load64(w + view.W_COLLECTION); }
 public extern "C" void quasar_NSWindow_setCollectionBehavior(u64 w, u64 cmd, u64 b) { base.store64(w + view.W_COLLECTION, b); }
+// preventsApplicationTerminationWhenModal (Apple: YES by default; while a
+// modal window or sheet that prevents it is open, terminate: is refused
+// without consulting the delegate).
+public extern "C" u8 quasar_NSWindow_preventsTermination(u64 w, u64 cmd) { return base.load64(w + view.W_ALLOWS_TERMINATION) == 0 ? 1 : 0; }
+public extern "C" void quasar_NSWindow_setPreventsTermination(u64 w, u64 cmd, u8 b) { base.store64(w + view.W_ALLOWS_TERMINATION, b != 0 ? 0 : 1); }
+// The open window that prevents termination now: one running an
+// application-modal loop or attached as a sheet, which has not been told
+// not to; or 0.
+public u64 termination_preventer() {
+    for (u64 i = 0; i < window_count(); i++) {
+        u64 w = window_at(i);
+        if (w == 0 || base.load64(w + view.W_ALLOWS_TERMINATION) != 0) continue;
+        if (base.load64(w + view.W_MODAL) != 0 || base.load64(w + view.W_SHEET_PARENT) != 0) return w;
+    }
+    return 0;
+}
 public extern "C" u8 quasar_NSWindow_isDocumentEdited(u64 w, u64 cmd) { return base.load64(w + view.W_EDITED) != 0 ? 1 : 0; }
 public extern "C" void quasar_NSWindow_setDocumentEdited(u64 w, u64 cmd, u8 b) { base.store64(w + view.W_EDITED, b != 0 ? 1 : 0); }
 public extern "C" u64 quasar_NSWindow_representedURL(u64 w, u64 cmd) { return base.load64(w + view.W_REPRESENTED); }
@@ -1378,6 +1400,8 @@ public void install() {
     fbase.im(w, "setCollectionBehavior:", "v24@0:8Q16", base.fn_addr(quasar_NSWindow_setCollectionBehavior));
     fbase.im(w, "representedURL", "@16@0:8", base.fn_addr(quasar_NSWindow_representedURL));
     fbase.im(w, "isDocumentEdited", "c16@0:8", base.fn_addr(quasar_NSWindow_isDocumentEdited));
+    fbase.im(w, "preventsApplicationTerminationWhenModal", "c16@0:8", base.fn_addr(quasar_NSWindow_preventsTermination));
+    fbase.im(w, "setPreventsApplicationTerminationWhenModal:", "v20@0:8c16", base.fn_addr(quasar_NSWindow_setPreventsTermination));
     fbase.im(w, "setDocumentEdited:", "v20@0:8c16", base.fn_addr(quasar_NSWindow_setDocumentEdited));
     fbase.im(w, "setRepresentedURL:", "v24@0:8@16", base.fn_addr(quasar_NSWindow_setRepresentedURL));
     fbase.im(w, "windowController", "@16@0:8", base.fn_addr(quasar_NSWindow_nil));

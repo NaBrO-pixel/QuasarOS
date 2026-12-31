@@ -1,5 +1,5 @@
 /* Quasar SDK: NSApplication (docs/FRAMEWORKS.md §7c): NSApp,
- * NSApplicationMain (NSPrincipalClass; NSMainNibFile is refused, AD-11),
+ * NSApplicationMain (NSPrincipalClass; NSMainNibFile loaded, APPKIT.md A9d),
  * launching and activation notifications, run, stop:, terminate:, the
  * event queue and nextEventMatchingMask:, sendEvent:, actions along the
  * responder chain; modal loops and sessions (§7i).

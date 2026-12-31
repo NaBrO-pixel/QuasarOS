@@ -134,8 +134,8 @@ nib-test: $(OUT)/nibcheck $(OUT)/nibobjects
 # Unmodified application binaries (docs/REAL_APPLICATIONS.md);
 # REAL_MATERIAL=DIR is a directory tests/realapps/fetch.sh DIR filled (the
 # binaries are not committed). Skipped without it.
-realapps-test: $(OUT)/quasar
-	sh $(HERE)/tests/realapps/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/realapps) $(REAL_MATERIAL)
+realapps-test: $(OUT)/quasar $(OUT)/snapcmp
+	sh $(HERE)/tests/realapps/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/realapps) $(REAL_MATERIAL) $(abspath $(OUT)/snapcmp)
 
 # AppKit on the desktop (docs/APPKIT.md A5): GTK windows under a headless
 # labwc; the desktop checks are skipped without labwc, wtype, wlrctl,

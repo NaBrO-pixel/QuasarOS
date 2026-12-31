@@ -952,7 +952,10 @@ pixel a point.
   `alt`, `fn` with `+`; named keys such as `return`, `tab`, `left`,
   `f5`; US-keyboard key codes, Shift for capitals and shifted symbols),
   `type TEXT` (UTF-8), `resize W H` (as a user does), `snapshot NAME`
-  (the window as PNG in `QUASAR_SNAPSHOT_DIR`), `wait SECONDS`, `quit`;
+  (the window as PNG in `QUASAR_SNAPSHOT_DIR`), `windows` (each window
+  on screen, front to back, as `quasar: window: TITLE (W x H)` with its
+  content size on standard error; since REAL_APPLICATIONS.md R4d),
+  `wait SECONDS`, `quit`;
   `#` comments. Points are in the key window's content coordinates. An
   invalid line stops the program with status 2 and the line's number; at
   the end of the script the application is sent `terminate:`, and if it
@@ -1700,6 +1703,14 @@ APPKIT.md A8; `cocoa/modal.nc` and `cocoa/alert.nc`.
   AppKit documents); `abortModal` (`NSModalResponseAbort`) wakes the loop
   at once. With no loop they do nothing. Loops nest. `modalWindow`.
   A nil window, or not a window, raises `NSInvalidArgumentException`.
+- **Termination while modal** (since REAL_APPLICATIONS.md R4d):
+  `preventsApplicationTerminationWhenModal` (YES by default, as
+  documented). While a window that has it runs an application-modal loop
+  or is attached as a sheet, `terminate:` does nothing, without asking the
+  delegate; Quasar logs the warning `terminate: refused: a modal window or
+  sheet is open that prevents termination` (Quasar's choice: Apple does
+  not say what a user sees). A window set to NO lets termination go on to
+  `applicationShouldTerminate:`.
 - **Modal sessions**: `beginModalSessionForWindow:`, then
   `runModalSession:` sends the events already queued (without waiting)
   and answers `NSModalResponseContinue` until the session is stopped
@@ -1801,7 +1812,10 @@ A8b adds the file panels, NSWorkspace and frame autosave
   `frameAutosaveName`, `saveFrameUsingName:`, `setFrameUsingName:` and
   `setFrameUsingName:force:`, `+removeFrameUsingName:`,
   `stringWithSavedFrame` and `setFrameFromString:` (the frame and the
-  screen's visible frame, 8 numbers; other strings change nothing). The
+  screen's visible frame, 8 numbers; other strings change nothing; the
+  frame leaves out Quasar's in-window menu bar, as macOS's has only the
+  title bar, so a frame restored before the bar comes does not grow: since
+  REAL_APPLICATIONS.md R4d). The
   frame is saved in the user defaults under `NSWindow Frame NAME`
   (Quasar's choice of key) whenever a named window moves or is resized. A
   window that is not resizable keeps its size (its top left is placed)

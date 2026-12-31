@@ -212,6 +212,9 @@ extern NSNotificationName const NSWindowDidEndSheetNotification;
 @property NSWindowCollectionBehavior collectionBehavior;
 @property (copy) NSURL *representedURL;
 @property (getter=isDocumentEdited) BOOL documentEdited;
+/* YES by default: while the window runs modal or is a sheet, terminate:
+ * is refused (with a warning) without asking the delegate. */
+@property BOOL preventsApplicationTerminationWhenModal;
 @property (readonly, strong) NSWindowController *windowController;
 @property (readonly, strong) NSToolbar *toolbar;
 /* Sheets (§7i): one at a time; a second waits for the first to end. */
