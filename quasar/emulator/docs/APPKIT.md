@@ -46,7 +46,9 @@ formatter behaviour decoded right); **A13b done** (2026-12-30: cells'
 formatters); **A13c done** (2026-12-30: the slider, stepper and
 segmented cells); **A13 done** (2026-12-30, A13d the record below).
 A14 (the pop-up button cell, the 10.0 formatter behaviour, AD-17) is
-planned.
+planned. It comes after the R milestones of REAL_APPLICATIONS.md (running
+unmodified application binaries), which take up AppKit work as their
+target applications need it.
 Milestones A1–A11 in §4; records go in §7. Foundation is done (FOUNDATION.md, F1–F8).
 
 Quasar runs no general macOS application today. This plan alone will not

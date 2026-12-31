@@ -73,12 +73,15 @@ the rest of QuasarOS.
       stability, Mach-O mutation testing, valgrind, function coverage;
     - the compatibility report: what works, what does not, and what is
       implemented but untested.
+- **After Phase 8:** the Objective-C runtime (O1–O7), Foundation (F1–F8)
+  and AppKit with a window system (A1–A13) were built and tested with
+  programs built by the SDK and with nibs from real applications
+  ([docs/FOUNDATION.md](docs/FOUNDATION.md), [docs/APPKIT.md](docs/APPKIT.md)).
 - **Not yet:**
-  - Only small programs within the subsets in `docs/LOADING.md`,
-    `docs/RUNTIME.md` and `docs/FRAMEWORKS.md` run. Quasar cannot run
-    macOS applications. The Objective-C runtime runs programs' own classes
-    and messages (docs/OBJC_RUNTIME.md §7.5), but there is no NSObject,
-    Foundation or AppKit class yet, and no window system.
+  - Quasar cannot run macOS applications. No unmodified, Apple-built
+    application binary loads yet. [docs/REAL_APPLICATIONS.md](docs/REAL_APPLICATIONS.md)
+    surveys what real binaries need and plans milestones R1–R5 towards the
+    first ones.
 - **Integration (after Phase 8):** the emulator installs with
   `make install` ([docs/INSTALL.md](docs/INSTALL.md)), and QuasarOS packages
   it for Debian 13 (`../../docs/INTEGRATION.md`). `quasar list` and
@@ -215,7 +218,8 @@ NovaC modules are named after their path from `quasar/`, for example
 | [docs/FRAMEWORKS.md](docs/FRAMEWORKS.md) | The CoreFoundation, Foundation, CoreGraphics and AppKit subsets |
 | [docs/OBJC_RUNTIME.md](docs/OBJC_RUNTIME.md) | Objective-C runtime requirements, options and recommendation |
 | [docs/FOUNDATION.md](docs/FOUNDATION.md) | Plan for the rest of Foundation: decisions and milestones F1–F8 (done) |
-| [docs/APPKIT.md](docs/APPKIT.md) | Plan for AppKit and the window system: decisions, owner decisions and milestones A1–A10 (not started) |
+| [docs/APPKIT.md](docs/APPKIT.md) | Plan for AppKit and the window system: decisions, owner decisions and milestones A1–A14 (A1–A13 done) |
+| [docs/REAL_APPLICATIONS.md](docs/REAL_APPLICATIONS.md) | Running unmodified macOS application binaries: survey, decisions RD-1–RD-5, milestones R1–R5 |
 | [docs/LANGUAGE_DECISIONS.md](docs/LANGUAGE_DECISIONS.md) | NovaC capabilities as verified, and every non-NovaC component |
 | [docs/COMPATIBILITY_PROJECT_RESEARCH.md](docs/COMPATIBILITY_PROJECT_RESEARCH.md) | Darling, PureDarwin, Acidanthera, GNUstep, Cocotron, Apple open source, licences |
 | [docs/API_COMPATIBILITY_MATRIX.md](docs/API_COMPATIBILITY_MATRIX.md) | Every investigated API and its status |
