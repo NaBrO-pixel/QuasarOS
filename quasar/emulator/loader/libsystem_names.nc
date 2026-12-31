@@ -6,7 +6,7 @@
 @mode(controlled) module emulator.loader.libsystem_names;
 import emulator.objc.gcd;
 
-public constexpr u32 COUNT = 257 + gcd.COUNT;
+public constexpr u32 COUNT = 270 + gcd.COUNT;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -267,6 +267,19 @@ public str<'static> name(u32 i) {
         case 254: return "__NSConcreteStackBlock";
         case 255: return "__NSConcreteMallocBlock";
         case 256: return "__NSConcreteGlobalBlock";
-        default: return i < COUNT ? gcd.name(i - 257) : "";
+        case 257: return "_asprintf";
+        case 258: return "_vasprintf";
+        case 259: return "_mkstemp";
+        case 260: return "_mkdtemp";
+        case 261: return "_getopt_long";
+        case 262: return "_optarg";
+        case 263: return "_optind";
+        case 264: return "_opterr";
+        case 265: return "_optopt";
+        case 266: return "__dyld_register_func_for_add_image";
+        case 267: return "_hash_create";
+        case 268: return "_hash_search";
+        case 269: return "__DefaultRuneLocale";
+        default: return i < COUNT ? gcd.name(i - 270) : "";
     }
 }

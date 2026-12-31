@@ -151,6 +151,29 @@ symbol.
 **Chosen: the first option.** Only class and metaclass symbols are served
 this way. Functions and constants keep their own library.
 
+### RD-7: undocumented imports on paths the targets never take
+
+Six of the eight surveyed binaries link the same static start-up shim.
+It imports `hash_create` and `hash_search`, which have no public
+documentation (Apple's `hash(3)` describes the `dbopen` hash method,
+not these). It also imports `__DefaultRuneLocale`, whose layout Apple
+does not document. The shim uses them only to translate Swift class names
+(`_TtC`…), and the Objective-C targets have none of those. There are
+three options:
+
+| Option | For | Against |
+|---|---|---|
+| Leave them missing | Nothing pretends to exist | Every one of these binaries fails to load over code it never runs |
+| Implement them from another libc's sources or headers | The names would work | Forbidden by the project's rules (no other implementations); the behaviour would still be a guess |
+| **Bind them to Quasar's own refusals: a function prints its name and exits with status 5 when called; a data symbol is bound to pages that cannot be read or written, and the crash report names it and exits with status 5** | The binaries load; using the symbol stops the program with the symbol's name, never with a wrong result | A program whose real path uses them fails at run time instead of at load |
+
+**Chosen: the third option** (`loader/refused.nc`). `quasar deps` shows
+these symbols as "refused when used". The list is kept to symbols with no
+public documentation that the material shows on unused paths. Any program
+reaching one is incompatible, and says so. Unlike the trap mode of RD-3,
+these refusals are part of normal runs: a program counts as compatible
+when its tests pass without reaching them.
+
 ## 3. Milestones
 
 Every milestone ends as the earlier ones did. That means tests including
@@ -161,7 +184,7 @@ push.
 |---|---|---|
 | **R1** survey | `tests/realapps/fetch.sh` (Platypus 5.3; the Sparkle 2.9.4 and VLC 3.0.24 binaries from the archives A9 already uses). `quasar deps --survey` reports the whole dependency closure of an executable or a dylib (the x86_64 slice) without mapping or running anything. For each image it gives the entry kind and refused content (`LC_UNIXTHREAD`, thread-local variables), and lists the missing libraries and symbols per library instead of stopping at the first. The expected reports are committed. | the reports match; negative tests for a missing file, a non-Mach-O file and an arm64-only file |
 | **R2** loader | Cocoa as an umbrella provider (RD-4). Foundation's classes found through CoreFoundation's install name (§1, RD-6). The diagnostic `QUASAR_MISSING=trap` (RD-3). `quasar list` accepts universal executables with an x86_64 slice. The five libobjc functions of §1 that are not weak imports, and the three that are. | unit and CLI tests with SDK-built programs linked against Cocoa and binding classes through CoreFoundation; trap message and status; runtime tests of the eight functions; the R1 reports updated with each change explained |
-| **R3** `platypus_clt` | The CoreServices subset it imports (Launch Services registration and lookup over Quasar's application registry; the UTType constants). `getopt_long` and its globals; `mkstemp`, `asprintf`; the Foundation and CoreFoundation symbols it lacks; `NSAppleScript` refused by name when used. | the unmodified tool prints its version and help, and builds an application bundle from a script; the bundle's files and `AppSettings.plist` are checked; negative tests for bad options and an AppleScript script |
+| **R3** `platypus_clt` | The CoreServices subset it imports (Launch Services registration and lookup over Quasar's application registry; the UTType constants). `getopt_long` and its globals; `mkstemp`, `asprintf`; `_dyld_register_func_for_add_image`, which a static start-up shim calls; the undocumented imports of RD-7; the Foundation and CoreFoundation symbols it lacks; `NSAppleScript` refused by name when used. | the unmodified tool prints its version and help, and builds an application bundle from a script; the bundle's files and `AppSettings.plist` are checked; negative tests for bad options and an AppleScript script |
 | **R4** `ScriptExec` | The application R3 builds runs with the "None", "Progress Bar" and "Text Window" interfaces. That needs `MainMenu.nib` loaded (RD-5 `WebView`), `NSFontManager`, the pasteboard type constants, and `NSStatusBar` or a refusal by name. The script's output appears in the window. | offscreen-backend tests: window title, the text view's contents, progress, exit when the script ends; the web-view and status-menu interfaces refused by name |
 | **R5** record | The survey run again. README, COMPATIBILITY_REPORT and this document updated with exactly what runs. | the reports and documents match the tests |
 
@@ -309,3 +332,42 @@ when a target here needs them.
   universal AppKit bundle above, which catches it. The other (the nil
   protocol check in `protocol_getMethodDescription`) is equivalent: the
   search it guards returns the same empty description for nil.
+
+### R3a (2026-12-31): libSystem for `platypus_clt`
+
+The first part of R3: everything `platypus_clt` imports from libSystem.
+
+- **Bound to glibc** (LOADING.md): `asprintf`, `vasprintf`, `mkstemp`,
+  `mkdtemp`, `getopt_long` and the variables `optarg`, `optind`, `opterr`
+  and `optopt`. The differences Apple's `getopt_long(3)` lists against
+  glibc are recorded as known differences. `getopt` stays unbound, since
+  Darwin's does not permute the arguments.
+- **`_dyld_register_func_for_add_image`** (`loader/dyld.nc`). Six of the
+  eight surveyed binaries link a static start-up shim. When
+  `objc_readClassPair` is absent (a weak import Quasar does not provide)
+  the shim registers an image function at start-up, then reads each image's
+  symbol tables and repoints eleven of its runtime imports at wrappers that
+  translate Swift class names. Quasar calls the function for every guest
+  image, dependencies first, with its Mach header and slide. Quasar loads
+  no image after start-up.
+- **RD-7 refusals** (`loader/refused.nc`): `hash_create`, `hash_search`
+  and `__DefaultRuneLocale`, which the same shim uses only for Swift
+  names.
+- **Surveys:** `platypus_clt` 23 → 14 missing symbols, `ScriptExec`
+  28 → 23, `Platypus` 169 → 156, `Autoupdate` 97 → 95, `Sparkle` 73 → 72,
+  VLC 247 → 230. All of these changes come from the symbols above.
+- **Tests** (`tests/run/run.sh`, 13 new, each binding encoding where it
+  matters): `getopt_long` with short and long options, `=` and separate
+  arguments, an optional argument, a flag option, an unknown option,
+  permutation around a non-option and `--`; `asprintf` and `vasprintf`;
+  `mkstemp` and `mkdtemp`, including a template without `X`s; the image
+  function called for the program, then for a guest library before the
+  program, with the library's slide; `hash_create` and
+  `__DefaultRuneLocale` refused with status 5; and `quasar deps` naming
+  the providers. The SDK has 1833 symbols (libSystem 333).
+- **Mutants:** 16 of the new code, 14 caught at first. One (the slide
+  passed as 0) survived because the program loads at its preferred
+  address, where the slide really is 0. The library's slide is now
+  checked, which catches it. The other (registered functions not
+  recorded) showed that the record was dead code, since no image is added
+  after start-up, and it was removed.

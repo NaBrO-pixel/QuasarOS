@@ -84,12 +84,11 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Sparkle (dynamic library)
     MISSING _fseek (/usr/lib/libSystem.B.dylib)
     MISSING _ftell (/usr/lib/libSystem.B.dylib)
     MISSING _getxattr (/usr/lib/libSystem.B.dylib)
-    MISSING _mkdtemp (/usr/lib/libSystem.B.dylib)
     MISSING _os_log_create (/usr/lib/libSystem.B.dylib)
     MISSING _os_log_type_enabled (/usr/lib/libSystem.B.dylib)
     MISSING _removexattr (/usr/lib/libSystem.B.dylib)
     MISSING _rewind (/usr/lib/libSystem.B.dylib)
     MISSING _statfs$INODE64 (/usr/lib/libSystem.B.dylib)
-  223 imports, 73 missing
+  223 imports, 72 missing
 
-Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 73 symbols missing
+Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 72 symbols missing

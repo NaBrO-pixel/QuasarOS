@@ -29,6 +29,7 @@ import emulator.memory.regions;
 import emulator.memory.space;
 import emulator.system.host;
 import emulator.loader.image;
+import emulator.loader.refused;
 import emulator.objc.images;
 import emulator.runtime.syscalls;
 import emulator.runtime.sysinfo;
@@ -125,6 +126,10 @@ public result<Start, error.Error> build_stack(u64 top, u64 size, str exe, slice<
 // image, unslid address and nearest symbol of the faulting instruction
 // when it is in one.
 i32 crashed(const image.Process& p, guest.Fault f, str what) {
+    if (refused.data_at(f.addr) is some(name)) {
+        log.error("{} was read or written; Apple documents no behaviour for it, so Quasar does not provide it (docs/REAL_APPLICATIONS.md RD-7)", name);
+        return 5;
+    }
     for (u32 i = 0; i < p->count; i++) {
         const image.Image& m = &p->images[i];
         if (f.rip >= m->base && f.rip < m->base + m->span) {

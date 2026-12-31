@@ -161,7 +161,7 @@ What Quasar sets up before `main`, following what dyld does for an
 ## The libSystem subset
 
 `loader/libsystem.nc` resolves libSystem names. Since Phase 5 it first
-asks the runtime (RUNTIME.md §1), which provides 143 functions whose Darwin
+asks the runtime (RUNTIME.md §1), which provides 146 functions whose Darwin
 interface differs from glibc's: files, directories, `stat`, `fcntl`,
 errno messages, clocks, `sysctl`, signals, pthreads and `mmap`. The
 remaining names below map directly to glibc functions with the same
@@ -184,11 +184,22 @@ Anything not provided stays unresolved, and the load fails with its name;
 | errno | `___error` (glibc's `__errno_location`) |
 | stack protector | `___stack_chk_guard` (Quasar's canary, from `AT_RANDOM`, low byte 0) and `___stack_chk_fail` |
 | math | `_sqrt` `_floor` `_ceil` `_fabs` `_pow` `_sin` `_cos` |
-| dyld | `dyld_stub_binder` (bound to `abort`: lazy binding never happens) |
+| strings, formatted | `_asprintf` `_vasprintf` |
+| temporary files | `_mkstemp` `_mkdtemp` |
+| options | `_getopt_long`; `_optarg` `_optind` `_opterr` `_optopt` (glibc's variables). `_getopt` is not bound: Darwin's does not permute the arguments, glibc's does |
+| dyld | `dyld_stub_binder` (bound to `abort`: lazy binding never happens); `__dyld_register_func_for_add_image` (Quasar's, `loader/dyld.nc`: the function is called with each guest image's Mach header and slide, dependencies first, when it is registered; Quasar adds no image later) |
+| refused when used (REAL_APPLICATIONS.md RD-7) | `_hash_create` `_hash_search` (calling one exits with status 5 and its name); `__DefaultRuneLocale` (bound to pages that cannot be read; reading it exits with status 5 and its name) |
 
 ### Known differences
 
 These are the places where the direct mapping is not yet exact:
+
+- **`getopt_long`:** Apple's `getopt_long(3)` lists how it differs from
+  glibc's: `optopt` after a long option with a flag (0 on Darwin, the
+  value with glibc); `-W` with `W;` in the option string; and the moments
+  at which the arguments are permuted (the order once -1 is returned, and
+  `optind`, are the same). Those cases follow glibc. The messages printed
+  for unknown options, when `opterr` is set, are glibc's wording.
 
 - **errno values:** values 1–10 and 12–34 are the same on Darwin and
   Linux; 11 is `EDEADLK` on Darwin and `EAGAIN` on Linux, and higher

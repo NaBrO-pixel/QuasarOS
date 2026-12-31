@@ -19,7 +19,6 @@ MATERIAL/platypus-5.3/bin/ScriptExec (executable, LC_MAIN)
     MISSING _OBJC_CLASS_$_NSUserNotification (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     MISSING _OBJC_CLASS_$_NSUserNotificationCenter (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     missing (weak, bound to 0) _objc_readClassPair (/usr/lib/libobjc.A.dylib)
-    MISSING __DefaultRuneLocale (/usr/lib/libSystem.B.dylib)
     MISSING _NSFilenamesPboardType (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _NSStringPboardType (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _NSURLPboardType (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
@@ -32,14 +31,10 @@ MATERIAL/platypus-5.3/bin/ScriptExec (executable, LC_MAIN)
     MISSING _AuthorizationFree (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _NSUpdateDynamicServices (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING ___snprintf_chk (/usr/lib/libSystem.B.dylib)
-    MISSING __dyld_register_func_for_add_image (/usr/lib/libSystem.B.dylib)
-    MISSING _asprintf (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _class_addProperty (/usr/lib/libobjc.A.dylib)
     MISSING _dlsym (/usr/lib/libSystem.B.dylib)
     MISSING _fileno (/usr/lib/libSystem.B.dylib)
-    MISSING _hash_create (/usr/lib/libSystem.B.dylib)
-    MISSING _hash_search (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _property_copyAttributeList (/usr/lib/libobjc.A.dylib)
-  143 imports, 28 missing
+  143 imports, 23 missing
 
-Result: cannot run: 1 image, 0 refusals, 3 libraries not available, 28 symbols missing
+Result: cannot run: 1 image, 0 refusals, 3 libraries not available, 23 symbols missing

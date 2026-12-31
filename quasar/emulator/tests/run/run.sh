@@ -106,6 +106,11 @@ F(pthread_setspecific) F(pthread_getspecific) F(pthread_self) F(pthread_equal) F
 F(pthread_main_np)
 F(signal) F(sigaction) F(raise) F(kill) F(sigemptyset) F(sigaddset) F(sigismember) F(sigprocmask)
 F(sigpending) F(pause) F(mmap) F(munmap)
+/* REAL_APPLICATIONS.md R3 */
+F(asprintf) F(vasprintf) F(mkstemp) F(mkdtemp) F(getopt_long) F(_dyld_register_func_for_add_image)
+F(hash_create) F(hash_search)
+char *optarg; int optind, opterr, optopt;
+char _DefaultRuneLocale[4096];
 void *__stdoutp, *__stderrp;
 long __stack_chk_guard;
 void stub_binder(void) __asm__("dyld_stub_binder");
@@ -582,6 +587,160 @@ if command -v setarch >/dev/null 2>&1 && setarch "$(uname -m)" -R true 2>/dev/nu
 else
     echo "SKIP: relaunch-not-needed needs setarch -R"
 fi
+
+# ---- REAL_APPLICATIONS.md R3: libSystem functions real binaries import ----------
+cat > r3.c <<'EOF2'
+#include <stdarg.h>
+int printf(const char *, ...);
+int puts(const char *);
+int strcmp(const char *, const char *);
+unsigned long strlen(const char *);
+int asprintf(char **, const char *, ...);
+int vasprintf(char **, const char *, va_list);
+void free(void *);
+int mkstemp(char *);
+char *mkdtemp(char *);
+long write(int, const void *, unsigned long);
+long read(int, void *, unsigned long);
+long lseek(int, long, int);
+int close(int);
+int unlink(const char *);
+int rmdir(const char *);
+struct option { const char *name; int has_arg; int *flag; int val; };
+int getopt_long(int, char *const *, const char *, const struct option *, int *);
+extern char *optarg;
+extern int optind, opterr, optopt;
+void _dyld_register_func_for_add_image(void (*)(const void *, long));
+void *hash_create(int);
+extern char _DefaultRuneLocale[];
+
+static int seen, magic_ok, slide_ok, second;
+static void on_image(const void *mh, long slide) {
+    seen++;
+    if (*(const unsigned *)mh == 0xfeedfacf) magic_ok++;
+    if ((unsigned long)mh - (unsigned long)slide == 0x100000000UL) slide_ok++;
+}
+static void on_image2(const void *mh, long slide) { (void)mh; (void)slide; second++; }
+
+static int fmt(char **out, const char *f, ...) {
+    va_list ap;
+    va_start(ap, f);
+    int n = vasprintf(out, f, ap);
+    va_end(ap);
+    return n;
+}
+
+int main(int argc, char **argv) {
+    if (argc < 2) return 2;
+    if (!strcmp(argv[1], "opts")) {
+        static int verbose;
+        static const struct option longs[] = {
+            {"name", 1, 0, 'n'}, {"all", 0, 0, 'a'}, {"verbose", 0, &verbose, 7}, {"level", 2, 0, 'l'}, {0, 0, 0, 0}};
+        int ch, index = -1;
+        opterr = 0;
+        optind = 2;
+        while ((ch = getopt_long(argc, argv, "an:l::", longs, &index)) != -1) {
+            if (ch == 0) printf("flag set: verbose=%d (index %d)\n", verbose, index);
+            else if (ch == '?') printf("unknown option (optopt %d)\n", optopt);
+            else if (ch == ':') printf("missing argument\n");
+            else printf("option %c%s%s\n", ch, optarg ? " " : "", optarg ? optarg : "");
+        }
+        printf("optind %d:", optind);
+        for (int i = optind; i < argc; i++) printf(" [%s]", argv[i]);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "asprintf")) {
+        char *s = 0, *t = 0;
+        int n = asprintf(&s, "%s-%d-%x", "abc", 42, 255);
+        int m = fmt(&t, "%5.2f|%c", 3.14159, 'z');
+        printf("%d [%s] %d [%s]\n", n, s, m, t);
+        free(s);
+        free(t);
+        return 0;
+    }
+    if (!strcmp(argv[1], "mkstemp")) {
+        char path[] = "/tmp/quasar-r3-XXXXXX";
+        int fd = mkstemp(path);
+        if (fd < 0) { puts("mkstemp failed"); return 1; }
+        int replaced = strcmp(path + 15, "XXXXXX") != 0 && strlen(path) == 21;
+        char buf[8] = {0};
+        long w = write(fd, "data", 4);
+        lseek(fd, 0, 0);
+        long r = read(fd, buf, 4);
+        close(fd);
+        unlink(path);
+        char dir[] = "/tmp/quasar-r3d-XXXXXX";
+        char *d = mkdtemp(dir);
+        int dok = d == dir && rmdir(dir) == 0;
+        char bad[] = "/tmp/no-xs";
+        int refused = mkstemp(bad) < 0;
+        printf("mkstemp: replaced %d, wrote %ld, read %ld [%s]; mkdtemp %d; no Xs refused %d\n", replaced, w, r, buf, dok, refused);
+        return 0;
+    }
+    if (!strcmp(argv[1], "images")) {
+        _dyld_register_func_for_add_image(on_image);
+        printf("images %d, Mach headers %d, slides %d\n", seen, magic_ok, slide_ok);
+        _dyld_register_func_for_add_image(on_image2);
+        _dyld_register_func_for_add_image(0);
+        printf("second function called %d time(s); first still %d\n", second, seen);
+        return 0;
+    }
+    if (!strcmp(argv[1], "hash")) return hash_create(0) != 0;
+    if (!strcmp(argv[1], "rune")) return _DefaultRuneLocale[0x3c + 4 * '7'];
+    return 2;
+}
+EOF2
+build $CC r3.c -o r3.o
+both r3 r3.o
+printf 'option a\noption n x\noption n foo\nflag set: verbose=7 (index 2)\noption l\noption l 3\nunknown option (optopt 122)\noptind 11: [file1] [file2] [--all]\n' >r3-opts.want
+expect r3-getopt-long 0 r3-opts.want -- "$Q" run ./r3 opts -a -n x file1 --name=foo --verbose --level -l3 -z -- file2 --all
+expect r3-getopt-long-chained 0 r3-opts.want -- "$Q" run ./r3-chained opts -a -n x file1 --name=foo --verbose --level -l3 -z -- file2 --all
+printf 'option n foo\nunknown option (optopt 0)\noptind 5:\n' >r3-opts3.want
+expect r3-getopt-long-unknown 0 r3-opts3.want -- "$Q" run ./r3 opts --name foo --bogus
+printf '9 [abc-42-ff] 7 [ 3.14|z]\n' >r3-asprintf.want
+expect r3-asprintf 0 r3-asprintf.want -- "$Q" run ./r3 asprintf
+printf 'mkstemp: replaced 1, wrote 4, read 4 [data]; mkdtemp 1; no Xs refused 1\n' >r3-mkstemp.want
+expect r3-mkstemp 0 r3-mkstemp.want -- "$Q" run ./r3 mkstemp
+printf 'images 1, Mach headers 1, slides 1\nsecond function called 1 time(s); first still 1\n' >r3-images.want
+expect r3-images 0 r3-images.want -- "$Q" run ./r3 images
+expect r3-images-chained 0 r3-images.want -- "$Q" run ./r3-chained images
+# With a library of the guest's own: both images, the library first.
+cat > r3lib.c <<'EOF2'
+extern const char __dso_handle;
+const void *r3_lib_header(void) { return &__dso_handle; }
+EOF2
+cat > r3order.c <<'EOF2'
+int printf(const char *, ...);
+extern const char __dso_handle;
+const void *r3_lib_header(void);
+void _dyld_register_func_for_add_image(void (*)(const void *, long));
+static const void *got[4];
+static int n;
+static long slides[4];
+static void on_image(const void *mh, long slide) { if (n < 4) { got[n] = mh; slides[n] = slide; } n++; }
+int main(void) {
+    _dyld_register_func_for_add_image(on_image);
+    /* The library's __TEXT starts at 0, so its slide is its header's address. */
+    printf("%d images: library first %d, program second %d, library slide %d\n", n, got[0] == r3_lib_header(),
+           got[1] == (const void *)&__dso_handle, slides[0] == (long)got[0] && slides[0] != 0);
+    return 0;
+}
+EOF2
+mkdir -p r3dir
+build $CC r3lib.c -o r3lib.o
+build $LINK -dylib -install_name @executable_path/libr3.dylib r3lib.o -o r3dir/libr3.dylib
+build $CC r3order.c -o r3order.o
+build $LINK r3order.o r3dir/libr3.dylib libSystem.dylib -o r3dir/r3order
+printf '2 images: library first 1, program second 1, library slide 1\n' >r3-order.want
+expect r3-images-order 0 r3-order.want -- "$Q" run ./r3dir/r3order
+printf '~quasar: hash_create was called; Apple documents no behaviour for it, so Quasar does not provide it\n' >r3-hash.want
+expect r3-hash-refused 5 r3-hash.want -- "$Q" run ./r3 hash
+printf '~__DefaultRuneLocale was read or written; Apple documents no behaviour for it, so Quasar does not provide it\n' >r3-rune.want
+expect r3-rune-refused 5 r3-rune.want -- "$Q" run ./r3 rune
+expect r3-rune-refused-chained 5 r3-rune.want -- "$Q" run ./r3-chained rune
+printf '~_hash_create  libSystem (Quasar: refused when used (docs/REAL_APPLICATIONS.md RD-7))\n~__DefaultRuneLocale  libSystem (Quasar: refused when used\n~__dyld_register_func_for_add_image  libSystem (Quasar: dyld'"'"'s image notification)\n~_getopt_long  libSystem (glibc)\n~_optarg  libSystem (glibc)\n' >r3-deps.want
+expect r3-deps 0 r3-deps.want -- "$Q" deps ./r3
 
 echo "run tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

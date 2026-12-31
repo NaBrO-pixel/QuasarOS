@@ -31,7 +31,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING __ZdlPv (/usr/lib/libc++.1.dylib)
     MISSING __Znwm (/usr/lib/libc++.1.dylib)
     MISSING ___gxx_personality_v0 (/usr/lib/libc++.1.dylib)
-    MISSING __DefaultRuneLocale (/usr/lib/libSystem.B.dylib)
     MISSING _mach_task_self_ (/usr/lib/libSystem.B.dylib)
     MISSING _kCFCoreFoundationVersionNumber (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _NXGetArchInfoFromCpuType (/usr/lib/libSystem.B.dylib)
@@ -47,8 +46,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING ___cxa_guard_abort (/usr/lib/libc++.1.dylib)
     MISSING ___cxa_guard_acquire (/usr/lib/libc++.1.dylib)
     MISSING ___cxa_guard_release (/usr/lib/libc++.1.dylib)
-    MISSING __dyld_register_func_for_add_image (/usr/lib/libSystem.B.dylib)
-    MISSING _asprintf (/usr/lib/libSystem.B.dylib)
     MISSING _bootstrap_create_server (/usr/lib/libSystem.B.dylib)
     MISSING _bootstrap_create_service (/usr/lib/libSystem.B.dylib)
     MISSING _bootstrap_look_up (/usr/lib/libSystem.B.dylib)
@@ -58,14 +55,11 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _exc_server (/usr/lib/libSystem.B.dylib)
     MISSING _exception_raise (/usr/lib/libSystem.B.dylib)
     MISSING _execv (/usr/lib/libSystem.B.dylib)
-    MISSING _hash_create (/usr/lib/libSystem.B.dylib)
-    MISSING _hash_search (/usr/lib/libSystem.B.dylib)
     MISSING _mach_msg (/usr/lib/libSystem.B.dylib)
     MISSING _mach_port_allocate (/usr/lib/libSystem.B.dylib)
     MISSING _mach_port_deallocate (/usr/lib/libSystem.B.dylib)
     MISSING _mach_port_insert_right (/usr/lib/libSystem.B.dylib)
     MISSING _mach_thread_self (/usr/lib/libSystem.B.dylib)
-    MISSING _mkstemp (/usr/lib/libSystem.B.dylib)
     MISSING _pid_for_task (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _property_copyAttributeList (/usr/lib/libobjc.A.dylib)
     MISSING _strlcat (/usr/lib/libSystem.B.dylib)
@@ -81,7 +75,7 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _vm_allocate (/usr/lib/libSystem.B.dylib)
     MISSING _vm_deallocate (/usr/lib/libSystem.B.dylib)
     MISSING _vm_protect (/usr/lib/libSystem.B.dylib)
-  168 imports, 53 missing
+  168 imports, 47 missing
 MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/Resources/breakpadUtilities.dylib (dynamic library)
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
   needs /System/Library/Frameworks/Carbon.framework/Versions/A/Carbon: NOT PROVIDED by Quasar
@@ -101,7 +95,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING __Znam (/usr/lib/libc++.1.dylib)
     MISSING __Znwm (/usr/lib/libc++.1.dylib)
     MISSING ___gxx_personality_v0 (/usr/lib/libc++.1.dylib)
-    MISSING __DefaultRuneLocale (/usr/lib/libSystem.B.dylib)
     MISSING _bootstrap_port (/usr/lib/libSystem.B.dylib)
     MISSING _mach_task_self_ (/usr/lib/libSystem.B.dylib)
     MISSING _kCFCoreFoundationVersionNumber (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
@@ -136,16 +129,12 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING __dyld_get_image_name (/usr/lib/libSystem.B.dylib)
     MISSING __dyld_get_image_vmaddr_slide (/usr/lib/libSystem.B.dylib)
     MISSING __dyld_image_count (/usr/lib/libSystem.B.dylib)
-    MISSING __dyld_register_func_for_add_image (/usr/lib/libSystem.B.dylib)
-    MISSING _asprintf (/usr/lib/libSystem.B.dylib)
     MISSING _bootstrap_look_up (/usr/lib/libSystem.B.dylib)
     MISSING _bootstrap_register (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _class_addProperty (/usr/lib/libobjc.A.dylib)
     MISSING _execv (/usr/lib/libSystem.B.dylib)
     MISSING _getpagesize (/usr/lib/libSystem.B.dylib)
     MISSING _getrusage (/usr/lib/libSystem.B.dylib)
-    MISSING _hash_create (/usr/lib/libSystem.B.dylib)
-    MISSING _hash_search (/usr/lib/libSystem.B.dylib)
     MISSING _mach_msg (/usr/lib/libSystem.B.dylib)
     MISSING _mach_port_allocate (/usr/lib/libSystem.B.dylib)
     MISSING _mach_port_deallocate (/usr/lib/libSystem.B.dylib)
@@ -163,13 +152,12 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _task_threads (/usr/lib/libSystem.B.dylib)
     MISSING _thread_get_state (/usr/lib/libSystem.B.dylib)
     MISSING _wcslen (/usr/lib/libSystem.B.dylib)
-  165 imports, 69 missing
+  165 imports, 64 missing
 MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlc.dylib (dynamic library)
   needs @rpath/libvlccore.dylib: MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
   imports not provided:
     MISSING ___sprintf_chk (/usr/lib/libSystem.B.dylib)
-    MISSING _asprintf (/usr/lib/libSystem.B.dylib)
     MISSING _bsearch (/usr/lib/libSystem.B.dylib)
     MISSING _flockfile (/usr/lib/libSystem.B.dylib)
     MISSING _fmodf (/usr/lib/libSystem.B.dylib)
@@ -178,9 +166,8 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlc.dylib (dynamic librar
     MISSING _lroundf (/usr/lib/libSystem.B.dylib)
     MISSING _nanf (/usr/lib/libSystem.B.dylib)
     MISSING _strncasecmp (/usr/lib/libSystem.B.dylib)
-    MISSING _vasprintf (/usr/lib/libSystem.B.dylib)
     MISSING _vlc_sem_wait (@rpath/libvlccore.dylib)
-  161 imports, 12 missing
+  161 imports, 10 missing
 MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic library)
   refused: thread-local variables
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
@@ -189,7 +176,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic li
   needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: NOT PROVIDED by Quasar
   needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: NOT PROVIDED by Quasar
   imports not provided:
-    MISSING __DefaultRuneLocale (/usr/lib/libSystem.B.dylib)
     MISSING __tlv_bootstrap (/usr/lib/libSystem.B.dylib)
     MISSING _mach_task_self_ (/usr/lib/libSystem.B.dylib)
     MISSING _sys_errlist (/usr/lib/libSystem.B.dylib)
@@ -207,7 +193,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic li
     MISSING __dyld_get_image_name (/usr/lib/libSystem.B.dylib)
     MISSING __dyld_image_count (/usr/lib/libSystem.B.dylib)
     MISSING _accept (/usr/lib/libSystem.B.dylib)
-    MISSING _asprintf (/usr/lib/libSystem.B.dylib)
     MISSING _backtrace (/usr/lib/libSystem.B.dylib)
     MISSING _backtrace_symbols_fd (/usr/lib/libSystem.B.dylib)
     MISSING _bind (/usr/lib/libSystem.B.dylib)
@@ -247,7 +232,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic li
     MISSING _lldiv (/usr/lib/libSystem.B.dylib)
     MISSING _llroundf (/usr/lib/libSystem.B.dylib)
     MISSING _lroundf (/usr/lib/libSystem.B.dylib)
-    MISSING _mkstemp (/usr/lib/libSystem.B.dylib)
     MISSING _newlocale (/usr/lib/libSystem.B.dylib)
     MISSING _nl_langinfo (/usr/lib/libSystem.B.dylib)
     MISSING _nrand48 (/usr/lib/libSystem.B.dylib)
@@ -296,9 +280,8 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic li
     MISSING _tsearch (/usr/lib/libSystem.B.dylib)
     MISSING _twalk (/usr/lib/libSystem.B.dylib)
     MISSING _uselocale (/usr/lib/libSystem.B.dylib)
-    MISSING _vasprintf (/usr/lib/libSystem.B.dylib)
     MISSING _wcwidth (/usr/lib/libSystem.B.dylib)
     MISSING _writev (/usr/lib/libSystem.B.dylib)
-  259 imports, 110 missing
+  259 imports, 106 missing
 
-Result: cannot run: 5 images, 2 refusals, 7 libraries not available, 247 symbols missing
+Result: cannot run: 5 images, 2 refusals, 7 libraries not available, 230 symbols missing

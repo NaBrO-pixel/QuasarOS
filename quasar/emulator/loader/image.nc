@@ -40,6 +40,7 @@ import emulator.memory.space;
 import emulator.system.mapfile;
 import emulator.loader.libsystem;
 import emulator.libraries.frameworks;
+import emulator.loader.dyld;
 import emulator.loader.traps;
 
 extern "C" {
@@ -677,6 +678,7 @@ public result<void, error.Error> load(Process& p, str path) {
     u32 n = init_order(p, &mut order);
     for (u32 k = 0; k < n; k++) {
         const Image& m = &p->images[order[k]];
+        dyld.added(m->header, m->slide);
         try images.register(m->file(), &m->im, m->slide, m->header, m->path());
     }
     // Each image's unwind tables, for Objective-C exceptions (O6).

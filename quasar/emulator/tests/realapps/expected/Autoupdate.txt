@@ -80,8 +80,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
     MISSING _fts_read$INODE64 (/usr/lib/libSystem.B.dylib)
     MISSING _futimes (/usr/lib/libSystem.B.dylib)
     MISSING _getxattr (/usr/lib/libSystem.B.dylib)
-    MISSING _mkdtemp (/usr/lib/libSystem.B.dylib)
-    MISSING _mkstemp (/usr/lib/libSystem.B.dylib)
     MISSING _os_log_create (/usr/lib/libSystem.B.dylib)
     MISSING _os_log_type_enabled (/usr/lib/libSystem.B.dylib)
     MISSING _os_unfair_lock_lock (/usr/lib/libSystem.B.dylib)
@@ -111,6 +109,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
     MISSING _xar_subdoc_next (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_get (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_set (/usr/lib/libxar.1.dylib)
-  242 imports, 97 missing
+  242 imports, 95 missing
 
-Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 97 symbols missing
+Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 95 symbols missing

@@ -19,6 +19,8 @@
 @mode(controlled) module emulator.loader.libsystem;
 import core.ffi;
 import emulator.core.text;
+import emulator.loader.dyld;
+import emulator.loader.refused;
 import emulator.loader.shims;
 import emulator.libraries.cf.base;
 import emulator.objc.blocks;
@@ -34,7 +36,7 @@ extern "C" {
 
 public str<'static> install_name() { return "/usr/lib/libSystem.B.dylib"; }
 
-constexpr u32 N = 96;
+constexpr u32 N = 105;
 
 // Darwin name (with its leading underscore) -> glibc name. An if-chain
 // because NovaC statics cannot hold str values yet and switch takes no str.
@@ -136,6 +138,22 @@ optional<str<'static>> host_name(str n) {
     if (text.equals(n, "_rand")) return some("rand");
     if (text.equals(n, "_srand")) return some("srand");
     if (text.equals(n, "_sscanf")) return some("sscanf");
+    if (text.equals(n, "_asprintf")) return some("asprintf");
+    if (text.equals(n, "_vasprintf")) return some("vasprintf");
+    // temporary files (the template's trailing Xs are replaced alike)
+    if (text.equals(n, "_mkstemp")) return some("mkstemp");
+    if (text.equals(n, "_mkdtemp")) return some("mkdtemp");
+    // getopt_long and its globals. Apple's getopt_long(3) lists how it
+    // differs from glibc's: optopt for long options with a flag, `-W` in
+    // the option string, and when the argument vector is permuted (the
+    // order after -1 and optind are the same). Those cases are known
+    // differences (docs/LOADING.md). getopt itself is not bound: Darwin's
+    // does not permute, glibc's does.
+    if (text.equals(n, "_getopt_long")) return some("getopt_long");
+    if (text.equals(n, "_optarg")) return some("optarg");
+    if (text.equals(n, "_optind")) return some("optind");
+    if (text.equals(n, "_opterr")) return some("opterr");
+    if (text.equals(n, "_optopt")) return some("optopt");
     // errno: Darwin's __error() and glibc's __errno_location() both return int*
     if (text.equals(n, "___error")) return some("__errno_location");
     // stack protector: the guard is Quasar's (below); the failure handler aborts
@@ -161,8 +179,9 @@ static u64 STACK_GUARD = 0;
 public bool is_libsystem(str name) { return text.equals(name, install_name()); }
 
 // The table, the runtime shims, ___stack_chk_guard, _atexit,
-// __Unwind_Resume, the block runtime and dispatch.
-public u32 count() { return N + symbols.COUNT + 3 + blocks.COUNT + gcd.COUNT; }
+// __Unwind_Resume, the block runtime, dispatch, dyld's image notification
+// and the symbols refused by name.
+public u32 count() { return N + symbols.COUNT + 3 + blocks.COUNT + gcd.COUNT + dyld.COUNT + refused.COUNT; }
 
 // The address of the Darwin symbol name in Quasar's libSystem subset.
 public optional<u64> resolve(str name) {
@@ -183,6 +202,8 @@ public optional<u64> resolve(str name) {
     if (gcd.lookup(name) is some(a)) return some(a);
     if (shims.address(name) is some(a)) return some(a);
     if (symbols.lookup(name) is some(a)) return some(a);
+    if (dyld.lookup(name) is some(a)) return some(a);
+    if (refused.lookup(name) is some(a)) return some(a);
     if (host_name(name) is some(host)) {
         u8[64] buf = {};
         if (ffi.to_cstr(host, &mut buf) is some(c)) {
@@ -206,6 +227,8 @@ public optional<str<'static>> provider(str name) {
     if (blocks.resolve(name).is_some()) return some("Quasar: block runtime");
     if (gcd.lookup(name).is_some()) return some("Quasar: dispatch (objc/gcd.nc)");
     if (symbols.lookup(name).is_some()) return some("Quasar runtime");
+    if (dyld.lookup(name).is_some()) return some("Quasar: dyld's image notification");
+    if (refused.lookup(name).is_some()) return some("Quasar: refused when used (docs/REAL_APPLICATIONS.md RD-7)");
     if (host_name(name).is_some() && resolve(name).is_some()) return some("glibc");
     return none;
 }
