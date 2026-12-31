@@ -60,8 +60,9 @@ Lists every bundle in search order and, within a directory, by name
   (in none of the three formats, or not a dictionary), `Info.plist has no usable
   CFBundleExecutable` (missing, or not a plain file name, such as
   `../x`), `executable missing`, `arm64 (not supported)`, `universal
-  binary (not supported yet)`, `32-bit Mach-O (not supported)`, `not a
-  Mach-O executable`;
+  binary without x86_64 code (not supported)`, `32-bit Mach-O (not
+  supported)`, `not a Mach-O executable`. A universal executable is
+  described by its x86_64 slice (since REAL_APPLICATIONS.md R2);
 - **shadowed:** an earlier bundle has the same name or the same identifier,
   so `open` never picks this one;
 - the bundle's path.
@@ -125,7 +126,9 @@ like options, and the exit status is the program's, as for `quasar run`.
 - `tests/apps/run.sh`: builds bundles around x86_64 Mach-O programs made
   with clang and ld64.lld, checks `list` and `list --tsv` exactly (with
   programs loading stub dylibs named AppKit and, weakly, Cocoa, listed
-  graphical, and one with a damaged load command, listed command-line), and
+  graphical, one with a damaged load command, listed command-line, a
+  universal executable with an x86_64 slice, which `open` runs, and one
+  with only an arm64 slice, which it refuses), and
   checks that `open` runs the right program with its arguments and exit
   status. The negative cases cover every status above, shadowing by name
   and by identifier, search order, entries that are not bundles, a search
@@ -137,8 +140,6 @@ like options, and the exit status is the program's, as for `quasar run`.
 
 ## 7. Not done yet
 
-- Universal (fat) executables. `run` and `open` load only thin x86_64
-  files. Planned: select the x86_64 slice.
 - Localized names (`CFBundleDisplayName`, `InfoPlist.strings`) and icons.
   These are for the desktop (brief §11).
 - Opening documents by type, and URL schemes.

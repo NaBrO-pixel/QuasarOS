@@ -22,6 +22,7 @@ import emulator.core.log;
 import emulator.core.text;
 import emulator.macho.bytes;
 import emulator.macho.format;
+import emulator.macho.parse;
 import emulator.loader.bundle;
 import emulator.system.dirs;
 import emulator.system.mapfile;
@@ -41,6 +42,25 @@ public struct App {
 
 String<Heap> owned(str s) { return String::<Heap>.from(s, Heap.new()); }
 
+// The x86_64 image inside b: b itself for a thin file, the x86_64 slice of
+// a universal one; none for a universal file without one (or a damaged one).
+optional<slice<const u8>> x86_64_image(slice<const u8> b) {
+    if (b.len < 4) return some(b);
+    if (bytes.u32_at(b, 0, true) != format.FAT_MAGIC && bytes.u32_at(b, 0, true) != format.FAT_MAGIC_64) return some(b);
+    auto u = parse.universal(b);
+    if (u is err(e)) return none;
+    parse.Universal fat = u.unwrap();
+    for (u32 i = 0; i < fat.count; i++) {
+        auto a = parse.arch(b, &fat, i);
+        if (a is err(e)) return none;
+        parse.Arch x = a.unwrap();
+        if (x.cputype == format.CPU_TYPE_X86_64 && x.offset + x.size <= u64(b.len)) {
+            return some(b.sub(usize(x.offset), usize(x.offset + x.size)));
+        }
+    }
+    return none;
+}
+
 // The status of the program at path, from its first bytes.
 str<'static> exe_status(str path) {
     auto k = mapfile.kind_of(path);
@@ -49,11 +69,11 @@ str<'static> exe_status(str path) {
     if (k.unwrap() != mapfile.Kind.Regular) return "executable is not a regular file";
     mapfile.MappedFile m = mapfile.MappedFile.empty();
     if (mapfile.map(path, &mut m) is err(e)) return "executable cannot be read";
-    slice<const u8> b = m.bytes();
+    slice<const u8> whole = m.bytes();
+    if (whole.len < 4) return "not a Mach-O executable";
+    slice<const u8> b = whole;
+    if (x86_64_image(whole) is some(x)) { b = x; } else { return "universal binary without x86_64 code (not supported)"; }
     if (b.len < 4) return "not a Mach-O executable";
-    if (bytes.u32_at(b, 0, true) == format.FAT_MAGIC || bytes.u32_at(b, 0, true) == format.FAT_MAGIC_64) {
-        return "universal binary (not supported yet)";
-    }
     u32 magic = bytes.u32_at(b, 0, false);
     if (magic == format.MH_MAGIC) return "32-bit Mach-O (not supported)";
     if (magic != format.MH_MAGIC_64) return "not a Mach-O executable";
@@ -91,6 +111,7 @@ bool loads_appkit(str path) {
     mapfile.MappedFile m = mapfile.MappedFile.empty();
     if (mapfile.map(path, &mut m) is err(e)) return false;
     slice<const u8> b = m.bytes();
+    if (x86_64_image(m.bytes()) is some(x)) { b = x; } else { return false; }
     if (b.len < 32) return false;
     usize ncmds = usize(bytes.u32_at(b, 16, false));
     usize at = 32;

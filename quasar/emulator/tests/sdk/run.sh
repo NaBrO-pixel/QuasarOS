@@ -267,6 +267,19 @@ for o in -O0 -O2; do
 done
 # `quasar deps` agrees with what the linker recorded.
 expect "deps of a sample" 0 "$E/deps-hello.txt" -- "$Q" deps ./hello-O2
+# Cocoa, the umbrella (REAL_APPLICATIONS.md RD-4): a sample linked with
+# -framework Cocoa binds through Cocoa's install name and runs the same.
+builds "library.m with Cocoa" "$CC" -O2 -fobjc-arc -Wall -Wextra -Werror -o library-cocoa "$S/objc/library.m" -framework Cocoa -lobjc
+expect "library.m with Cocoa runs" 0 "$E/library.txt" -- "$Q" run ./library-cocoa
+printf '#import <Cocoa/Cocoa.h>\nint main(void) { NSLog(@"%%@", [NSColor colorWithRed:1 green:0 blue:0 alpha:1] ? @"Cocoa" : @"none"); return 0; }\n' >cocoa.m
+builds "Cocoa/Cocoa.h" "$CC" -O2 -fobjc-arc -Wall -Wextra -Werror -o cocoa-umbrella cocoa.m -framework Cocoa -lobjc
+"$Q" deps ./cocoa-umbrella >cocoa-deps.txt 2>&1
+# ld64.lld links Cocoa's public children (AppKit, Foundation) implicitly and
+# binds their symbols to them; Cocoa itself must still be served.
+if grep -q "needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: Quasar's Cocoa subset" cocoa-deps.txt &&
+   grep -q "Result: everything needed is available" cocoa-deps.txt; then ok; else bad "deps of a Cocoa program"; sed 's/^/  | /' cocoa-deps.txt | head -20; fi
+printf '~Cocoa\n' >cocoa-run.txt
+expect "Cocoa/Cocoa.h program runs" 0 cocoa-run.txt -- "$Q" run ./cocoa-umbrella
 
 # ---- negative cases ---------------------------------------------------------------
 

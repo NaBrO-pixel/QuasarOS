@@ -235,3 +235,77 @@ when a target here needs them.
 - Findings that change the plan: three of the eight libobjc functions are
   weak imports, and the common Foundation classes are bound through
   CoreFoundation (§1, RD-6). Both go into R2.
+
+### R2 (2026-12-31): the loader
+
+- **Cocoa** (RD-4, `libraries/frameworks.nc`). Cocoa's install name is
+  served: it defines nothing, and a symbol bound through it is looked up in
+  AppKit, then Foundation (which re-exports CoreFoundation). Core Data is
+  not provided. The SDK has `Cocoa.framework` (a stub that re-exports
+  AppKit and Foundation) and `<Cocoa/Cocoa.h>`. ld64.lld links a
+  re-exported library's public children directly, so an SDK program linked
+  with `-framework Cocoa` also names AppKit and Foundation; binaries built
+  by Apple's linker bind through Cocoa itself, which `tests/objc/runtime.sh`
+  checks with a stand-in Cocoa dylib.
+- **Foundation's classes through CoreFoundation** (RD-6). A class or
+  metaclass symbol bound through CoreFoundation's install name is also
+  looked up among Foundation's classes. Functions and data are not, and
+  AppKit's classes are not.
+- **`QUASAR_MISSING=trap`** (RD-3, `loader/traps.nc`, LOADING.md). Missing
+  functions bound lazily become traps that name the symbol and the image
+  when called, then exit with status 5. The load prints how many traps it
+  made and says that the run does not count as compatible. Any other value
+  of the variable is a usage error.
+- **libobjc** (OBJC_RUNTIME.md, after O7): `protocol_getMethodDescription`,
+  `objc_copyClassNamesForImage`, `class_getIvarLayout` and
+  `object_getIndexedIvars` are provided. `objc_initializeClassPair`
+  (no public documentation) is exported, so that binaries importing it
+  load, and calling it exits with status 5 and says why. The three weak
+  imports are not provided: two need property introspection, which the
+  runtime does not have, and `objc_readClassPair` has no public
+  documentation. libobjc has 117 symbols; the SDK has 1820 in all.
+- **Universal executables** (APPLICATIONS.md). `quasar list` and `open`
+  describe a universal executable by its x86_64 slice, including whether
+  it loads AppKit. One without an x86_64 slice is listed as `universal
+  binary without x86_64 code (not supported)`.
+- **The surveys again** (`tests/realapps/expected/`):
+
+  | Binary | Libraries not available | Symbols missing |
+  |---|---|---|
+  | Platypus 5.3 `platypus_clt` | 2 → 1 (CoreServices) | 38 → 23 |
+  | Platypus 5.3 `ScriptExec` | 4 → 3 (Security, WebKit, CoreServices) | 39 → 28 |
+  | Platypus 5.3 `Platypus` | 13 → 12 | 204 → 169 |
+  | Sparkle 2.9.4 `Updater` | 3 → 2 | 35 → 24 |
+  | Sparkle 2.9.4 `Autoupdate` | 6 | 111 → 97 |
+  | Sparkle 2.9.4 `Sparkle` | 6 | 86 → 73 |
+  | Cyberduck 9.7.0 `Cyberduck` | 3 | 13 → 6 |
+  | VLC 3.0.24 `VLC` | 9 → 7 | 259 → 247 |
+
+  Every change comes from this milestone: Cocoa now counts as
+  provided (it was a library not available, and its imports were
+  missing), classes bound through CoreFoundation are found, and the four
+  libobjc functions are provided. No binary runs yet. `platypus_clt` now
+  lacks only the CoreServices framework, eleven libSystem functions and
+  data symbols, Foundation's `NSAppleScript` and `NSAssertionHandler`,
+  four CoreFoundation constants, `NSUpdateDynamicServices` and the three
+  weak libobjc functions: R3.
+- **Tests.** `tests/objc/programs/r2.m` covers the four functions in both
+  fixup encodings, the nil and unknown cases, and an instance whose size
+  is not pointer-aligned. `tests/objc/runtime.sh` (7 new) also checks
+  Foundation's classes through CoreFoundation, the Cocoa umbrella
+  (`deps` and running), a symbol no Cocoa framework has (status 5), and
+  `objc_initializeClassPair` (status 5). `tests/run/run.sh` has 6 trap
+  cases: an uncalled trap, a called one, the variable unset, chained
+  fixups (no traps), a bad value and an empty value. `tests/apps/run.sh`
+  covers a universal command-line app (opened), a universal AppKit app
+  (listed graphical) and one with only an arm64 slice (refused).
+  `tests/sdk/run.sh` (5 new) covers a sample linked with `-framework
+  Cocoa` and `<Cocoa/Cocoa.h>`. `tests/unit/test_frameworks.nc` (9 new) covers
+  Cocoa's lookup, Core Data's absence and RD-6; an older check that
+  CoreFoundation has no NSString class now checks the RD-6 rule instead.
+  `tests/cli/run.sh` checks the SDK's new counts and Cocoa's row.
+- **Mutants:** 16 of the R2 code. 14 were caught at first. Of the other
+  two, one (the universal slice not used for the AppKit check) led to the
+  universal AppKit bundle above, which catches it. The other (the nil
+  protocol check in `protocol_getMethodDescription`) is equivalent: the
+  search it guards returns the same empty description for nil.

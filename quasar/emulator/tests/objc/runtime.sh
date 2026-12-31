@@ -129,6 +129,7 @@ build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 $OFLAGS -
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-exceptions $OFLAGS -c "$P/foundation-errors.m" -o foundation-errors.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/forward.m" -o forward.o
 build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/missing.m" -o missing.o
+build "$CLANG" -target x86_64-apple-macos11 -fobjc-runtime=macosx-11.0 -fobjc-arc $OFLAGS -c "$P/r2.m" -o r2.o
 # Exceptions (milestone O6), for 10.13, 11 and 14.
 for t in 10.13 11 14; do
     build "$CLANG" -target "x86_64-apple-macos$t" -fobjc-runtime="macosx-$t" -fobjc-arc -fobjc-exceptions -fobjc-arc-exceptions $OFLAGS -c "$P/exceptions.m" -o "exceptions-$t.o"
@@ -174,6 +175,17 @@ build "$CLANG" -target x86_64-apple-macos11 -w -c foundation.c -o foundation-stu
 FW=/System/Library/Frameworks
 lib cf $FW/CoreFoundation.framework/Versions/A/CoreFoundation cf-stub.o
 lib foundation $FW/Foundation.framework/Versions/C/Foundation foundation-stub.o
+# R2 (REAL_APPLICATIONS.md): NSArray's class bound through CoreFoundation's
+# install name, as real binaries do (RD-6), and everything through Cocoa's
+# (RD-4).
+printf 'char c0[64] __asm__("_OBJC_CLASS_$_NSArray");\n' >cf-class.c
+cat cf.c cf-class.c >cf-plus.c
+build "$CLANG" -target x86_64-apple-macos11 -w -c cf-plus.c -o cf-plus-stub.o
+lib cf-plus $FW/CoreFoundation.framework/Versions/A/CoreFoundation cf-plus-stub.o
+cat cf-names.txt foundation-names.txt >cocoa-names.txt
+stub cocoa-names.txt cocoa.c
+build "$CLANG" -target x86_64-apple-macos11 -w -c cocoa.c -o cocoa-stub.o
+lib cocoa $FW/Cocoa.framework/Versions/A/Cocoa cocoa-stub.o
 lib base-v1 @executable_path/libbase.dylib base-v1.o objc.dylib system.dylib
 lib base-v2 @executable_path/libbase.dylib base-v2.o objc.dylib system.dylib
 
@@ -196,6 +208,9 @@ build $LINK blocks-mrc.o objc.dylib system.dylib -o blocks-mrc
 build $LINK foundation-errors.o foundation.dylib cf.dylib objc.dylib system.dylib -o foundation-errors
 build $LINK forward.o foundation.dylib cf.dylib objc.dylib system.dylib -o forward
 build $LINK missing.o foundation.dylib cf.dylib objc.dylib system.dylib -o missing
+build $LINK r2.o cf-plus.dylib foundation.dylib objc.dylib system.dylib -o r2
+build $LINK -fixup_chains r2.o cf-plus.dylib foundation.dylib objc.dylib system.dylib -o r2-chained
+build $LINK r2.o cocoa.dylib objc.dylib system.dylib -o r2-cocoa
 build $LINK -fixup_chains forward.o foundation.dylib cf.dylib objc.dylib system.dylib -o forward-chained
 for t in 10.13 11 14; do
     build $LD -arch x86_64 -platform_version macos "$t" "$t" "exceptions-$t.o" foundation.dylib cf.dylib objc.dylib system.dylib -o "exceptions-$t"
@@ -301,6 +316,28 @@ printf '~Swift\n' >swift.txt
 cp basic swift
 poke swift $(($(section_offset swift __objc_imageinfo) + 4)) 00050000
 expect swift 5 swift.txt -- "$Q" run ./swift
+
+# R2 (REAL_APPLICATIONS.md): the libobjc functions real binaries import,
+# NSArray through CoreFoundation's and Cocoa's install names, and
+# objc_initializeClassPair refused by name.
+expect r2 0 "$E/r2.txt" -- "$Q" run ./r2
+expect r2-chained 0 "$E/r2.txt" -- "$Q" run ./r2-chained
+expect r2-cocoa 0 "$E/r2.txt" -- "$Q" run ./r2-cocoa
+printf '~_OBJC_CLASS_$_NSArray  CoreFoundation (Quasar)\n~Result: everything needed is available\n' >r2-deps.txt
+expect r2-deps 0 r2-deps.txt -- "$Q" deps ./r2
+printf '~needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: Quasar'"'"'s Cocoa subset\n~_OBJC_CLASS_$_NSArray  Cocoa (Quasar)\n~Result: everything needed is available\n' >r2-cocoa-deps.txt
+expect r2-cocoa-deps 0 r2-cocoa-deps.txt -- "$Q" deps ./r2-cocoa
+printf '~quasar: objc_initializeClassPair was called; Apple documents no behaviour for it, so Quasar does not provide it\n' >r2-init.txt
+expect r2-init 5 r2-init.txt -- "$Q" run ./r2 init
+# A CoreFoundation function asked of Cocoa that it does not have stays missing.
+printf 'void cocoa_nothing(void);\nint main(void) { cocoa_nothing(); return 0; }\n' >nothing.c
+build "$CLANG" -target x86_64-apple-macos11 -c nothing.c -o nothing.o
+printf 'void f0(void) __asm__("_cocoa_nothing"); void f0(void) {}\n' >nothing-stub.c
+build "$CLANG" -target x86_64-apple-macos11 -w -c nothing-stub.c -o nothing-stub.o
+lib cocoa-nothing $FW/Cocoa.framework/Versions/A/Cocoa nothing-stub.o
+build $LINK nothing.o cocoa-nothing.dylib system.dylib -o nothing
+printf '~_cocoa_nothing\n' >nothing.txt
+expect cocoa-missing 5 nothing.txt -- "$Q" run ./nothing
 
 echo "Objective-C runtime tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

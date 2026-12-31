@@ -495,6 +495,26 @@ expect survey-armlib 5 survey-armlib.want -- "$Q" deps --survey armlib/uselib
 printf '~  needs @executable_path/libopt.dylib (weak): not available (its symbols resolve to 0)\n~    missing (weak, bound to 0) _opt_fn (@executable_path/libopt.dylib)\n~Result: 1 image; everything needed is available\n' >survey-weak.want
 expect survey-weak-missing 0 survey-weak.want -- "$Q" deps --survey weak-missing/useopt
 expect survey-arm64 5 deps-arm64.want -- "$Q" deps --survey ./hello-arm64
+# QUASAR_MISSING=trap (REAL_APPLICATIONS.md RD-3): a missing function
+# bound lazily is trapped when called, and only then; chained fixups and
+# other values of the variable are refused.
+cat > maybe.c <<'EOF2'
+int printf(const char *, ...);
+int frobnicate(void);
+int main(int argc, char **argv) { if (argc > 1) return frobnicate(); printf("frobnicate not called\n"); return 0; }
+EOF2
+build $CC maybe.c -o maybe.o
+both maybe maybe.o
+printf '~QUASAR_MISSING=trap: 1 missing function is bound to traps; this run does not count as compatible\n~frobnicate not called\n' >trap-uncalled.want
+expect trap-uncalled 0 trap-uncalled.want -- env QUASAR_MISSING=trap "$Q" run ./maybe
+printf '~quasar: _frobnicate (imported by ./maybe), which Quasar does not provide, was called (QUASAR_MISSING=trap)\n' >trap-called.want
+expect trap-called 5 trap-called.want -- env QUASAR_MISSING=trap "$Q" run ./maybe now
+printf '~1 symbol is not available: _frobnicate\n' >trap-off.want
+expect trap-off 5 trap-off.want -- "$Q" run ./maybe now
+expect trap-chained 5 trap-off.want -- env QUASAR_MISSING=trap "$Q" run ./maybe-chained now
+printf '~QUASAR_MISSING is '"'"'yes'"'"'; the only value is '"'"'trap'"'"'\n' >trap-bad.want
+expect trap-bad-value 2 trap-bad.want -- env QUASAR_MISSING=yes "$Q" run ./hello
+expect trap-empty 0 hello.want -- env QUASAR_MISSING= "$Q" run ./hello
 printf '~imports at offset\n' >survey-damaged.want
 expect survey-damaged 7 survey-damaged.want -- "$Q" deps --survey ./damaged
 # A thread-local variable exported by a library: provided in a form the

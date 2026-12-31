@@ -192,7 +192,10 @@ void test_tables() {
     check.that(ns.is_some(), "Foundation exports NSString's class");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_METACLASS_$_NSInvocation").is_some(), "and NSInvocation's metaclass");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_NSInvalidArgumentException").is_some(), "and the exception names");
-    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_OBJC_CLASS_$_NSString").is_none(), "CoreFoundation has no NSString class");
+    // Since R2 (REAL_APPLICATIONS.md RD-6) CoreFoundation's install name finds
+    // Foundation's classes too: the same class object.
+    check.that(resolved(frameworks.CORE_FOUNDATION, "_OBJC_CLASS_$_NSString") == resolved(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSString"), "CoreFoundation finds the same NSString class");
+    check.that(frameworks.symbol(frameworks.CORE_FOUNDATION, 0).len > 0 && resolved(frameworks.CORE_FOUNDATION, "_OBJC_CLASS_$_NSNoSuchClass") == 0, "and no class Foundation lacks");
     check.that(frameworks.resolve(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSPort").is_none(), "unimplemented: NSPort");
     check.that(frameworks.is_data("_OBJC_CLASS_$_NSArray"), "data: a class object");
     check.that(frameworks.is_data("_NSRangeException"), "data: an exception name");
@@ -215,6 +218,19 @@ void test_tables() {
     check.that(frameworks.find("/System/Library/Frameworks/Foundation.framework/Foundation").is_none(),
                "an unversioned path is not an install name");
     check.that(frameworks.find("/System/Library/Frameworks/Metal.framework/Versions/A/Metal").is_none(), "Metal is not served");
+    // Cocoa, the umbrella, and Foundation's classes through CoreFoundation
+    // (REAL_APPLICATIONS.md RD-4, RD-6).
+    check.that(found_framework("/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa") == frameworks.COCOA, "Cocoa's install name is served");
+    check.that(frameworks.symbol_count(frameworks.COCOA) == 0, "Cocoa defines nothing itself");
+    check.that(resolved(frameworks.COCOA, "_OBJC_CLASS_$_NSWindow") == resolved(frameworks.APPKIT, "_OBJC_CLASS_$_NSWindow") && resolved(frameworks.COCOA, "_OBJC_CLASS_$_NSWindow") != 0 &&
+               frameworks.resolve(frameworks.COCOA, "_OBJC_CLASS_$_NSWindow").is_some(), "Cocoa re-exports AppKit");
+    check.that(resolved(frameworks.COCOA, "_NSLog") == resolved(frameworks.FOUNDATION, "_NSLog") && resolved(frameworks.COCOA, "_NSLog") != 0 &&
+               frameworks.resolve(frameworks.COCOA, "_CFRelease").is_some(), "Cocoa re-exports Foundation and so CoreFoundation");
+    check.that(frameworks.resolve(frameworks.COCOA, "_NSManagedObjectContextDidSaveNotification").is_none(), "Core Data is not provided through Cocoa");
+    check.that(resolved(frameworks.CORE_FOUNDATION, "_OBJC_CLASS_$_NSArray") == resolved(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSArray") && resolved(frameworks.CORE_FOUNDATION, "_OBJC_CLASS_$_NSArray") != 0 &&
+               frameworks.resolve(frameworks.CORE_FOUNDATION, "_OBJC_METACLASS_$_NSDictionary").is_some(), "Foundation's classes through CoreFoundation");
+    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_NSLog").is_none(), "but not Foundation's functions");
+    check.that(frameworks.resolve(frameworks.CORE_FOUNDATION, "_OBJC_CLASS_$_NSWindow").is_none(), "nor AppKit's classes");
 
     // Data symbols.
     check.that(frameworks.is_data("___CFConstantStringClassReference"), "data: the string class word");
@@ -2311,6 +2327,18 @@ void test_desktop_input() {
                "pasteboard: type strings back to their index");
     check.that(pasteboard.type_index(string.from_str("com.example.private")) == pasteboard.NTYPES, "pasteboard: other types are not known");
     check.that(pasteboard.type_index(0) == pasteboard.NTYPES, "pasteboard: no type");
+}
+
+// The address framework id resolves n to, or 0.
+u64 resolved(u32 id, str n) {
+    if (frameworks.resolve(id, n) is some(a)) return a;
+    return 0;
+}
+
+// The framework id of install name n, or 99.
+u32 found_framework(str n) {
+    if (frameworks.find(n) is some(i)) return i;
+    return 99;
 }
 
 i32 main() {

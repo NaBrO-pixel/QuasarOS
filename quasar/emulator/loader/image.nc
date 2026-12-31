@@ -40,6 +40,7 @@ import emulator.memory.space;
 import emulator.system.mapfile;
 import emulator.loader.libsystem;
 import emulator.libraries.frameworks;
+import emulator.loader.traps;
 
 extern "C" {
     c_void* memcpy(c_void* dst, const c_void* src, usize n);
@@ -570,6 +571,7 @@ struct Linker {
     Process* p;
     u32 idx;
     u32 missing;
+    bool trap;            // QUASAR_MISSING=trap (traps.nc)
     u8[160] names;
     usize names_len;
 }
@@ -611,6 +613,8 @@ result<void, error.Error> apply(u64 ctx, const fixups.Fixup& x) {
             poke(at, v + u64(x->addend));
         } else if (x->weak) {
             poke(at, 0);
+        } else if (l->trap && x->lazy) {
+            poke(at, try traps.make(name, m->path()));
         } else {
             note_missing(l, name);
         }
@@ -621,7 +625,7 @@ result<void, error.Error> apply(u64 ctx, const fixups.Fixup& x) {
 
 // Applies image idx's rebases and binds.
 result<void, error.Error> link(Process& p, u32 idx) {
-    Linker l = Linker{.p = p, .idx = idx, .missing = 0, .names = {}, .names_len = 0};
+    Linker l = Linker{.p = p, .idx = idx, .missing = 0, .trap = try traps.enabled(), .names = {}, .names_len = 0};
     fixups.Visitor v = fixups.Visitor{u64(addr(&mut l)), apply};
     slice<const u8> f = p->images[idx].file();
     parse.Image im = p->images[idx].im;
@@ -662,6 +666,10 @@ public result<void, error.Error> load(Process& p, str path) {
     if (main_index != 0) return err(error.make(error.Kind.Internal, "load: the process was not empty"));
     try link_deps(p, 0);
     for (u32 i = 0; i < p->count; i++) try link(p, i);
+    traps.seal();
+    if (traps.count() > 0) {
+        log.warn("QUASAR_MISSING=trap: {} missing function{} bound to traps; this run does not count as compatible", traps.count(), traps.count() == 1 ? " is" : "s are");
+    }
     // Objective-C metadata, dependencies first, while the pages are still
     // writable (the runtime rewrites selector references, ivar offsets and
     // the classes' cache words).

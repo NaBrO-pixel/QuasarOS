@@ -960,3 +960,22 @@ the SDK (O2b, after it).
   (NSDate, NSURL, NSError, NSFileManager, run loops), C++ and
   Objective-C++, `NSSetUncaughtExceptionHandler`. No application
   distributed for macOS has been run.
+
+**After O7: functions real binaries import (2026-12-31, REAL_APPLICATIONS.md
+R2).** The binaries surveyed in R1 import five libobjc functions the
+runtime lacked, without weak linking. Four of them are documented by Apple
+and now provided (libobjc 117 symbols, declared in `<objc/runtime.h>`):
+`protocol_getMethodDescription` (the required or optional, instance or
+class list of the protocol; Quasar's choice where the documentation is
+silent: the protocols it incorporates are searched too, depth first),
+`objc_copyClassNamesForImage` (the classes registered from the image whose
+path the loader used, NULL and 0 for any other path),
+`class_getIvarLayout` (the layout the compiler recorded in `class_ro_t`,
+NULL for a class made at run time) and `object_getIndexedIvars` (the first
+pointer-aligned address after the instance's ivars). The fifth,
+`objc_initializeClassPair`, has no public documentation: it is exported
+so that binaries importing it load, and calling it prints that Quasar does
+not provide it and exits with status 5. Three more are imported weakly
+(`class_addProperty`, `objc_readClassPair`, `property_copyAttributeList`)
+and stay absent, bound to 0 as weak imports are. Tests:
+`tests/objc/programs/r2.m` (runtime.sh, both fixup encodings).

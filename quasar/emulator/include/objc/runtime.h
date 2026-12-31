@@ -67,6 +67,26 @@ BOOL protocol_isEqual(Protocol *proto, Protocol *other);
 BOOL class_conformsToProtocol(Class cls, Protocol *protocol);
 BOOL class_addProtocol(Class cls, Protocol *protocol);
 
+/* A method of a protocol: its selector and type encoding. */
+struct objc_method_description {
+    SEL name;
+    char *types;
+};
+/* The description of aSel in proto's required or optional, instance or
+ * class methods (and those of the protocols it incorporates); {NULL, NULL}
+ * when it has none. */
+struct objc_method_description protocol_getMethodDescription(Protocol *proto, SEL aSel, BOOL isRequiredMethod, BOOL isInstanceMethod);
+
+/* Images and layouts */
+/* The names of the classes the image at path image defines, NULL-terminated;
+ * free() the array. NULL for an image Quasar did not load. */
+const char **objc_copyClassNamesForImage(const char *image, unsigned int *outCount);
+/* The ivar layout the compiler recorded for cls; NULL for a class made at
+ * run time. */
+const uint8_t *class_getIvarLayout(Class cls);
+/* The extra bytes class_createInstance allocated after obj's ivars. */
+void *object_getIndexedIvars(id obj);
+
 /* Instance variables */
 Ivar class_getInstanceVariable(Class cls, const char *name);
 const char *ivar_getName(Ivar v);

@@ -19,12 +19,15 @@
 import emulator.core.text;
 import emulator.objc.classes;
 import emulator.objc.dispatch;
+import emulator.objc.images;
 import emulator.objc.nsobject;
+import std.io;
 
 extern "C" {
     c_void* calloc(usize n, usize size);
     c_void* malloc(usize size);
     void free(c_void* p);
+    void exit(c_int status);
 }
 
 void lock() { classes.LOCK.lock(); }
@@ -407,4 +410,139 @@ public extern "C" void quasar_objc_disposeClassPair(u64 c) {
         classes.wr(c + 24, 0);
     }
     unlock();
+}
+
+// ---- functions the material needs (docs/REAL_APPLICATIONS.md R2) ---------------------
+
+// class_getIvarLayout: "a description of the Ivar layout" of cls. Quasar
+// gives the layout the compiler recorded (class_ro_t's ivarLayout), and
+// NULL for a class made at run time, for which none was recorded.
+public extern "C" u64 quasar_class_getIvarLayout(u64 c) {
+    if (c == 0) return 0;
+    lock();
+    u64 ro = 0;
+    if (classes.state(c) is some(s)) ro = s->ro;
+    unlock();
+    return ro == 0 ? 0 : classes.rd(ro + 16);
+}
+
+// object_getIndexedIvars: the extra bytes class_createInstance allocated
+// after obj's ivars, at the first pointer-aligned address after them.
+public extern "C" u64 quasar_object_getIndexedIvars(u64 o) {
+    if (o == 0) return 0;
+    u64 c = classes.rd(o);
+    u64 size = 8;
+    lock();
+    if (classes.state(c) is some(s)) size = u64(s->instance_size);
+    unlock();
+    return o + ((size + 7) & ~u64(7));
+}
+
+struct NameFill {
+    u64 header;
+    u64 buf;      // 0 while counting
+    u64 count;
+}
+
+void fill_names(u64 ctx, u64 c) {
+    unsafe {
+        NameFill& f = &mut *ptr_from_addr::<NameFill>(usize(ctx));
+        if (classes.state(c) is some(s)) {
+            if (s->image != f->header) return;
+            if (f->buf != 0) classes.wr(f->buf + 8 * f->count, s->name);
+            f->count++;
+        }
+    }
+}
+
+// objc_copyClassNamesForImage: the names of the classes the image at path
+// image defines, in a malloc'd array the caller frees (NULL-terminated, as
+// objc_copyClassList's is). An image Quasar did not load gives NULL and 0.
+public extern "C" u64 quasar_objc_copyClassNamesForImage(u64 image, u64 out_count) {
+    u64 n = 0;
+    u64 buf = 0;
+    lock();
+    u64 header = image == 0 ? 0 : images.header_of(classes.cstr(image));
+    if (header != 0) {
+        NameFill f = NameFill{.header = header, .buf = 0, .count = 0};
+        classes.each_class(u64(addr(&mut f)), fill_names);
+        unsafe { buf = u64(addr(malloc(usize(f.count + 1) * 8))); }
+        if (buf != 0) {
+            f.buf = buf;
+            f.count = 0;
+            classes.each_class(u64(addr(&mut f)), fill_names);
+            classes.wr(buf + 8 * f.count, 0);
+            n = f.count;
+        }
+    }
+    unlock();
+    if (out_count != 0) unsafe { *ptr_from_addr::<u32>(usize(out_count)) = u32(n); }
+    return buf;
+}
+
+public struct MethodDescription {
+    public u64 name;
+    public u64 types;
+}
+
+@overflow(wrap) u64 rel(u64 field, u32 raw) { return field + bitcast::<u64>(i64(bitcast::<i32>(raw))); }
+
+// The description of sel in method list list (absolute or relative
+// entries), or {0, 0}.
+MethodDescription find_description(u64 list, u64 sel) {
+    MethodDescription none_found = MethodDescription{.name = 0, .types = 0};
+    if (list == 0) return none_found;
+    u32 head = classes.rd32(list);
+    u32 n = classes.rd32(list + 4);
+    bool relative = (head & 0x80000000) != 0;
+    u64 size = u64(head & 0xfffc);
+    if (size == 0) size = relative ? 12 : 24;
+    for (u32 i = 0; i < n && i < 65536; i++) {
+        u64 e = list + 8 + u64(i) * size;
+        if (relative) {
+            u64 name = classes.rd(rel(e, classes.rd32(e)));
+            if (classes.sel_intern(name) == sel) return MethodDescription{.name = sel, .types = rel(e + 4, classes.rd32(e + 4))};
+        } else if (classes.sel_intern(classes.rd(e)) == sel) {
+            return MethodDescription{.name = sel, .types = classes.rd(e + 8)};
+        }
+    }
+    return none_found;
+}
+
+MethodDescription describe(u64 p, u64 sel, bool required, bool instance, u32 depth) {
+    MethodDescription d = MethodDescription{.name = 0, .types = 0};
+    if (p == 0 || depth > 64) return d;
+    u64 at = required ? (instance ? 24 : 32) : (instance ? 40 : 48);
+    d = find_description(classes.rd(p + at), sel);
+    if (d.name != 0) return d;
+    u64 list = classes.rd(p + 16);
+    if (list == 0) return d;
+    u64 n = classes.rd(list);
+    for (u64 i = 0; i < n && i < 4096; i++) {
+        d = describe(classes.rd(list + 8 + 8 * i), sel, required, instance, depth + 1);
+        if (d.name != 0) return d;
+    }
+    return d;
+}
+
+// protocol_getMethodDescription: sel's description in protocol p, from
+// the list that required and instance select; {NULL, NULL} when p does not
+// have it. Quasar's choice where the documentation is silent: the
+// protocols p incorporates are searched too, depth first, as they are part
+// of p.
+public extern "C" MethodDescription quasar_protocol_getMethodDescription(u64 p, u64 sel, u8 required, u8 instance) {
+    if (p == 0 || sel == 0) return MethodDescription{.name = 0, .types = 0};
+    lock();
+    MethodDescription d = describe(p, sel, (required & 0xff) != 0, (instance & 0xff) != 0, 0);
+    unlock();
+    return d;
+}
+
+// objc_initializeClassPair: Apple documents no behaviour for it, so Quasar
+// refuses it by name when it is called (docs/REAL_APPLICATIONS.md R2);
+// binaries that only import it still load.
+public extern "C" u64 quasar_objc_initializeClassPair(u64 a, u64 b, u64 c, u64 d) {
+    io.eprintln("quasar: objc_initializeClassPair was called; Apple documents no behaviour for it, so Quasar does not provide it (docs/REAL_APPLICATIONS.md)");
+    unsafe { exit(5); }
+    return 0;
 }

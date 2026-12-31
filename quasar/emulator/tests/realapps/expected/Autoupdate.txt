@@ -31,21 +31,7 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
     MISSING _NSURLIsSymbolicLinkKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _NSURLTagNamesKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _NSURLVolumeIdentifierKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSArray (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSData (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSDate (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSDictionary (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _OBJC_CLASS_$_NSInputStream (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSLocale (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSMutableArray (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSMutableData (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSMutableDictionary (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSMutableSet (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSNull (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSRunLoop (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSSet (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSURL (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSUserDefaults (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _OBJC_EHTYPE_$_NSException (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _kCFBundleIdentifierKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _kCFBundleNameKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
@@ -125,6 +111,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
     MISSING _xar_subdoc_next (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_get (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_set (/usr/lib/libxar.1.dylib)
-  242 imports, 111 missing
+  242 imports, 97 missing
 
-Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 111 symbols missing
+Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 97 symbols missing

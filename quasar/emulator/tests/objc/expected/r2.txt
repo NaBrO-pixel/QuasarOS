@@ -1,0 +1,17 @@
+NSArray: count 3, the runtime's class 1
+required instance area: area d16@0:8
+optional instance scale:: scale: v24@0:8d16
+optional class unit: unit @16@0:8
+scale: as required: NULL NULL
+unit as an instance method: NULL NULL
+incorporated baseMethod:: baseMethod: v20@0:8i16
+unknown: NULL NULL
+no protocol: NULL NULL
+classes of this image: 2, Widget 1, terminated 1
+unknown image: NULL, count 0
+ivar layout: Widget recorded, NSObject NULL
+ivar layout of a class made at run time: NULL
+indexed ivars: offset 24, size 24, aligned 1
+after writing them: a 7, area 2.0
+indexed ivars of a 12-byte instance: offset 16
+nil: (nil)

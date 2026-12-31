@@ -102,6 +102,7 @@ build "$CLANG" -target arm64-apple-macos11 -c sys.c -o sys-arm64.o
 build "$LD" -arch arm64 -platform_version macos 11.0 11.0 -dylib -install_name /usr/lib/libSystem.B.dylib sys-arm64.o -o libSystem-arm64.dylib
 build "$LD" -arch arm64 -platform_version macos 11.0 11.0 hello-arm64.o libSystem-arm64.dylib -o hello-arm64
 build "$LIPO" -create hello hello-arm64 -output hello-fat
+build "$LIPO" -create hello-arm64 -output arm-fat
 # Graphical programs: one loading AppKit, one loading Cocoa weakly (stub
 # dylibs with the frameworks' install names; nothing of theirs is called).
 echo 'void NSBeep(void) {}' > ui.c
@@ -111,6 +112,8 @@ build $LINK -dylib -install_name /System/Library/Frameworks/Cocoa.framework/Vers
 build $CC hello.c -o window.o
 build $LINK window.o libSystem.dylib AppKit.dylib -o window
 build $LINK window.o libSystem.dylib -weak_library Cocoa.dylib -o weakcocoa
+# Universal: the AppKit program with an arm64 slice; graphical by its x86_64 slice.
+build "$LIPO" -create window hello-arm64 -output window-fat
 # The same program with its first load command's size zeroed: the walk
 # stops there, so it is not graphical (quasar run reports the damage).
 cp window damaged
@@ -148,6 +151,8 @@ app "$S/Tool.app" tool tool org.example.tool 0.1
 app "$S/Plain.app" tool Plain                       # no identifier or version
 app "$S/Arm.app" hello-arm64 Arm org.example.arm
 app "$S/Fat.app" hello-fat Fat org.example.fat
+app "$S/ArmFat.app" arm-fat ArmFat org.example.armfat
+app "$S/FatWindow.app" window-fat FatWindow org.example.fatwindow
 plist "$S/Missing.app" Missing org.example.missing
 plist "$S/Script.app" run org.example.script
 printf '#!/bin/sh\necho no\n' > "$S/Script.app/Contents/MacOS/run"
@@ -181,12 +186,14 @@ row() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "${7
 {
     row Hello org.example.hello 1.2 x86_64 "$U/Hello.app" "$U/Hello.app/Contents/MacOS/Hello"
     row Arm org.example.arm "" "arm64 (not supported)" "$S/Arm.app" "$S/Arm.app/Contents/MacOS/Arm"
+    row ArmFat org.example.armfat "" "universal binary without x86_64 code (not supported)" "$S/ArmFat.app" "$S/ArmFat.app/Contents/MacOS/ArmFat"
     row Binary org.example.binary 2.0 x86_64 "$S/Binary.app" "$S/Binary.app/Contents/MacOS/tool"
     row Corrupt "" "" "Info.plist is not a property list" "$S/Corrupt.app" ""
     row Damaged org.example.damaged "" x86_64 "$S/Damaged.app" "$S/Damaged.app/Contents/MacOS/Damaged"
     row Dup org.example.tool "" x86_64 "$S/Dup.app" "$S/Dup.app/Contents/MacOS/tool"
     row Escape org.example.escape "" "Info.plist has no usable CFBundleExecutable" "$S/Escape.app" ""
-    row Fat org.example.fat "" "universal binary (not supported yet)" "$S/Fat.app" "$S/Fat.app/Contents/MacOS/Fat"
+    row Fat org.example.fat "" x86_64 "$S/Fat.app" "$S/Fat.app/Contents/MacOS/Fat"
+    row FatWindow org.example.fatwindow "" x86_64 "$S/FatWindow.app" "$S/FatWindow.app/Contents/MacOS/FatWindow" graphical
     row Hello org.example.syshello 9.0 shadowed "$S/Hello.app" "$S/Hello.app/Contents/MacOS/Hello"
     row Missing org.example.missing "" "executable missing" "$S/Missing.app" "$S/Missing.app/Contents/MacOS/Missing"
     row NoPlist "" "" "no Contents/Info.plist" "$S/NoPlist.app" ""
@@ -200,11 +207,11 @@ if [ $st -eq 0 ] && cmp -s want out && [ ! -s err ]; then ok; else
     bad "list --tsv (status $st)"; diff want out | head -20; head -3 err
 fi
 
-expect "list header"      0 out "NAME     VERSION  IDENTIFIER            STATUS" -- --config "$W/q.conf" list
-expect "list row"         0 out "Hello    1.2      org.example.hello     x86_64" -- --config "$W/q.conf" list
+expect "list header"      0 out "NAME       VERSION  IDENTIFIER             STATUS" -- --config "$W/q.conf" list
+expect "list row"         0 out "Hello      1.2      org.example.hello      x86_64" -- --config "$W/q.conf" list
 expect "list path"        0 out "  $U/Hello.app" -- --config "$W/q.conf" list
-expect "list no id"       0 out "Plain    -        -                     x86_64" -- --config "$W/q.conf" list
-expect "list shadowed"    0 out "Hello    9.0      org.example.syshello  shadowed by an earlier application" -- --config "$W/q.conf" list
+expect "list no id"       0 out "Plain      -        -                      x86_64" -- --config "$W/q.conf" list
+expect "list shadowed"    0 out "Hello      9.0      org.example.syshello   shadowed by an earlier application" -- --config "$W/q.conf" list
 if grep -q "Hidden\|README\|File" out; then bad "list shows entries that are not bundles"; else ok; fi
 
 # Search order decides which Hello is first.
@@ -224,7 +231,8 @@ expect "open no id"       0 out "tool runs" -- --config "$W/q.conf" open Plain
 expect "open -v"          0 err "opening $S/Tool.app" -- --config "$W/q.conf" -v open Tool
 expect "open options"     0 out "arg 1: --help" -- --config "$W/q.conf" open Tool --help
 expect "open arm64"       5 err "$S/Arm.app: arm64 (not supported)" -- --config "$W/q.conf" open Arm
-expect "open fat"         5 err "$S/Fat.app: universal binary (not supported yet)" -- --config "$W/q.conf" open Fat
+expect "open fat"         3 out "hello from the user's Hello.app" -- --config "$W/q.conf" open Fat
+expect "open arm fat"     5 err "$S/ArmFat.app: universal binary without x86_64 code (not supported)" -- --config "$W/q.conf" open ArmFat
 expect "open missing exe" 5 err "$S/Missing.app: executable missing" -- --config "$W/q.conf" open Missing
 expect "open script"      5 err "$S/Script.app: not a Mach-O executable" -- --config "$W/q.conf" open Script
 expect "open escape"      5 err "$S/Escape.app: Info.plist has no usable CFBundleExecutable" -- --config "$W/q.conf" open Escape

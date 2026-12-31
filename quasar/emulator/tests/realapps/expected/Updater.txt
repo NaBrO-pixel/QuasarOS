@@ -1,5 +1,5 @@
 MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater (executable, LC_MAIN)
-  needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: Quasar's Cocoa subset
   needs /System/Library/Frameworks/Security.framework/Versions/A/Security: NOT PROVIDED by Quasar
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
   needs /usr/lib/libobjc.A.dylib: Quasar's Objective-C runtime
@@ -21,17 +21,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/U
     MISSING _OBJC_CLASS_$_NSCustomTouchBarItem (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_CLASS_$_NSRunningApplication (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
     MISSING _OBJC_CLASS_$_NSTouchBar (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
-    MISSING _OBJC_CLASS_$_NSArray (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSData (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSDate (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSDictionary (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSLocale (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSMutableArray (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSMutableDictionary (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSMutableSet (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSSet (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSURL (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSUserDefaults (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _kCFBundleIdentifierKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _kCFBundleNameKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _NSStringFromClass (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
@@ -45,6 +34,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/U
     MISSING _os_log_create (/usr/lib/libSystem.B.dylib)
     MISSING _os_log_type_enabled (/usr/lib/libSystem.B.dylib)
     MISSING _rewind (/usr/lib/libSystem.B.dylib)
-  118 imports, 35 missing
+  118 imports, 24 missing
 
-Result: cannot run: 1 image, 0 refusals, 3 libraries not available, 35 symbols missing
+Result: cannot run: 1 image, 0 refusals, 2 libraries not available, 24 symbols missing

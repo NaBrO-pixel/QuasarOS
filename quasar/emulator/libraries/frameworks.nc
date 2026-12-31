@@ -65,7 +65,11 @@ public constexpr u32 CORE_GRAPHICS = 2;
 public constexpr u32 APPKIT = 3;
 public constexpr u32 IMAGE_IO = 4;
 public constexpr u32 CORE_TEXT = 5;
-public constexpr u32 COUNT = 6;
+// Cocoa is an umbrella: it defines nothing itself and re-exports AppKit
+// and Foundation (and so CoreFoundation). Apple's Cocoa also includes
+// Core Data, which Quasar does not provide (REAL_APPLICATIONS.md RD-4).
+public constexpr u32 COCOA = 6;
+public constexpr u32 COUNT = 7;
 
 public str<'static> install_name(u32 id) {
     if (id == CORE_FOUNDATION) return "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation";
@@ -73,6 +77,7 @@ public str<'static> install_name(u32 id) {
     if (id == CORE_GRAPHICS) return "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics";
     if (id == IMAGE_IO) return "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO";
     if (id == CORE_TEXT) return "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText";
+    if (id == COCOA) return "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa";
     return "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit";
 }
 
@@ -82,6 +87,7 @@ public str<'static> name(u32 id) {
     if (id == CORE_GRAPHICS) return "CoreGraphics";
     if (id == IMAGE_IO) return "ImageIO";
     if (id == CORE_TEXT) return "CoreText";
+    if (id == COCOA) return "Cocoa";
     return "AppKit";
 }
 
@@ -171,10 +177,26 @@ optional<u64> core_foundation(str n) {
     return variadic.core_foundation(n);
 }
 
+// Whether n names a class or metaclass object.
+bool class_symbol(str n) {
+    return starts(n, "_OBJC_CLASS_$_") || starts(n, "_OBJC_METACLASS_$_");
+}
+
 // The address of symbol n in framework id.
 public optional<u64> resolve(u32 id, str n) {
     init();
-    if (id == CORE_FOUNDATION) return core_foundation(n);
+    if (id == CORE_FOUNDATION) {
+        if (core_foundation(n) is some(a)) return some(a);
+        // Binaries bind Foundation's common classes through CoreFoundation's
+        // install name; Quasar has one class whichever name finds it
+        // (REAL_APPLICATIONS.md RD-6).
+        if (class_symbol(n)) return resolve(FOUNDATION, n);
+        return none;
+    }
+    if (id == COCOA) {
+        if (appkit.lookup(n) is some(a)) return some(a);
+        return resolve(FOUNDATION, n);
+    }
     if (id == FOUNDATION) {
         if (foundation.lookup(n) is some(a)) return some(a);
         if (variadic.foundation(n) is some(a)) return some(a);
@@ -226,6 +248,7 @@ public u32 symbol_count(u32 id) {
     if (id == CORE_GRAPHICS) return geometry.COUNT + color.COUNT + path.COUNT + image.COUNT + bitmap.COUNT;
     if (id == IMAGE_IO) return imageio.COUNT;
     if (id == CORE_TEXT) return coretext.COUNT;
+    if (id == COCOA) return 0;
     return appkit.COUNT;
 }
 

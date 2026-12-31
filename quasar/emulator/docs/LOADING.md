@@ -77,9 +77,14 @@ Dependencies are resolved in this order:
 2. Names starting with `@executable_path/`, `@loader_path/` or `@rpath/` are
    Mach-O dylibs on the host, next to the program. `@rpath` searches the
    loading image's `LC_RPATH` entries, then the executable's.
-3. The install names of CoreFoundation, Foundation, CoreGraphics and
-   AppKit are Quasar's own framework subsets (FRAMEWORKS.md §1). Foundation
-   re-exports CoreFoundation.
+3. The install names of CoreFoundation, Foundation, CoreGraphics, AppKit,
+   ImageIO and CoreText are Quasar's own framework subsets (FRAMEWORKS.md
+   §1). Foundation re-exports CoreFoundation. Cocoa's install name is an
+   umbrella that defines nothing and finds AppKit's, then Foundation's
+   symbols; Apple's Cocoa also includes Core Data, which is not provided
+   (REAL_APPLICATIONS.md RD-4). A class or metaclass symbol bound through
+   CoreFoundation's install name is also found among Foundation's classes,
+   as real binaries bind `NSArray` and others that way (RD-6).
 4. Any other install name (`/usr/lib/libc++.1.dylib`, other frameworks) is
    refused (status 5): Quasar does not provide those libraries yet.
 
@@ -101,6 +106,15 @@ images and 32 dependencies per image are supported.
 - Any other unresolved import stops the load. All of them are listed (up
   to the message limit) with status 5, so the report shows everything the
   program needs and Quasar lacks.
+- **Diagnostic: `QUASAR_MISSING=trap`** (REAL_APPLICATIONS.md RD-3). Each
+  unresolved import of a lazy bind stream (`LC_DYLD_INFO`; those are
+  functions) is bound to a trap of its own instead, and the load goes on
+  with a warning that says how many. Calling a trap prints `quasar: SYMBOL
+  (imported by IMAGE), which Quasar does not provide, was called
+  (QUASAR_MISSING=trap)` and exits with status 5. Data imports, non-lazy
+  binds and chained fixups are never trapped. Any value other than `trap`
+  or empty is a usage error (status 2). A run with traps never counts as
+  compatibility: no test that claims an application works sets it.
 
 ### Objective-C
 

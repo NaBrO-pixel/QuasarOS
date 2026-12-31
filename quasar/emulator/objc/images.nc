@@ -22,6 +22,7 @@
 @mode(controlled) module emulator.objc.images;
 import emulator.core.error;
 import emulator.core.log;
+import emulator.core.text;
 import emulator.macho.objc;
 import emulator.macho.parse;
 import emulator.objc.arc;
@@ -278,8 +279,11 @@ result<void, error.Error> register_locked(slice<const u8> f, const objc.Reader& 
         classes.register_protocol(classes.rd(r->sects[objc.PROTOLIST].addr + 8 * i + slide_by));
     }
     for (u64 i = 0; i < r->count(objc.CLASSLIST); i++) {
-        try realize(r, slide_by, classes.rd(r->sects[objc.CLASSLIST].addr + 8 * i + slide_by), 0, path);
+        u64 c = classes.rd(r->sects[objc.CLASSLIST].addr + 8 * i + slide_by);
+        try realize(r, slide_by, c, 0, path);
+        if (classes.state(c) is some(s)) s->image = header;
     }
+    note_image(header, path);
     for (u64 i = 0; i < r->count(objc.CATLIST); i++) {
         u64 cat = classes.rd(r->sects[objc.CATLIST].addr + 8 * i + slide_by);
         u64 cls = classes.rd(cat + 8);
@@ -303,6 +307,35 @@ result<void, error.Error> register_locked(slice<const u8> f, const objc.Reader& 
         if (cls != 0 && imp != 0) try queue(header, imp, cls, path);
     }
     return ok();
+}
+
+// The images with Objective-C metadata, by Mach header, with their paths
+// (objc_copyClassNamesForImage). Only appended to, under classes.LOCK.
+constexpr u32 MAX_IMAGES = 64;
+static u64[64] IMAGE_HEADER = {};
+static u64[64] IMAGE_PATH = {};
+static u32 NIMAGES = 0;
+
+void note_image(u64 header, str path) {
+    unsafe {
+        for (u32 i = 0; i < NIMAGES; i++) {
+            if (IMAGE_HEADER[i] == header) return;
+        }
+        if (NIMAGES == MAX_IMAGES) return;
+        IMAGE_HEADER[NIMAGES] = header;
+        IMAGE_PATH[NIMAGES] = classes.copy_cstr(path);
+        NIMAGES++;
+    }
+}
+
+// The Mach header of the registered image whose path is path, or 0.
+public u64 header_of(str path) {
+    unsafe {
+        for (u32 i = 0; i < NIMAGES; i++) {
+            if (text.equals(classes.cstr(IMAGE_PATH[i]), path)) return IMAGE_HEADER[i];
+        }
+    }
+    return 0;
 }
 
 // Registers the Objective-C metadata of the image im of file f, loaded at

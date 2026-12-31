@@ -102,6 +102,7 @@ public struct State {
     public u64 ro;               // class_ro_t, 0 for a class made at run time
     public u64 ivars;            // the ivar list (class_ro_t's), or 0
     public u64 init_thread;      // the thread running +initialize
+    public u64 image;            // the Mach header of the image that defines the class, 0 for one made at run time
     Map<u64, u64, Heap> methods; // selector -> method record (own and categories')
     Vec<u64, Heap> protocols;    // protocol_t addresses
     Vec<u64, Heap> ivars_added;  // ivar_t records class_addIvar made
@@ -201,7 +202,7 @@ public State&'static attach(u64 c, u64 name_addr, u32 flags) {
     unsafe {
         State* s = ptr_from_addr::<State>(usize(block + BLOCK_STATE));
         ptr_write::<State>(s, State{.cls = c, .name = name_addr, .flags = flags, .instance_start = 0, .instance_size = 0,
-                                    .ro = 0, .ivars = 0, .init_thread = 0,
+                                    .ro = 0, .ivars = 0, .init_thread = 0, .image = 0,
                                     .methods = Map::<u64, u64, Heap>.with(Heap.new()),
                                     .protocols = Vec::<u64, Heap>.with(Heap.new()),
                                     .ivars_added = Vec::<u64, Heap>.with(Heap.new())});

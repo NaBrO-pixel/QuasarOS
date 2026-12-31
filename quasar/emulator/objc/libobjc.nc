@@ -23,7 +23,7 @@ import emulator.objc.unwind;
 
 public str<'static> install_name() { return "/usr/lib/libobjc.A.dylib"; }
 
-public constexpr u32 COUNT = 112;
+public constexpr u32 COUNT = 117;
 
 // What compiled classes' cache and vtable words point to.
 static u64[4] EMPTY_CACHE = {};
@@ -152,6 +152,11 @@ public str<'static> name(u32 i) {
         case 109: return "_objc_terminate";
         case 110: return "_objc_ehtype_vtable";
         case 111: return "_OBJC_EHTYPE_id";
+        case 112: return "_class_getIvarLayout";
+        case 113: return "_object_getIndexedIvars";
+        case 114: return "_objc_copyClassNamesForImage";
+        case 115: return "_protocol_getMethodDescription";
+        case 116: return "_objc_initializeClassPair";
         default: return "";
     }
 }
@@ -270,6 +275,11 @@ public u64 address(u32 i) {
         case 109: return base.fn_addr(unwind.quasar_objc_terminate);
         case 110: return unwind.ehtype_vtable();
         case 111: return unwind.ehtype_id();
+        case 112: return base.fn_addr(api.quasar_class_getIvarLayout);
+        case 113: return base.fn_addr(api.quasar_object_getIndexedIvars);
+        case 114: return base.fn_addr(api.quasar_objc_copyClassNamesForImage);
+        case 115: return base.fn_addr(api.quasar_protocol_getMethodDescription);
+        case 116: return base.fn_addr(api.quasar_objc_initializeClassPair);
         default: return 0;
     }
 }

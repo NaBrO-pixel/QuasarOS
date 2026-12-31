@@ -74,11 +74,11 @@ void info() {
         total += library_count(l);
     }
     io.println("  total: {} symbols", total);
-    io.println("  Foundation re-exports CoreFoundation.");
+    io.println("  Foundation re-exports CoreFoundation; Cocoa re-exports AppKit and Foundation.");
     io.println("");
     io.println("Targets: x86_64 Mach-O executables for `quasar run` (macOS 11 or later)");
     io.println("Objective-C: the runtime, NSObject, ARC, blocks and exceptions (-lobjc), and a subset of Foundation's classes (docs/FOUNDATION.md)");
-    io.println("Not provided: AppKit classes, C++ (libc++), other frameworks (docs/FRAMEWORKS.md)");
+    io.println("Not provided: C++ (libc++), Core Data, other frameworks (docs/FRAMEWORKS.md)");
 }
 
 // The .tbd text (TAPI v4) for library lib.
@@ -98,6 +98,18 @@ String<Heap> tbd(u32 lib) {
         s.push_str("    libraries:   [ '");
         s.push_str(frameworks.install_name(frameworks.CORE_FOUNDATION));
         s.push_str("' ]\n");
+    }
+    if (lib == 1 + frameworks.COCOA) {
+        // An umbrella with nothing of its own (REAL_APPLICATIONS.md RD-4).
+        s.push_str("reexported-libraries:\n");
+        s.push_str("  - targets:     [ x86_64-macos ]\n");
+        s.push_str("    libraries:   [ '");
+        s.push_str(frameworks.install_name(frameworks.APPKIT));
+        s.push_str("', '");
+        s.push_str(frameworks.install_name(frameworks.FOUNDATION));
+        s.push_str("' ]\n");
+        s.push_str("...\n");
+        return s;
     }
     s.push_str("exports:\n");
     s.push_str("  - targets:     [ x86_64-macos ]\n");
@@ -172,12 +184,12 @@ public result<i32, error.Error> run(slice<const str<'static>> args) {
         return ok(0);
     }
     if (text.equals(sub, "symbols")) {
-        if (args.len != 2) return err(error.make(error.Kind.Usage, "sdk symbols needs one library: libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit, ImageIO or libobjc"));
+        if (args.len != 2) return err(error.make(error.Kind.Usage, "sdk symbols needs one library: libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit, ImageIO, CoreText, Cocoa or libobjc"));
         if (find_library(args[1]) is some(l)) {
             for (u32 i = 0; i < library_count(l); i++) io.println("{}", library_symbol(l, i));
             return ok(0);
         }
-        return err(error.make(error.Kind.Usage, "unknown library '{}': libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit, ImageIO or libobjc", args[1]));
+        return err(error.make(error.Kind.Usage, "unknown library '{}': libSystem, CoreFoundation, Foundation, CoreGraphics, AppKit, ImageIO, CoreText, Cocoa or libobjc", args[1]));
     }
     if (text.equals(sub, "stubs")) {
         if (args.len != 2) return err(error.make(error.Kind.Usage, "sdk stubs needs one directory: quasar sdk stubs DIR"));

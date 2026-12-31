@@ -1,7 +1,7 @@
 MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/VLC (executable)
   refused: starts through LC_UNIXTHREAD (a static or pre-10.8 program); only LC_MAIN programs load
   needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
-  needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: Quasar's Cocoa subset
   needs @executable_path/../Frameworks/Breakpad.framework/Versions/A/Breakpad: MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/Versions/A/Breakpad
   needs @rpath/libvlc.dylib: MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlc.dylib
   needs @rpath/libvlccore.dylib: MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib
@@ -17,17 +17,15 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/VLC (executable)
   62 imports, 3 missing
 MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/Versions/A/Breakpad (dynamic library)
   needs @executable_path/../Frameworks/Breakpad.framework/Resources/breakpadUtilities.dylib: MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/Resources/breakpadUtilities.dylib
-  needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: Quasar's Cocoa subset
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
   needs /usr/lib/libobjc.A.dylib: Quasar's Objective-C runtime
   needs /usr/lib/libc++.1.dylib: NOT PROVIDED by Quasar
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
   needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
   imports not provided:
-    MISSING _objc_copyClassNamesForImage (/usr/lib/libobjc.A.dylib)
     missing (weak, bound to 0) _objc_loadClassref (/usr/lib/libobjc.A.dylib)
     missing (weak, bound to 0) _objc_readClassPair (/usr/lib/libobjc.A.dylib)
-    MISSING _object_getIndexedIvars (/usr/lib/libobjc.A.dylib)
     MISSING __ZTISt9bad_alloc (/usr/lib/libc++.1.dylib)
     MISSING __ZTVSt9bad_alloc (/usr/lib/libc++.1.dylib)
     MISSING __ZdlPv (/usr/lib/libc++.1.dylib)
@@ -35,8 +33,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING ___gxx_personality_v0 (/usr/lib/libc++.1.dylib)
     MISSING __DefaultRuneLocale (/usr/lib/libSystem.B.dylib)
     MISSING _mach_task_self_ (/usr/lib/libSystem.B.dylib)
-    MISSING _OBJC_CLASS_$_NSDictionary (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
-    MISSING _OBJC_CLASS_$_NSUserDefaults (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _kCFCoreFoundationVersionNumber (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _NXGetArchInfoFromCpuType (/usr/lib/libSystem.B.dylib)
     MISSING _NXGetArchInfoFromName (/usr/lib/libSystem.B.dylib)
@@ -58,7 +54,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _bootstrap_look_up (/usr/lib/libSystem.B.dylib)
     MISSING _bootstrap_subset (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _class_addProperty (/usr/lib/libobjc.A.dylib)
-    MISSING _class_getIvarLayout (/usr/lib/libobjc.A.dylib)
     MISSING _dladdr (/usr/lib/libSystem.B.dylib)
     MISSING _exc_server (/usr/lib/libSystem.B.dylib)
     MISSING _exception_raise (/usr/lib/libSystem.B.dylib)
@@ -71,10 +66,8 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _mach_port_insert_right (/usr/lib/libSystem.B.dylib)
     MISSING _mach_thread_self (/usr/lib/libSystem.B.dylib)
     MISSING _mkstemp (/usr/lib/libSystem.B.dylib)
-    MISSING _objc_initializeClassPair (/usr/lib/libobjc.A.dylib)
     MISSING _pid_for_task (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _property_copyAttributeList (/usr/lib/libobjc.A.dylib)
-    MISSING _protocol_getMethodDescription (/usr/lib/libobjc.A.dylib)
     MISSING _strlcat (/usr/lib/libSystem.B.dylib)
     MISSING _strlcpy (/usr/lib/libSystem.B.dylib)
     MISSING _task_get_exception_ports (/usr/lib/libSystem.B.dylib)
@@ -88,7 +81,7 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _vm_allocate (/usr/lib/libSystem.B.dylib)
     MISSING _vm_deallocate (/usr/lib/libSystem.B.dylib)
     MISSING _vm_protect (/usr/lib/libSystem.B.dylib)
-  168 imports, 60 missing
+  168 imports, 53 missing
 MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/Resources/breakpadUtilities.dylib (dynamic library)
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
   needs /System/Library/Frameworks/Carbon.framework/Versions/A/Carbon: NOT PROVIDED by Quasar
@@ -97,10 +90,8 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
   needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
   imports not provided:
-    MISSING _objc_copyClassNamesForImage (/usr/lib/libobjc.A.dylib)
     missing (weak, bound to 0) _objc_loadClassref (/usr/lib/libobjc.A.dylib)
     missing (weak, bound to 0) _objc_readClassPair (/usr/lib/libobjc.A.dylib)
-    MISSING _object_getIndexedIvars (/usr/lib/libobjc.A.dylib)
     MISSING __ZNSt12length_errorD1Ev (/usr/lib/libc++.1.dylib)
     MISSING __ZTISt12length_error (/usr/lib/libc++.1.dylib)
     MISSING __ZTVN10__cxxabiv117__class_type_infoE (/usr/lib/libc++.1.dylib)
@@ -150,7 +141,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _bootstrap_look_up (/usr/lib/libSystem.B.dylib)
     MISSING _bootstrap_register (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _class_addProperty (/usr/lib/libobjc.A.dylib)
-    MISSING _class_getIvarLayout (/usr/lib/libobjc.A.dylib)
     MISSING _execv (/usr/lib/libSystem.B.dylib)
     MISSING _getpagesize (/usr/lib/libSystem.B.dylib)
     MISSING _getrusage (/usr/lib/libSystem.B.dylib)
@@ -164,10 +154,8 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _mach_vm_deallocate (/usr/lib/libSystem.B.dylib)
     MISSING _mach_vm_read (/usr/lib/libSystem.B.dylib)
     MISSING _mach_vm_region_recurse (/usr/lib/libSystem.B.dylib)
-    MISSING _objc_initializeClassPair (/usr/lib/libobjc.A.dylib)
     MISSING _pid_for_task (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _property_copyAttributeList (/usr/lib/libobjc.A.dylib)
-    MISSING _protocol_getMethodDescription (/usr/lib/libobjc.A.dylib)
     MISSING _strlcpy (/usr/lib/libSystem.B.dylib)
     MISSING _sysctlnametomib (/usr/lib/libSystem.B.dylib)
     MISSING _task_get_special_port (/usr/lib/libSystem.B.dylib)
@@ -175,7 +163,7 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/../Frameworks/Breakpad.framework/
     MISSING _task_threads (/usr/lib/libSystem.B.dylib)
     MISSING _thread_get_state (/usr/lib/libSystem.B.dylib)
     MISSING _wcslen (/usr/lib/libSystem.B.dylib)
-  165 imports, 74 missing
+  165 imports, 69 missing
 MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlc.dylib (dynamic library)
   needs @rpath/libvlccore.dylib: MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
@@ -313,4 +301,4 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic li
     MISSING _writev (/usr/lib/libSystem.B.dylib)
   259 imports, 110 missing
 
-Result: cannot run: 5 images, 2 refusals, 9 libraries not available, 259 symbols missing
+Result: cannot run: 5 images, 2 refusals, 7 libraries not available, 247 symbols missing
