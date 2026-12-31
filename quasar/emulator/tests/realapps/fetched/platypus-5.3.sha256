@@ -1,0 +1,4 @@
+# Platypus 5.3 binaries the tests use (docs/REAL_APPLICATIONS.md); sha256sum -c format.
+914d59e9a13ec00467d21bd212cb225c9f7bfc3f1e379355b2afa452ca1de926  Platypus.app/Contents/MacOS/Platypus
+6f551940380e2a4d4db3c9b25e85ef9d3c7628dbb60994b0ec066024cd355d45  bin/ScriptExec
+bdde8c7a262b29e914c623f968fb8b8466b69d9f2e8938a71b66c2b267f202c5  bin/platypus_clt

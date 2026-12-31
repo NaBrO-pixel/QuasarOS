@@ -56,6 +56,21 @@ public constexpr usize PATH_MAX = 1024;
 public constexpr i32 DEP_LIBSYSTEM = -1;
 public constexpr i32 DEP_MISSING = -2;   // a weak dependency that is not there
 public constexpr i32 DEP_LIBOBJC = -3;    // Quasar's Objective-C runtime
+// Survey only (open_survey): a dependency that cannot be served.
+public constexpr i32 DEP_UNPROVIDED = -4; // a macOS install name Quasar does not provide
+public constexpr i32 DEP_NOTFOUND = -5;   // a relative dylib that is not on the host
+public constexpr i32 DEP_UNLOADABLE = -6; // a dylib that is there but cannot be opened
+
+// What a survey found that loading refuses (Image.refused, a bit set).
+public constexpr u32 R_UNIXTHREAD = 1;    // starts through LC_UNIXTHREAD
+public constexpr u32 R_NO_ENTRY = 2;      // an executable without LC_MAIN or LC_UNIXTHREAD
+public constexpr u32 R_TLV = 4;           // thread-local variables
+public constexpr u32 R_SWIFT = 8;         // Swift metadata
+public constexpr u32 R_REEXPORT = 16;     // LC_REEXPORT_DYLIB
+public constexpr u32 R_ENCRYPTED = 32;    // FairPlay-encrypted
+public constexpr u32 R_OLD_OBJC = 64;     // the old Objective-C runtime's __OBJC segment
+public constexpr u32 R_UNALIGNED = 128;   // a segment that is not page-aligned
+public constexpr u32 R_DEPS = 256;        // more dependencies than MAX_DEPS
 // A framework Quasar provides: DEP_FRAMEWORK - its frameworks id.
 public constexpr i32 DEP_FRAMEWORK = -16;
 
@@ -88,6 +103,7 @@ public struct Image {
     public u64 stacksize;
     public bool has_symtab;
     public parse.Symtab symtab;
+    public u32 refused;    // survey only: R_* bits
 }
 
 // The bytes of a file map the loader keeps until exit.
@@ -117,12 +133,16 @@ public struct Process {
     public u32 count;
     public u32 binds;      // fixups applied, for the log and tests
     public u32 rebases;
+    // A survey (quasar deps --survey): nothing is mapped, and what loading
+    // would refuse is recorded (Image.refused, the DEP_* survey slots)
+    // instead of stopping at the first problem.
+    public bool survey;
 }
 
 parse.Range no_range() { return parse.Range{0, 0}; }
 
 public Process empty() {
-    return Process{.count = 0, .binds = 0, .rebases = 0};
+    return Process{.count = 0, .binds = 0, .rebases = 0, .survey = false};
 }
 
 // The directory part of path ("." when it has none).
@@ -219,10 +239,12 @@ result<parse.Arch, error.Error> pick_x86_64(slice<const u8> f, str path) {
                           path, other, u.count > 1 ? " and others" : ""));
 }
 
-// Refuses sections Quasar cannot support yet.
-result<void, error.Error> check_sections(slice<const u8> f, const parse.Image& im, const parse.Segment& g, str path) {
+// Refuses sections Quasar cannot support yet. In a survey, adds R_* bits
+// to *refused instead.
+result<void, error.Error> check_sections(slice<const u8> f, const parse.Image& im, const parse.Segment& g, str path, bool survey, u32& refused) {
     str seg = bytes.name16(f, usize(g->name));
     if (text.starts_with(seg, "__OBJC")) {
+        if (survey) { *refused = *refused | R_OLD_OBJC; return ok(); }
         return err(error.make(error.Kind.Unsupported, "{} contains metadata of the old Objective-C runtime (segment {}), which is not supported (docs/OBJC_RUNTIME.md)", path, seg));
     }
     for (u32 i = 0; i < g->nsects; i++) {
@@ -230,9 +252,11 @@ result<void, error.Error> check_sections(slice<const u8> f, const parse.Image& i
         str name = bytes.name16(f, usize(s.name));
         u32 t = s.flags & format.SECTION_TYPE;
         if (t == format.S_THREAD_LOCAL_REGULAR || t == format.S_THREAD_LOCAL_ZEROFILL || t == format.S_THREAD_LOCAL_VARIABLES) {
+            if (survey) { *refused = *refused | R_TLV; continue; }
             return err(error.make(error.Kind.Unsupported, "{} uses thread-local variables (section {},{}), which are not supported yet", path, seg, name));
         }
         if (text.starts_with(name, "__swift")) {
+            if (survey) { *refused = *refused | R_SWIFT; continue; }
             return err(error.make(error.Kind.Unsupported, "{} contains Swift metadata (section {},{}), which is not supported", path, seg, name));
         }
         if (t == format.S_MOD_TERM_FUNC_POINTERS) {
@@ -244,7 +268,7 @@ result<void, error.Error> check_sections(slice<const u8> f, const parse.Image& i
 
 // Reads the load commands of image m (already set up with its file and
 // header) and records what loading needs.
-result<void, error.Error> scan(Image& m, bool main) {
+result<void, error.Error> scan(Image& m, bool main, bool survey) {
     slice<const u8, 'static> f = mapped(m->data, m->len);
     text.Fixed path_copy = text.Fixed.empty();
     path_copy.set(m->path());
@@ -258,9 +282,10 @@ result<void, error.Error> scan(Image& m, bool main) {
         if (cmd == format.LC_SEGMENT_64) {
             parse.Segment g = try parse.segment(f, &m->im, &c);
             if (!regions.page_aligned(g.vmaddr)) {
+                if (survey) { m->refused = m->refused | R_UNALIGNED; continue; }
                 return err(error.make(error.Kind.Unsupported, "{}: segment {} at 0x{:x} is not page-aligned", path, bytes.name16(f, usize(g.name)), g.vmaddr));
             }
-            try check_sections(f, &m->im, &g, path);
+            try check_sections(f, &m->im, &g, path, survey, &mut m->refused);
         } else if (cmd == format.LC_DYLD_INFO || cmd == format.LC_DYLD_INFO_ONLY) {
             m->info = try parse.dyld_info(f, &m->im, &c);
             m->has_info = true;
@@ -285,8 +310,10 @@ result<void, error.Error> scan(Image& m, bool main) {
             m->has_symtab = true;
         } else if (cmd == format.LC_REEXPORT_DYLIB) {
             parse.Dylib d = try parse.dylib(f, &m->im, &c);
+            if (survey) { m->refused = m->refused | R_REEXPORT; continue; }
             return err(error.make(error.Kind.Unsupported, "{} re-exports {}; re-exported libraries are not supported yet", path, parse.text(f, &c, d.name)));
         } else if (parse.is_dependency(cmd)) {
+            if (m->ndeps == MAX_DEPS && survey) { m->refused = m->refused | R_DEPS; continue; }
             if (m->ndeps == MAX_DEPS) return err(error.make(error.Kind.Unsupported, "{} has more than {} dependencies", path, MAX_DEPS));
             // The command's offset for now; resolved to an image by link_deps.
             m->deps[m->ndeps] = i32(i);
@@ -301,13 +328,16 @@ result<void, error.Error> scan(Image& m, bool main) {
             }
         } else if (cmd == format.LC_ENCRYPTION_INFO_64) {
             parse.Encryption e = try parse.encryption(f, &m->im, &c);
+            if (e.cryptid != 0 && survey) { m->refused = m->refused | R_ENCRYPTED; continue; }
             if (e.cryptid != 0) return err(error.make(error.Kind.Unsupported, "{} is encrypted (FairPlay); encrypted programs cannot run", path));
         }
     }
     if (m->has_info && m->has_chained) {
         return err(error.invalid("{} has both LC_DYLD_INFO and LC_DYLD_CHAINED_FIXUPS", path));
     }
-    if (main && !m->has_main) {
+    if (main && !m->has_main && survey && m->im.filetype == format.MH_EXECUTE) {
+        m->refused = m->refused | (thread ? R_UNIXTHREAD : R_NO_ENTRY);
+    } else if (main && !m->has_main && !survey) {
         if (thread) return err(error.make(error.Kind.Unsupported, "{} starts through LC_UNIXTHREAD (a static or pre-10.8 program); only LC_MAIN programs are supported", path));
         return err(error.invalid("{} has no entry point (LC_MAIN)", path));
     }
@@ -360,7 +390,8 @@ result<void, error.Error> map_image(Image& m, bool main) {
     return ok();
 }
 
-// Opens, checks and maps the image at path; returns its index.
+// Opens, checks and maps the image at path; returns its index. A survey
+// maps nothing, and its first image may also be a dylib.
 result<u32, error.Error> open(Process& p, str path, bool main) {
     if (p->count == MAX_IMAGES) return err(error.make(error.Kind.Unsupported, "more than {} images to load", MAX_IMAGES));
     if (path.len >= PATH_MAX) return err(error.make(error.Kind.Unsupported, "path too long: {}", path));
@@ -373,7 +404,8 @@ result<u32, error.Error> open(Process& p, str path, bool main) {
         return err(error.make(error.Kind.Unsupported, "{}: not a 64-bit little-endian x86_64 image", path));
     }
     u32 want = main ? format.MH_EXECUTE : format.MH_DYLIB;
-    if (im.filetype != want) {
+    bool root_dylib = p->survey && main && im.filetype == format.MH_DYLIB;
+    if (im.filetype != want && !root_dylib) {
         return err(error.make(error.Kind.Unsupported, "{} is a {}, not {}", path, format.filetype_name(im.filetype), main ? "an executable" : "a dylib"));
     }
     u32 idx = p->count;
@@ -394,8 +426,11 @@ result<u32, error.Error> open(Process& p, str path, bool main) {
     m->entryoff = 0;
     m->stacksize = 0;
     m->has_symtab = false;
-    try scan(m, main);
-    try map_image(m, main);
+    m->refused = 0;
+    m->header = 0;
+    m->slide = 0;
+    try scan(m, main, p->survey);
+    if (!p->survey) try map_image(m, main);
     p->count++;
     return ok(idx);
 }
@@ -440,8 +475,19 @@ result<void, error.Error> link_deps(Process& p, u32 idx) {
         text.Fixed located = text.Fixed.empty();
         auto found = locate(p, idx, name, &mut located);
         bool there = false;
-        if (found is ok(v)) { there = v; } else if (!weak) { return err(found.unwrap_err()); }
+        if (found is ok(v)) {
+            there = v;
+        } else if (p->survey) {
+            p->images[idx].deps[k] = weak ? DEP_MISSING : DEP_UNPROVIDED;
+            continue;
+        } else if (!weak) {
+            return err(found.unwrap_err());
+        }
         if (!there) {
+            if (p->survey && !weak) {
+                p->images[idx].deps[k] = DEP_NOTFOUND;
+                continue;
+            }
             if (weak) {
                 log.debug("{}: weak dependency {} is not available; its symbols resolve to 0", p->images[idx].path(), name);
                 p->images[idx].deps[k] = DEP_MISSING;
@@ -451,6 +497,18 @@ result<void, error.Error> link_deps(Process& p, u32 idx) {
         }
         if (find(p, located.as_str()) is some(j)) {
             p->images[idx].deps[k] = i32(j);
+            continue;
+        }
+        if (p->survey) {
+            auto opened = open(p, located.as_str(), false);
+            if (opened is err(e)) {
+                if (e.kind != error.Kind.Unsupported && e.kind != error.Kind.Invalid) return err(e);
+                log.info("{}: {}", p->images[idx].path(), e);
+                p->images[idx].deps[k] = DEP_UNLOADABLE;
+                continue;
+            }
+            p->images[idx].deps[k] = i32(opened.unwrap());
+            try link_deps(p, opened.unwrap());
             continue;
         }
         u32 j = try open(p, located.as_str(), false);
@@ -484,7 +542,7 @@ public result<optional<u64>, error.Error> resolve(const Process& p, u32 idx, i64
         if (ord > i64(m->ndeps)) return err(error.invalid("{}: library ordinal {} for {} (it has {} dependencies)", m->path(), ord, name, m->ndeps));
         i32 d = m->deps[usize(ord - 1)];
         if (d == DEP_LIBSYSTEM) return ok(libsystem.resolve(name));
-        if (d == DEP_MISSING) return ok(none);
+        if (d == DEP_MISSING || d == DEP_UNPROVIDED || d == DEP_NOTFOUND || d == DEP_UNLOADABLE) return ok(none);
         if (d == DEP_LIBOBJC) return ok(libobjc.lookup(name));
         if (is_framework_dep(d)) return ok(frameworks.resolve(framework_of(d), name));
         return exported(p, u32(d), name);
@@ -634,12 +692,24 @@ public result<void, error.Error> open_all(Process& p, str path) {
     return ok();
 }
 
+// Opens the program or dylib at path and every library it needs for a
+// survey: nothing is mapped or run, and what loading would refuse is
+// recorded instead of stopping the walk (Process.survey). p must be empty().
+public result<void, error.Error> open_survey(Process& p, str path) {
+    p->survey = true;
+    u32 main_index = try open(p, path, true);
+    if (main_index != 0) return err(error.make(error.Kind.Internal, "open_survey: the process was not empty"));
+    try link_deps(p, 0);
+    return ok();
+}
+
 // One imported symbol of an image, with what it resolves to.
 public struct Import {
     public str<'static> name;
     public i64 ordinal;           // the bind's library ordinal
     public bool weak;
     public optional<u64> address; // none: nothing provides it
+    public bool unsupported;      // survey only: provided in a form the loader refuses (re-export, resolver, thread-local)
 }
 
 constexpr u32 SEEN_MAX = 4096;
@@ -674,8 +744,17 @@ result<void, error.Error> scan_bind(u64 ctx, const fixups.Fixup& x) {
             sc->seen[sc->nseen] = x->name;
             sc->nseen++;
         }
-        optional<u64> a = try resolve(p, sc->idx, x->ordinal, name);
-        Import im = Import{.name = name, .ordinal = x->ordinal, .weak = x->weak, .address = a};
+        optional<u64> a = none;
+        bool unsupported = false;
+        auto r = resolve(p, sc->idx, x->ordinal, name);
+        if (r is ok(v)) {
+            a = v;
+        } else if (p->survey && r.unwrap_err().kind == error.Kind.Unsupported) {
+            unsupported = true;
+        } else {
+            return err(r.unwrap_err());
+        }
+        Import im = Import{.name = name, .ordinal = x->ordinal, .weak = x->weak, .address = a, .unsupported = unsupported};
         sc->count++;
         sc->report(sc->ctx, im);
         return ok();

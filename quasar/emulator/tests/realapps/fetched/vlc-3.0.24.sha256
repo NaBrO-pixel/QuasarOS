@@ -1,0 +1,12 @@
+# VLC 3.0.24 (intel64) executable, libraries and frameworks; sha256sum -c format.
+0a872c1f901f285ac0d849bf9961cc61e077345e62ea3fb2db1089d12d3d3f4a  VLC.app/Contents/Frameworks/Breakpad.framework/Versions/A/Breakpad
+b661f67fdbc2865b39ad83520b156c1981e4a44d53c6d9f99ad8979d1b076b55  VLC.app/Contents/Frameworks/Breakpad.framework/Versions/A/Resources/Inspector
+da692d8b270ed2c9e8dd92db8561e89c289a182051089218d3870c00fc66ff1d  VLC.app/Contents/Frameworks/Breakpad.framework/Versions/A/Resources/breakpadUtilities.dylib
+b88663a9573b0fb9de78d8a4ff2310e2922d30163d7552fa1f12b8f88e10edc2  VLC.app/Contents/Frameworks/Breakpad.framework/Versions/A/Resources/crash_report_sender.app/Contents/MacOS/crash_report_sender
+78ae37b58f0e308a73868ebd7e4c3dc4d0728e3418a5987fcf7d67292e4bee2c  VLC.app/Contents/Frameworks/Growl.framework/Versions/A/Growl
+14a41d9a399606129eccc55c6e2b1a284ec853d8daeea87b818277a9f96aa9ad  VLC.app/Contents/Frameworks/Sparkle.framework/Versions/A/Resources/Autoupdate.app/Contents/MacOS/Autoupdate
+d11b3623b346e1f5fcbdfe14991fd40f5e2f67d556f8318b52df4ae18877e7bb  VLC.app/Contents/Frameworks/Sparkle.framework/Versions/A/Resources/Autoupdate.app/Contents/MacOS/fileop
+5457e57234b8a052d536d3bd34d3508bbb5b65aeafeb03b1b84c46de5acc4e33  VLC.app/Contents/Frameworks/Sparkle.framework/Versions/A/Sparkle
+ed7311270e0060dee05346ebaa168995c6b107e22015fac9da2dd542a9987f91  VLC.app/Contents/MacOS/VLC
+ea72f9cf2ad15891f0c85f4e672e95f649abf77eb0f459ba266aea5655c4cabd  VLC.app/Contents/MacOS/lib/libvlc.5.dylib
+a7a4d717a7d97b4e3dfa651caf1accb0b24931ab92cef4ffcf357eab0cd17df8  VLC.app/Contents/MacOS/lib/libvlccore.9.dylib

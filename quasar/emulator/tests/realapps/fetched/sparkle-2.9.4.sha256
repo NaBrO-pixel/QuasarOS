@@ -1,0 +1,4 @@
+# Sparkle 2.9.4 binaries (from Cyberduck 9.7.0); sha256sum -c format.
+29338c15a5638926461db1e5605bdf67e85c59002d2e18e64da7206f99b28f76  Sparkle.framework/Versions/B/Sparkle
+d10d52752e7646531e95f8e844eb4a43680ff65e8fa1324ae21d3db4827e1684  Sparkle.framework/Versions/B/Autoupdate
+ee08c8cd4b1d54134823c3f0344334f0594e93cd3d11337583a9527622f9aea5  Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater

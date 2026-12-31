@@ -283,6 +283,32 @@ The exit status is 0 when everything the program needs is available, and
 `run`'s message and status: an arm64-only binary, a missing library, a
 refused feature.
 
+### `quasar deps --survey PATH`
+
+The survey (REAL_APPLICATIONS.md R1) answers a different question: what
+stands between a downloaded binary and running it. It maps nothing, and
+PATH may also be a dylib. Instead of stopping at the first problem, it
+walks the whole dependency closure and records:
+
+- for each image, how it starts (`LC_MAIN`, or `LC_UNIXTHREAD`, refused)
+  and the content loading refuses: thread-local variables, Swift
+  metadata, `LC_REEXPORT_DYLIB`, encryption, the old Objective-C runtime,
+  unaligned segments, more than 32 dependencies;
+- each dependency: one of Quasar's providers, a library file, `NOT
+  PROVIDED by Quasar` (a macOS install name Quasar lacks), `NOT FOUND` (a
+  relative dylib that is not there), or `CANNOT BE LOADED` (a dylib that
+  is there but refused, for example an arm64-only one; the reason is in
+  the `-v` log);
+- only the imports nothing provides: `MISSING`, `missing (weak, bound to
+  0)`, or `UNSUPPORTED` (provided as a re-export, through a resolver or
+  as a thread-local export), each with the library its ordinal names.
+
+The last line counts images, refusals, libraries that are not available
+and missing symbols. The exit status is 0 when nothing stands in the way,
+5 otherwise. The input errors are those of `deps`: status 2 for no path or
+a missing file, 5 for a file with no x86_64 code or one that is not
+Mach-O, and 7 for a malformed file.
+
 ## 10. Crash reports
 
 A crash report names the image, the unslid address and, when the image
@@ -322,9 +348,16 @@ thread, initializers and other threads.
 
   `deps` is checked on these programs and on the Phase 4 fixtures: a
   missing symbol (status 5), a weak library, a missing library, an
-  arm64-only binary and no path.
-- `tests/cli/run.sh` covers `deps`'s argument handling and non-Mach-O
-  input.
+  arm64-only binary and no path. `deps --survey` is checked on a program
+  and its library, a dylib given directly, a missing symbol, thread-local
+  variables, a library Quasar does not provide, a missing and an arm64-only
+  library, a missing weak library, an arm64-only program, damaged fixups,
+  a thread-local variable imported from a library and a Swift-named
+  section (both fixup encodings where it matters).
+- `tests/cli/run.sh` covers `deps`'s and `deps --survey`'s argument
+  handling and non-Mach-O input.
+- `tests/realapps/run.sh` checks the survey of eight real application
+  binaries against `tests/realapps/expected/` (REAL_APPLICATIONS.md).
 
 ## 12. Not done yet
 

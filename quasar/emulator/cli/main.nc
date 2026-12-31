@@ -53,8 +53,11 @@ void usage() {
     io.println("  open NAME [ARGS...]");
     io.println("             run the installed application whose bundle name or identifier");
     io.println("             is NAME, the first in search order");
-    io.println("  deps PATH  report a program's libraries and imported symbols, and whether");
-    io.println("             Quasar provides each (exit status 5 if something is missing)");
+    io.println("  deps [--survey] PATH");
+    io.println("             report a program's libraries and imported symbols, and whether");
+    io.println("             Quasar provides each (exit status 5 if something is missing);");
+    io.println("             --survey also takes a dylib, loads nothing and lists every");
+    io.println("             problem instead of stopping at the first");
     io.println("  doctor     check that this host provides what Quasar needs");
     io.println("  config     show the effective configuration and where each value came from");
     io.println("  version    print the version");
@@ -378,7 +381,12 @@ i32 cmd_run(usize first) {
 // `quasar deps PATH` (a program or a bundle).
 i32 cmd_deps(usize first) {
     usize n = env.args_len();
-    if (first >= n) return fail(error.make(error.Kind.Usage, "deps needs a program: quasar deps PATH"));
+    bool survey = false;
+    if (first < n && text.equals(env.arg(first).unwrap(), "--survey")) {
+        survey = true;
+        first++;
+    }
+    if (first >= n) return fail(error.make(error.Kind.Usage, "deps needs a program: quasar deps [--survey] PATH"));
     if (first + 1 < n) return fail(error.make(error.Kind.Usage, "deps takes one path"));
     str<'static> path = env.arg(first).unwrap();
     text.Fixed exe = text.Fixed.empty();
@@ -391,7 +399,7 @@ i32 cmd_deps(usize first) {
         if (b is err(e)) return fail(e);
         if (!b.unwrap()) return fail(error.make(error.Kind.Unsupported, "{} is a directory without Contents/Info.plist, not an application bundle", path));
     }
-    auto r = deps.run(exe.as_str());
+    auto r = survey ? deps.survey(exe.as_str()) : deps.run(exe.as_str());
     if (r is err(e)) return fail(e);
     return r.unwrap();
 }

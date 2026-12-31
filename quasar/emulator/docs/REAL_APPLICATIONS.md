@@ -29,12 +29,21 @@ imports of each binary were compared with Quasar's providers
 | Platypus 5.3 `ScriptExec` | `LC_MAIN` | Cocoa (umbrella), CoreServices, Security, WebKit | 30 |
 | Platypus 5.3 `Platypus` | `LC_MAIN` | Accelerate, ApplicationServices, CoreServices, Security | 45 |
 
-The same eight libobjc functions are missing in almost every binary
-(`class_addProperty`, `class_getIvarLayout`, `objc_copyClassNamesForImage`,
-`objc_initializeClassPair`, `objc_readClassPair`, `object_getIndexedIvars`,
-`property_copyAttributeList`, `protocol_getMethodDescription`). They come
-from code the linker adds for old deployment targets, so they have to be
-provided before any of these binaries loads.
+The same eight libobjc functions are missing in almost every binary.
+They come from code the linker adds for old deployment targets. R1's
+survey showed that three of them are weak imports (`class_addProperty`,
+`objc_readClassPair`, `property_copyAttributeList`), which a load binds to 0.
+The other five (`class_getIvarLayout`, `objc_copyClassNamesForImage`,
+`objc_initializeClassPair`, `object_getIndexedIvars`,
+`protocol_getMethodDescription`) have to be provided before any of these
+binaries loads.
+
+R1's survey also showed that modern binaries bind Foundation's common
+classes through CoreFoundation's install name: `NSArray`, `NSDictionary`,
+`NSURL`, `NSUserDefaults`, `NSTimer`, `NSData`, `NSDate`, `NSSet`,
+`NSException`, `NSObject` and others (`_OBJC_CLASS_$_NSArray` with
+CoreFoundation's library ordinal). Quasar serves those classes from
+Foundation only, so every Objective-C target misses them (R2).
 
 What follows from the table:
 
@@ -126,6 +135,22 @@ fails, with the method's name. One that only loads the nib works. The
 class is not declared in the SDK, because programs built with the SDK
 cannot use it.
 
+### RD-6: Foundation's classes bound through CoreFoundation
+
+Apple's SDKs have moved classes between CoreFoundation and Foundation
+over time. A binary records the library its SDK named, and the material
+binds `_OBJC_CLASS_$_NSArray` and 18 other classes with CoreFoundation's
+ordinal. Apple does not document which library exports which class
+symbol.
+
+| Option | For | Against |
+|---|---|---|
+| **CoreFoundation's provider also serves the class symbols (`_OBJC_CLASS_$_`, `_OBJC_METACLASS_$_`) of Foundation's classes** | Quasar has one implementation of each class whichever install name finds it; no list to maintain | A binary could find through CoreFoundation a class that Apple's CoreFoundation does not export (harmless: the class is the same object) |
+| A fixed list of the classes the material binds through CoreFoundation | Exactly what was observed | The list grows with every new binary; an unlisted class fails the load though Quasar has it |
+
+**Chosen: the first option.** Only class and metaclass symbols are served
+this way. Functions and constants keep their own library.
+
 ## 3. Milestones
 
 Every milestone ends as the earlier ones did. That means tests including
@@ -134,8 +159,8 @@ push.
 
 | Milestone | Content | Done when |
 |---|---|---|
-| **R1** survey | `tests/realapps/fetch.sh` (Platypus 5.3; the Sparkle 2.9.4 and VLC 3.0.24 binaries from the archives A9 already uses). `quasar deps` reports every Mach-O image of a bundle (executables, frameworks, dylibs; the x86_64 slice) without running anything. For each image it gives the entry kind and refused content (`LC_UNIXTHREAD`, thread-local variables, missing slices), and lists the missing libraries and symbols per library instead of stopping at the first. The expected reports are committed. | the reports match; negative tests for a missing file, a non-Mach-O file and an arm64-only file |
-| **R2** loader | Cocoa as an umbrella provider (RD-4). The diagnostic `QUASAR_MISSING=trap` (RD-3). `quasar list` accepts universal executables with an x86_64 slice. The eight libobjc functions of §1. | unit and CLI tests with SDK-built programs linked against Cocoa; trap message and status; runtime tests of the eight functions |
+| **R1** survey | `tests/realapps/fetch.sh` (Platypus 5.3; the Sparkle 2.9.4 and VLC 3.0.24 binaries from the archives A9 already uses). `quasar deps --survey` reports the whole dependency closure of an executable or a dylib (the x86_64 slice) without mapping or running anything. For each image it gives the entry kind and refused content (`LC_UNIXTHREAD`, thread-local variables), and lists the missing libraries and symbols per library instead of stopping at the first. The expected reports are committed. | the reports match; negative tests for a missing file, a non-Mach-O file and an arm64-only file |
+| **R2** loader | Cocoa as an umbrella provider (RD-4). Foundation's classes found through CoreFoundation's install name (§1, RD-6). The diagnostic `QUASAR_MISSING=trap` (RD-3). `quasar list` accepts universal executables with an x86_64 slice. The five libobjc functions of §1 that are not weak imports, and the three that are. | unit and CLI tests with SDK-built programs linked against Cocoa and binding classes through CoreFoundation; trap message and status; runtime tests of the eight functions; the R1 reports updated with each change explained |
 | **R3** `platypus_clt` | The CoreServices subset it imports (Launch Services registration and lookup over Quasar's application registry; the UTType constants). `getopt_long` and its globals; `mkstemp`, `asprintf`; the Foundation and CoreFoundation symbols it lacks; `NSAppleScript` refused by name when used. | the unmodified tool prints its version and help, and builds an application bundle from a script; the bundle's files and `AppSettings.plist` are checked; negative tests for bad options and an AppleScript script |
 | **R4** `ScriptExec` | The application R3 builds runs with the "None", "Progress Bar" and "Text Window" interfaces. That needs `MainMenu.nib` loaded (RD-5 `WebView`), `NSFontManager`, the pasteboard type constants, and `NSStatusBar` or a refusal by name. The script's output appears in the window. | offscreen-backend tests: window title, the text view's contents, progress, exit when the script ends; the web-view and status-menu interfaces refused by name |
 | **R5** record | The survey run again. README, COMPATIBILITY_REPORT and this document updated with exactly what runs. | the reports and documents match the tests |
@@ -161,4 +186,52 @@ when a target here needs them.
 
 ## 5. Records
 
-(Each milestone adds its record here.)
+### R1 (2026-12-31): the survey
+
+- `quasar deps --survey PATH` (`cli/deps.nc`, `loader/image.nc`'s survey
+  mode, RUNTIME.md §9). A survey maps nothing and accepts a dylib as the
+  first image. Refused content is recorded as bits on the image.
+  Dependencies Quasar cannot serve are recorded in three new slots: not
+  provided, not found, cannot be loaded. Imports that are provided in a
+  form the loader refuses are marked unsupported. `run` and `deps` behave
+  as before.
+- `tests/realapps/fetch.sh` fetches Platypus 5.3 and reuses the
+  Cyberduck and VLC archives. It checks the archives and the eleven VLC,
+  three Sparkle, three Platypus and one Cyberduck binaries it extracts
+  against `fetched/*.sha256`.
+- `tests/realapps/run.sh` (`make realapps-test REAL_MATERIAL=DIR`, part of
+  `make test`, skipped without material) compares eight surveys with
+  `expected/`:
+
+  | Binary | Images | Refusals | Libraries not available | Symbols missing |
+  |---|---|---|---|---|
+  | Platypus 5.3 `platypus_clt` | 1 | 0 | 2 (Cocoa, CoreServices) | 38 |
+  | Platypus 5.3 `ScriptExec` | 1 | 0 | 4 (Cocoa, Security, WebKit, CoreServices) | 39 |
+  | Platypus 5.3 `Platypus` | 2 | 0 | 13 | 204 |
+  | Sparkle 2.9.4 `Updater` | 1 | 0 | 3 | 35 |
+  | Sparkle 2.9.4 `Autoupdate` | 1 | 0 | 6 | 111 |
+  | Sparkle 2.9.4 `Sparkle` | 1 | 0 | 6 | 86 |
+  | Cyberduck 9.7.0 `Cyberduck` | 1 | 0 | 3 | 13 |
+  | VLC 3.0.24 `VLC` | 5 | 2 (`LC_UNIXTHREAD`; thread-local variables in libvlccore) | 9 | 259 |
+
+  These counts include the imports bound through libraries Quasar does
+  not provide, so they are higher than §1's, which counted only
+  provided libraries.
+- Fixture tests (`tests/run/run.sh`, 15 new): a program and its library,
+  a dylib given directly, a missing symbol (both fixup encodings),
+  thread-local variables, libc++ not provided, a missing library, an
+  arm64-only library, a missing weak library, an arm64-only program,
+  damaged chained fixups, a thread-local variable imported from a library
+  (`UNSUPPORTED`), and a program whose only problem is a refused section
+  (Swift metadata). `tests/cli/run.sh` has four new cases for
+  arguments and non-Mach-O input. Two of its older checks had stale
+  symbol counts (Foundation 273, total 1748). They were corrected to 280
+  and 1815, the counts since the F and A milestones.
+- Mutants: 15 of the survey code (`loader/image.nc`, `cli/deps.nc`,
+  `cli/main.nc`), run against the fixture and material tests. 13 were
+  caught at first. The 2 that survived (the unsupported-import path, and
+  refusals counted in the result) led to the last two fixtures, which
+  catch them.
+- Findings that change the plan: three of the eight libobjc functions are
+  weak imports, and the common Foundation classes are bound through
+  CoreFoundation (§1, RD-6). Both go into R2.

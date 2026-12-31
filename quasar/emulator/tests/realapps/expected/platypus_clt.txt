@@ -1,0 +1,53 @@
+MATERIAL/platypus-5.3/bin/platypus_clt (executable, LC_MAIN)
+  needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
+  needs /usr/lib/libobjc.A.dylib: Quasar's Objective-C runtime
+  needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
+  needs /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit: Quasar's AppKit subset
+  needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
+  needs /System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices: NOT PROVIDED by Quasar
+  imports not provided:
+    MISSING _OBJC_CLASS_$_NSAppleScript (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
+    MISSING _OBJC_CLASS_$_NSAssertionHandler (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
+    MISSING _objc_copyClassNamesForImage (/usr/lib/libobjc.A.dylib)
+    missing (weak, bound to 0) _objc_readClassPair (/usr/lib/libobjc.A.dylib)
+    MISSING _object_getIndexedIvars (/usr/lib/libobjc.A.dylib)
+    MISSING __DefaultRuneLocale (/usr/lib/libSystem.B.dylib)
+    MISSING _optarg (/usr/lib/libSystem.B.dylib)
+    MISSING _optind (/usr/lib/libSystem.B.dylib)
+    MISSING _NSURLFileAllocatedSizeKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _NSURLIsRegularFileKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _NSURLTotalFileAllocatedSizeKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSArray (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSData (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSDate (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSDictionary (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSMutableArray (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSMutableDictionary (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSMutableSet (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSURL (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSUserDefaults (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_METACLASS_$_NSMutableDictionary (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _kCFCoreFoundationVersionNumber (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _kUTTypeAppleICNS (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
+    MISSING _kUTTypeApplicationBundle (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
+    MISSING _kUTTypeFolder (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
+    MISSING _kUTTypeItem (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
+    MISSING _kUTTypePlainText (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
+    MISSING _LSCopyApplicationURLsForURL (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
+    MISSING _LSRegisterURL (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
+    MISSING _NSUpdateDynamicServices (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
+    MISSING __dyld_register_func_for_add_image (/usr/lib/libSystem.B.dylib)
+    MISSING _asprintf (/usr/lib/libSystem.B.dylib)
+    missing (weak, bound to 0) _class_addProperty (/usr/lib/libobjc.A.dylib)
+    MISSING _class_getIvarLayout (/usr/lib/libobjc.A.dylib)
+    MISSING _getopt_long (/usr/lib/libSystem.B.dylib)
+    MISSING _hash_create (/usr/lib/libSystem.B.dylib)
+    MISSING _hash_search (/usr/lib/libSystem.B.dylib)
+    MISSING _mkstemp (/usr/lib/libSystem.B.dylib)
+    MISSING _objc_initializeClassPair (/usr/lib/libobjc.A.dylib)
+    missing (weak, bound to 0) _property_copyAttributeList (/usr/lib/libobjc.A.dylib)
+    MISSING _protocol_getMethodDescription (/usr/lib/libobjc.A.dylib)
+  139 imports, 38 missing
+
+Result: cannot run: 1 image, 0 refusals, 2 libraries not available, 38 symbols missing

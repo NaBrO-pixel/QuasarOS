@@ -468,6 +468,60 @@ printf '~deps needs a program\n' >deps-noarg.want
 expect deps-no-path 2 deps-noarg.want -- "$Q" deps
 printf '~has no x86_64 code (arm64)\n' >deps-arm64.want
 expect deps-arm64 5 deps-arm64.want -- "$Q" deps ./hello-arm64
+
+# deps --survey (docs/REAL_APPLICATIONS.md R1): nothing loaded, every
+# problem of the closure listed, dylibs accepted as the first image.
+mkdir -p armlib/lib
+cp uselib armlib/
+cp libSystem-arm64.dylib armlib/lib/libfix.dylib
+printf '~(executable, LC_MAIN)\n~needs /usr/lib/libSystem.B.dylib: Quasar'"'"'s libSystem subset\n~  imports not provided:\n    none\n~Result: 1 image; everything needed is available\n' >survey-hello.want
+expect survey-hello 0 survey-hello.want -- "$Q" deps --survey ./hello
+expect survey-hello-chained 0 survey-hello.want -- "$Q" deps --survey ./hello-chained
+printf '~(executable, LC_MAIN)\n~lib/libfix.dylib (dynamic library)\n~Result: 2 images; everything needed is available\n' >survey-uselib.want
+expect survey-uselib 0 survey-uselib.want -- "$Q" deps --survey ./uselib
+printf '~not-a-program.dylib (dynamic library)\n~Result: 1 image; everything needed is available\n' >survey-dylib.want
+expect survey-dylib 0 survey-dylib.want -- "$Q" deps --survey ./not-a-program.dylib
+printf '~    MISSING _frobnicate (/usr/lib/libSystem.B.dylib)\n~ imports, 1 missing\n~Result: cannot run: 1 image, 0 refusals, 0 libraries not available, 1 symbol missing\n' >survey-unres.want
+expect survey-unres 5 survey-unres.want -- "$Q" deps --survey ./unres
+expect survey-unres-chained 5 survey-unres.want -- "$Q" deps --survey ./unres-chained
+printf '~  refused: thread-local variables\n~    MISSING __tlv_bootstrap (/usr/lib/libSystem.B.dylib)\n~Result: cannot run: 1 image, 1 refusal, 0 libraries not available, 1 symbol missing\n' >survey-tls.want
+expect survey-tls 5 survey-tls.want -- "$Q" deps --survey ./tls
+printf '~  needs /usr/lib/libc++.1.dylib: NOT PROVIDED by Quasar\n~    MISSING _cxx_thing (/usr/lib/libc++.1.dylib)\n~Result: cannot run: 1 image, 0 refusals, 1 library not available, 1 symbol missing\n' >survey-cxx.want
+expect survey-cxx 5 survey-cxx.want -- "$Q" deps --survey ./usecxx
+printf '~  needs @rpath/libfix.dylib: NOT FOUND\n~    MISSING _fix_add (@rpath/libfix.dylib)\n~Result: cannot run: 1 image, 0 refusals, 1 library not available, 3 symbols missing\n' >survey-nolib.want
+expect survey-nolib 5 survey-nolib.want -- "$Q" deps --survey nolib/uselib
+printf '~  needs @rpath/libfix.dylib: CANNOT BE LOADED\n~Result: cannot run: 1 image, 0 refusals, 1 library not available, 3 symbols missing\n' >survey-armlib.want
+expect survey-armlib 5 survey-armlib.want -- "$Q" deps --survey armlib/uselib
+printf '~  needs @executable_path/libopt.dylib (weak): not available (its symbols resolve to 0)\n~    missing (weak, bound to 0) _opt_fn (@executable_path/libopt.dylib)\n~Result: 1 image; everything needed is available\n' >survey-weak.want
+expect survey-weak-missing 0 survey-weak.want -- "$Q" deps --survey weak-missing/useopt
+expect survey-arm64 5 deps-arm64.want -- "$Q" deps --survey ./hello-arm64
+printf '~imports at offset\n' >survey-damaged.want
+expect survey-damaged 7 survey-damaged.want -- "$Q" deps --survey ./damaged
+# A thread-local variable exported by a library: provided in a form the
+# loader refuses (UNSUPPORTED). A section named like Swift metadata: a
+# refusal with nothing else missing still means the program cannot run.
+cat > tlvlib.c <<'EOF2'
+__thread int tlv_counter = 3;
+EOF2
+cat > usetlv.c <<'EOF2'
+extern __thread int tlv_counter;
+int main(void) { return tlv_counter; }
+EOF2
+cat > swiftsec.c <<'EOF2'
+__attribute__((section("__TEXT,__swift5_types"), used)) static const int swift_types[2] = {1, 2};
+int main(void) { return 0; }
+EOF2
+mkdir -p tlv
+build $CC tlvlib.c -o tlvlib.o
+build $LINK -dylib -install_name @executable_path/libtlv.dylib tlvlib.o libSystem.dylib -o tlv/libtlv.dylib
+build $CC usetlv.c -o usetlv.o
+build $LINK usetlv.o tlv/libtlv.dylib libSystem.dylib -o tlv/usetlv
+build $CC swiftsec.c -o swiftsec.o
+build $LINK swiftsec.o libSystem.dylib -o swiftsec
+printf '~    UNSUPPORTED _tlv_counter (@executable_path/libtlv.dylib: a re-export, resolver or thread-local export)\n~libtlv.dylib (dynamic library)\n~  refused: thread-local variables\n~Result: cannot run: 2 images, 1 refusal, 0 libraries not available,\n' >survey-tlvlib.want
+expect survey-tlvlib 5 survey-tlvlib.want -- "$Q" deps --survey tlv/usetlv
+printf '~  refused: Swift metadata\n~  imports not provided:\n    none\n~Result: cannot run: 1 image, 1 refusal, 0 libraries not available, 0 symbols missing\n' >survey-swift.want
+expect survey-swift 5 survey-swift.want -- "$Q" deps --survey ./swiftsec
 # glibc's __stack_chk_fail aborts the process (SIGABRT, status 134 from sh).
 expect guard-smash 134 guard-smash.want -- sh -c "exec '$Q' run ./guard x 2>&1"
 

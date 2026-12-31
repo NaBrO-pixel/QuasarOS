@@ -116,7 +116,11 @@ expect "run text file"     5 err "not a Mach-O file" -- run "$F/valid.conf"
 expect "run non-bundle"    5 err "is a directory without Contents/Info.plist" -- run "$T"
 
 # deps: argument handling and non-Mach-O input (programs: tests/run/run.sh).
-expect "deps no program"   2 err "deps needs a program: quasar deps PATH" -- deps
+expect "deps no program"   2 err "deps needs a program: quasar deps [--survey] PATH" -- deps
+expect "survey no program" 2 err "deps needs a program: quasar deps [--survey] PATH" -- deps --survey
+expect "survey two paths"  2 err "deps takes one path" -- deps --survey /bin/true /bin/true
+expect "survey missing"    2 err "no such file" -- deps --survey "$T/nope"
+expect "survey ELF"        5 err "not a Mach-O file (it is an ELF file)" -- deps --survey /bin/true
 expect "deps two paths"    2 err "deps takes one path" -- deps /bin/true /bin/true
 expect "deps missing"      2 err "no such file" -- deps "$T/nope"
 expect "deps ELF"          5 err "not a Mach-O file (it is an ELF file)" -- deps /bin/true
@@ -127,9 +131,9 @@ expect "deps non-bundle"   5 err "is a directory without Contents/Info.plist" --
 : >"$T/file"   # a file, so no stubs can be written under it
 expect "sdk info"          0 out "libSystem  320  /usr/lib/libSystem.B.dylib" -- sdk info
 expect "sdk info CF"       0 out "CoreFoundation  442  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation" -- sdk info
-expect "sdk info Foundation" 0 out "Foundation  273  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
+expect "sdk info Foundation" 0 out "Foundation  280  /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" -- sdk info
 expect "sdk info objc"     0 out "libobjc  112  /usr/lib/libobjc.A.dylib" -- sdk info
-expect "sdk info total"    0 out "total: 1748 symbols" -- sdk info
+expect "sdk info total"    0 out "total: 1815 symbols" -- sdk info
 expect "sdk symbols"       0 out "_NSBeep" -- sdk symbols AppKit
 expect "sdk symbols lib"   0 out "_memset_pattern16" -- sdk symbols libSystem
 expect "sdk symbols objc"  0 out "_objc_msgSend" -- sdk symbols libobjc

@@ -39,7 +39,7 @@ SOURCES := $(shell find $(HERE)/core $(HERE)/system $(HERE)/cli $(HERE)/macho $(
 UNIT_TESTS := text error_log config host macho objc objcrt regions memory cpu trap loader registry runtime frameworks sdk unicode dispatch nib nibcoder
 TEST_SUPPORT := $(HERE)/tests/support/check.nc $(HERE)/tests/support/nibwrite.nc
 
-.PHONY: install install-emulator install-sdk install-test all test unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test appkit-test nib-test window-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
+.PHONY: install install-emulator install-sdk install-test all test unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test appkit-test nib-test realapps-test window-test objc-bench run-test apps-test framework-test sdk sdk-test repro-check clean check-ncc \
 	validate validate-suite coverage
 
 all: $(OUT)/quasar
@@ -131,6 +131,12 @@ appkit-test: sdk $(OUT)/snapcmp $(OUT)/mainnib
 nib-test: $(OUT)/nibcheck $(OUT)/nibobjects
 	sh $(HERE)/tests/appkit/nibs/run.sh $(abspath $(OUT)/nibcheck) $(abspath $(OUT)/nibs) $(NIB_MATERIAL)
 
+# Unmodified application binaries (docs/REAL_APPLICATIONS.md);
+# REAL_MATERIAL=DIR is a directory tests/realapps/fetch.sh DIR filled (the
+# binaries are not committed). Skipped without it.
+realapps-test: $(OUT)/quasar
+	sh $(HERE)/tests/realapps/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/realapps) $(REAL_MATERIAL)
+
 # AppKit on the desktop (docs/APPKIT.md A5): GTK windows under a headless
 # labwc; the desktop checks are skipped without labwc, wtype, wlrctl,
 # grim and wl-clipboard.
@@ -196,7 +202,7 @@ sdk-test: sdk
 framework-test: $(OUT)/quasar
 	sh $(HERE)/tests/frameworks/run.sh $(abspath $(OUT)/quasar) $(abspath $(OUT)/frameworks)
 
-test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test foundation-test appkit-test nib-test window-test run-test apps-test framework-test sdk-test install-test
+test: unit-test unicode-test interop-test cli-test macho-test objc-test objc-runtime-test foundation-test appkit-test nib-test realapps-test window-test run-test apps-test framework-test sdk-test install-test
 
 # A scratch install under $(OUT)/install-test (tests/install/run.sh).
 install-test: $(OUT)/quasar sdk

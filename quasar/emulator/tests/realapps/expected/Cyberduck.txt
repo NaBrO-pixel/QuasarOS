@@ -1,0 +1,26 @@
+MATERIAL/cyberduck-9.7.0/Cyberduck (executable, LC_MAIN)
+  needs @rpath/Sparkle.framework/Versions/B/Sparkle: NOT FOUND
+  needs /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit: Quasar's AppKit subset
+  needs @rpath/JavaNativeFoundation.framework/Versions/A/JavaNativeFoundation: NOT FOUND
+  needs /System/Library/Frameworks/Quartz.framework/Versions/A/Quartz: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
+  needs /usr/lib/libobjc.A.dylib: Quasar's Objective-C runtime
+  needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
+  needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
+  imports not provided:
+    MISSING _OBJC_CLASS_$_NSFilePromiseProvider (/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit)
+    MISSING _OBJC_CLASS_$_QLPreviewPanel (/System/Library/Frameworks/Quartz.framework/Versions/A/Quartz)
+    MISSING _OBJC_CLASS_$_NSArray (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSException (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSMutableArray (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSMutableDictionary (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSTimer (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSURL (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_CLASS_$_NSUserDefaults (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING _OBJC_EHTYPE_$_NSException (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
+    MISSING ____chkstk_darwin (/usr/lib/libSystem.B.dylib)
+    MISSING _dlopen (/usr/lib/libSystem.B.dylib)
+    MISSING _dlsym (/usr/lib/libSystem.B.dylib)
+  63 imports, 13 missing
+
+Result: cannot run: 1 image, 0 refusals, 3 libraries not available, 13 symbols missing

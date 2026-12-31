@@ -87,9 +87,15 @@ would run its executable. The status is 2 if no application matches and 5
 if its status is not
 .BR x86_64 .
 .TP
-.B deps \fIPATH
+.B deps \fR[\fB\-\-survey\fR] \fIPATH
 Report a program's libraries and imported symbols, and whether Quasar
 provides each. The status is 5 if something is missing.
+With
+.BR \-\-survey ,
+PATH may also be a dynamic library. Nothing is loaded, every problem in
+the whole dependency closure is listed instead of only the first one
+(entry, refused content, libraries not provided, missing imports), and
+only the imports that are missing are shown.
 .TP
 .B doctor
 Check that this host provides what Quasar needs: Linux on x86_64, glibc,
