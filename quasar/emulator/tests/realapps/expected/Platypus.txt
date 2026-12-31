@@ -56,11 +56,8 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/Platypus (executable, LC_MAIN)
     MISSING _RemoveResource (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
     MISSING _ResError (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
     MISSING _SetIconFamilyData (/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices)
-    MISSING ___snprintf_chk (/usr/lib/libSystem.B.dylib)
     MISSING _arc4random (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _class_addProperty (/usr/lib/libobjc.A.dylib)
-    MISSING _dlsym (/usr/lib/libSystem.B.dylib)
-    MISSING _fileno (/usr/lib/libSystem.B.dylib)
     MISSING _kevent (/usr/lib/libSystem.B.dylib)
     MISSING _kqueue (/usr/lib/libSystem.B.dylib)
     MISSING _log10 (/usr/lib/libSystem.B.dylib)
@@ -68,7 +65,7 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/Platypus (executable, LC_MAIN)
     MISSING _vImageConvert_RGB888toARGB8888 (/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate)
     MISSING _vImagePermuteChannels_ARGB8888 (/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate)
     MISSING _vImageUnpremultiplyData_ARGB8888 (/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate)
-  267 imports, 53 missing
+  267 imports, 50 missing
 MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framework/Versions/A/Sparkle (dynamic library)
   needs /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit: Quasar's AppKit subset
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
@@ -147,10 +144,8 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framewor
     MISSING _asl_send (/usr/lib/libSystem.B.dylib)
     MISSING _asl_set (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _class_addProperty (/usr/lib/libobjc.A.dylib)
-    MISSING _dlsym (/usr/lib/libSystem.B.dylib)
     MISSING _fchown (/usr/lib/libSystem.B.dylib)
     MISSING _feof (/usr/lib/libSystem.B.dylib)
-    MISSING _fileno (/usr/lib/libSystem.B.dylib)
     MISSING _fseek (/usr/lib/libSystem.B.dylib)
     MISSING _ftell (/usr/lib/libSystem.B.dylib)
     MISSING _fts_close$INODE64 (/usr/lib/libSystem.B.dylib)
@@ -177,6 +172,6 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framewor
     MISSING _xar_subdoc_name (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_next (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_get (/usr/lib/libxar.1.dylib)
-  289 imports, 86 missing
+  289 imports, 84 missing
 
-Result: cannot run: 2 images, 0 refusals, 10 libraries not available, 139 symbols missing
+Result: cannot run: 2 images, 0 refusals, 10 libraries not available, 134 symbols missing

@@ -188,6 +188,8 @@ Anything not provided stays unresolved, and the load fails with its name;
 | temporary files | `_mkstemp` `_mkdtemp` |
 | options | `_getopt_long`; `_optarg` `_optind` `_opterr` `_optopt` (glibc's variables). `_getopt` is not bound: Darwin's does not permute the arguments, glibc's does |
 | dyld | `dyld_stub_binder` (bound to `abort`: lazy binding never happens); `__dyld_register_func_for_add_image` (Quasar's, `loader/dyld.nc`: the function is called with each guest image's Mach header and slide, dependencies first, when it is registered; Quasar adds no image later) |
+| dlfcn (REAL_APPLICATIONS.md R4a) | `_dlsym` (Quasar's, `loader/dlfcn.nc`): with `RTLD_DEFAULT` (-2, the value the material passes; Apple's man page gives none) it searches the program's images in load order, then Quasar's libSystem subset, libobjc and frameworks, the loader's flat lookup; never the host's symbols. A name Quasar does not serve gives NULL. Quasar has no `dlopen`, so every other handle (`RTLD_NEXT` included) gives NULL with a warning naming the handle; `dlerror` is not served |
+| stdio additions (R4a) | `_fileno` (glibc's: `FILE` values are glibc's); `___snprintf_chk` (glibc's `__snprintf_chk`, the same arguments; a length larger than the object stops the program with SIGABRT) |
 | refused when used (REAL_APPLICATIONS.md RD-7) | `_hash_create` `_hash_search` (calling one exits with status 5 and its name); `__DefaultRuneLocale` (bound to pages that cannot be read; reading it exits with status 5 and its name) |
 
 ### Known differences

@@ -71,7 +71,7 @@ every symbol of one, and `quasar sdk stubs DIR` writes the stubs.
 | Cocoa (no symbols of its own; re-exports AppKit and Foundation; `<Cocoa/Cocoa.h>`) | `/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa` |
 | libobjc (117 symbols; `-lobjc`) | `/usr/lib/libobjc.A.dylib` |
 
-In all, 1855 symbols (libSystem 333, CoreFoundation 448 (with `kCFCoreFoundationVersionNumber` and five NSURL resource keys), CoreServices 7, CoreGraphics 242, ImageIO 21, CoreText 93, libobjc 117, AppKit 306 (`NSBeep`, `NSUpdateDynamicServices`, `NSApp`, `NSApplicationMain`, the classes and metaclasses, the rectangle functions, the attribute keys, the font descriptor keys and the font weights, the run loop modes, the window, sheet and application notification names, the table, outline and split view notification names, the text and text storage notification names, and the pasteboard's type and name constants); Foundation's 288 include `NSAssertionHandler`, `NSAppleScript` and their keys, its geometry functions and `NSZeroRect`, `NSZeroPoint`, `NSZeroSize`, `NSAffineTransform`, and its classes, error constants, NSLocale keys, file attribute keys, the defaults domain names, the archiving exception names, the run loop modes, NSThread's two notification names the key-value observing change keys, NSUndoManager's notification names and NSTaskDidTerminateNotification). `quasar sdk info` prints the count for each library.
+In all, 1858 symbols (libSystem 336 (with `dlsym`, `fileno` and `__snprintf_chk`), CoreFoundation 448 (with `kCFCoreFoundationVersionNumber` and five NSURL resource keys), CoreServices 7, CoreGraphics 242, ImageIO 21, CoreText 93, libobjc 117, AppKit 306 (`NSBeep`, `NSUpdateDynamicServices`, `NSApp`, `NSApplicationMain`, the classes and metaclasses, the rectangle functions, the attribute keys, the font descriptor keys and the font weights, the run loop modes, the window, sheet and application notification names, the table, outline and split view notification names, the text and text storage notification names, and the pasteboard's type and name constants); Foundation's 288 include `NSAssertionHandler`, `NSAppleScript` and their keys, its geometry functions and `NSZeroRect`, `NSZeroPoint`, `NSZeroSize`, `NSAffineTransform`, and its classes, error constants, NSLocale keys, file attribute keys, the defaults domain names, the archiving exception names, the run loop modes, NSThread's two notification names the key-value observing change keys, NSUndoManager's notification names and NSTaskDidTerminateNotification). `quasar sdk info` prints the count for each library.
 
 - **Text stubs.** The stubs are TAPI v4 `.tbd` files that ld64.lld reads.
   They are generated from the tables `quasar run` resolves symbols with:
@@ -104,9 +104,9 @@ In all, 1855 symbols (libSystem 333, CoreFoundation 448 (with `kCFCoreFoundation
 **C headers.**
 
 - The framework headers declare exactly the functions in FRAMEWORKS.md.
-- The libSystem headers declare 195 of the subset's 320 names: the
-  commonly used parts of stdio, stdlib, string, math, errno, fcntl
-  and unistd, the block runtime (`Block.h`) and Grand Central Dispatch
+- The libSystem headers declare part of the subset: the
+  commonly used parts of stdio, stdlib, string, math, errno, fcntl,
+  unistd and dlfcn (`dlsym` and `RTLD_DEFAULT` only), the block runtime (`Block.h`) and Grand Central Dispatch
   (`dispatch/dispatch.h`, included by `Foundation/Foundation.h`).
   - Not declared, though callable: the pthread, signal, stat, dirent,
     sysctl and Mach time functions. Their structures and constants need

@@ -27,12 +27,11 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/U
     MISSING _TransformProcessType (/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices)
     MISSING __os_log_error_impl (/usr/lib/libSystem.B.dylib)
     MISSING __os_log_impl (/usr/lib/libSystem.B.dylib)
-    MISSING _dlsym (/usr/lib/libSystem.B.dylib)
     MISSING _fseek (/usr/lib/libSystem.B.dylib)
     MISSING _ftell (/usr/lib/libSystem.B.dylib)
     MISSING _os_log_create (/usr/lib/libSystem.B.dylib)
     MISSING _os_log_type_enabled (/usr/lib/libSystem.B.dylib)
     MISSING _rewind (/usr/lib/libSystem.B.dylib)
-  118 imports, 23 missing
+  118 imports, 22 missing
 
-Result: cannot run: 1 image, 0 refusals, 2 libraries not available, 23 symbols missing
+Result: cannot run: 1 image, 0 refusals, 2 libraries not available, 22 symbols missing

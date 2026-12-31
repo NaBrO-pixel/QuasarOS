@@ -13,7 +13,6 @@ MATERIAL/cyberduck-9.7.0/Cyberduck (executable, LC_MAIN)
     MISSING _OBJC_EHTYPE_$_NSException (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING ____chkstk_darwin (/usr/lib/libSystem.B.dylib)
     MISSING _dlopen (/usr/lib/libSystem.B.dylib)
-    MISSING _dlsym (/usr/lib/libSystem.B.dylib)
-  63 imports, 6 missing
+  63 imports, 5 missing
 
-Result: cannot run: 1 image, 0 refusals, 3 libraries not available, 6 symbols missing
+Result: cannot run: 1 image, 0 refusals, 3 libraries not available, 5 symbols missing

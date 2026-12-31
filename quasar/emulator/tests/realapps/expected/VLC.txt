@@ -204,7 +204,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic li
     MISSING _dlclose (/usr/lib/libSystem.B.dylib)
     MISSING _dlerror (/usr/lib/libSystem.B.dylib)
     MISSING _dlopen (/usr/lib/libSystem.B.dylib)
-    MISSING _dlsym (/usr/lib/libSystem.B.dylib)
     MISSING _erand48 (/usr/lib/libSystem.B.dylib)
     MISSING _ferror (/usr/lib/libSystem.B.dylib)
     MISSING _fmodf (/usr/lib/libSystem.B.dylib)
@@ -280,6 +279,6 @@ MATERIAL/vlc-3.0.24-bin/VLC.app/Contents/MacOS/lib//libvlccore.dylib (dynamic li
     MISSING _uselocale (/usr/lib/libSystem.B.dylib)
     MISSING _wcwidth (/usr/lib/libSystem.B.dylib)
     MISSING _writev (/usr/lib/libSystem.B.dylib)
-  259 imports, 106 missing
+  259 imports, 105 missing
 
-Result: cannot run: 5 images, 2 refusals, 5 libraries not available, 228 symbols missing
+Result: cannot run: 5 images, 2 refusals, 5 libraries not available, 227 symbols missing

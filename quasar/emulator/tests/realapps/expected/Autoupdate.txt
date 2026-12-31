@@ -68,7 +68,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
     MISSING _compression_stream_init (/usr/lib/libcompression.dylib)
     MISSING _compression_stream_process (/usr/lib/libcompression.dylib)
     MISSING _crc32 (/usr/lib/libz.1.dylib)
-    MISSING _dlsym (/usr/lib/libSystem.B.dylib)
     MISSING _fchown (/usr/lib/libSystem.B.dylib)
     MISSING _feof (/usr/lib/libSystem.B.dylib)
     MISSING _fseek (/usr/lib/libSystem.B.dylib)
@@ -107,6 +106,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
     MISSING _xar_subdoc_next (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_get (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_set (/usr/lib/libxar.1.dylib)
-  242 imports, 93 missing
+  242 imports, 92 missing
 
-Result: cannot run: 1 image, 0 refusals, 5 libraries not available, 93 symbols missing
+Result: cannot run: 1 image, 0 refusals, 5 libraries not available, 92 symbols missing

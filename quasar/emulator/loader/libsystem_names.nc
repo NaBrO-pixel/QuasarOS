@@ -6,7 +6,7 @@
 @mode(controlled) module emulator.loader.libsystem_names;
 import emulator.objc.gcd;
 
-public constexpr u32 COUNT = 270 + gcd.COUNT;
+public constexpr u32 COUNT = 273 + gcd.COUNT;
 
 public str<'static> name(u32 i) {
     switch (i) {
@@ -280,6 +280,9 @@ public str<'static> name(u32 i) {
         case 267: return "_hash_create";
         case 268: return "_hash_search";
         case 269: return "__DefaultRuneLocale";
-        default: return i < COUNT ? gcd.name(i - 270) : "";
+        case 270: return "_fileno";
+        case 271: return "___snprintf_chk";
+        case 272: return "_dlsym";
+        default: return i < COUNT ? gcd.name(i - 273) : "";
     }
 }

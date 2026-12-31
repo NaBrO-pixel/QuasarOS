@@ -19,6 +19,7 @@
 @mode(controlled) module emulator.loader.libsystem;
 import core.ffi;
 import emulator.core.text;
+import emulator.loader.dlfcn;
 import emulator.loader.dyld;
 import emulator.loader.refused;
 import emulator.loader.shims;
@@ -36,7 +37,7 @@ extern "C" {
 
 public str<'static> install_name() { return "/usr/lib/libSystem.B.dylib"; }
 
-constexpr u32 N = 105;
+constexpr u32 N = 107;
 
 // Darwin name (with its leading underscore) -> glibc name. An if-chain
 // because NovaC statics cannot hold str values yet and switch takes no str.
@@ -56,6 +57,12 @@ optional<str<'static>> host_name(str n) {
     if (text.equals(n, "___stdoutp")) return some("stdout");
     if (text.equals(n, "___stderrp")) return some("stderr");
     if (text.equals(n, "___stdinp")) return some("stdin");
+    // fileno: FILE* values are glibc's (above), so glibc's fileno reads them
+    if (text.equals(n, "_fileno")) return some("fileno");
+    // the fortified snprintf clang emits for _FORTIFY_SOURCE: (s, maxlen,
+    // flag, slen, format, ...) in both C libraries; it stops the program
+    // when maxlen exceeds slen, the object size the compiler knew
+    if (text.equals(n, "___snprintf_chk")) return some("__snprintf_chk");
     // strings and memory
     if (text.equals(n, "_strlen")) return some("strlen");
     if (text.equals(n, "_strnlen")) return some("strnlen");
@@ -181,7 +188,7 @@ public bool is_libsystem(str name) { return text.equals(name, install_name()); }
 // The table, the runtime shims, ___stack_chk_guard, _atexit,
 // __Unwind_Resume, the block runtime, dispatch, dyld's image notification
 // and the symbols refused by name.
-public u32 count() { return N + symbols.COUNT + 3 + blocks.COUNT + gcd.COUNT + dyld.COUNT + refused.COUNT; }
+public u32 count() { return N + symbols.COUNT + 3 + blocks.COUNT + gcd.COUNT + dyld.COUNT + dlfcn.COUNT + refused.COUNT; }
 
 // The address of the Darwin symbol name in Quasar's libSystem subset.
 public optional<u64> resolve(str name) {
@@ -203,6 +210,7 @@ public optional<u64> resolve(str name) {
     if (shims.address(name) is some(a)) return some(a);
     if (symbols.lookup(name) is some(a)) return some(a);
     if (dyld.lookup(name) is some(a)) return some(a);
+    if (dlfcn.lookup(name) is some(a)) return some(a);
     if (refused.lookup(name) is some(a)) return some(a);
     if (host_name(name) is some(host)) {
         u8[64] buf = {};
@@ -228,6 +236,7 @@ public optional<str<'static>> provider(str name) {
     if (gcd.lookup(name).is_some()) return some("Quasar: dispatch (objc/gcd.nc)");
     if (symbols.lookup(name).is_some()) return some("Quasar runtime");
     if (dyld.lookup(name).is_some()) return some("Quasar: dyld's image notification");
+    if (dlfcn.lookup(name).is_some()) return some("Quasar: dlsym over the symbols Quasar serves (docs/LOADING.md)");
     if (refused.lookup(name).is_some()) return some("Quasar: refused when used (docs/REAL_APPLICATIONS.md RD-7)");
     if (host_name(name).is_some() && resolve(name).is_some()) return some("glibc");
     return none;

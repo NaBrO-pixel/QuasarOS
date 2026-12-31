@@ -518,3 +518,29 @@ R4 is split so that each part ends with tests:
 
 The SDK header `NSApplication.h` still says `NSMainNibFile` is refused;
 A9d made it load. The comment is corrected with R4.
+
+### R4a record (2026-12-31): `dlsym`, `fileno`, `__snprintf_chk`
+
+- `dlsym` is Quasar's (`loader/dlfcn.nc`). With `RTLD_DEFAULT` it runs the
+  loader's flat lookup over the running program's images and what
+  Quasar serves; it never returns a host symbol. The value -2 is taken
+  from the material (ScriptExec loads `$-0x2` into `%rdi` before the
+  call); Apple's man page gives no value. Every other handle gives NULL
+  with a warning, since Quasar has no `dlopen`.
+- `fileno` and `__snprintf_chk` are glibc's, bound by name; Quasar's
+  `FILE` values are glibc's and the fortified function takes the same
+  arguments in both C libraries.
+- SDK: `dlfcn.h` (`dlsym`, `RTLD_DEFAULT`), `fileno` in `stdio.h`;
+  libSystem 336 symbols, 1858 in all.
+- Tests: `tests/sdk/programs/dlfcn.c`. It covers the program's own
+  exported function, glibc-bound, CoreFoundation and libobjc symbols
+  (the very functions the loader bound), and NULL for an undocumented
+  Security function, a host-only glibc function, an underscored name, an
+  empty name, NULL and `RTLD_NEXT`. It also checks `fileno` on the
+  standard streams and an `fdopen`ed descriptor, and `__snprintf_chk`
+  formatting, truncating and stopping the program (SIGABRT) when the
+  length exceeds the object. The surveys drop the three names (ScriptExec
+  now misses 17 symbols).
+- Mutants: 4 (the handle check, the underscore, the finder not set,
+  `fileno` unbound), all caught; sdk-test passes without a mutant.
+- Results: unit, cli 102, sdk 373, run 93, realapps 64.

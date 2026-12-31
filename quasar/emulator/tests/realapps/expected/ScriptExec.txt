@@ -27,11 +27,8 @@ MATERIAL/platypus-5.3/bin/ScriptExec (executable, LC_MAIN)
     MISSING _AuthorizationCopyRights (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _AuthorizationCreate (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _AuthorizationFree (/System/Library/Frameworks/Security.framework/Versions/A/Security)
-    MISSING ___snprintf_chk (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _class_addProperty (/usr/lib/libobjc.A.dylib)
-    MISSING _dlsym (/usr/lib/libSystem.B.dylib)
-    MISSING _fileno (/usr/lib/libSystem.B.dylib)
     missing (weak, bound to 0) _property_copyAttributeList (/usr/lib/libobjc.A.dylib)
-  143 imports, 20 missing
+  143 imports, 17 missing
 
-Result: cannot run: 1 image, 0 refusals, 2 libraries not available, 20 symbols missing
+Result: cannot run: 1 image, 0 refusals, 2 libraries not available, 17 symbols missing

@@ -1,0 +1,17 @@
+~own function: 42
+~strlen: 6
+~strlen is the bound one: yes
+~CFArrayGetCount: the same function
+~objc_msgSend: found
+~kCFBooleanTrue: found
+~AuthorizationExecuteWithPrivileges: NULL
+~gnu_get_libc_version: NULL
+~_strlen: NULL
+~: NULL
+~NULL name: NULL
+~quasar: warning: dlsym with handle 0xffffffffffffffff: Quasar has no dlopen and serves only RTLD_DEFAULT; NULL returned
+~RTLD_NEXT: NULL
+~fileno: 0 1 2
+~fileno of fdopen: the new descriptor
+~__snprintf_chk: 5 "ab-42"
+~__snprintf_chk truncates: 9 "tru"

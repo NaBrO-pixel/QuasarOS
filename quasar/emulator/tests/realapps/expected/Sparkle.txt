@@ -78,7 +78,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Sparkle (dynamic library)
     MISSING __os_log_error_impl (/usr/lib/libSystem.B.dylib)
     MISSING __os_log_impl (/usr/lib/libSystem.B.dylib)
     MISSING _arc4random_uniform (/usr/lib/libSystem.B.dylib)
-    MISSING _dlsym (/usr/lib/libSystem.B.dylib)
     MISSING _fchown (/usr/lib/libSystem.B.dylib)
     MISSING _fseek (/usr/lib/libSystem.B.dylib)
     MISSING _ftell (/usr/lib/libSystem.B.dylib)
@@ -88,6 +87,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Sparkle (dynamic library)
     MISSING _removexattr (/usr/lib/libSystem.B.dylib)
     MISSING _rewind (/usr/lib/libSystem.B.dylib)
     MISSING _statfs$INODE64 (/usr/lib/libSystem.B.dylib)
-  223 imports, 71 missing
+  223 imports, 70 missing
 
-Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 71 symbols missing
+Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 70 symbols missing

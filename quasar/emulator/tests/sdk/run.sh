@@ -134,7 +134,7 @@ CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h 
 Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
 CoreGraphics/CGContext.h CoreGraphics/CGColorSpace.h CoreGraphics/CGColor.h CoreGraphics/CGPath.h CoreGraphics/CGGradient.h CoreGraphics/CGDataProvider.h CoreGraphics/CGImage.h ImageIO/ImageIO.h ImageIO/CGImageSource.h ImageIO/CGImageDestination.h ImageIO/CGImageProperties.h CoreFoundation/CFAttributedString.h CoreGraphics/CGFont.h
 CoreText/CoreText.h CoreText/CTFont.h CoreText/CTFontDescriptor.h CoreText/CTFontManager.h CoreText/CTStringAttributes.h CoreServices/CoreServices.h
-CoreText/CTLine.h CoreText/CTRun.h CoreText/CTParagraphStyle.h CoreText/CTFrame.h CoreText/CTFramesetter.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h
+CoreText/CTLine.h CoreText/CTRun.h CoreText/CTParagraphStyle.h CoreText/CTFrame.h CoreText/CTFramesetter.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h dlfcn.h
 objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/objc-exception.h objc/NSObject.h Block.h dispatch/dispatch.h"
 n=0
 for h in $HEADERS; do
@@ -296,6 +296,13 @@ mkdir -p cs/plain
 builds "coreservices.c" "$CC" -std=c11 -Wall -Werror -o coreservices "$P/coreservices.c" -framework CoreServices -framework CoreFoundation
 sed "s#@DIR@#$W/cs#g" "$E/coreservices.txt" >coreservices-want.txt
 expect "coreservices.c runs" 0 coreservices-want.txt -- "$Q" run ./coreservices "$W/cs"
+
+# dlsym, fileno and __snprintf_chk (R4a). The last call passes a length
+# larger than the buffer: glibc's check stops the program (SIGABRT, 134),
+# and "not reached" must not be printed.
+builds "dlfcn.c" "$CC" -std=c11 -Wall -Werror -o dlfcn "$P/dlfcn.c" -framework CoreFoundation
+expect "dlfcn.c runs" 134 "$E/dlfcn.txt" -- "$Q" run ./dlfcn
+if grep -q "not reached" out.txt; then bad "dlfcn.c: ran past the failed check"; else ok; fi
 
 # NSWorkspace's additions (R3) over an applications search path of two
 # directories: the first match wins.

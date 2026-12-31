@@ -28,6 +28,7 @@ import emulator.cpu.trap;
 import emulator.memory.regions;
 import emulator.memory.space;
 import emulator.system.host;
+import emulator.loader.dlfcn;
 import emulator.loader.image;
 import emulator.loader.refused;
 import emulator.objc.images;
@@ -162,6 +163,17 @@ void thread_crashed(guest.Fault f) {
     log.error("a thread of the program crashed: {} at rip 0x{:x}", guest.signal_name(f.signal), f.rip);
 }
 
+// dlsym's search (loader.dlfcn): the flat lookup over the running
+// program's images and what Quasar serves.
+u64 find_symbol(str name) {
+    unsafe {
+        if (RUNNING == null) return 0;
+        auto r = image.resolve(&*RUNNING, 0, -2, name);
+        if (r is ok(o)) { if (o is some(a)) return a; }
+    }
+    return 0;
+}
+
 struct Runner {
     const image.Process* p;
     Start st;
@@ -225,6 +237,7 @@ public result<i32, error.Error> run(str path, slice<const str<'static>> args) {
     syscalls.install();
     sysinfo.set_process(i32(st.argc), st.argv, path);
     unsafe { RUNNING = &p; }
+    dlfcn.set_finder(find_symbol);
     threads.set_crash_reporter(thread_crashed);
 
     Runner r = Runner{&p, st, 0, 0};
