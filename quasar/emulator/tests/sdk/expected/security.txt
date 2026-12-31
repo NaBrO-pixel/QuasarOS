@@ -1,0 +1,16 @@
+create, no reference wanted: 0
+create: 0, reference made
+copy no rights: 0, granted NULL
+quasar: warning: AuthorizationCopyRights: Quasar cannot grant the right system.privilege.admin (it has no Security Server; docs/REAL_APPLICATIONS.md RD-9)
+copy admin right: -1
+copy NULL rights: -1
+quasar: warning: AuthorizationCreate: Quasar cannot grant the right system.privilege.admin (it has no Security Server; docs/REAL_APPLICATIONS.md RD-9)
+create with rights: -1, reference NULL
+free: 0
+quasar: warning: AuthorizationFree: not an authorization reference
+free again: -1
+quasar: warning: AuthorizationCopyRights: not an authorization reference
+copy after free: -1
+quasar: warning: AuthorizationFree: not an authorization reference
+free NULL: -1
+success is 0

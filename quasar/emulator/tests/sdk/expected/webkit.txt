@@ -1,0 +1,11 @@
+classes: WebView WebPreferences
+a view: yes
+frame: {{0, 0}, {200, 100}}
+group: group
+back-forward list: 1
+allows undo: 1
+delegates kept: yes
+preferences: nil
+setPreferences: NSInvalidArgumentException
+responds to mainFrame: yes
+quasar: -[WebView mainFrame] was sent; Quasar does not provide WebKit, so a web view cannot load or show content (docs/REAL_APPLICATIONS.md RD-5)

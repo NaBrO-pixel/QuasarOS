@@ -1,7 +1,7 @@
 breakpad-0.1.3/Breakpad.nib: refused: "class LengthLimitingTextField (a subclass of NSTextField) is not available"
 sparkle-1.16.0/SUStatus.nib: decoded
 sparkle-1.16.0/en.lproj/SUAutomaticUpdateAlert.nib: decoded
-sparkle-1.16.0/en.lproj/SUUpdateAlert.nib: refused: "class WebView is not available"
+sparkle-1.16.0/en.lproj/SUUpdateAlert.nib: decoded
 sparkle-1.16.0/en.lproj/SUUpdatePermissionPrompt.nib: decoded
 sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-101300.nib: decoded
 sparkle-2.9.4/SUUpdatePermissionPrompt.nib/keyedobjects-110000.nib: decoded

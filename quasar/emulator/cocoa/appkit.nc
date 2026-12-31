@@ -42,6 +42,7 @@ import emulator.cocoa.nibcontrols;
 import emulator.cocoa.nibwindows;
 import emulator.cocoa.nibtables;
 import emulator.cocoa.nibload;
+import emulator.cocoa.webkit;
 import emulator.cocoa.nibstack;
 import emulator.libraries.cf.base;
 
@@ -277,6 +278,7 @@ public void install() {
     nibtables.install();
     nibstack.install();
     nibload.install();
+    webkit.install();
     bindctl.install();
     arrayctl.install();
 }

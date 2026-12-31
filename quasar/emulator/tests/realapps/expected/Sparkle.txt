@@ -7,10 +7,10 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Sparkle (dynamic library)
   needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
   needs /System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics: Quasar's CoreGraphics subset
   needs /System/Library/Frameworks/IOKit.framework/Versions/A/IOKit: NOT PROVIDED by Quasar
-  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: Quasar's Security subset
   needs /System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement: NOT PROVIDED by Quasar
   needs /System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration: NOT PROVIDED by Quasar
-  needs /System/Library/Frameworks/WebKit.framework/Versions/A/WebKit: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/WebKit.framework/Versions/A/WebKit: Quasar's WebKit subset
   imports not provided:
     MISSING _NSLocalizedRecoveryOptionsErrorKey (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
     missing (weak, bound to 0) _NSMultipleUnderlyingErrorsKey (/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation)
@@ -46,11 +46,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Sparkle (dynamic library)
     MISSING _OBJC_CLASS_$_WKUserScript (/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit)
     MISSING _OBJC_CLASS_$_WKWebView (/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit)
     MISSING _OBJC_CLASS_$_WKWebViewConfiguration (/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit)
-    MISSING _OBJC_CLASS_$_WebPreferences (/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit)
-    MISSING _OBJC_CLASS_$_WebView (/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit)
-    MISSING _AuthorizationCopyRights (/System/Library/Frameworks/Security.framework/Versions/A/Security)
-    MISSING _AuthorizationCreate (/System/Library/Frameworks/Security.framework/Versions/A/Security)
-    MISSING _AuthorizationFree (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _AuthorizationRightGet (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _AuthorizationRightSet (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _CFStringConvertEncodingToNSStringEncoding (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
@@ -87,6 +82,6 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Sparkle (dynamic library)
     MISSING _removexattr (/usr/lib/libSystem.B.dylib)
     MISSING _rewind (/usr/lib/libSystem.B.dylib)
     MISSING _statfs$INODE64 (/usr/lib/libSystem.B.dylib)
-  223 imports, 70 missing
+  223 imports, 65 missing
 
-Result: cannot run: 1 image, 0 refusals, 6 libraries not available, 70 symbols missing
+Result: cannot run: 1 image, 0 refusals, 4 libraries not available, 65 symbols missing

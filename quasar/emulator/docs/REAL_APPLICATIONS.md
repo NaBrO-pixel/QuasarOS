@@ -135,6 +135,33 @@ fails, with the method's name. One that only loads the nib works. The
 class is not declared in the SDK, because programs built with the SDK
 cannot use it.
 
+### RD-9: Authorization Services without a Security Server
+
+`ScriptExec` links Security for `STPrivilegedTask`, which runs the script
+as root after asking for `system.privilege.admin`; only applications
+built with "Run with root privileges" take that path. Quasar has no
+Security Server and must not raise a program's privileges on its own.
+The options:
+
+- Leave Security unserved. Every Platypus application then fails to load,
+  whether it asks for privileges or not.
+- Grant rights (succeed without asking). That pretends to authorize and
+  would leave `AuthorizationExecuteWithPrivileges`, which Apple deprecated
+  and documents only as a deprecated symbol, as the next step; Quasar
+  would have to run programs as root on the program's word.
+- **Serve `AuthorizationCreate`, `AuthorizationCopyRights` and
+  `AuthorizationFree`: references are made and freed, and asking for any
+  right fails with a warning naming it.**
+
+**Chosen: the third option** (R4b). The program takes its own failure
+path: `STPrivilegedTask` returns the error, and `ScriptExec`'s source
+(`ScriptExecController.m`) then shows its fatal alert "Failed to execute
+script" with the error number (-1). R4d does not run that path. Apple names the result
+codes without documenting their values, so success is 0 (`noErr`) and
+every failure -1, as RD-8 chose for CoreServices.
+`AuthorizationExecuteWithPrivileges` is not served: `dlsym` gives NULL
+for it, which `STPrivilegedTask` expects on systems that removed it.
+
 ### RD-6: Foundation's classes bound through CoreFoundation
 
 Apple's SDKs have moved classes between CoreFoundation and Foundation
@@ -512,7 +539,7 @@ R4 is split so that each part ends with tests:
 | Part | Content | Used by |
 |---|---|---|
 | **R4a** libSystem | `fileno`, `__snprintf_chk` bound to glibc; `dlsym` as Quasar's own: `RTLD_DEFAULT` and the special handles look a name up among what Quasar serves to the guest (never the host's symbols), NULL when absent | `STPrivilegedTask` (only for administrator privileges) |
-| **R4b** Security and WebKit served | Security: `AuthorizationCreate` (an empty reference), `AuthorizationCopyRights` (fails: no Security Server can grant rights; a warning), `AuthorizationFree`. Apple documents the result codes' names, not their values: success is 0 and every failure -1, Quasar's choice per RD-8. WebKit: `WebView`'s class symbols, so the binary loads; the class itself is refused by name when a nib or code creates one (RD-5) | the "Web View" interface and administrator privileges only |
+| **R4b** Security and WebKit served | Security (RD-9): `AuthorizationCreate` (a reference), `AuthorizationCopyRights` (fails for any right: no Security Server; a warning), `AuthorizationFree`; success is 0 and every failure -1. WebKit (RD-5): `WebView` decodes from nibs (`ScriptExec`'s `MainMenu.nib` always holds one, an `STDragWebView`, with a `WebPreferences`) and keeps what is set on it; loading or showing content stops the program with the message's name | the "Web View" interface and administrator privileges only |
 | **R4c** Foundation and AppKit | `-[NSFileHandle readInBackgroundAndNotify]` with `NSFileHandleReadCompletionNotification` and `NSFileHandleNotificationDataItem` (the script's output reaches the window this way); `NSAppleEventManager` (handlers stored, never called: Quasar has no Apple events); `NSUserNotification` and its centre (delivery logs the notification: no desktop notifications yet, planned); `NSURLRequest` (for the web view, construction only); the pasteboard type constants (`NSStringPboardType` and the others, whose documented replacements give their values where Apple names one); `NSFontManager` (`sharedFontManager`, `convertFont:toSize:`); `NSStatusBar` refused by name when used (the "Status Menu" interface) | every interface |
 | **R4d** the run | `Hello.app` started offscreen with the "None", "Progress Bar" and "Text Window" interfaces: the window and its title, the script's output in the text view, the progress bar, the application ending with the script when `RemainRunning` is off; the web view and status menu refused by name; tests, mutants, record | — |
 
@@ -544,3 +571,41 @@ A9d made it load. The comment is corrected with R4.
 - Mutants: 4 (the handle check, the underscore, the finder not set,
   `fileno` unbound), all caught; sdk-test passes without a mutant.
 - Results: unit, cli 102, sdk 373, run 93, realapps 64.
+
+### R4b record (2026-12-31): Security and WebKit
+
+- RD-9 decided (above). `libraries/security.nc` serves the three
+  Authorization functions; `<Security/Security.h>` and
+  `<Security/Authorization.h>` declare them with the documented
+  structures and `errAuthorizationSuccess`, and no flag values.
+- RD-5 carried out: `cocoa/webkit.nc` makes `WebView` (an `NSView`
+  subclass registered with the nib decoder) and `WebPreferences`.
+  `ScriptExec`'s `MainMenu.nib` encodes, for its `STDragWebView`,
+  `Preferences`, `GroupName`, `FrameName`, `UseBackForwardList`,
+  `AllowsUndo` and `NSDragTypes` besides NSView's keys, and six delegate
+  outlets; all are read or connected. Content messages stop the program
+  with their names (status 5).
+- Frameworks: Security 3 symbols, WebKit 4 (not declared in the SDK);
+  1865 in all.
+- Two more of the studied nibs load now: Sparkle 1.16.0's `SUUpdateAlert`
+  and VLC's `Help` (each has a `WebView`); the nib suite's expected
+  results say so.
+- Tests: `tests/sdk/programs/security.c` (references made, used and
+  freed; rights refused at creation and later; NULL rights; a NULL,
+  freed or foreign reference; a second free) and `webkit.m` (reached by
+  class name: the class and its superclass, the frame, names, flags,
+  delegates, a wrong preferences object raising
+  `NSInvalidArgumentException`, and `mainFrame` stopping the program with
+  status 5 and its name). The unit tests check the install names, the
+  counts and that `AuthorizationExecuteWithPrivileges` and `WKWebView`
+  are not served; the SDK suite checks Security's declarations and that
+  WebKit is not declared.
+- `Hello.app` now loads past Security and WebKit and stops at the 12
+  Foundation and AppKit symbols R4c provides.
+- Mutants: 9 (Security: the rights checks of `AuthorizationCopyRights`
+  and `AuthorizationCreate`, freeing that leaves the reference valid,
+  the reference check; WebKit: `mainFrame` not refused, the back-forward
+  default, `NSDragTypes` not read, the nib registration dropped, the
+  preferences type check), all caught by sdk-test or nib-test.
+- Results: unit, cli 106, sdk 384, run 93, foundation 464, appkit 389,
+  nib 97, realapps 64.

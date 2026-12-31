@@ -343,6 +343,41 @@ OBJC_RUNTIME.md §7.5 (O5) has the full record. In short:
   `kUTTypeApplicationBundle` and `kUTTypeAppleICNS`, with the identifiers
   Apple's "System-Declared Uniform Type Identifiers" lists.
 
+## 5c. Security (Authorization Services)
+
+`libraries/security.nc`, `<Security/Security.h>`,
+`<Security/Authorization.h>` (REAL_APPLICATIONS.md RD-9, R4b). Quasar has
+no Security Server: it makes references and grants no right.
+
+- `AuthorizationCreate(rights, environment, flags, authorization)`: a
+  reference in `*authorization` (nothing when it is NULL); a rights set
+  with items fails with a warning naming the first right, and
+  `*authorization` is NULL.
+- `AuthorizationCopyRights(authorization, rights, environment, flags,
+  authorizedRights)`: an empty set succeeds; any right fails with a
+  warning naming it; `*authorizedRights` (when asked for) is NULL; a
+  reference that is not one, or was freed, fails.
+- `AuthorizationFree(authorization, flags)`: frees a reference; freeing
+  one twice, or something that is not one, fails with a warning.
+- Success is `errAuthorizationSuccess` (0); every failure is -1, as Apple
+  names the other codes without giving their values. Flags and
+  environments are accepted and not used; the SDK declares no flag
+  values, which Apple does not document.
+
+## 5d. WebKit (WebView for nibs)
+
+`cocoa/webkit.nc`, not declared in the SDK (REAL_APPLICATIONS.md RD-5,
+R4b). `WebView` is an `NSView` subclass that decodes from nibs
+(`Preferences`, `GroupName`, `FrameName`, `UseBackForwardList`,
+`AllowsUndo`, `NSDragTypes`, besides NSView's keys) and keeps its
+preferences, names, flags and six delegates;
+`-initWithFrame:frameName:groupName:` makes one in code. `mainFrame`,
+`mainFrameURL`, `setMainFrameURL:`, `makeTextLarger:`, `makeTextSmaller:`
+and `stringByEvaluatingJavaScriptFromString:` stop the program with the
+message's name (status 5): Quasar renders no web content.
+`WebPreferences` decodes `Identifier` and `Values` and keeps them, never
+applied.
+
 ## 5. Foundation (C functions)
 
 | Function | Behaviour |

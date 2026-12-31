@@ -99,7 +99,7 @@ refused() {
     fi
 }
 
-LIBS="libSystem CoreFoundation Foundation CoreGraphics AppKit ImageIO CoreText CoreServices libobjc"
+LIBS="libSystem CoreFoundation Foundation CoreGraphics AppKit ImageIO CoreText CoreServices Security WebKit libobjc"
 
 # ---- link stubs -------------------------------------------------------------------
 
@@ -133,7 +133,7 @@ HEADERS="CoreFoundation/CoreFoundation.h CoreFoundation/CFBase.h CoreFoundation/
 CoreFoundation/CFDictionary.h CoreFoundation/CFNumber.h CoreFoundation/CFData.h CoreFoundation/CFDate.h
 Foundation/Foundation.h CoreGraphics/CoreGraphics.h CoreGraphics/CGGeometry.h CoreGraphics/CGAffineTransform.h
 CoreGraphics/CGContext.h CoreGraphics/CGColorSpace.h CoreGraphics/CGColor.h CoreGraphics/CGPath.h CoreGraphics/CGGradient.h CoreGraphics/CGDataProvider.h CoreGraphics/CGImage.h ImageIO/ImageIO.h ImageIO/CGImageSource.h ImageIO/CGImageDestination.h ImageIO/CGImageProperties.h CoreFoundation/CFAttributedString.h CoreGraphics/CGFont.h
-CoreText/CoreText.h CoreText/CTFont.h CoreText/CTFontDescriptor.h CoreText/CTFontManager.h CoreText/CTStringAttributes.h CoreServices/CoreServices.h
+CoreText/CoreText.h CoreText/CTFont.h CoreText/CTFontDescriptor.h CoreText/CTFontManager.h CoreText/CTStringAttributes.h CoreServices/CoreServices.h Security/Security.h Security/Authorization.h
 CoreText/CTLine.h CoreText/CTRun.h CoreText/CTParagraphStyle.h CoreText/CTFrame.h CoreText/CTFramesetter.h AppKit/AppKit.h stdio.h stdlib.h string.h math.h errno.h fcntl.h unistd.h dlfcn.h
 objc/objc.h objc/runtime.h objc/message.h objc/objc-sync.h objc/objc-exception.h objc/NSObject.h Block.h dispatch/dispatch.h"
 n=0
@@ -171,12 +171,14 @@ mv declared-all.txt declared.txt
 if [ "$(wc -l <declared.txt)" -gt 300 ]; then ok; else bad "headers: only $(wc -l <declared.txt) declarations found"; fi
 comm -23 declared.txt provided.txt >extra.txt
 if [ -s extra.txt ]; then bad "headers declare what Quasar does not provide:"; sed 's/^/  | /' extra.txt; else ok; fi
-# Each framework symbol is declared, except those clang refers to by
-# itself: the string class word (CFSTR) and the empty collections of the
+# Each framework symbol is declared (WebKit's classes are served for
+# binaries and not declared, REAL_APPLICATIONS.md RD-5), except those
+# clang refers to by itself: the string class word (CFSTR) and the empty collections of the
 # literals @[] and @{} (macOS 11 and later).
-cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt sym-ImageIO.txt sym-CoreText.txt sym-CoreServices.txt | sed 's/^_//' | sort -u |
+cat sym-CoreFoundation.txt sym-Foundation.txt sym-CoreGraphics.txt sym-AppKit.txt sym-ImageIO.txt sym-CoreText.txt sym-CoreServices.txt sym-Security.txt | sed 's/^_//' | sort -u |
     grep -v -E '^OBJC_((META)?CLASS|EHTYPE)_\$_' | comm -23 - declared.txt | grep -v -x -e '__CFConstantStringClassReference' -e '__NSArray0__' -e '__NSDictionary0__' >undeclared.txt
 if [ -s undeclared.txt ]; then bad "framework symbols without a declaration:"; sed 's/^/  | /' undeclared.txt; else ok; fi
+if grep -q "WebView" declared.txt "$SDK"/include/*/*.h 2>/dev/null; then bad "WebKit: declared in the SDK"; else ok; fi
 # Each Objective-C class Foundation exports has an @interface.
 sed -n 's/^_OBJC_CLASS_\$_//p' sym-Foundation.txt | while read -r c; do
     grep -q "^@interface $c\( : \| <\|<\)" "$SDK"/include/Foundation/*.h || echo "$c"
@@ -303,6 +305,16 @@ expect "coreservices.c runs" 0 coreservices-want.txt -- "$Q" run ./coreservices 
 builds "dlfcn.c" "$CC" -std=c11 -Wall -Werror -o dlfcn "$P/dlfcn.c" -framework CoreFoundation
 expect "dlfcn.c runs" 134 "$E/dlfcn.txt" -- "$Q" run ./dlfcn
 if grep -q "not reached" out.txt; then bad "dlfcn.c: ran past the failed check"; else ok; fi
+
+# Security (R4b, RD-9): references made and freed, no right granted.
+builds "security.c" "$CC" -std=c11 -Wall -Werror -o security "$P/security.c" -framework Security -framework CoreFoundation
+expect "security.c runs" 0 "$E/security.txt" -- "$Q" run ./security
+
+# WebKit (R4b, RD-5): WebView keeps what is set on it and refuses web
+# content by name with status 5; the program reaches it by class name, as
+# the SDK does not declare WebKit.
+builds "webkit.m" "$CC" -fobjc-arc -Wall -Werror -o webkit "$P/webkit.m" -framework AppKit -framework Foundation
+expect "webkit.m runs" 5 "$E/webkit.txt" -- "$Q" run ./webkit
 
 # NSWorkspace's additions (R3) over an applications search path of two
 # directories: the first match wins.

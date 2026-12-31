@@ -3,7 +3,7 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/Platypus (executable, LC_MAIN)
   needs @rpath/Sparkle.framework/Versions/A/Sparkle: MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framework/Versions/A/Sparkle
   needs /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit: Quasar's AppKit subset
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
-  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: Quasar's Security subset
   needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: Quasar's Cocoa subset
   needs /usr/lib/libobjc.A.dylib: Quasar's Objective-C runtime
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
@@ -30,9 +30,6 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/Platypus (executable, LC_MAIN)
     missing (weak, bound to 0) _objc_readClassPair (/usr/lib/libobjc.A.dylib)
     MISSING _OBJC_EHTYPE_$_NSException (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _AddResource (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
-    MISSING _AuthorizationCopyRights (/System/Library/Frameworks/Security.framework/Versions/A/Security)
-    MISSING _AuthorizationCreate (/System/Library/Frameworks/Security.framework/Versions/A/Security)
-    MISSING _AuthorizationFree (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _CFURLGetFSRef (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _CloseResFile (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
     MISSING _DisposeHandle (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
@@ -65,7 +62,7 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/Platypus (executable, LC_MAIN)
     MISSING _vImageConvert_RGB888toARGB8888 (/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate)
     MISSING _vImagePermuteChannels_ARGB8888 (/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate)
     MISSING _vImageUnpremultiplyData_ARGB8888 (/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate)
-  267 imports, 50 missing
+  267 imports, 47 missing
 MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framework/Versions/A/Sparkle (dynamic library)
   needs /System/Library/Frameworks/AppKit.framework/Versions/C/AppKit: Quasar's AppKit subset
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
@@ -73,9 +70,9 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framewor
   needs /usr/lib/libbz2.1.0.dylib: NOT PROVIDED by Quasar
   needs /usr/lib/libxar.1.dylib: NOT PROVIDED by Quasar
   needs /usr/lib/libz.1.dylib: NOT PROVIDED by Quasar
-  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: Quasar's Security subset
   needs /System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration: NOT PROVIDED by Quasar
-  needs /System/Library/Frameworks/WebKit.framework/Versions/A/WebKit: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/WebKit.framework/Versions/A/WebKit: Quasar's WebKit subset
   needs /usr/lib/libobjc.A.dylib: Quasar's Objective-C runtime
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
   needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
@@ -94,7 +91,6 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framewor
     MISSING _kSecDigestSHA1 (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _kSecTransformInputAttributeName (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _kSecTransformOutputAttributeName (/System/Library/Frameworks/Security.framework/Versions/A/Security)
-    MISSING _OBJC_CLASS_$_WebView (/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit)
     missing (weak, bound to 0) _objc_readClassPair (/usr/lib/libobjc.A.dylib)
     MISSING _lchmod (/usr/lib/libSystem.B.dylib)
     MISSING _NSURLIsAliasFileKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
@@ -107,10 +103,7 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framewor
     MISSING _kCFBundleVersionKey (/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation)
     MISSING _kUTTypeApplication (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
     MISSING _kUTTypeBundle (/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices)
-    MISSING _AuthorizationCopyRights (/System/Library/Frameworks/Security.framework/Versions/A/Security)
-    MISSING _AuthorizationCreate (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _AuthorizationExecuteWithPrivileges (/System/Library/Frameworks/Security.framework/Versions/A/Security)
-    MISSING _AuthorizationFree (/System/Library/Frameworks/Security.framework/Versions/A/Security)
     MISSING _BZ2_bzRead (/usr/lib/libbz2.1.0.dylib)
     MISSING _BZ2_bzReadClose (/usr/lib/libbz2.1.0.dylib)
     MISSING _BZ2_bzReadOpen (/usr/lib/libbz2.1.0.dylib)
@@ -172,6 +165,6 @@ MATERIAL/platypus-5.3/Platypus.app/Contents/MacOS/../Frameworks/Sparkle.framewor
     MISSING _xar_subdoc_name (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_next (/usr/lib/libxar.1.dylib)
     MISSING _xar_subdoc_prop_get (/usr/lib/libxar.1.dylib)
-  289 imports, 84 missing
+  289 imports, 80 missing
 
-Result: cannot run: 2 images, 0 refusals, 10 libraries not available, 134 symbols missing
+Result: cannot run: 2 images, 0 refusals, 7 libraries not available, 127 symbols missing

@@ -58,6 +58,8 @@ void test_tables() {
     check.that(frameworks.symbol_count(frameworks.IMAGE_IO) == 21, "ImageIO: 21 symbols");
     check.that(frameworks.symbol_count(frameworks.APPKIT) == 306, "AppKit: 306 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_SERVICES) == 7, "CoreServices: 7 symbols");
+    check.that(frameworks.symbol_count(frameworks.SECURITY) == 3, "Security: 3 symbols");
+    check.that(frameworks.symbol_count(frameworks.WEBKIT) == 4, "WebKit: 4 symbols");
     check.that(frameworks.symbol_count(frameworks.CORE_TEXT) == 93, "CoreText: 93 symbols");
     // A11a: NSValueTransformer and its names; the bindings' names, options,
     // markers and NSIsControllerMarker; NSNib's class (A9d).
@@ -255,6 +257,13 @@ void test_tables() {
     check.that(!frameworks.is_data("_LSRegisterURL") && frameworks.is_data("_kUTTypeItem") && resolved(frameworks.CORE_SERVICES, "_LSCopyApplicationURLsForURL") != 0,
                "CoreServices: functions and the type identifiers");
     check.that(frameworks.resolve(frameworks.CORE_SERVICES, "_LSOpenCFURLRef").is_none(), "CoreServices: an unimplemented function is missing");
+    check.that(found_framework("/System/Library/Frameworks/Security.framework/Versions/A/Security") == frameworks.SECURITY, "Security's install name is served");
+    check.that(found_framework("/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit") == frameworks.WEBKIT, "WebKit's install name is served");
+    check.that(!frameworks.is_data("_AuthorizationCreate") && resolved(frameworks.SECURITY, "_AuthorizationFree") != 0,
+               "Security: the Authorization functions");
+    check.that(frameworks.resolve(frameworks.SECURITY, "_AuthorizationExecuteWithPrivileges").is_none(), "Security: an undocumented function is missing");
+    check.that(frameworks.is_data("_OBJC_CLASS_$_WebView") && frameworks.is_data("_OBJC_METACLASS_$_WebPreferences"), "WebKit: classes are data");
+    check.that(frameworks.resolve(frameworks.WEBKIT, "_OBJC_CLASS_$_WKWebView").is_none(), "WebKit: WKWebView is missing");
     check.that(frameworks.is_data("_OBJC_CLASS_$_NSAssertionHandler") && frameworks.is_data("_NSAssertionHandlerKey") &&
                    frameworks.is_data("_NSAppleScriptErrorNumber") && resolved(frameworks.FOUNDATION, "_OBJC_CLASS_$_NSAppleScript") != 0,
                "Foundation: NSAssertionHandler, NSAppleScript and their keys");

@@ -1,6 +1,6 @@
 MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater (executable, LC_MAIN)
   needs /System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa: Quasar's Cocoa subset
-  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: Quasar's Security subset
   needs /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation: Quasar's Foundation subset
   needs /usr/lib/libobjc.A.dylib: Quasar's Objective-C runtime
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
@@ -34,4 +34,4 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/U
     MISSING _rewind (/usr/lib/libSystem.B.dylib)
   118 imports, 22 missing
 
-Result: cannot run: 1 image, 0 refusals, 2 libraries not available, 22 symbols missing
+Result: cannot run: 1 image, 0 refusals, 1 library not available, 22 symbols missing

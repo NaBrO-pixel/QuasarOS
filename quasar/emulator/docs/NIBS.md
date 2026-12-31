@@ -1010,7 +1010,7 @@ The other 10 stop before their bindings are made, at something else:
 an application's own class (Breakpad's `LengthLimitingTextField`,
 Cyberduck's `CDListView`, VLC's `VLCHUDSegmentedCell` in two nibs,
 `VLCDragDropView`, `VLCFSPanelDraggableView`), `WebView` (Sparkle's
-`SUUpdateAlert`), `NSToolbar` (VLC's `LogMessageWindow`),
+`SUUpdateAlert`; loaded since R4b, REAL_APPLICATIONS.md RD-5), `NSToolbar` (VLC's `LogMessageWindow`),
 `NSTableViewStyle` (Sparkle 2.9.4's 10.13 variant; loaded since A12b),
 or a constraint attribute (VLC's `Open`; since A12b it stops at its own
 classes). Their bindings, read from the decoded graph
@@ -1045,7 +1045,8 @@ outlets the application's class would have are logged as not made. A
 class whose name begins with NS is never stood in (VLC's `NSFontManager`
 custom object, Cyberduck's `NSTokenField` class swapper stay refused:
 the swapper is refused for its cell since A12d),
-nor a plain unknown class (`WebView`), nor one whose base Quasar does
+nor a plain unknown class (`WebView` was the example until R4b made
+it a class, REAL_APPLICATIONS.md RD-5), nor one whose base Quasar does
 not have as a class (subclasses of `NSPopUpButtonCell`: Quasar's pop-up
 button reads its cell's entry, A9c3; subclasses of `NSSliderCell`,
 `NSStepperCell` and `NSSegmentedCell` were refused so until A13c made

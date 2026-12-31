@@ -5,7 +5,7 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
   needs /usr/lib/libcompression.dylib: NOT PROVIDED by Quasar
   needs /usr/lib/libbz2.1.0.dylib: NOT PROVIDED by Quasar
   needs /usr/lib/libxar.1.dylib: NOT PROVIDED by Quasar
-  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: NOT PROVIDED by Quasar
+  needs /System/Library/Frameworks/Security.framework/Versions/A/Security: Quasar's Security subset
   needs /usr/lib/libobjc.A.dylib: Quasar's Objective-C runtime
   needs /usr/lib/libSystem.B.dylib: Quasar's libSystem subset
   needs /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation: Quasar's CoreFoundation subset
@@ -108,4 +108,4 @@ MATERIAL/sparkle-2.9.4/Sparkle.framework/Versions/B/Autoupdate (executable, LC_M
     MISSING _xar_subdoc_prop_set (/usr/lib/libxar.1.dylib)
   242 imports, 92 missing
 
-Result: cannot run: 1 image, 0 refusals, 5 libraries not available, 92 symbols missing
+Result: cannot run: 1 image, 0 refusals, 4 libraries not available, 92 symbols missing

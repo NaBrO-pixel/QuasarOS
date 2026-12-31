@@ -38,6 +38,8 @@ import emulator.libraries.cf.prefs;
 import emulator.libraries.cf.runloop;
 import emulator.libraries.cf.string;
 import emulator.libraries.coreservices;
+import emulator.libraries.security;
+import emulator.cocoa.webkit;
 import emulator.libraries.foundation;
 import emulator.libraries.variadic;
 import emulator.objc.fclasses;
@@ -75,7 +77,13 @@ public constexpr u32 COCOA = 6;
 // CoreServices: the Launch Services and type-identifier subset of
 // libraries/coreservices.nc (REAL_APPLICATIONS.md R3).
 public constexpr u32 CORE_SERVICES = 7;
-public constexpr u32 COUNT = 8;
+// Security: Authorization Services, which grant no right
+// (libraries/security.nc, REAL_APPLICATIONS.md RD-9).
+public constexpr u32 SECURITY = 8;
+// WebKit: WebView and WebPreferences for nibs, refusing web content
+// (cocoa/webkit.nc, REAL_APPLICATIONS.md RD-5).
+public constexpr u32 WEBKIT = 9;
+public constexpr u32 COUNT = 10;
 
 public str<'static> install_name(u32 id) {
     if (id == CORE_FOUNDATION) return "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation";
@@ -85,6 +93,8 @@ public str<'static> install_name(u32 id) {
     if (id == CORE_TEXT) return "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText";
     if (id == COCOA) return "/System/Library/Frameworks/Cocoa.framework/Versions/A/Cocoa";
     if (id == CORE_SERVICES) return coreservices.install_name();
+    if (id == SECURITY) return security.install_name();
+    if (id == WEBKIT) return webkit.install_name();
     return "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit";
 }
 
@@ -96,6 +106,8 @@ public str<'static> name(u32 id) {
     if (id == CORE_TEXT) return "CoreText";
     if (id == COCOA) return "Cocoa";
     if (id == CORE_SERVICES) return "CoreServices";
+    if (id == SECURITY) return "Security";
+    if (id == WEBKIT) return "WebKit";
     return "AppKit";
 }
 
@@ -239,6 +251,8 @@ public optional<u64> resolve(u32 id, str n) {
     if (id == IMAGE_IO) return imageio.lookup(n);
     if (id == CORE_TEXT) return coretext.lookup(n);
     if (id == CORE_SERVICES) return coreservices.lookup(n);
+    if (id == SECURITY) return security.lookup(n);
+    if (id == WEBKIT) return webkit.lookup(n);
     return appkit.lookup(n);
 }
 
@@ -263,6 +277,8 @@ public u32 symbol_count(u32 id) {
     if (id == CORE_TEXT) return coretext.COUNT;
     if (id == COCOA) return 0;
     if (id == CORE_SERVICES) return coreservices.COUNT;
+    if (id == SECURITY) return security.COUNT;
+    if (id == WEBKIT) return webkit.COUNT;
     return appkit.COUNT;
 }
 
@@ -365,13 +381,15 @@ public str<'static> symbol(u32 id, u32 i) {
     if (id == IMAGE_IO) return imageio.name(k);
     if (id == CORE_TEXT) return coretext.name(k);
     if (id == CORE_SERVICES) return coreservices.name(k);
+    if (id == SECURITY) return security.name(k);
+    if (id == WEBKIT) return webkit.name(k);
     return appkit.name(k);
 }
 
 // Whether symbol n of framework id is data (a variable) rather than a
 // function, for the SDK's link stubs.
 public bool is_data(str n) {
-    return fclasses.is_data(n) || coreservices.is_data(n) || urlkeys.is_data(n) || color.is_data(n) || imageio.is_data(n) || coretext.is_data(n) || appkit.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fthread.lookup(n).is_some() || fkvo.lookup(n).is_some() || fundo.lookup(n).is_some() || ftransform.lookup(n).is_some() || ftask.lookup(n).is_some() || fgeometry.is_data(n) || fscript.is_data(n) || base.same(n, "_OBJC_CLASS_$_NSAffineTransform") || base.same(n, "_OBJC_METACLASS_$_NSAffineTransform") || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
+    return fclasses.is_data(n) || coreservices.is_data(n) || webkit.is_data(n) || urlkeys.is_data(n) || color.is_data(n) || imageio.is_data(n) || coretext.is_data(n) || appkit.is_data(n) || fcalendar.lookup(n).is_some() || flocale.lookup(n).is_some() || ffile.lookup(n).is_some() || fdefaults.lookup(n).is_some() || fcoder.lookup(n).is_some() || frunloop.lookup(n).is_some() || fthread.lookup(n).is_some() || fkvo.lookup(n).is_some() || fundo.lookup(n).is_some() || ftransform.lookup(n).is_some() || ftask.lookup(n).is_some() || fgeometry.is_data(n) || fscript.is_data(n) || base.same(n, "_OBJC_CLASS_$_NSAffineTransform") || base.same(n, "_OBJC_METACLASS_$_NSAffineTransform") || fmisc.lookup(n).is_some() || fmisc.empty_lookup(n).is_some() || base.same(n, "___CFConstantStringClassReference") || starts(n, "_kCF") || base.same(n, "_CGRectZero") ||
            base.same(n, "_CGPointZero") || base.same(n, "_CGSizeZero") || base.same(n, "_CGRectNull") ||
            base.same(n, "_CGRectInfinite") || base.same(n, "_CGAffineTransformIdentity");
 }

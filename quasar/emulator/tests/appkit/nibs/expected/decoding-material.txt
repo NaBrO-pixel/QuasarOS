@@ -24,7 +24,7 @@ vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ConvertAndSave.nib: refused:
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/CoreDialogs.nib: decoded
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/DetachedVideoWindow.nib: refused: "class NSWindowTemplate: class VLCDetachedVideoWindow (NSWindowClass) is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/ErrorPanel.nib: decoded
-vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Help.nib: refused: "class WebView is not available"
+vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/Help.nib: decoded
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/LogMessageWindow.nib: refused: "class NSToolbar is not available"
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MainMenu.nib: decoded
 vlc-3.0.24/VLC.app/Contents/Resources/English.lproj/MainWindow.nib: refused: "class NSWindowTemplate: class VLCMainWindow (NSWindowClass) is not available"
